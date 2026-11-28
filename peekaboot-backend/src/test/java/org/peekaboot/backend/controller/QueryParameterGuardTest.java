@@ -32,7 +32,7 @@ class QueryParameterGuardTest {
             .setControllerAdvice(new ApiProblemHandler())
             .build();
 
-    /** MockMvc leaves its request bound to the thread when a perform throws. */
+    /** MockMvc leaves its request bound when a perform throws, spring-projects/spring-framework#37791. */
     @AfterEach
     void forgetTheRequest() {
         RequestContextHolder.resetRequestAttributes();
