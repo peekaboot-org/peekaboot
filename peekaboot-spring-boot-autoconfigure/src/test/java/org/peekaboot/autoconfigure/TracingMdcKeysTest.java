@@ -4,10 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIf;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.peekaboot.backend.tracing.capture.MdcKeys;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.util.ClassUtils;
 
 class TracingMdcKeysTest {
 
@@ -19,6 +22,7 @@ class TracingMdcKeysTest {
     }
 
     @Test
+    @EnabledIf("bootHasMdcKeySetting")
     void readsTheKeysTheAppRenamed() {
         MockEnvironment environment = renamedKeys();
 
@@ -26,6 +30,7 @@ class TracingMdcKeysTest {
     }
 
     @Test
+    @EnabledIf("bootHasMdcKeySetting")
     void readsARenamedKeyFromItsEnvironmentVariable() {
         MockEnvironment environment = new MockEnvironment();
         environment
@@ -41,6 +46,16 @@ class TracingMdcKeysTest {
         ClassLoader withoutMdcSettings = new FilteredClassLoader(name -> name.equals(TracingMdcKeys.BOOT_MDC_SETTINGS));
 
         assertThat(TracingMdcKeys.of(renamedKeys(), withoutMdcSettings)).isEqualTo(MdcKeys.DEFAULTS);
+    }
+
+    @Test
+    @DisabledIf("bootHasMdcKeySetting")
+    void ignoresRenamedKeysOnABootThatHasNoMdcKeySetting() {
+        assertThat(TracingMdcKeys.of(renamedKeys(), classLoader)).isEqualTo(MdcKeys.DEFAULTS);
+    }
+
+    static boolean bootHasMdcKeySetting() {
+        return ClassUtils.isPresent(TracingMdcKeys.BOOT_MDC_SETTINGS, null);
     }
 
     private static MockEnvironment renamedKeys() {

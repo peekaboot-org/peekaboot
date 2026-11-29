@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.1.2</version>
         <relativePath />
     </parent>
 
@@ -276,10 +276,10 @@
                     <artifactId>versions-maven-plugin</artifactId>
                     <version>2.23.0</version>
                 </plugin>
-                <!-- Pinned with the root pom, so these six stay on the baseline's versions
-                     under the older parent the boot-line job switches to (4.1.3 would hand
-                     back failsafe 3.5.6). Dependabot bumps both poms in one pull request,
-                     so the reactor keeps running one version of each. -->
+                <!-- Pinned with the root pom, so these six keep the versions the starter is
+                     built with whatever the Boot parent manages (4.1.2 manages failsafe
+                     3.5.6). Dependabot bumps both poms in one pull request, so the reactor
+                     keeps running one version of each. -->
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-install-plugin</artifactId>
