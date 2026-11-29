@@ -184,11 +184,11 @@ jobs:
       - name: gradle-build
         run: ./gradlew --no-daemon build
 
-  # The jars built on the 4.2 baseline, which is what users get, run on an older supported
-  # Boot line: compiling Peekaboot against 4.1 would test a combination nobody ships. When
-  # Boot 4.3 ships, the matrix moves to ['4.2']. The leg builds the testing app alone (-f), so
-  # BuildVersionLockstepTest, in the autoconfigure module, never sees the switched parent; the
-  # build-on-push job keeps enforcing it.
+  # The jars built on the Boot 4.1 floor, which is what users get, run on a newer supported
+  # Boot line. When Boot 4.3 ships, the matrix gains '4.3'. The unit tests run against the
+  # line before the testing app's parent switches, so BuildVersionLockstepTest still sees
+  # matching poms; the testing app is then built alone (-f) and the build-on-push job keeps
+  # enforcing the lockstep.
   boot-line:
     name: boot-${{ matrix.boot-line }}
     runs-on: ubuntu-latest
@@ -200,7 +200,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        boot-line: ['4.1']
+        boot-line: ['4.2']
 
     env:
       BOOT_LINE: ${{ matrix.boot-line }}
@@ -211,9 +211,27 @@ jobs:
         with:
           persist-credentials: false
 
-      # Installs the reactor built on the 4.2 baseline, which is what users get.
+      # Installs the reactor built on the 4.1 floor, which is what users get.
       - name: prepare-build
         uses: ./.github/actions/prepare-build
+
+      - name: resolve-boot-version
+        run: |
+          boot_version="$(curl --fail --silent --show-error \
+            https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/maven-metadata.xml \
+            | grep -oE "<version>${BOOT_LINE}\.[0-9]+</version>" | sed -E 's:</?version>::g' | sort -V | tail -1)"
+          if [ -z "$boot_version" ]; then
+            echo "::error::no Boot ${BOOT_LINE} release on Maven Central"
+            exit 1
+          fi
+          echo "BOOT_VERSION=${boot_version}" >> "$GITHUB_ENV"
+
+      # Compiles and tests the published modules against the leg's line, which runs the tests that
+      # need a newer Boot class. No install: the jars the testing app resolves stay the floor build.
+      - name: unit-tests-on-boot-line
+        run: >
+          ./mvnw --batch-mode -Dspring-boot.version="$BOOT_VERSION"
+          -pl '!peekaboot-testing-app,!peekaboot-coverage' test
 
       # The upper bound is .999 rather than the next minor, whose pre-releases sort below it
       # and would be picked. The guard exists because without allowDowngrade the plugin leaves
@@ -242,15 +260,7 @@ jobs:
       # a Boot jar resolves off the line, because the substitution would otherwise go unnoticed.
       - name: gradle-switch-boot-line
         run: |
-          boot_version="$(curl --fail --silent --show-error \
-            https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/maven-metadata.xml \
-            | grep -oE "<version>${BOOT_LINE}\.[0-9]+</version>" | sed -E 's:</?version>::g' | sort -V | tail -1)"
-          if [ -z "$boot_version" ]; then
-            echo "::error::no Boot ${BOOT_LINE} release on Maven Central"
-            exit 1
-          fi
-          echo "BOOT_VERSION=${boot_version}" >> "$GITHUB_ENV"
-          ./gradlew --no-daemon -Ppeekaboot.boot.version="$boot_version" \
+          ./gradlew --no-daemon -Ppeekaboot.boot.version="$BOOT_VERSION" \
             :peekaboot-testing-app:dependencies --configuration runtimeClasspath > "$RUNNER_TEMP/dependencies.txt"
           resolved="$(sed -E 's/(org\.springframework\.boot:[^ :]+):[0-9][^ ]* -> /\1:/' "$RUNNER_TEMP/dependencies.txt" \
             | grep -oE 'org\.springframework\.boot:[^ :]+:[0-9][^ ]*' | sort -u)"
@@ -259,7 +269,7 @@ jobs:
             echo "::error::the testing app's Gradle classpath is not on Boot ${BOOT_LINE}"
             exit 1
           fi
-          echo "Boot ${BOOT_LINE} leg: Gradle resolves spring-boot ${boot_version}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Boot ${BOOT_LINE} leg: Gradle resolves spring-boot ${BOOT_VERSION}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: gradle-testing-app-tests
         run: >
