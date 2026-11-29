@@ -215,6 +215,14 @@ jobs:
       - name: prepare-build
         uses: ./.github/actions/prepare-build
 
+      # An app on the floor must resolve Peekaboot's poms without upper-bound violations: poms that
+      # declare a newer Boot make requireUpperBoundDeps fail there. The consumer's parent version
+      # is hard-coded, so raising the floor takes an edit of that file.
+      - name: floor-consumer-check
+        run: |
+          peekaboot_version="$(./mvnw --batch-mode --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
+          ./mvnw --batch-mode -f .github/boot-floor/pom.xml validate -Dpeekaboot.version="$peekaboot_version"
+
       - name: resolve-boot-version
         run: |
           boot_version="$(curl --fail --silent --show-error \
