@@ -8,6 +8,12 @@
   now keeps its own version, so `enforcedPlatform(...)` is no longer needed for Peekaboot. An
   application on Spring Boot 4.1.0 or 4.1.1 is still lifted, to 4.1.2, and still fails the
   enforcer rule described under Fixed. Update it to 4.1.2 or newer.
+- **The `db.client.operation.duration` timer loses its `db.query.text` tag.** datasource-micrometer
+  records this timer for every query while Peekaboot is enabled, or once you set
+  `jdbc.datasource-proxy.enabled=true`. From 2.3.1 it no longer tags the timer with the query
+  text and no longer publishes a percentile histogram for it, as the OpenTelemetry conventions
+  ask. A dashboard or alert that groups this timer by `db.query.text` goes empty. Set
+  `jdbc.opentelemetry.metrics.include-query-text=true` to get the tag back.
 
 ### Fixed
 
@@ -16,6 +22,11 @@
   because Peekaboot's poms asked for Spring Boot 4.2.0, Micrometer 1.18.0, Micrometer Tracing
   1.8.0 and Jackson 3.1.8. They now ask for the versions Spring Boot 4.1.2 manages. Remove the
   excludes the 1.5.0 notes suggested.
+
+### Dependency upgrades
+
+- **datasource-micrometer 2.3.1, from 2.3.0.** It brings datasource-proxy 1.11.1, from 1.11.0,
+  and the timer change under Upgrading from 1.5.0.
 
 ## 1.5.0 - 2026-11-29
 
