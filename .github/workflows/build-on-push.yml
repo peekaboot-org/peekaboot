@@ -184,11 +184,12 @@ jobs:
       - name: gradle-build
         run: ./gradlew --no-daemon build
 
-  # The jars built on the Boot 4.1 floor, which is what users get, run on a newer supported
-  # Boot line. When Boot 4.3 ships, the matrix gains '4.3'. The unit tests run against the
-  # line before the testing app's parent switches, so BuildVersionLockstepTest still sees
-  # matching poms; the testing app is then built alone (-f) and the build-on-push job keeps
-  # enforcing the lockstep.
+  # The jars built on the Boot floor, which is what users get, run on the newest patch of each
+  # supported Boot line: the floor's own line, whose newer patches the main build never sees,
+  # and every line above it. When Boot 4.3 ships, the matrix gains '4.3'. The unit tests run
+  # against the line before the testing app's parent switches, so BuildVersionLockstepTest
+  # still sees matching poms; the testing app is then built alone (-f) and the build-on-push
+  # job keeps enforcing the lockstep.
   boot-line:
     name: boot-${{ matrix.boot-line }}
     runs-on: ubuntu-latest
@@ -200,7 +201,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        boot-line: ['4.2']
+        boot-line: ['4.1', '4.2']
 
     env:
       BOOT_LINE: ${{ matrix.boot-line }}
@@ -234,8 +235,9 @@ jobs:
           fi
           echo "BOOT_VERSION=${boot_version}" >> "$GITHUB_ENV"
 
-      # Compiles and tests the published modules against the leg's line, which runs the tests that
-      # need a newer Boot class. No install: the jars the testing app resolves stay the floor build.
+      # Compiles and tests the published modules against the leg's line; the tests that need a
+      # Boot 4.2 class run only here. No install: the jars the testing app resolves stay the
+      # floor build.
       - name: unit-tests-on-boot-line
         run: >
           ./mvnw --batch-mode -Dspring-boot.version="$BOOT_VERSION"
@@ -257,7 +259,7 @@ jobs:
           fi
           echo "Boot ${BOOT_LINE} leg: spring-boot-starter-parent $(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' <<< "$parent")" >> "$GITHUB_STEP_SUMMARY"
 
-      # The gates ran on the baseline; this leg proves runtime compatibility, on Chromium only.
+      # The gates ran on the floor build; this leg proves runtime compatibility, on Chromium only.
       - name: testing-app-verify
         run: >
           ./mvnw --batch-mode -f peekaboot-testing-app/pom.xml verify
