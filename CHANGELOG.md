@@ -1,4 +1,29 @@
+## 1.5.1
+
+### Upgrading from 1.5.0
+
+- **Peekaboot's poms declare Spring Boot 4.1.2, where 1.5.0 declared 4.2.0.** The Spring Boot
+  version you run still comes from your own parent or BOM. A Gradle build on Boot 4.1 that
+  imports Boot's BOM with a plain `platform(...)` was lifted to 4.2.0 by 1.5.0. From 4.1.2 up it
+  now keeps its own version, so `enforcedPlatform(...)` is no longer needed for Peekaboot. An
+  application on Spring Boot 4.1.0 or 4.1.1 is still lifted, to 4.1.2, and still fails the
+  enforcer rule described under Fixed. Update it to 4.1.2 or newer.
+
+### Fixed
+
+- **Maven builds on Spring Boot 4.1 pass `requireUpperBoundDeps` again.** With 1.5.0,
+  maven-enforcer's `requireUpperBoundDeps` rule failed the build of an application on Boot 4.1,
+  because Peekaboot's poms asked for Spring Boot 4.2.0, Micrometer 1.18.0, Micrometer Tracing
+  1.8.0 and Jackson 3.1.8. They now ask for the versions Spring Boot 4.1.2 manages. Remove the
+  excludes the 1.5.0 notes suggested.
+
 ## 1.5.0 - 2026-11-29
+
+### Known issue
+
+- **Maven builds on Spring Boot 4.1 fail `requireUpperBoundDeps`.** The poms of 1.5.0 name
+  Spring Boot 4.2.0 artifacts, and maven-enforcer's `requireUpperBoundDeps` rule rejects an
+  application on Boot 4.1. Fixed in 1.5.1.
 
 ### Upgrading from 1.4.1
 
