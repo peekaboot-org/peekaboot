@@ -36,7 +36,7 @@
 
         <!-- The starter's query instrumentation and the autoconfigure module's compile-only
              view of it; one version, so the two cannot drift. -->
-        <datasource-micrometer.version>2.3.0</datasource-micrometer.version>
+        <datasource-micrometer.version>2.3.1</datasource-micrometer.version>
 
         <!-- The autoconfigure module's compile-only view of springdoc's SpringDocUtils; a host
              brings its own springdoc. -->
