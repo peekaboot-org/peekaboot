@@ -599,10 +599,11 @@ thread and engine flags. What a test author needs on top of it:
 - The website's screenshots come from `ScreenshotCapture`. Its command, and what it may and may
   not reveal, are in
   [`peekaboot-testing-app/README.md`](../peekaboot-testing-app/README.md#screenshot-capture-screenshotcapture).
-- The `boot-4.2` CI leg (see [`BUILD.md`](../BUILD.md#build-on-pushyml)) runs the published
-  modules' unit tests and the testing app on Boot 4.2. Reproduce it in a separate clone, because
-  the third command rewrites the tracked testing-app pom. The repository flags keep the
-  reactor's jars out of `~/.m2` and read everything else from it:
+- The `boot-4.1` and `boot-4.2` CI legs (see [`BUILD.md`](../BUILD.md#build-on-pushyml)) run
+  the published modules' unit tests and the testing app on the newest patch of their line.
+  Reproduce one, here 4.2, in a separate clone, because the third command rewrites the tracked
+  testing-app pom. The repository flags keep the reactor's jars out of `~/.m2` and read
+  everything else from it:
 
   ```bash
   ./mvnw -B -Dspring-boot.version=4.2.0 -pl '!peekaboot-testing-app,!peekaboot-coverage' test

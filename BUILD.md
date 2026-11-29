@@ -537,15 +537,20 @@ On `dev` and on every `dependabot/*` branch a third job, `gradle-build`, validat
 wrapper and runs `./gradlew build` next to the Maven job. See [Lockstep](#lockstep). The
 reasons behind each job's steps are in the [workflow](.github/workflows/build-on-push.yml).
 
-Every push also runs `boot-line`, one leg per entry in its matrix, today `boot-4.2`. It
-installs nothing of its own: `prepare-build` installs the reactor built on the 4.1 floor, the
-jars users get. The leg runs the published modules' unit tests against the newest 4.2.x, which
-runs the tests that need a 4.2 class. It then switches the testing app's parent to that line and
-runs that module's `verify`, gates skipped. Before that, `floor-consumer-check` validates
-[`.github/boot-floor/pom.xml`](.github/boot-floor/pom.xml), an app on the floor Boot version with
-the starter added, under `requireUpperBoundDeps`. It fails when the poms lift Boot above the
-floor, and also when the root pom's Spring Boot version moves without that file. When Boot 4.3
-ships, the matrix gains `'4.3'`.
+Every push also runs `boot-line`, one leg per supported Boot line, today `boot-4.1` and
+`boot-4.2`. The poms declare the floor, the lowest Boot version Peekaboot supports, because a
+library's pom names a minimum and the application's BOM decides what runs. `prepare-build`
+installs the reactor built on that floor, the jars users get, and each leg proves them on the
+newest patch of its line.
+
+`floor-consumer-check` validates [`.github/boot-floor/pom.xml`](.github/boot-floor/pom.xml),
+an app on the floor version with the starter added, under `requireUpperBoundDeps`. It fails
+when the poms declare a Boot version above the floor, which is what a bump of the root pom's
+Spring Boot version does until that file moves with it.
+
+The leg then runs the published modules' unit tests against its line, which is where the tests
+that need a Boot 4.2 class run. Last it switches the testing app's parent to the same patch and
+runs that module's `verify`, gates skipped. When Boot 4.3 ships, the matrix gains `'4.3'`.
 [TESTING.md](docs/TESTING.md#running) has the commands to run the leg locally.
 
 ### `draft-release-notes.yml`
