@@ -178,10 +178,10 @@ module's pom, a module's own properties over the root pom's. Scripts read one wi
 `pomProperty("...")` from `buildSrc/src/main/kotlin/PomProperties.kt`; `buildSrc`, a build of
 its own, reads `spring-boot.version` for the Boot plugin directly. So datasource-micrometer,
 the coverage floors, the Node pin, Playwright, the JSON Schema validator and the IT defaults
-each live in one pom. The Spring Boot line, springdoc, JaCoCo, PMD, Surefire, the compiler
-release level and the build instant live in two, the root's and the testing-app's, and
-`BuildVersionLockstepTest` holds the two equal. Mockito's agent jar takes its version from the
-Boot BOM, as Maven does.
+each live in one pom. The Spring Boot line, springdoc, JaCoCo, PMD, Error Prone, Checkstyle,
+Surefire, the compiler release level and the build instant live in two, the root's and the
+testing-app's, and `BuildVersionLockstepTest` holds the two equal. Mockito's agent jar takes
+its version from the Boot BOM, as Maven does.
 
 `maven-release-plugin` rewrites the poms alone and Dependabot bumps a pom property alone, so a
 copy on the Gradle side would go stale behind a green build, because each build is consistent
@@ -190,11 +190,10 @@ in itself and CI builds Gradle only on `dev` and on Dependabot branches.
 settings, or if a Gradle script pins a build instant of its own.
 
 A value with no pom property behind it is written on both sides and has to change on both:
-Error Prone, palantir, Checkstyle, SpotBugs and Spotless, all spelled inside plugin
-configuration, jdbc-url-parser, cron-utils, the testing-app's springdoc, datasource-proxy and axe-core, and
-the frontend gate's `npm ci`. `BuildVersionLockstepTest` compares SpotBugs and Spotless
-through a mapping, because one side names a plugin whose version is not the tool's. It
-compares every other pair as written.
+palantir, SpotBugs and Spotless, all spelled inside plugin configuration, jdbc-url-parser,
+cron-utils, datasource-proxy and axe-core, and the frontend gate's `npm ci`.
+`BuildVersionLockstepTest` compares SpotBugs and Spotless through a mapping, because one side
+names a plugin whose version is not the tool's. It compares every other pair as written.
 
 The frontend's *lint tool* versions are not on that list. They live once in
 `peekaboot-frontend/package.json`, which both builds install from, so there is nothing to
@@ -203,7 +202,7 @@ drift.
 The Maven job runs `BuildVersionLockstepTest` on every branch, so a bump on one side alone goes
 red and waits for a human. A pom property needs no Gradle edit at all. For the rest, how the
 other side moves depends on how Gradle declares the value. A library declared as a dependency
-coordinate on both sides (springdoc, datasource-proxy, jdbc-url-parser, cron-utils, axe-core)
+coordinate on both sides (datasource-proxy, jdbc-url-parser, cron-utils, axe-core)
 gets a `gradle` PR next to the `maven` one, and the human lands the two together. A tool Gradle
 pins through `toolVersion` or `palantirJavaFormat(...)` has no Gradle PR, because
 Dependabot's `gradle` ecosystem bumps dependency coordinates only. The Maven PR goes red alone,
