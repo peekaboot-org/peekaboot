@@ -31,6 +31,8 @@ updates:
         patterns:
           - "org.springdoc:*"
     ignore:
+      # The poms declare the lowest supported Boot version, raised by hand with .github/boot-floor; the boot-line legs test each line's newest patch.
+      - dependency-name: "org.springframework.boot:*"
       # Its WebKit 27.2 reports a CSP violation for every <select>: https://bugs.webkit.org/show_bug.cgi?id=327212
       - dependency-name: "com.microsoft.playwright:playwright"
         versions: ["1.64.0"]
