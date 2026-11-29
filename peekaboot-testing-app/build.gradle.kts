@@ -25,7 +25,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-aspectj")
-    implementation("com.github.gavlyukovskiy:datasource-proxy-spring-boot-starter:2.0.1")
+    implementation("com.github.gavlyukovskiy:datasource-proxy-spring-boot-starter:2.1.0")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.boot:spring-boot-starter-liquibase")
