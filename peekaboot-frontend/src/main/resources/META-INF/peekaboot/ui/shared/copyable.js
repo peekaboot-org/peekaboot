@@ -38,7 +38,7 @@ export function copyableId(value, {label, truncate = false} = {}) {
         attrs: {'data-pk-copy': id, 'aria-label': `Copy ${label || ''} ${id}`}
     },
     label ? el('span', {className: 'pk-copy__label', text: label}) : null,
-    // Flex items drop this space on screen; it keeps the label and value two words in the name.
+    // Not painted between flex items; without it the visible text is one word the aria-label lacks.
     label ? ' ' : null,
     el('span', {className: 'pk-copy__value', text: id}),
     el('span', {className: 'pk-copy__icon', text: COPY_ICON, attrs: {'aria-hidden': 'true'}}));
