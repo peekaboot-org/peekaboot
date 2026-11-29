@@ -79,9 +79,9 @@
 ### Fixed
 
 - **Screen reader names match what the control shows.** Speech-input users could not activate
-  three controls by the text on them. The dev toolbar's button now reads its request summary
+  two controls by the text on them. The dev toolbar's button now reads its request summary
   before `Open request trace details`. A span button on the Logs tab is named by its span name,
-  where 1.4.1 read out the span id. A copy button's label and value are separate words.
+  where 1.4.1 read out the span id.
 
 ### Dependency upgrades
 
