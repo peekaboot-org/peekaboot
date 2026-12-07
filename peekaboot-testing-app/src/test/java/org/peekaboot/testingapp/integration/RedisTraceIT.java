@@ -1,7 +1,6 @@
 package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import java.util.Locale;
 import java.util.Set;
@@ -25,7 +24,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
-import reactor.core.scheduler.Schedulers;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -61,16 +59,9 @@ class RedisTraceIT {
 
     private TraceApiClient traces;
 
-    /**
-     * Boot's reactive Redis health indicator runs on Reactor's shared boundedElastic threads, which
-     * outlive this context and make Tomcat report a leak when it stops. JUnit runs this before the
-     * Spring extension closes the context, and {@link StartsContainers} keeps every other class away.
-     */
     @AfterAll
     static void stopReactorSchedulers() {
-        Schedulers.shutdownNow();
-        await().until(() -> Thread.getAllStackTraces().keySet().stream()
-                .noneMatch(thread -> thread.getName().startsWith("boundedElastic")));
+        ReactorSchedulers.shutDown();
     }
 
     @BeforeEach

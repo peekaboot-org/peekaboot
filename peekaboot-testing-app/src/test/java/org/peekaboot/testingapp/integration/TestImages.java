@@ -18,6 +18,8 @@ final class TestImages {
 
     private static final Map<String, String> COMPOSE_IMAGES = readComposeImages();
 
+    static final String POSTGRES = image("postgres");
+
     static final String MYSQL = image("mysql");
 
     static final String REDIS = image("redis");

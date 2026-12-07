@@ -6,12 +6,19 @@
 
     <logger name="org.peekaboot" level="INFO"/>
     <!-- datasource-proxy logs every SQL statement here (at the level its
-         datasource-proxy.query.log-level sets), which is what makes the demo's
+         datasource-proxy.query.log-level sets), which is what makes the sample app's
          deliberate N+1 visible on the console as well as in the trace view -->
     <logger name="net.ttddyy.dsproxy.listener.logging.SLF4JQueryLoggingListener" level="TRACE"/>
 
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
     </root>
+
+    <springProfile name="demo">
+        <include resource="org/springframework/boot/logging/logback/file-appender.xml"/>
+        <root>
+            <appender-ref ref="FILE"/>
+        </root>
+    </springProfile>
 
 </configuration>

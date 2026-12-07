@@ -2,8 +2,6 @@ package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
@@ -27,15 +25,7 @@ class ClientAddressMaskingIT extends TestingAppITBase {
         JsonNode trace =
                 traces.awaitTrace(TraceApiClient.traceIdOf(response.getHeaders()), TraceApiClient.ROOT_SPAN_EXPORTED);
 
-        Map<String, String> headers = new HashMap<>();
-        trace.path("data")
-                .path("httpExchange")
-                .path("request")
-                .path("headers")
-                .properties()
-                .forEach(header -> headers.put(
-                        header.getKey().toLowerCase(Locale.ROOT),
-                        header.getValue().asString()));
+        Map<String, String> headers = TraceApiClient.requestHeadersOf(trace);
         assertThat(headers)
                 .containsEntry("x-forwarded-for", "******")
                 .containsEntry("cf-connecting-ip", "******")
