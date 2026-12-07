@@ -1,6 +1,7 @@
 package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -9,13 +10,20 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.ttddyy.dsproxy.listener.logging.SLF4JQueryLoggingListener;
 import org.junit.jupiter.api.AfterAll;
@@ -23,10 +31,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.security.SecurityPostureListener;
 import org.peekaboot.testingapp.TestingApp;
+import org.peekaboot.testingapp.demo.DemoDataReset;
 import org.peekaboot.testingapp.order.NewOrder;
 import org.peekaboot.testsupport.LogCapture;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -116,6 +126,13 @@ class DemoProfileIT {
     @Autowired
     private JdbcClient orders;
 
+    @Autowired
+    @Qualifier("inventory")
+    private JdbcClient inventory;
+
+    @Autowired
+    private DemoDataReset reset;
+
     private PeekabootApi api;
 
     private TraceApiClient traces;
@@ -132,6 +149,7 @@ class DemoProfileIT {
 
     @BeforeEach
     void connect() {
+        reset.reset();
         traces = new TraceApiClient(port);
         api = traces.api();
     }
@@ -280,32 +298,162 @@ class DemoProfileIT {
 
     @Test
     void ordersStopAtTwoHundred() {
-        long lastSeededId = orders.sql("SELECT max(id) FROM customer_order")
+        long held = orders.sql("SELECT count(*) FROM customer_order")
                 .query(Long.class)
                 .single();
-        try {
-            long held = orders.sql("SELECT count(*) FROM customer_order")
-                    .query(Long.class)
-                    .single();
-            orders.sql("""
-                            INSERT INTO customer_order (reference, customer_id, status, placed_at)
-                            SELECT 'DEMO-IT-' || n, 1, 'PLACED', now() FROM generate_series(1, ?) AS n
-                            """).param(199 - held).update();
+        orders.sql("""
+                        INSERT INTO customer_order (reference, customer_id, status, placed_at)
+                        SELECT 'DEMO-IT-' || n, 1, 'PLACED', now() FROM generate_series(1, ?) AS n
+                        """).param(199 - held).update();
 
-            ResponseEntity<String> lastPlaced = api.postJson("/api/orders", new NewOrder(1L, "WIDGET-1", 1));
-            ResponseEntity<String> refused = api.postForm("/orders", orderForm());
+        ResponseEntity<String> lastPlaced = api.postJson("/api/orders", new NewOrder(1L, "WIDGET-1", 1));
+        ResponseEntity<String> refused = api.postForm("/orders", orderForm());
 
-            assertThat(lastPlaced.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-            assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-            assertThat(refused.getBody()).contains("resets them every hour");
-        } finally {
-            orders.sql("DELETE FROM order_line WHERE order_id > ?")
-                    .param(lastSeededId)
-                    .update();
-            orders.sql("DELETE FROM customer_order WHERE id > ?")
-                    .param(lastSeededId)
-                    .update();
+        assertThat(lastPlaced.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(refused.getBody()).contains("resets them every hour");
+    }
+
+    @Test
+    void theResetRestoresTheSeededPersonsOrdersAndStock() {
+        orders.sql("UPDATE person SET first_name = 'Renamed' WHERE id = 1").update();
+        orders.sql(
+                        "INSERT INTO customer_order (reference, customer_id, status, placed_at) VALUES ('DEMO-IT-EXTRA', 1, 'PLACED', now())")
+                .update();
+        ResponseEntity<String> placed = api.postJson("/api/orders", new NewOrder(1L, "WIDGET-1", 1));
+        assertThat(placed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(stock()).containsEntry("WIDGET-1", 499);
+
+        reset.reset();
+
+        assertThat(orders.sql("SELECT id || ' ' || first_name || ' ' || last_name FROM person ORDER BY id")
+                        .query(String.class)
+                        .list())
+                .containsExactly("1 John Doe", "2 Jane Smith", "3 Bob Johnson");
+        assertThat(orders.sql("SELECT id || ' ' || reference FROM customer_order ORDER BY id")
+                        .query(String.class)
+                        .list())
+                .containsExactly(
+                        "1 PK-1001",
+                        "2 PK-1002",
+                        "3 PK-1003",
+                        "4 PK-1004",
+                        "5 PK-1005",
+                        "6 PK-1006",
+                        "7 PK-1007",
+                        "8 PK-1008");
+        assertThat(orders.sql("SELECT count(*) FROM order_line")
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(15);
+        assertThat(stock())
+                .containsOnly(
+                        Map.entry("WIDGET-1", 500),
+                        Map.entry("WIDGET-2", 500),
+                        Map.entry("WIDGET-3", 500),
+                        Map.entry("WIDGET-4", 500),
+                        Map.entry("GADGET-1", 50),
+                        Map.entry("GADGET-2", 50),
+                        Map.entry("GADGET-3", 50));
+    }
+
+    /** An order holds customer_order before it writes its line; the reset must queue behind it, not deadlock with it. */
+    @Test
+    void theResetWaitsForAnOrderInFlight() throws Exception {
+        CompletableFuture<Void> resetting;
+        try (Connection order = POSTGRES.createConnection("")) {
+            order.setAutoCommit(false);
+            long orderId;
+            try (Statement statement = order.createStatement();
+                    ResultSet inserted = statement.executeQuery(
+                            "INSERT INTO customer_order (reference, customer_id, status, placed_at)"
+                                    + " VALUES ('DEMO-IT-IN-FLIGHT', 1, 'PLACED', now()) RETURNING id")) {
+                inserted.next();
+                orderId = inserted.getLong(1);
+            }
+
+            resetting = CompletableFuture.runAsync(reset::reset);
+            await().atMost(PeekabootApi.ASYNC_TIMEOUT).until(this::theResetWaitsForCustomerOrder);
+
+            try (PreparedStatement line = order.prepareStatement(
+                    "INSERT INTO order_line (order_id, sku, quantity, unit_price) VALUES (?, 'WIDGET-1', 1, 9.99)")) {
+                line.setLong(1, orderId);
+                line.executeUpdate();
+            }
+            order.commit();
         }
+
+        resetting.get(PeekabootApi.ASYNC_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        assertThat(orders.sql("SELECT count(*) FROM customer_order")
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(8);
+    }
+
+    @Test
+    void theSequencesStartAfterTheSeedAgain() {
+        orders.sql("INSERT INTO person (first_name, last_name) VALUES ('Extra', 'Person')")
+                .update();
+
+        reset.reset();
+
+        assertThat(orders.sql("INSERT INTO person (first_name, last_name) VALUES ('Next', 'Person') RETURNING id")
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(4L);
+    }
+
+    @Test
+    void theMigrationHistoriesStayUntouched() {
+        long flyway = orders.sql("SELECT count(*) FROM flyway_schema_history")
+                .query(Long.class)
+                .single();
+        long liquibase = inventory
+                .sql("SELECT count(*) FROM DATABASECHANGELOG")
+                .query(Long.class)
+                .single();
+        assertThat(flyway).as("the migrations Flyway ran").isPositive();
+        assertThat(liquibase).as("the change sets Liquibase ran").isPositive();
+
+        reset.reset();
+
+        assertThat(orders.sql("SELECT count(*) FROM flyway_schema_history")
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(flyway);
+        assertThat(inventory
+                        .sql("SELECT count(*) FROM DATABASECHANGELOG")
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(liquibase);
+    }
+
+    @Test
+    void eachResetLogsOneLine() {
+        try (LogCapture logged = LogCapture.attach(DemoDataReset.class)) {
+            reset.reset();
+
+            assertThat(logged.events()).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.INFO);
+                assertThat(event.getFormattedMessage()).startsWith("Reset the demo data");
+            });
+        }
+    }
+
+    private boolean theResetWaitsForCustomerOrder() {
+        return orders.sql("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'customer_order'::regclass")
+                        .query(Long.class)
+                        .single()
+                > 0;
+    }
+
+    private Map<String, Integer> stock() {
+        return inventory
+                .sql("SELECT sku, quantity FROM stock")
+                .query((rs, row) -> Map.entry(rs.getString("sku"), rs.getInt("quantity")))
+                .list()
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     private static MultiValueMap<String, String> orderForm() {
