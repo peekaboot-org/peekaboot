@@ -85,6 +85,26 @@ class PanelConfigLoaderTest {
         assertThat(net.series()).extracting(SeriesDef::unit).containsExactly(null, Unit.PERSEC);
     }
 
+    /** The Mac's load figure runs past 100 percent, so the process CPU line is derived from CPU time instead. */
+    @Test
+    void theShippedCpuSeriesReadsCpuTimeAsUtilization() {
+        SeriesDef process = panelNamed(PanelConfigLoader.load(shippedDefaults), "cpu").series().stream()
+                .filter(series -> series.id().equals("process"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(process.meter()).isEqualTo("process.cpu.time");
+        assertThat(process.stat()).isEqualTo(Stat.UTILIZATION);
+        assertThat(process.alternatives()).containsExactly(new MeterAlternative("jvm.cpu.time", Map.of()));
+    }
+
+    @Test
+    void aPanelFileBindsTheUtilizationStat() {
+        PanelsFile file = PanelConfigLoader.load(new ClassPathResource("insights/loader-utilization.yml"));
+
+        assertThat(file.panels().get(0).series().get(0).stat()).isEqualTo(Stat.UTILIZATION);
+    }
+
     @Test
     void defaultsStatToValue() {
         PanelsFile file = PanelConfigLoader.load(defaults);

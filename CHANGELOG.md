@@ -1,3 +1,24 @@
+## 1.6.0
+
+### Upgrading from 1.5.1
+
+- **The Process line of the CPU panel reads the process's CPU time.** It read `process.cpu.usage`
+  and now reads `process.cpu.time`, or `jvm.cpu.time` under OpenTelemetry conventions. The line
+  stays within 0-100% on macOS, where the old figure could read above 100% and raise a false CPU
+  problem. Its first sample after a start is a gap. History recorded by 1.5.x keeps its old
+  values until they age out. In a container with a fractional CPU limit the line reads below the
+  share of that limit, so a limit of 1.5 CPUs at full use reads 75%. A panel file that replaces
+  the `cpu` panel keeps the old meter. Set its Process series to `meter: process.cpu.time`,
+  `stat: utilization`, with the alternative `jvm.cpu.time`.
+
+### New
+
+- **Panel files can chart a CPU-time counter as a share of the processors.** The new `utilization`
+  stat turns a counter that reports CPU time, such as `process.cpu.time`, into the share of the
+  JVM's processors it used since the previous sample, from 0 to 1. Use it with `unit: percent`.
+  The first sample after a start is a gap. The counter needs a time base unit (ns, us, ms or s).
+  Without one the line stays empty.
+
 ## 1.5.1 - 2026-11-29
 
 ### Upgrading from 1.5.0

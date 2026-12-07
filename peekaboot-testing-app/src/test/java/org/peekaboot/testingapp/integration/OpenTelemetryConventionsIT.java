@@ -57,8 +57,8 @@ class OpenTelemetryConventionsIT extends ObservationConventionContract {
         if (!BootLine.isAtLeast(4, 2)) {
             return;
         }
-        assertThat(meterRegistry.find("jvm.cpu.recent_utilization").gauges()).isNotEmpty();
-        assertThat(meterRegistry.find("process.cpu.usage").meters()).isEmpty();
+        assertThat(meterRegistry.find("jvm.cpu.time").meters()).isNotEmpty();
+        assertThat(meterRegistry.find("process.cpu.time").meters()).isEmpty();
         assertThat(meterRegistry.find("jvm.memory.used").meters()).isNotEmpty();
         assertThat(meterRegistry.find("jvm.memory.used").tagKeys("area").meters())
                 .isEmpty();

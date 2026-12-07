@@ -26,9 +26,9 @@ import org.springframework.core.io.DefaultResourceLoader;
 class InsightsDataReaderTest {
 
     private final AtomicReference<Double> heapUsed = new AtomicReference<>(Double.NaN);
-    private final AtomicReference<Double> cpu = new AtomicReference<>(0.5);
     private final AtomicReference<Double> pending = new AtomicReference<>(0.0);
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private FakeCpuTime cpuTime;
     private InsightsService service;
     private InsightsDataReader reader;
 
@@ -36,7 +36,7 @@ class InsightsDataReaderTest {
     void setUp() {
         // a supplier, never a weakly held state object: a GC between ticks would turn samples into NaN
         Gauge.builder("jvm.memory.used", heapUsed::get).tag("area", "heap").register(registry);
-        Gauge.builder("process.cpu.usage", cpu::get).register(registry);
+        cpuTime = new FakeCpuTime(registry, "process.cpu.time");
         Gauge.builder("hikaricp.connections.pending", pending::get).register(registry);
         InsightsProperties properties = new InsightsProperties();
         service = new InsightsService(
@@ -130,8 +130,9 @@ class InsightsDataReaderTest {
     /** The problems read every series, so a request that narrows the series still learns what the window shows. */
     @Test
     void theProblemsCoverEverySeriesWhateverTheRequestNarrows() {
-        cpu.set(0.9);
         tickHeap(10);
+        cpuTime.use(0.9, 10_000);
+        service.collector().tick(20_000);
 
         InsightsDataResponse data = read("0", null, "heap.used", null);
 
