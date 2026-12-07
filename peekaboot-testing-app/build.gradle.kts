@@ -102,6 +102,16 @@ springBoot {
     }
 }
 
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootBuildImage>("bootBuildImage") {
+    imageName = "ghcr.io/peekaboot-org/peekaboot-testing-app:${project.version}"
+    builder = pomProperty("container-image.builder")
+    buildpacks = listOf("docker.io/paketobuildpacks/java", "docker.io/paketobuildpacks/health-checker")
+    environment = mapOf(
+        "BP_OCI_SOURCE" to "https://github.com/peekaboot-org/peekaboot",
+        "BP_HEALTH_CHECKER_ENABLED" to "true",
+    )
+}
+
 // gorylenko writes git.properties into a generated resources dir that the sources jar
 // sweeps up; the ordering edge has to be explicit (this module is not published, so the
 // extra file in its sources jar is harmless).

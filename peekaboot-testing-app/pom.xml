@@ -78,6 +78,8 @@
              A publishing build runs the plain maven-deploy-plugin for this module, and
              this property is that plugin's skip switch. -->
         <maven.deploy.skip>true</maven.deploy.skip>
+        <!-- Some 0.0.2xx builder tags were arm64-only (paketo-buildpacks/builder-noble-java-tiny#344); this one has a linux/amd64 manifest. -->
+        <container-image.builder>docker.io/paketobuildpacks/builder-noble-java-tiny:0.0.228</container-image.builder>
     </properties>
 
     <dependencies>
@@ -632,6 +634,39 @@
     </build>
 
     <profiles>
+        <profile>
+            <id>container-image</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <image>
+                                <name>ghcr.io/peekaboot-org/peekaboot-testing-app:${project.version}</name>
+                                <builder>${container-image.builder}</builder>
+                                <buildpacks>
+                                    <buildpack>docker.io/paketobuildpacks/java</buildpack>
+                                    <buildpack>docker.io/paketobuildpacks/health-checker</buildpack>
+                                </buildpacks>
+                                <env>
+                                    <BP_OCI_SOURCE>https://github.com/peekaboot-org/peekaboot</BP_OCI_SOURCE>
+                                    <BP_HEALTH_CHECKER_ENABLED>true</BP_HEALTH_CHECKER_ENABLED>
+                                </env>
+                            </image>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>build-image</id>
+                                <goals>
+                                    <goal>build-image-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>git-work-tree</id>
             <activation>
