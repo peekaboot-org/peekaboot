@@ -1,6 +1,7 @@
 package org.peekaboot.testingapp;
 
 import io.micrometer.tracing.Tracer;
+import javax.sql.DataSource;
 import org.peekaboot.fixtures.DigestFixtureController;
 import org.peekaboot.fixtures.HeldRequestController;
 import org.peekaboot.fixtures.LateSpanController;
@@ -9,6 +10,7 @@ import org.peekaboot.fixtures.OutcomeFixtureController;
 import org.peekaboot.fixtures.QueryFixtureController;
 import org.peekaboot.fixtures.RequestEchoController;
 import org.peekaboot.fixtures.RequestThreadObservations;
+import org.peekaboot.fixtures.VisitorMarkupController;
 import org.peekaboot.testingapp.integration.NestedConfigPropertiesFixture;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -72,5 +74,10 @@ public class SharedFixturesConfig {
     @Bean
     RequestThreadObservations requestThreadObservations() {
         return new RequestThreadObservations();
+    }
+
+    @Bean
+    VisitorMarkupController visitorMarkupController(DataSource dataSource, Tracer tracer) {
+        return new VisitorMarkupController(dataSource, tracer);
     }
 }
