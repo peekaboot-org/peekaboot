@@ -41,7 +41,8 @@ class InsightsConfigWireFormatTest {
 
     @Test
     void everyConstantKeepsItsYamlWord() {
-        assertThat(Stream.of(Stat.values()).map(Stat::wireName)).containsExactly("value", "rate", "avg", "max");
+        assertThat(Stream.of(Stat.values()).map(Stat::wireName))
+                .containsExactly("value", "rate", "avg", "max", "utilization");
         assertThat(Stream.of(Chart.values()).map(Chart::wireName)).containsExactly("line", "bars", "bars-line");
         assertThat(Stream.of(Unit.values()).map(Unit::wireName))
                 .containsExactly("bytes", "percent", "millis", "count", "persec", "bytes-persec");
