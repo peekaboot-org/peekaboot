@@ -6,11 +6,13 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.TagMasker;
 import org.peekaboot.backend.text.CountFormat;
@@ -32,10 +34,12 @@ final class RequestDetails {
 
     private final MaskingEngine maskingEngine;
     private final TagMasker tagMasker;
+    private final Set<String> maskedRequestHeaders = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
-    RequestDetails(MaskingEngine maskingEngine) {
+    RequestDetails(MaskingEngine maskingEngine, Collection<String> maskedRequestHeaders) {
         this.maskingEngine = maskingEngine;
         this.tagMasker = new TagMasker(maskingEngine);
+        this.maskedRequestHeaders.addAll(maskedRequestHeaders);
     }
 
     /** The status is passed in: after a handler threw, the response does not carry it yet. */
@@ -70,7 +74,9 @@ final class RequestDetails {
         Map<String, String> headers = new HashMap<>();
         Collections.list(request.getHeaderNames())
                 .forEach(name -> headers.put(capped(name), cappedHeader(Collections.list(request.getHeaders(name)))));
-        return tagMasker.mask(headers);
+        Map<String, String> masked = new HashMap<>(tagMasker.mask(headers));
+        masked.replaceAll((name, value) -> maskedRequestHeaders.contains(name) ? MaskingEngine.MASK_LITERAL : value);
+        return masked;
     }
 
     /** A header sent more than once (Set-Cookie, typically) is captured as one comma-joined value. */

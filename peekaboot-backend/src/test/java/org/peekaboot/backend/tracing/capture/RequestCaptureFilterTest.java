@@ -44,6 +44,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.peekaboot.backend.config.PeekabootPaths;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.testsupport.CurrentSpans;
 import org.peekaboot.backend.tracing.event.RequestCompletedEvent;
@@ -73,9 +74,14 @@ class RequestCaptureFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new RequestCaptureFilter(tracer, eventPublisher, new MaskingEngine(), PeekabootPaths.defaults());
+        filter = filterMasking(new PeekabootProperties().getMasking().getRequestHeaders());
         request = get("/api/users");
         response = new MockHttpServletResponse();
+    }
+
+    private RequestCaptureFilter filterMasking(List<String> maskedRequestHeaders) {
+        return new RequestCaptureFilter(
+                tracer, eventPublisher, new MaskingEngine(), PeekabootPaths.defaults(), maskedRequestHeaders);
     }
 
     @ParameterizedTest
@@ -201,6 +207,79 @@ class RequestCaptureFilterTest {
         assertThat(event.requestHeaders()).containsEntry("Cookie", "******");
         assertThat(event.requestHeaders()).containsEntry("X-Api-Key", "******");
         assertThat(event.requestHeaders()).containsEntry("Content-Type", "application/json");
+    }
+
+    @Test
+    void masksClientAddressHeadersWhole() throws Exception {
+        stubACurrentSpan();
+        request.addHeader("X-Forwarded-For", "203.0.113.7, 10.0.0.1");
+        request.addHeader("CF-Connecting-IP", "203.0.113.8");
+        request.addHeader("X-Forwarded-Host", "demo.peekaboot.org");
+        request.addHeader("X-Forwarded-Proto", "https");
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(publishedEvent().requestHeaders())
+                .containsEntry("X-Forwarded-For", "******")
+                .containsEntry("CF-Connecting-IP", "******")
+                .containsEntry("X-Forwarded-Host", "demo.peekaboot.org")
+                .containsEntry("X-Forwarded-Proto", "https");
+    }
+
+    @Test
+    void matchesAListedHeaderSentInAnotherCase() throws Exception {
+        stubACurrentSpan();
+        request.addHeader("x-forwarded-for", "203.0.113.7");
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(publishedEvent().requestHeaders()).containsEntry("x-forwarded-for", "******");
+    }
+
+    @Test
+    void matchesAHeaderListedInAnotherCase() throws Exception {
+        stubACurrentSpan();
+        filter = filterMasking(List.of("x-real-ip"));
+        request.addHeader("X-Real-IP", "203.0.113.9");
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(publishedEvent().requestHeaders()).containsEntry("X-Real-IP", "******");
+    }
+
+    @Test
+    void masksEveryValueOfARepeatedListedHeader() throws Exception {
+        stubACurrentSpan();
+        request.addHeader("X-Forwarded-For", "203.0.113.7");
+        request.addHeader("X-Forwarded-For", "203.0.113.8");
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(publishedEvent().requestHeaders()).containsEntry("X-Forwarded-For", "******");
+    }
+
+    @Test
+    void masksNoneOfThemWithAnEmptyList() throws Exception {
+        stubACurrentSpan();
+        filter = filterMasking(List.of());
+        request.addHeader("X-Forwarded-For", "203.0.113.7");
+        request.addHeader("Authorization", "Bearer secret-token");
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(publishedEvent().requestHeaders())
+                .containsEntry("X-Forwarded-For", "203.0.113.7")
+                .containsEntry("Authorization", "******");
+    }
+
+    @Test
+    void leavesResponseHeadersToTheKeyRules() throws Exception {
+        stubACurrentSpan();
+        response.addHeader("X-Forwarded-For", "203.0.113.7");
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(publishedEvent().responseHeaders()).containsEntry("X-Forwarded-For", "203.0.113.7");
     }
 
     /** A header sent more than once (Accept, or several Set-Cookie on the response) is captured whole. */

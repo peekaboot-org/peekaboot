@@ -13,6 +13,7 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Collection;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.slf4j.Logger;
@@ -40,10 +41,11 @@ public class RequestCaptureFilter implements Filter {
             Tracer tracer,
             ApplicationEventPublisher eventPublisher,
             MaskingEngine maskingEngine,
-            PeekabootPaths paths) {
+            PeekabootPaths paths,
+            Collection<String> maskedRequestHeaders) {
         this.tracer = tracer;
         this.eventPublisher = eventPublisher;
-        this.requestDetails = new RequestDetails(maskingEngine);
+        this.requestDetails = new RequestDetails(maskingEngine, maskedRequestHeaders);
         this.paths = paths;
     }
 

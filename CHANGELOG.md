@@ -2,6 +2,11 @@
 
 ### Upgrading from 1.5.1
 
+- **Client-address request headers are masked.** `X-Forwarded-For`, `X-Real-IP`, `Forwarded`,
+  `CF-Connecting-IP`, `True-Client-IP` and the other headers in the default of
+  `peekaboot.masking.request-headers` now show as `******` on the Request tab, in the toolbar and
+  in the API, where they showed the client's address. To see one again, set the property to the
+  headers still to mask, or to an empty value to mask none.
 - **The Process line of the CPU panel reads the process's CPU time.** It read `process.cpu.usage`
   and now reads `process.cpu.time`, or `jvm.cpu.time` under OpenTelemetry conventions. The line
   stays within 0-100% on macOS, where the old figure could read above 100% and raise a false CPU
@@ -13,6 +18,10 @@
 
 ### New
 
+- **`peekaboot.masking.request-headers` masks request headers by name.** It lists the request
+  headers whose whole value is masked, matched by exact name in any case. A list you set replaces
+  the default, which holds the common client-address headers. Headers masked for their name, such
+  as `Authorization` or `Cookie`, stay masked whatever it says.
 - **Panel files can chart a CPU-time counter as a share of the processors.** The new `utilization`
   stat turns a counter that reports CPU time, such as `process.cpu.time`, into the share of the
   JVM's processors it used since the previous sample, from 0 to 1. Use it with `unit: percent`.

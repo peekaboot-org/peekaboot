@@ -507,7 +507,10 @@ and follows `peekaboot.tracing.enabled`, since the dashboard reads what it captu
 only when the application, or a filter behind it, read them, so it never parses a body itself.
 Query parameters come from the query string. `RequestDetails` cuts a name or value over 4,096
 characters at its last whitespace before masking it, and assembles the `RequestCompletedEvent`;
-the filter decides when it is published. A capture that fails, or an async listener the container
+the filter decides when it is published. `RequestDetails` also masks the whole value of every
+request header named in `peekaboot.masking.request-headers`, matched by exact name in any case, on
+top of `MaskingEngine`'s key rules; `MaskingEngine` stays configuration-free, so the Environment and
+Config tabs are unaffected. A capture that fails, or an async listener the container
 refuses, costs the request its Request tab and a WARN, never the handler's exception.
 
 `DashboardAuthenticationFilter` maps `/peekaboot/*` under the `DispatcherServlet`'s own prefix
