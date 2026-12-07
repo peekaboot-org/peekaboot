@@ -93,6 +93,22 @@ what it does with Lettuce's spans today, for a decision on whether it should.
 A span counts as a query when it is a CLIENT span with any `db.*` or `jdbc.query*` tag:
 `isQuery` in `peekaboot-backend/src/main/java/org/peekaboot/backend/analysis/DbSpans.java`.
 
+### Demo profile (`application-demo.yml`)
+
+The `demo` profile runs the app as the anonymous public demo on a container host, with
+PostgreSQL, MySQL, Redis and go-httpbin as sidecars and a proxy in front. Peekaboot's guard
+and unmasking are off, storage is off, the trace store keeps 200 traces and the database at
+most 200 orders. Tomcat applies the proxy's `X-Forwarded-*` headers. Docker Compose is off.
+
+| Expects | What |
+| --- | --- |
+| `DEMO_POSTGRES_ADDRESS`, `DEMO_MYSQL_ADDRESS`, `DEMO_REDIS_ADDRESS`, `DEMO_HTTPBIN_ADDRESS` | Each sidecar's `host:port`. PostgreSQL serves database `sample_app_db` to user `sample_app_db_user`; MySQL serves database `inventory` to user `inventory`. |
+| `/run/secrets/spring.datasource.password`, `/run/secrets/app.datasource.inventory.password` | The two database passwords, one file each. Without them both passwords are empty and the connections fail. |
+| `/data/logs/` | Writable. The log goes to `peekaboot-testing-app.log` there, SQL statements included. It rolls every hour and at 10 MB, keeps the current and the previous hour, and is capped at 300 MB in all. |
+
+The health probes (`/livez`, `/readyz`) are left to the host to switch on; readiness covers
+both databases and Redis.
+
 ## The automated UI suite (`src/test`)
 
 The Playwright tests and every test that boots a Spring context live here, all in `*IT`
@@ -101,9 +117,10 @@ here. `ColourVisionTest` checks the contrast arithmetic `ComponentPrimitiveIT` m
 `ComposeImagesTest`: every image in `compose.yml` must carry a tag past its major version. The
 ITs read their images from that file (`integration/TestImages`).
 The ITs activate the `test` profile, which swaps PostgreSQL for in-memory H2 and disables
-Docker Compose, so the suite needs neither Docker nor network access, with two exceptions.
+Docker Compose, so the suite needs neither Docker nor network access, except in four classes.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
-need Docker, and `ProfileLookupTraceIT` starts go-httpbin the same way. The test profile leaves
+need Docker, and `ProfileLookupTraceIT` starts go-httpbin the same way. `DemoProfileIT` runs the
+`demo` profile against all four engines. The test profile leaves
 `app.profile-service.url` blank, so no other test makes an outbound profile call. The
 Playwright browser is described below. Under the test profiles the inventory is a second H2 in
 `MODE=MySQL`, migrated by the same Liquibase changelog.

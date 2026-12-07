@@ -1,0 +1,74 @@
+# The public demo on a container host. Each sidecar's host:port arrives in a DEMO_*_ADDRESS
+# environment variable; each password in a secret file named after the property it sets.
+spring:
+  config:
+    import: optional:configtree:/run/secrets/
+  docker:
+    compose:
+      enabled: false
+  datasource:
+    url: jdbc:postgresql://${DEMO_POSTGRES_ADDRESS}/sample_app_db
+    username: sample_app_db_user
+    # Empty, so a missing secret fails the connection instead of falling back to a dev password.
+    password: ""
+  data:
+    redis:
+      url: redis://${DEMO_REDIS_ADDRESS}
+
+server:
+  # Not framework: Spring's filter would take X-Forwarded-Prefix into Peekaboot's base path.
+  forward-headers-strategy: native
+
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db,redis
+  endpoints:
+    web:
+      exposure:
+        # The container host drains a deployment on http.server.requests.active; nginx 404s /actuator publicly.
+        include: health,metrics
+
+logging:
+  file:
+    name: /data/logs/peekaboot-testing-app.log
+  logback:
+    rollingpolicy:
+      # Hourly, so max-history counts hours: the current hour and the one before it stay.
+      file-name-pattern: "${logging.file.name}.%d{yyyy-MM-dd_HH}.%i.gz"
+      max-file-size: 10MB
+      max-history: 1
+      # A bot looping the orders page's N+1 logs about 200 MB of SQL an hour, gzipped.
+      total-size-cap: 300MB
+  level:
+    # Spring 7.0 logs a visitor who left mid-JSON at WARN; 7.1 drops it (spring-framework#37151).
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: error
+
+peekaboot:
+  enabled: true
+  security:
+    enabled: false
+  dev-toolbar:
+    enabled: true
+  error-page:
+    enabled: true
+  unmasking:
+    enabled: false
+  storage:
+    enabled: false
+  tracing:
+    max-traces: 200
+
+app:
+  profile-service:
+    url: http://${DEMO_HTTPBIN_ADDRESS}
+  datasource:
+    inventory:
+      url: jdbc:mysql://${DEMO_MYSQL_ADDRESS}/inventory
+      username: inventory
+      # Empty for the same reason as spring.datasource.password.
+      password: ""
+  orders:
+    limit: 200

@@ -208,7 +208,7 @@
             <artifactId>micrometer-observation-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Real MySQL and Redis for the ITs whose subject is that engine; every other IT stays on H2. -->
+        <!-- Real engines for the ITs whose subject is that engine or the demo profile; every other IT stays on H2. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-testcontainers</artifactId>
@@ -222,6 +222,11 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-mysql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- shared test support (LogCapture, IntentionalLogFilter); an unpublished reactor module -->

@@ -49,10 +49,11 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-mail")
     testImplementation("com.h2database:h2")
     testImplementation("io.micrometer:micrometer-observation-test")
-    // real MySQL and Redis for the ITs whose subject is that engine, in lockstep with pom.xml
+    // real engines for the ITs whose subject is that engine or the demo profile, in lockstep with pom.xml
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-mysql")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
     // shared test support (LogCapture, IntentionalLogFilter)
     testImplementation(project(":peekaboot-test-support"))
     testImplementation("com.microsoft.playwright:playwright:${pomProperty("playwright.version")}")

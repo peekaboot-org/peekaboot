@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicReference;
@@ -252,6 +255,20 @@ class TraceApiClient {
 
     static String traceId(JsonNode trace) {
         return trace.path("summary").path("traceId").asString("");
+    }
+
+    /** The captured request's headers as served, names in lower case since HTTP compares them that way. */
+    static Map<String, String> requestHeadersOf(JsonNode trace) {
+        Map<String, String> headers = new HashMap<>();
+        trace.path("data")
+                .path("httpExchange")
+                .path("request")
+                .path("headers")
+                .properties()
+                .forEach(header -> headers.put(
+                        header.getKey().toLowerCase(Locale.ROOT),
+                        header.getValue().asString()));
+        return headers;
     }
 
     /** The row of {@code listing} for {@code traceId}; fails naming the listing when there is none. */

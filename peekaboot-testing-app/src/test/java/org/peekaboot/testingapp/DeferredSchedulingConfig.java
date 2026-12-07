@@ -30,7 +30,7 @@ import org.springframework.scheduling.support.ScheduledTaskObservationContext;
  * screenshot run, whose whole point is a dashboard photographed with lifelike data.
  */
 @Configuration
-@Profile({"test", "security", "auto-security"})
+@Profile({"test", "security", "auto-security", "demo"})
 public class DeferredSchedulingConfig {
 
     @Bean
