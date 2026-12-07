@@ -596,6 +596,17 @@ build.
 
 See [Releasing](#releasing).
 
+### `container-image.yml`
+
+Builds the testing app's image with `./mvnw -pl peekaboot-testing-app -am -Pcontainer-image
+package` from a release tag and pushes `ghcr.io/peekaboot-org/peekaboot-testing-app:<tag>`.
+The `release` workflow calls it in a job of its own once the release is published, so a failed
+image never holds the release back and only that job holds `packages: write`. To retry it or to
+publish any tag from 1.6.0 on, run `container-image` from the Actions tab with the tag as input.
+
+Nothing moves the demo to the new image: the deployment that runs the demo pins the tag, and it
+is bumped by hand after each release.
+
 ### `dependabot-pr-auto-merge.yml`
 
 Merges a Dependabot pull request into `dev` once the `build-on-push` run of its head commit is
@@ -868,7 +879,12 @@ committed or pushed. Correct `<before>` and run the block again from the `sed` l
 
 Then the steps after `publish-release-branches`, by hand and with the commands of
 [`release.yml`](.github/workflows/release.yml): the release notes, the site, and
-`gh workflow run build-on-push.yml --ref dev`.
+`gh workflow run build-on-push.yml --ref dev`. Last the image, which the run skips once its
+release job failed:
+
+```bash
+gh workflow run container-image.yml --ref dev -f tag=<release>
+```
 
 The rebuilt commit carries an older `project.build.outputTimestamp`, which the next release
 overwrites. After `dev` moved the merge is a merge commit, and `dev` requires linear history,
