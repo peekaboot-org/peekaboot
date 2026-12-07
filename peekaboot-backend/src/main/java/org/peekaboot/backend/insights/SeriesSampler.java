@@ -35,6 +35,9 @@ import org.slf4j.event.Level;
  * <p>Every value is served in the unit its series declares. A time gauge reads in
  * milliseconds. A percent series reads a ratio from 0 to 1, as Micrometer's CPU and GC
  * meters report one, and serves it from 0 to 100.
+ *
+ * <p>A utilization series reads a cumulative time counter as the share of the JVM's processors
+ * it used, capped at all of them.
  */
 final class SeriesSampler {
 
@@ -143,6 +146,7 @@ final class SeriesSampler {
                     case RATE -> sampleRate(meters, elapsedMillis);
                     case AVG -> sampleAvg(meters);
                     case MAX -> sampleMax(meters);
+                    case UTILIZATION -> sampleUtilization(meters, elapsedMillis);
                 };
         return def.unit() == Unit.PERCENT ? value * PERCENT_PER_RATIO : value;
     }
@@ -249,6 +253,34 @@ final class SeriesSampler {
             case Timer timer -> timer.count();
             case FunctionTimer timer -> timer.count();
             case DistributionSummary summary -> summary.count();
+            default -> Double.NaN;
+        };
+    }
+
+    private double sampleUtilization(List<Meter> meters, long elapsedMillis) {
+        double cpuMillis = counts.advance(meters, SeriesSampler::cumulativeMillis);
+        double ratio =
+                cpuMillis / ((double) elapsedMillis * Runtime.getRuntime().availableProcessors());
+        return Math.clamp(ratio, 0.0, 1.0);
+    }
+
+    /** A counter's reading in milliseconds, by its base unit; NaN for any other meter or a unit that is not a time unit. */
+    private static double cumulativeMillis(Meter meter) {
+        double count =
+                switch (meter) {
+                    case Counter counter -> counter.count();
+                    case FunctionCounter counter -> counter.count();
+                    default -> Double.NaN;
+                };
+        String baseUnit = meter.getId().getBaseUnit();
+        if (baseUnit == null) {
+            return Double.NaN;
+        }
+        return switch (baseUnit) {
+            case "ns", "nanoseconds" -> count / 1_000_000;
+            case "us", "microseconds" -> count / 1_000;
+            case "ms", "milliseconds" -> count;
+            case "s", "seconds" -> count * 1_000;
             default -> Double.NaN;
         };
     }

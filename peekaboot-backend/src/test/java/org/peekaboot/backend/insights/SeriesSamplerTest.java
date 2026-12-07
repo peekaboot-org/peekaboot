@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.peekaboot.backend.insights.SeriesSampler.UnresolvedMeterReport;
 import org.peekaboot.backend.insights.config.MeterAlternative;
@@ -32,6 +33,8 @@ import org.peekaboot.testsupport.LogCapture;
 
 class SeriesSamplerTest {
 
+    private static final long CPUS = Runtime.getRuntime().availableProcessors();
+
     private static final String FAILED_READ_OF_BROKEN =
             "Peekaboot insights: series 'r': reading meter 'broken' failed; recording a gap until it reads again";
 
@@ -39,6 +42,8 @@ class SeriesSamplerTest {
     private final AtomicBoolean failing = new AtomicBoolean();
     // a field, since Micrometer holds a function meter's state weakly
     private final AtomicLong total = new AtomicLong();
+    private final AtomicLong cpuTime = new AtomicLong();
+    private final AtomicLong otherCpuTime = new AtomicLong();
     private final Calls calls = new Calls(new AtomicLong(), new AtomicLong());
 
     /** What a function timer reads: the calls so far and the time they took. */
@@ -65,6 +70,14 @@ class SeriesSamplerTest {
         brokenCounter("broken");
         return new SeriesSampler(
                 new SeriesDef("r", "R", "broken", Map.of(), Stat.RATE, null, null, List.of()),
+                registry,
+                UnresolvedMeterReport.WARN);
+    }
+
+    /** The percent series {@code cpu} that reads the cumulative CPU time of {@code meter} as a share of all processors. */
+    private SeriesSampler utilizationOf(String meter) {
+        return new SeriesSampler(
+                new SeriesDef("cpu", "CPU", meter, Map.of(), Stat.UTILIZATION, null, Unit.PERCENT, List.of()),
                 registry,
                 UnresolvedMeterReport.WARN);
     }
@@ -763,6 +776,110 @@ class SeriesSamplerTest {
                     .extracting(event -> event.getFormattedMessage())
                     .containsExactly("Peekaboot insights: series 's' (meter 'a' or 'b'): subtract-meter 'free' did"
                             + " not resolve to any meter across 3 ticks");
+        }
+    }
+
+    @Test
+    void utilizationIsCpuTimeOverElapsedTimesProcessors() {
+        FunctionCounter.builder("process.cpu.time", cpuTime, AtomicLong::get)
+                .baseUnit("ns")
+                .register(registry);
+        SeriesSampler sampler = utilizationOf("process.cpu.time");
+
+        assertThat(sampler.sample(10_000)).isNaN();
+        cpuTime.addAndGet(CPUS * 2_500_000_000L); // 2.5 s per processor
+        assertThat(sampler.sample(10_000)).isCloseTo(25.0, within(1e-9));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ns, 1000000000",
+        "nanoseconds, 1000000000",
+        "us, 1000000",
+        "microseconds, 1000000",
+        "ms, 1000",
+        "milliseconds, 1000",
+        "s, 1",
+        "seconds, 1"
+    })
+    void utilizationConvertsTheCounterBaseUnit(String baseUnit, long unitsPerSecond) {
+        Counter cpu = Counter.builder("cpu.time").baseUnit(baseUnit).register(registry);
+        SeriesSampler sampler = utilizationOf("cpu.time");
+
+        sampler.sample(10_000);
+        cpu.increment((double) (CPUS * unitsPerSecond)); // 1 s per processor
+        assertThat(sampler.sample(10_000)).isCloseTo(10.0, within(1e-9));
+    }
+
+    /** A tick that runs late passes less elapsed time than the counter covers; the chart stays at 100. */
+    @Test
+    void utilizationNeverReadsAboveAllProcessors() {
+        FunctionCounter.builder("process.cpu.time", cpuTime, AtomicLong::get)
+                .baseUnit("ns")
+                .register(registry);
+        SeriesSampler sampler = utilizationOf("process.cpu.time");
+
+        sampler.sample(10_000);
+        cpuTime.addAndGet(CPUS * 20_000_000_000L); // 20 s per processor in 10 s
+        assertThat(sampler.sample(10_000)).isEqualTo(100.0);
+    }
+
+    @Test
+    void utilizationResetsToAGapWhenTheCounterDrops() {
+        FunctionCounter.builder("process.cpu.time", cpuTime, AtomicLong::get)
+                .baseUnit("ns")
+                .register(registry);
+        SeriesSampler sampler = utilizationOf("process.cpu.time");
+
+        sampler.sample(10_000);
+        cpuTime.addAndGet(CPUS * 5_000_000_000L);
+        assertThat(sampler.sample(10_000)).isCloseTo(50.0, within(1e-9));
+        cpuTime.set(0);
+        assertThat(sampler.sample(10_000)).isNaN();
+        cpuTime.addAndGet(CPUS * 1_000_000_000L);
+        assertThat(sampler.sample(10_000)).isCloseTo(10.0, within(1e-9));
+    }
+
+    @Test
+    void utilizationSumsEveryMatchedMeter() {
+        FunctionCounter.builder("process.cpu.time", cpuTime, AtomicLong::get)
+                .tag("kind", "user")
+                .baseUnit("ns")
+                .register(registry);
+        FunctionCounter.builder("process.cpu.time", otherCpuTime, AtomicLong::get)
+                .tag("kind", "system")
+                .baseUnit("ns")
+                .register(registry);
+        SeriesSampler sampler = utilizationOf("process.cpu.time");
+
+        sampler.sample(10_000);
+        cpuTime.addAndGet(CPUS * 1_000_000_000L);
+        otherCpuTime.addAndGet(CPUS * 1_000_000_000L);
+        assertThat(sampler.sample(10_000)).isCloseTo(20.0, within(1e-9));
+    }
+
+    @Test
+    void utilizationOfAMeterWithoutATimeUnitIsAGap() {
+        FunctionCounter.builder("transferred", cpuTime, AtomicLong::get)
+                .baseUnit("bytes")
+                .register(registry);
+        SeriesSampler sampler = utilizationOf("transferred");
+
+        assertThat(sampler.sample(10_000)).isNaN();
+        cpuTime.addAndGet(CPUS * 1_000_000_000L);
+        assertThat(sampler.sample(10_000)).isNaN();
+    }
+
+    @Test
+    void utilizationOfACounterWithoutABaseUnitIsAGapAndLogsNothing() {
+        Counter cpu = Counter.builder("cpu.time").register(registry);
+        SeriesSampler sampler = utilizationOf("cpu.time");
+
+        try (LogCapture capture = LogCapture.attach(SeriesSampler.class)) {
+            sampler.sample(10_000);
+            cpu.increment((double) (CPUS * 1_000_000_000L));
+            assertThat(sampler.sample(10_000)).isNaN();
+            assertThat(capture.appender().list).isEmpty();
         }
     }
 }
