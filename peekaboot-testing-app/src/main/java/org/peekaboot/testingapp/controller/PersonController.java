@@ -1,5 +1,6 @@
 package org.peekaboot.testingapp.controller;
 
+import jakarta.validation.Valid;
 import org.peekaboot.testingapp.PersonForm;
 import org.peekaboot.testingapp.PersonQueryService;
 import org.peekaboot.testingapp.PersonUpdateService;
@@ -98,7 +99,7 @@ public class PersonController {
 
     /** Reached through the edit form's hidden _method field (spring.mvc.hiddenmethod.filter.enabled). */
     @PutMapping("/persons/{id}")
-    public String updatePerson(@PathVariable("id") long id, PersonForm form) {
+    public String updatePerson(@PathVariable("id") long id, @Valid PersonForm form) {
 
         Person updated = personUpdateService.update(id, form).orElseThrow(() -> notFound(id));
         return "redirect:/persons/" + updated.getId();
