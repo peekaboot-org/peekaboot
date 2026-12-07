@@ -20,12 +20,13 @@ import org.springframework.core.io.ResourceLoader;
 class InsightsServiceTest {
 
     private SimpleMeterRegistry registry;
+    private FakeCpuTime cpuTime;
     private InsightsService service;
 
     @BeforeEach
     void setUp() {
         registry = new SimpleMeterRegistry();
-        Gauge.builder("process.cpu.usage", () -> 1.0).register(registry); // resolves the cpu panel's first series
+        cpuTime = new FakeCpuTime(registry, "process.cpu.time"); // resolves the cpu panel's first series
         service = new InsightsService(
                 registry,
                 new InsightsProperties(),
@@ -80,13 +81,16 @@ class InsightsServiceTest {
         assertThat(tiles).extracting(InsightsConfigResponse.Tile::value).containsOnlyNulls();
     }
 
-    /** The cpu panel is charted in percent and names no unit per series; its ratio meters serve 0 to 100 all the same. */
+    /** The cpu panel is charted in percent and names no unit per series; the panel unit applies to every series that names none. */
     @Test
-    void theCpuPanelServesItsRatioMetersAsPercentages() {
+    void theCpuPanelServesItsSeriesAsPercentages() {
         service.collector().tick(10_000);
+        cpuTime.use(1.0, 10_000);
+        service.collector().tick(20_000);
 
         assertThat(InsightsCollectors.ticks(service.collector()).values().get("cpu.process"))
-                .containsExactly(100.0);
+                .hasSize(2)
+                .endsWith(100.0);
     }
 
     /**

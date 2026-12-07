@@ -21,8 +21,8 @@ class MicrometerConventionsIT extends ObservationConventionContract {
 
     @Override
     protected void assertJvmMetersFollowTheConvention() {
-        assertThat(meterRegistry.find("process.cpu.usage").gauges()).isNotEmpty();
-        assertThat(meterRegistry.find("jvm.cpu.recent_utilization").meters()).isEmpty();
+        assertThat(meterRegistry.find("process.cpu.time").functionCounters()).isNotEmpty();
+        assertThat(meterRegistry.find("jvm.cpu.time").meters()).isEmpty();
         assertThat(meterRegistry.find("jvm.memory.used").tagKeys("area").meters())
                 .isNotEmpty();
     }

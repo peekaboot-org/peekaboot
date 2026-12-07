@@ -43,20 +43,27 @@ public final class TickedInsights {
         });
     }
 
-    /** Shows {@link ProblemRule#CPU_HIGH} from the process CPU meter OpenTelemetry conventions name. */
+    /** Shows {@link ProblemRule#CPU_HIGH} from the process CPU time meter OpenTelemetry conventions name. */
     public static InsightsDataReader withOpenTelemetryCpuHigh() {
-        return ticked(registry ->
-                Gauge.builder("jvm.cpu.recent_utilization", () -> 0.9).register(registry));
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        FakeCpuTime cpuTime = new FakeCpuTime(registry, "jvm.cpu.time");
+        return ticked(registry, () -> cpuTime.use(0.9, TICK_MS));
     }
 
     private static InsightsDataReader ticked(Consumer<SimpleMeterRegistry> registerGauges) {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         // suppliers, never a weakly held state object: a GC between ticks would turn samples into NaN
         registerGauges.accept(registry);
+        return ticked(registry, () -> {});
+    }
+
+    private static InsightsDataReader ticked(SimpleMeterRegistry registry, Runnable beforeEachTick) {
         InsightsProperties properties = new InsightsProperties();
         InsightsService service = new InsightsService(
                 registry, properties, new DefaultResourceLoader(), InsightsCollectors.noOpListener(), null);
+        beforeEachTick.run();
         service.collector().tick(TICK_MS);
+        beforeEachTick.run();
         service.collector().tick(2 * TICK_MS);
         return new InsightsDataReader(service, properties, SLOW_TRACE_THRESHOLD_MS);
     }

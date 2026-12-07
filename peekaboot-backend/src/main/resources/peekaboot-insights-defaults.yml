@@ -32,9 +32,10 @@ panels:
     series:
       - id: process
         label: Process
-        meter: process.cpu.usage
+        meter: process.cpu.time
+        stat: utilization
         alternatives:
-          - { meter: jvm.cpu.recent_utilization }
+          - { meter: jvm.cpu.time }
       - { id: system, label: System, meter: system.cpu.usage }
       - { id: gc-overhead, label: GC overhead, meter: jvm.gc.overhead }
 

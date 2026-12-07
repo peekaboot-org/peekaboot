@@ -1,0 +1,9 @@
+panels:
+  - id: cpu
+    title: CPU
+    unit: percent
+    series:
+      - id: process
+        label: Process
+        meter: process.cpu.time
+        stat: utilization

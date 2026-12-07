@@ -54,7 +54,7 @@ class InsightsApiIT extends TestingAppITBase {
         }
         JsonNode data = api.getJson("/peekaboot/api/insights/data?level=0&view=full");
 
-        // cpu.process (process.cpu.usage) resolves in a real JVM app
+        // cpu.process (process.cpu.time) resolves in a real JVM app
         JsonNode values = data.get("series").get("cpu.process").get("values");
         int count = data.get("count").asInt();
         assertThat(count).isGreaterThanOrEqualTo(2);
