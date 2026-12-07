@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
+    outputs:
+      version: ${{ steps.resolve-release-version.outputs.version }}
+
     permissions:
       actions: read
       contents: write
@@ -106,6 +109,7 @@ jobs:
       # `env`, never `${{ }}` inside the script: an input interpolated there is a shell
       # injection for anyone with write access.
       - name: resolve-release-version
+        id: resolve-release-version
         env:
           OVERRIDE: ${{ inputs.releaseVersion }}
         run: |
@@ -125,6 +129,7 @@ jobs:
           fi
           # Every later script reads it from env, which never interpolates into shell text.
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # The notes are written by hand under a `## x.y.z` heading before the release. Without
       # them the job stops here, before anything is built, signed or published. The date goes
@@ -323,3 +328,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run build-on-push.yml --ref dev
+
+  # Own job after release: a failed image never holds it back, and only it gets packages: write.
+  container-image:
+    needs: release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/container-image.yml
+    with:
+      tag: ${{ needs.release.outputs.version }}
