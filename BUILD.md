@@ -40,6 +40,11 @@ Gradle build must be kept in lockstep.
                                                     # sibling-module changes
 ./mvnw -pl peekaboot-testing-app spring-boot:run    # sample app on :8093; needs Docker
                                                     # and an `./mvnw install` beforehand
+./mvnw -pl peekaboot-testing-app -am -Pcontainer-image package -DskipTests
+                                                    # container image of the sample app,
+                                                    # ghcr.io/peekaboot-org/peekaboot-testing-app:<version>,
+                                                    # into the local Docker store (nothing is pushed);
+                                                    # Gradle: ./gradlew :peekaboot-testing-app:bootBuildImage
 ```
 
 `-pl` without `-am` resolves the sibling modules from `~/.m2`, which holds whatever was
