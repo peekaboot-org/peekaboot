@@ -2,6 +2,7 @@ package org.peekaboot.testingapp.controller;
 
 import jakarta.validation.Valid;
 import org.peekaboot.testingapp.order.NewOrder;
+import org.peekaboot.testingapp.order.OrderLimit;
 import org.peekaboot.testingapp.order.OrderReport;
 import org.peekaboot.testingapp.order.OrderService;
 import org.peekaboot.testingapp.order.OrderSummary;
@@ -18,9 +19,12 @@ public class OrderApi {
 
     private final OrderService orderService;
 
-    public OrderApi(OrderService orderService) {
+    private final OrderLimit orderLimit;
+
+    public OrderApi(OrderService orderService, OrderLimit orderLimit) {
 
         this.orderService = orderService;
+        this.orderLimit = orderLimit;
     }
 
     @GetMapping("/api/orders/{id}/report")
@@ -33,6 +37,7 @@ public class OrderApi {
     @ResponseStatus(HttpStatus.CREATED)
     public OrderSummary place(@Valid @RequestBody NewOrder request) {
 
+        orderLimit.checkRoomForAnotherOrder();
         return orderService.placeOrder(request);
     }
 }

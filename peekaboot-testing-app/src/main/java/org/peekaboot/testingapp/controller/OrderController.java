@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.controller;
 import jakarta.validation.Valid;
 import org.peekaboot.testingapp.async.EnrichmentService;
 import org.peekaboot.testingapp.order.NewOrder;
+import org.peekaboot.testingapp.order.OrderLimit;
 import org.peekaboot.testingapp.order.OrderService;
 import org.peekaboot.testingapp.order.PartnerFeedImporter;
 import org.peekaboot.testingapp.repository.OrderStatisticsRepository;
@@ -24,6 +25,8 @@ public class OrderController {
 
     private final OrderService orderService;
 
+    private final OrderLimit orderLimit;
+
     private final EnrichmentService enrichmentService;
 
     private final OrderStatisticsRepository orderStatistics;
@@ -32,11 +35,13 @@ public class OrderController {
 
     public OrderController(
             OrderService orderService,
+            OrderLimit orderLimit,
             EnrichmentService enrichmentService,
             OrderStatisticsRepository orderStatistics,
             PartnerFeedImporter partnerFeedImporter) {
 
         this.orderService = orderService;
+        this.orderLimit = orderLimit;
         this.enrichmentService = enrichmentService;
         this.orderStatistics = orderStatistics;
         this.partnerFeedImporter = partnerFeedImporter;
@@ -56,6 +61,7 @@ public class OrderController {
     @PostMapping("/orders")
     public String placeOrder(@Valid NewOrder order) {
 
+        orderLimit.checkRoomForAnotherOrder();
         orderService.placeOrder(order);
         return "redirect:/orders";
     }
