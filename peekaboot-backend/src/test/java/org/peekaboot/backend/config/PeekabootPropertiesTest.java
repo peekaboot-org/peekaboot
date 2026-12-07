@@ -19,6 +19,43 @@ class PeekabootPropertiesTest {
         return binder.bind("peekaboot", Bindable.of(PeekabootProperties.class)).get();
     }
 
+    @Test
+    void masksTheClientAddressHeadersByDefault() {
+        assertThat(new PeekabootProperties().getMasking().getRequestHeaders())
+                .containsExactly(
+                        "X-Forwarded-For",
+                        "X-Real-IP",
+                        "Forwarded",
+                        "CF-Connecting-IP",
+                        "CF-Connecting-IPv6",
+                        "Cf-Pseudo-IPv4",
+                        "True-Client-IP",
+                        "X-Client-IP",
+                        "X-Cluster-Client-IP",
+                        "Fastly-Client-IP",
+                        "Fly-Client-IP",
+                        "X-Original-Forwarded-For",
+                        "X-Envoy-External-Address");
+    }
+
+    @Test
+    void aConfiguredListReplacesTheDefault() {
+        assertThat(bind("masking.request-headers", "X-Visitor").getMasking().getRequestHeaders())
+                .containsExactly("X-Visitor");
+    }
+
+    @Test
+    void anEmptyListMasksNone() {
+        assertThat(bind("masking.request-headers", "").getMasking().getRequestHeaders())
+                .isEmpty();
+    }
+
+    @Test
+    void trimsTheConfiguredHeaderNames() {
+        assertThat(bind("masking.request-headers", "X-One, x-two").getMasking().getRequestHeaders())
+                .containsExactly("X-One", "x-two");
+    }
+
     /** Folding decides only what a trace shows first; one control reveals the rest. */
     @Test
     void foldsStackTracesByDefault() {

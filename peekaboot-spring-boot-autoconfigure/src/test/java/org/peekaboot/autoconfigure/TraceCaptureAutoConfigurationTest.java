@@ -334,6 +334,30 @@ class TraceCaptureAutoConfigurationTest {
                 });
     }
 
+    @Test
+    void theCaptureBindsTheMaskingPropertiesWithoutTheDashboard() {
+        contextRunner
+                .withUserConfiguration(TracerOnlyConfig.class)
+                .withPropertyValues("peekaboot.masking.request-headers=X-Visitor")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("peekabootRequestCaptureFilter");
+                    assertThat(context.getBean(PeekabootProperties.class)
+                                    .getMasking()
+                                    .getRequestHeaders())
+                            .containsExactly("X-Visitor");
+                });
+    }
+
+    @Test
+    void theDashboardAndTheCaptureShareOnePeekabootProperties() {
+        contextRunner
+                .withConfiguration(AutoConfigurations.of(
+                        PeekabootAutoConfiguration.class, PeekabootLifecycleAutoConfiguration.class))
+                .withUserConfiguration(TracerOnlyConfig.class)
+                .run(context -> assertThat(context).hasSingleBean(PeekabootProperties.class));
+    }
+
     /** The dashboard, the capture and the banner each import the engine; they share one. */
     @Test
     void theDashboardTheCaptureAndTheBannerShareOneMaskingEngine() {

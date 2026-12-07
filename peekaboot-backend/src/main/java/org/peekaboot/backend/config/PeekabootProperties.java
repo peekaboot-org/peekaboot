@@ -19,6 +19,8 @@ public class PeekabootProperties {
 
     private Unmasking unmasking = new Unmasking();
 
+    private Masking masking = new Masking();
+
     private Storage storage = new Storage();
 
     private Lifecycle lifecycle = new Lifecycle();
@@ -55,6 +57,14 @@ public class PeekabootProperties {
 
     public void setUnmasking(Unmasking unmasking) {
         this.unmasking = unmasking;
+    }
+
+    public Masking getMasking() {
+        return masking;
+    }
+
+    public void setMasking(Masking masking) {
+        this.masking = masking;
     }
 
     public Storage getStorage() {
@@ -143,6 +153,38 @@ public class PeekabootProperties {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
+        }
+    }
+
+    public static class Masking {
+
+        /**
+         * Request headers whose whole value is masked, matched by exact name in any case. They
+         * carry a client's address behind a proxy or CDN. A list you set replaces this one, and
+         * an empty list masks none of them. Headers masked for their name, such as Authorization
+         * or Cookie, stay masked whatever this list says.
+         */
+        private List<String> requestHeaders = List.of(
+                "X-Forwarded-For",
+                "X-Real-IP",
+                "Forwarded",
+                "CF-Connecting-IP",
+                "CF-Connecting-IPv6",
+                "Cf-Pseudo-IPv4",
+                "True-Client-IP",
+                "X-Client-IP",
+                "X-Cluster-Client-IP",
+                "Fastly-Client-IP",
+                "Fly-Client-IP",
+                "X-Original-Forwarded-For",
+                "X-Envoy-External-Address");
+
+        public List<String> getRequestHeaders() {
+            return requestHeaders;
+        }
+
+        public void setRequestHeaders(List<String> requestHeaders) {
+            this.requestHeaders = requestHeaders;
         }
     }
 
