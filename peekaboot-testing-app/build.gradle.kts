@@ -109,6 +109,8 @@ tasks.named<org.springframework.boot.gradle.tasks.bundling.BootBuildImage>("boot
     environment = mapOf(
         "BP_OCI_SOURCE" to "https://github.com/peekaboot-org/peekaboot",
         "BP_HEALTH_CHECKER_ENABLED" to "true",
+        // The memory calculator's ~25k class estimate starves Metaspace; the warm app loads ~30k.
+        "BPE_DEFAULT_BPL_JVM_LOADED_CLASS_COUNT" to "40000",
     )
 }
 
