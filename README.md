@@ -13,6 +13,11 @@
 Peekaboot lets you peek inside your Spring Boot application while it runs. Health, config,
 migrations, logs, schedules, metrics and traces in one dashboard, with no external infrastructure.
 
+Try it in the browser at [demo.peekaboot.org](https://demo.peekaboot.org/). Its pages trigger
+slow queries, N+1 loads, failing calls and errors, and
+[its dashboard](https://demo.peekaboot.org/peekaboot/) shows what they did. Everyone shares the
+demo, and its sample data resets every hour.
+
 ## Why Peekaboot?
 
 Peek, because it lets you look inside a running application. Boot, because that's where it
