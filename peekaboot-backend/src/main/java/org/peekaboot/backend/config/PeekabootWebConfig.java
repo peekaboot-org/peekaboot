@@ -1,9 +1,14 @@
 package org.peekaboot.backend.config;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import org.peekaboot.backend.controller.QueryParameterGuard;
+import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.converter.HttpMessageConverters;
+import org.springframework.util.DigestUtils;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
@@ -38,7 +43,19 @@ public class PeekabootWebConfig implements WebMvcConfigurer {
                 .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).immutable());
         registry.addResourceHandler(PeekabootPaths.BASE_PATH + "/ui/**")
                 .addResourceLocations("classpath:" + PeekabootPaths.CLASSPATH_ROOT + "/ui/")
-                .setCacheControl(CacheControl.noCache());
+                .setCacheControl(CacheControl.noCache())
+                // A reproducible build gives every version one modification time, so only the bytes tell an upgrade
+                // apart.
+                .setUseLastModified(false)
+                .setEtagGenerator(PeekabootWebConfig::contentEtag);
+    }
+
+    private static String contentEtag(Resource resource) {
+        try (InputStream content = resource.getInputStream()) {
+            return DigestUtils.md5DigestAsHex(content);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /**
