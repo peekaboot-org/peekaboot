@@ -419,6 +419,19 @@ class TraceOverlayIT extends TraceOverlayTestBase {
                 .isGreaterThan(titleBox.y);
     }
 
+    /** On a wide screen a close button in the far right corner is a long way for the mouse. */
+    @Test
+    void closeSitsLeftOfTheTitle() {
+        openOverlayFromToolbar();
+
+        BoundingBox closeBox =
+                page.locator(TraceOverlay.HOST + " .pk-overlay__close").boundingBox();
+        BoundingBox titleBox =
+                page.locator(TraceOverlay.HOST + " .pk-overlay__title").boundingBox();
+
+        assertThat(closeBox.x + closeBox.width).isLessThanOrEqualTo(titleBox.x);
+    }
+
     /**
      * The overlay keeps the features it is handed for its whole lifetime - every SLOW
      * colour in its header, Spans and Queries tabs comes from those thresholds - and
