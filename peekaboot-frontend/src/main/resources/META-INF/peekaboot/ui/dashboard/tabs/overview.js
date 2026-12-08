@@ -287,8 +287,8 @@ function renderJvmDefaults(container, server, formats) {
 
 /**
  * Datasource cards join the main card grid right after JVM Defaults, so a single
- * datasource sits beside it in the two-column layout and further ones flow on in
- * grid order. Their parent takes no box of its own (pk-contents), and is there for the
+ * datasource sits beside it in the two-column layout, while several start a row of their
+ * own (dashboard.css). Their parent takes no box of its own (pk-contents), and is there for the
  * cards to be keyed in: one whose datasource did not change keeps its open params.
  */
 function renderDataSourcesInfo(container, dataSources, nextParamsId) {

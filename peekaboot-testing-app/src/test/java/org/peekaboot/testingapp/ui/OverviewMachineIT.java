@@ -7,6 +7,7 @@ import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.Route;
+import com.microsoft.playwright.options.BoundingBox;
 import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -293,6 +294,38 @@ class OverviewMachineIT extends PlaywrightTestBase {
         assertThat(page.evaluate("() => getComputedStyle(document.getElementById('datasource-cards')).display"))
                 .as("the cards' own parent takes no box, so each card is an item of the grid")
                 .isEqualTo("contents");
+    }
+
+    /** Several datasources start a row of their own, so they sit beside each other rather than one beside JVM Defaults. */
+    @Test
+    void severalDatasourceCardsShareARowOfTheirOwn() {
+        openDashboard();
+        page.waitForSelector(".pk-card[data-datasource]");
+        Locator cards = page.locator("#datasource-cards > .pk-card");
+        assertThat(cards.count()).as("the test profile runs two datasources").isEqualTo(2);
+
+        BoundingBox first = cards.nth(0).boundingBox();
+        BoundingBox second = cards.nth(1).boundingBox();
+
+        assertThat(first.x)
+                .as("the first starts a row")
+                .isEqualTo(page.locator("#build-card").boundingBox().x);
+        assertThat(second.y).as("the second sits beside it").isEqualTo(first.y);
+    }
+
+    /** A lone datasource keeps filling the grid, so it takes the free cell beside JVM Defaults. */
+    @Test
+    void aLoneDatasourceCardSitsBesideJvmDefaults() {
+        openDashboard();
+        page.waitForSelector(".pk-card[data-datasource]");
+        BoundingBox jvmDefaults = page.locator("#jvm-defaults-card").boundingBox();
+        assertThat(jvmDefaults.x)
+                .as("JVM Defaults leaves the cell beside it free")
+                .isEqualTo(page.locator("#build-card").boundingBox().x);
+
+        page.evaluate("() => document.querySelector('#datasource-cards > .pk-card:last-child').remove()");
+
+        assertThat(page.locator("#datasource-cards > .pk-card").boundingBox().y).isEqualTo(jvmDefaults.y);
     }
 
     /**
