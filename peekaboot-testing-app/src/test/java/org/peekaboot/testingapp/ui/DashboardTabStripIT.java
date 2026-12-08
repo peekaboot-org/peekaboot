@@ -123,6 +123,20 @@ class DashboardTabStripIT extends PlaywrightTestBase {
     }
 
     /**
+     * The strip scrolls sideways when the tabs outgrow it. A tab reaching even 1px below
+     * its padding box makes it scroll vertically too, and macOS draws a scrollbar for that.
+     */
+    @Test
+    void tabStripHasNoVerticalOverflow() {
+        openDashboard();
+
+        Object overflow = page.evaluate(
+                "() => { const strip = document.getElementById('main-tabs'); return strip.scrollHeight - strip.clientHeight; }");
+
+        assertThat(overflow).isEqualTo(0);
+    }
+
+    /**
      * Inspects the real accessibility tree (not just the markup) to confirm the
      * strip exposes as an actual tablist with the right tabs and selected state -
      * markup alone has repeatedly looked right in this project without being right
