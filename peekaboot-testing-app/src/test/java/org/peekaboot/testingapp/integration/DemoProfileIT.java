@@ -266,14 +266,17 @@ class DemoProfileIT {
                 .allSatisfy(json -> assertThat(json).doesNotContain(VISITOR_PREFIX));
     }
 
+    /** Resolved the way a browser does, because Tomcat writes the Location absolute up to Boot 4.1 and relative from 4.2. */
     @Test
     void redirectsKeepTheForwardedSchemeAndHost() {
+        URI requested = URI.create("https://demo.peekaboot.org/inventory/restock");
         ResponseEntity<String> response = api.withHeader("X-Forwarded-Proto", "https")
                 .withHeader("X-Forwarded-Host", "demo.peekaboot.org")
                 .postForm("/inventory/restock", new LinkedMultiValueMap<>());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FOUND);
-        assertThat(response.getHeaders().getLocation()).isEqualTo(URI.create("https://demo.peekaboot.org/orders"));
+        assertThat(requested.resolve(response.getHeaders().getLocation()))
+                .isEqualTo(URI.create("https://demo.peekaboot.org/orders"));
     }
 
     /** With the framework strategy Spring would read the prefix into the page's base path and load the bar from it. */
