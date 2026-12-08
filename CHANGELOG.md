@@ -28,6 +28,18 @@
   The first sample after a start is a gap. The counter needs a time base unit (ns, us, ms or s).
   Without one the line stays empty.
 
+### Fixed
+
+- **An upgrade no longer leaves the dashboard on its old styles and scripts.** The UI's files
+  were revalidated by their date alone, and every build gives them the same date, so a browser
+  or proxy that had cached one kept the old copy. They now carry an `ETag` of their content
+  and no `Last-Modified`, so a changed file is fetched again on the next load.
+- **Dashboard layout.** The tab strip no longer shows a vertical scrollbar on macOS, and the
+  selected tab's underline shows in full. The close buttons of the trace overlay and of the
+  error banner sit on the left, where they were at the far right of a wide screen. Two or more
+  datasource cards on the Overview start a row of their own, side by side; a single one still
+  sits beside JVM Defaults.
+
 ## 1.5.1 - 2026-11-29
 
 ### Upgrading from 1.5.0
