@@ -136,7 +136,6 @@
     margin-bottom: var(--pk-space-lg);
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: var(--pk-space-md);
 }
 /* .message stays unprefixed: the browser tests read the literal selector "#error .message". */

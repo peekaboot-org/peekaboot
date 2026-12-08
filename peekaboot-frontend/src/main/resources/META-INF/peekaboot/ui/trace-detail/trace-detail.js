@@ -283,8 +283,8 @@ function header(trace, goToSpan, locale) {
         summary.counts.droppedSpans > 0 ? truncatedBadge() : null);
 
     return el('div', {className: 'pk-overlay__header'},
-        el('div', {className: 'pk-overlay__header-main'}, title, meta, causeLine(summary.cause, goToSpan)),
-        button({className: 'pk-unbutton pk-overlay__close', text: '×', title: 'Close', attrs: {'aria-label': 'Close trace details'}}));
+        button({className: 'pk-unbutton pk-overlay__close', text: '×', title: 'Close', attrs: {'aria-label': 'Close trace details'}}),
+        el('div', {className: 'pk-overlay__header-main'}, title, meta, causeLine(summary.cause, goToSpan)));
 }
 
 /** A trace still waiting for its root says so; one whose application stopped first says that instead. */

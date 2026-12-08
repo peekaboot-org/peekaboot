@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.BoundingBox;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import com.microsoft.playwright.options.WaitUntilState;
@@ -273,6 +274,19 @@ class DashboardShellIT extends PlaywrightTestBase {
 
         page.waitForSelector("#error", new Page.WaitForSelectorOptions().setState(WaitForSelectorState.HIDDEN));
         assertThat(page.isVisible("#error")).isFalse();
+    }
+
+    /** The banner spans the page, so a close button at its right end is a long way for the mouse. */
+    @Test
+    void theBannerCloseSitsLeftOfTheMessage() {
+        page.route("**/peekaboot/ui/dashboard/tabs/meters.js", route -> route.abort());
+        page.navigate(dashboardUrl());
+        page.waitForSelector("#error:not(.hidden)");
+
+        BoundingBox closeBox = page.locator("#error-close").boundingBox();
+        BoundingBox messageBox = page.locator("#error .message").boundingBox();
+
+        assertThat(closeBox.x + closeBox.width).isLessThanOrEqualTo(messageBox.x);
     }
 
     /**
