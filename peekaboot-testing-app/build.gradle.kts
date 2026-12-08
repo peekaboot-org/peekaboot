@@ -112,7 +112,12 @@ tasks.named<org.springframework.boot.gradle.tasks.bundling.BootBuildImage>("boot
         // The memory calculator's ~25k class estimate starves Metaspace; the warm app loads ~30k.
         "BPE_DEFAULT_BPL_JVM_LOADED_CLASS_COUNT" to "40000",
     )
+    dependsOn(tasks.named("generateGitProperties"))
+    environment.put("BP_OCI_REVISION", provider { gitProps().getValue("git.commit.id") })
 }
+
+@Suppress("UNCHECKED_CAST")
+fun gitProps() = project.extra["gitProps"] as Map<String, String>
 
 // gorylenko writes git.properties into a generated resources dir that the sources jar
 // sweeps up; the ordering edge has to be explicit (this module is not published, so the
@@ -123,6 +128,8 @@ tasks.named("sourcesJar") {
 
 gitProperties {
     failOnNoGitDirectory = false
+    // Read by bootBuildImage's revision label once generateGitProperties has run.
+    extProperty = "gitProps"
     // Pinned like build.time above: git-commit-id on the Maven side derives
     // git.build.time from project.build.outputTimestamp for reproducible builds.
     customProperty("git.build.time", outputTimestamp)

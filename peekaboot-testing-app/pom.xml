@@ -651,6 +651,7 @@
                                 </buildpacks>
                                 <env>
                                     <BP_OCI_SOURCE>https://github.com/peekaboot-org/peekaboot</BP_OCI_SOURCE>
+                                    <BP_OCI_REVISION>${git.commit.id.full}</BP_OCI_REVISION>
                                     <BP_HEALTH_CHECKER_ENABLED>true</BP_HEALTH_CHECKER_ENABLED>
                                     <!-- The memory calculator's ~25k class estimate starves Metaspace; the warm app loads ~30k. -->
                                     <BPE_DEFAULT_BPL_JVM_LOADED_CLASS_COUNT>40000</BPE_DEFAULT_BPL_JVM_LOADED_CLASS_COUNT>
