@@ -2,6 +2,9 @@ package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -17,6 +20,8 @@ import org.springframework.http.HttpStatus;
  * at all.
  */
 class ApiHeadersIT extends TestingAppITBase {
+
+    private static final String ASSET = "/peekaboot/ui/assets/components.css";
 
     @Test
     void apiResponsesAreNeitherStoredNorSniffed() {
@@ -42,6 +47,29 @@ class ApiHeadersIT extends TestingAppITBase {
                         + " form-action 'self'");
         assertThat(headers.getFirst("X-Frame-Options")).isEqualTo("DENY");
         assertThat(headers.getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+    }
+
+    /**
+     * An upgrade changes an asset's bytes but not its date: a reproducible build stamps every
+     * build with one time, a container image with 1980. A cache revalidating on a date, however
+     * recent, must get the asset again rather than a 304 that keeps the old version.
+     */
+    @Test
+    void anAssetIsServedAgainWhateverDateTheCacheRevalidatesWith() {
+        String now = DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now(ZoneOffset.UTC));
+
+        assertThat(api.withHeader("If-Modified-Since", now).statusOf(ASSET)).isEqualTo(HttpStatus.OK);
+    }
+
+    /** The bytes are the validator: the same bytes revalidate to a 304, and two different files never share one. */
+    @Test
+    void anAssetsEtagFollowsItsContent() {
+        String etag = api.headersOf(ASSET).getETag();
+
+        assertThat(etag).isNotBlank();
+        assertThat(api.headersOf(ASSET).getETag()).isEqualTo(etag);
+        assertThat(api.headersOf("/peekaboot/ui/assets/tokens.css").getETag()).isNotEqualTo(etag);
+        assertThat(api.withHeader("If-None-Match", etag).statusOf(ASSET)).isEqualTo(HttpStatus.NOT_MODIFIED);
     }
 
     /**
