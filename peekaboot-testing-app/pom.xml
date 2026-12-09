@@ -67,7 +67,7 @@
         <!-- The SQL and trace *ITs, rerun without the OpenTelemetry JDBC module (failsafe execution plain-jdbc, Gradle plainJdbcIntegrationTest). -->
         <peekaboot.it.plain-jdbc>**/JdbcObservationModeIT.java, **/OrderTraceCaptureIT.java, **/QueryParameterCaptureIT.java, **/PoolMaintenanceTraceCaptureIT.java, **/MultiDataSourceTraceIT.java, **/OrderStatisticsIT.java, **/TraceSummaryIT.java, **/RequestAndQueryMaskingIT.java, **/DashboardTraceViewIT.java, **/SqlStatementViewIT.java</peekaboot.it.plain-jdbc>
         <!-- A property, not an inline version: the CI workflows key their browser cache on it. -->
-        <playwright.version>1.65.1</playwright.version>
+        <playwright.version>1.65.2</playwright.version>
         <!-- The JSON Schema validator OpenApiContractIT checks the API's answers with. -->
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <!-- Liquibase 5.0.4 keeps every migrated Database in ChangeLogHistoryServiceFactory.services, pinning each closed context; drop this with the first release that fixes it. -->
