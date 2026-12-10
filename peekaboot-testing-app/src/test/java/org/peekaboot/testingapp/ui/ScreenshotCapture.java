@@ -2,8 +2,11 @@ package org.peekaboot.testingapp.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.Clip;
 import com.microsoft.playwright.options.ScreenshotAnimations;
+import com.microsoft.playwright.options.ScreenshotScale;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -49,6 +52,7 @@ class ScreenshotCapture extends PlaywrightTestBase {
     private static final String OUTPUT_PROPERTY = "peekaboot.screenshots.out";
     private static final int VIEWPORT_WIDTH = 1440;
     private static final int VIEWPORT_HEIGHT = 900;
+    private static final int BAR_CROP_MARGIN = 16;
 
     // Insights is deliberately not in this list: its charts fill from a ring the server
     // samples on a fixed cadence, so it is captured last, once that ring holds enough
@@ -169,8 +173,14 @@ class ScreenshotCapture extends PlaywrightTestBase {
 
     @Override
     protected Page browserContextPage() {
+        return pageAtScale(1);
+    }
+
+    private Page pageAtScale(double deviceScaleFactor) {
         return browser()
-                .newContext(newContextOptions().setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+                .newContext(newContextOptions()
+                        .setViewportSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT)
+                        .setDeviceScaleFactor(deviceScaleFactor))
                 .newPage();
     }
 
@@ -209,8 +219,10 @@ class ScreenshotCapture extends PlaywrightTestBase {
             }
             names.add("trace-detail-" + theme);
             names.add("trace-detail-queries-" + theme);
+            names.add("trace-detail-sql-" + theme);
             names.add("trace-detail-async-" + theme);
             names.add("toolbar-collapsed-" + theme);
+            names.add("toolbar-bar-" + theme);
             names.add("error-page-" + theme);
         }
         return names;
@@ -270,6 +282,12 @@ class ScreenshotCapture extends PlaywrightTestBase {
         overlay.waitFor(".pk-query-item");
         shoot(outputDir, "trace-detail-queries-" + theme);
 
+        // The website's lead image shows the formatted statement with its real values.
+        overlay.openTab("spans");
+        openFormattedQueryPanel().scrollIntoViewIfNeeded();
+        Fonts.awaitReady(page);
+        shoot(outputDir, "trace-detail-sql-" + theme);
+
         // The whole trace rather than the async row's own ?root= subtree view: the shot is
         // about the task sitting under the request that dispatched it and outlasting it.
         page.evaluate("id => { window.location.hash = '#traces/' + id; }", asyncTraceId);
@@ -277,6 +295,42 @@ class ScreenshotCapture extends PlaywrightTestBase {
         overlay.awaitLoaded();
         overlay.waitFor(".pk-span-async-chip");
         shoot(outputDir, "trace-detail-async-" + theme);
+    }
+
+    /**
+     * Opens the first span's query panel whose statement has exactly one parameter set that fits
+     * its placeholders (the Substitute toggle only exists then), else the first one, presses
+     * Formatted and Substitute where offered, and returns the panel.
+     */
+    private Locator openFormattedQueryPanel() {
+        Locator toggles = page.locator(".pk-span-query-toggle");
+        toggles.first().waitFor();
+        Locator panel = null;
+        for (int i = 0; i < toggles.count() && panel == null; i++) {
+            Locator candidate = openQueryPanel(toggles.nth(i));
+            if (candidate.locator(".pk-sql__substitute").count() > 0) {
+                panel = candidate;
+            } else {
+                toggles.nth(i).click();
+            }
+        }
+        if (panel == null) {
+            panel = openQueryPanel(toggles.first());
+        }
+        panel.locator(".pk-sql__format").click();
+        Locator substitute = panel.locator(".pk-sql__substitute");
+        if (substitute.count() > 0) {
+            substitute.click();
+        }
+        return panel;
+    }
+
+    private Locator openQueryPanel(Locator toggle) {
+        toggle.click();
+        Locator panel = page.locator("#" + toggle.getAttribute("aria-controls"));
+        // the SQL view is what the Substitute check reads, so it must have rendered first
+        panel.locator(".pk-sql__code").waitFor();
+        return panel;
     }
 
     /**
@@ -398,11 +452,39 @@ class ScreenshotCapture extends PlaywrightTestBase {
         dashboard.awaitKvValue(REVEALED_ROW_CONTAINER_SELECTOR.get(tabId), REVEALED_ROW_KEY.get(tabId), expected);
     }
 
+    /**
+     * The collapsed bar in its page and the bar's close-up, both from one page load: the website
+     * zooms into the second, so its numbers must be the first's. The page is a 2x one so the
+     * close-up stays sharp when the site scales it down; the full shot is taken at CSS scale to
+     * stay at the viewport's size.
+     */
     private void captureToolbar(Path outputDir, String theme) {
-        newThemedPage(theme);
+        newThemedPage(theme, 2);
         page.navigate(baseUrl + "/orders");
         awaitToolbarSettled();
-        shoot(outputDir, "toolbar-collapsed-" + theme);
+        shoot(outputDir, "toolbar-collapsed-" + theme, null, ScreenshotScale.CSS);
+        shoot(outputDir, "toolbar-bar-" + theme, toolbarBarClip(), ScreenshotScale.DEVICE);
+    }
+
+    /** The bar's own box, narrowed on the right to its last left-hand stat plus a margin. */
+    private Clip toolbarBarClip() {
+        List<?> box = (List<?>) toolbar.evaluate("""
+                root => {
+                    const bar = root.querySelector('.pk-toolbar').getBoundingClientRect();
+                    const stats = root.querySelectorAll('#pk-metrics .pk-stat');
+                    // renderPending puts "? spans" placeholders in the same classes, with this marker
+                    if (root.querySelector('.pk-toolbar__pending') || stats.length === 0) return null;
+                    return [bar.top, bar.height, stats[stats.length - 1].getBoundingClientRect().right];
+                }
+                """);
+        if (box == null) {
+            throw new IllegalStateException("The toolbar shows no trace stats, or only its pending '?' placeholders;"
+                    + " the close-up would not show the request's numbers");
+        }
+        double top = ((Number) box.get(0)).doubleValue();
+        double height = ((Number) box.get(1)).doubleValue();
+        double right = ((Number) box.get(2)).doubleValue();
+        return new Clip(0, top, right + BAR_CROP_MARGIN, height);
     }
 
     /** Peekaboot's error page for the always-failing /boom, with the bar for that request at its foot. */
@@ -426,19 +508,32 @@ class ScreenshotCapture extends PlaywrightTestBase {
     }
 
     private void newThemedPage(String theme) {
+        newThemedPage(theme, 1);
+    }
+
+    private void newThemedPage(String theme, double deviceScaleFactor) {
         if (page != null) {
             page.context().close();
         }
-        usePage(browserContextPage());
+        usePage(pageAtScale(deviceScaleFactor));
         setStoredTheme(theme);
     }
 
     private void shoot(Path outputDir, String name) {
-        page.screenshot(new Page.ScreenshotOptions()
+        shoot(outputDir, name, null, ScreenshotScale.DEVICE);
+    }
+
+    private void shoot(Path outputDir, String name, Clip clip, ScreenshotScale scale) {
+        Page.ScreenshotOptions options = new Page.ScreenshotOptions()
                 .setPath(outputDir.resolve(name + ".png"))
                 // a tab panel fades in over 0.2s, and a shot taken inside that is half-transparent
                 .setAnimations(ScreenshotAnimations.DISABLED)
-                .setFullPage(false));
+                .setScale(scale)
+                .setFullPage(false);
+        if (clip != null) {
+            options.setClip(clip);
+        }
+        page.screenshot(options);
     }
 
     /**
@@ -455,6 +550,8 @@ class ScreenshotCapture extends PlaywrightTestBase {
         page.navigate(baseUrl + "/api/orders/1/report");
         page.navigate(baseUrl + "/boom");
         asyncTraceId = triggerOrderEnrichment();
+        // a cold JVM runs the first /orders far slower, and the flagship trace would be that outlier
+        page.navigate(baseUrl + "/orders");
         flagshipTraceId = traceIdOf(page.navigate(baseUrl + "/orders"));
         // The id above is read the instant the response committed; the
         // /orders trace's ~80+ spans arrive at the store asynchronously afterward.
