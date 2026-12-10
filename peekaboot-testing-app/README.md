@@ -276,8 +276,12 @@ The tool's file names are canonical and follow the dashboard's own tab ids:
 `dashboard-<tab>-<theme>.png` (`overview`, `insights`, `lifecycle`, `traces`, `meters`,
 `environment`, `flyway`, `liquibase`, `loggers`, `config`, `scheduled-tasks`),
 `dashboard-<environment|config>-revealed-<theme>.png`, `trace-detail-<theme>.png`,
-`trace-detail-queries-<theme>.png`, `trace-detail-async-<theme>.png`,
-`toolbar-collapsed-<theme>.png` and `error-page-<theme>.png`. The website's
+`trace-detail-queries-<theme>.png`, `trace-detail-sql-<theme>.png` (the Spans tab with one
+query opened, formatted and with its parameters substituted), `trace-detail-async-<theme>.png`,
+`toolbar-collapsed-<theme>.png`, `toolbar-bar-<theme>.png` (a 2x close-up of the bar's request
+and metrics, cut off after its last stat) and `error-page-<theme>.png`. The toolbar pair
+is captured from one page load, so the close-up's numbers are the collapsed shot's; copy
+the two to the website together. The website's
 `assets/img/screenshots/` carries these names verbatim. When a tab id changes here, the
 site's files and `<img>` references are renamed to match, never the other way around.
 
