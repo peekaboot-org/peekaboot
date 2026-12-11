@@ -87,13 +87,13 @@ public final class SecurityPosture {
             ZoneId zone) {
 
         StringBuilder report = BannerFrame.open("Peekaboot Security");
-        BannerFrame.line(report, " Peekaboot challenges every " + dashboardPath + "/** request with HTTP Basic.");
+        BannerFrame.line(
+                report,
+                " Peekaboot requires its own HTTP Basic credentials for every " + dashboardPath + "/** request.");
         BannerFrame.line(report, " Username: " + credentials.username());
         BannerFrame.line(report, passwordLine(credentials, credentialsFile, zone));
         if (devToolbarOn) {
-            BannerFrame.line(
-                    report,
-                    " The dev toolbar is on: its requests will now raise a credential dialog on ordinary pages.");
+            BannerFrame.line(report, " The dev toolbar is on: signed-out visitors see a sign-in notice in it.");
         }
         if (errorPageOnADeployment) {
             BannerFrame.line(report, " " + ERROR_PAGE_ON_A_DEPLOYMENT);

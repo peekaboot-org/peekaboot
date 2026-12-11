@@ -3,17 +3,25 @@ package org.peekaboot.backend.security;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import org.peekaboot.backend.config.ApiSecurityHeaders;
+import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.problem.ApiProblem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Admits a request that carries Peekaboot's own credentials over HTTP Basic and challenges every other. */
+/**
+ * Admits a request that carries Peekaboot's own credentials over HTTP Basic. The bare base path is
+ * never challenged: a GET or HEAD there is redirected to the sign-in path, anything else gets a 401
+ * without a challenge. Elsewhere, only the sign-in path and a request without fetch metadata get a
+ * challenge. A browser's page load is sent to the sign-in path and its other requests are refused.
+ */
 public final class CredentialsAccess implements DashboardAccess {
 
     // the guard's logger, so the level an operator set for it still shows the rejected attempts
@@ -22,6 +30,8 @@ public final class CredentialsAccess implements DashboardAccess {
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String CHALLENGE_HEADER = "WWW-Authenticate";
     private static final String CHALLENGE = "Basic realm=\"Peekaboot\", charset=\"UTF-8\"";
+    private static final String FETCH_MODE_HEADER = "Sec-Fetch-Mode";
+    private static final String NAVIGATE = "navigate";
     private static final String BASIC_PREFIX = "Basic ";
     private static final ApiProblem CHALLENGED = ApiProblem.unauthorized(
             "Peekaboot's dashboard and API need Peekaboot's own credentials, sent with HTTP Basic.");
@@ -30,29 +40,95 @@ public final class CredentialsAccess implements DashboardAccess {
     private final DashboardCredentials credentials;
     private final CredentialCache cache;
     private final DerivationGate gate;
+    private final PeekabootPaths paths;
     private final AtomicBoolean shedLogged = new AtomicBoolean();
 
-    public CredentialsAccess(DashboardCredentials credentials, CredentialCache cache) {
-        this(credentials, cache, new DerivationGate(DerivationGate.MAX_CONCURRENT));
+    public CredentialsAccess(DashboardCredentials credentials, CredentialCache cache, PeekabootPaths paths) {
+        this(credentials, cache, new DerivationGate(DerivationGate.MAX_CONCURRENT), paths);
     }
 
-    CredentialsAccess(DashboardCredentials credentials, CredentialCache cache, DerivationGate gate) {
+    CredentialsAccess(
+            DashboardCredentials credentials, CredentialCache cache, DerivationGate gate, PeekabootPaths paths) {
         this.credentials = credentials;
         this.cache = cache;
         this.gate = gate;
+        this.paths = paths;
     }
 
     @Override
     public boolean admit(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String base = paths.basePath(request);
+        String uri = request.getRequestURI();
+        if (isBarePath(request)) {
+            // never a challenge here, since a browser would scope that sign-in to the parent path
+            if (isReadOnly(request)) {
+                redirect(response, base + "/");
+            } else {
+                Refusals.answer(request, response, CHALLENGED);
+            }
+            return false;
+        }
         String header = request.getHeader(AUTHORIZATION_HEADER);
         if (header != null && verify(header)) {
-            return true;
+            return admitSignedIn(request, response, base, uri);
         }
         if (header != null) {
             logFailedVerification(request, header);
         }
-        challenge(request, response);
+        // the raw spelling, so the challenged URL's directory is the base itself
+        if (uri.equals(base + "/")) {
+            challenge(request, response);
+        } else if (isPageLoad(request)) {
+            redirect(response, base + "/?to=" + URLEncoder.encode(withQuery(request, uri), StandardCharsets.UTF_8));
+        } else if (request.getHeader(FETCH_MODE_HEADER) != null) {
+            // a challenge here would raise a dialog for every guarded script, or scope a POST's sign-in above the base
+            Refusals.answer(request, response, CHALLENGED);
+        } else {
+            challenge(request, response);
+        }
         return false;
+    }
+
+    private boolean admitSignedIn(HttpServletRequest request, HttpServletResponse response, String base, String uri) {
+        if (!uri.equals(base + "/")) {
+            return true;
+        }
+        String returnPath = DashboardReturnPath.within(base, request.getParameter("to"));
+        if (returnPath == null) {
+            return true;
+        }
+        redirect(response, returnPath);
+        return false;
+    }
+
+    /** On the mapped path, because Tomcat serves {@code /peekaboot;x} and {@code /peek%61boot} here too. */
+    private boolean isBarePath(HttpServletRequest request) {
+        return PeekabootPaths.BASE_PATH.equals(
+                paths.pathWithinDispatcherServlet(PeekabootPaths.pathWithinApplication(request)));
+    }
+
+    private static boolean isReadOnly(HttpServletRequest request) {
+        return "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
+    }
+
+    private static boolean isNavigation(HttpServletRequest request) {
+        return NAVIGATE.equals(request.getHeader(FETCH_MODE_HEADER));
+    }
+
+    private static boolean isPageLoad(HttpServletRequest request) {
+        return isReadOnly(request) && isNavigation(request);
+    }
+
+    private static String withQuery(HttpServletRequest request, String uri) {
+        return request.getQueryString() == null ? uri : uri + "?" + request.getQueryString();
+    }
+
+    /** {@code setHeader} rather than {@code sendRedirect}, which may rewrite or absolutise the location. */
+    private static void redirect(HttpServletResponse response, String location) {
+        response.setStatus(HttpServletResponse.SC_FOUND);
+        response.setHeader("Location", location);
+        ApiSecurityHeaders.apply(response);
+        response.setContentLength(0);
     }
 
     private boolean verify(String header) {

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.config.PeekabootJson;
+import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.config.PeekabootWebConfig;
 import org.peekaboot.backend.problem.ApiProblem;
 import org.peekaboot.backend.problem.ApiProblemException;
@@ -319,7 +320,8 @@ class DashboardAuthenticationFilterTest {
     }
 
     private static DashboardAuthenticationFilter filter(String password) {
-        return new DashboardAuthenticationFilter(Credentials.loaded(password), new CredentialCache());
+        return new DashboardAuthenticationFilter(
+                Credentials.loaded(password), new CredentialCache(), PeekabootPaths.defaults());
     }
 
     private static String basic(String username, String password) {

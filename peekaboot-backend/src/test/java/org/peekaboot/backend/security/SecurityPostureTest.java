@@ -34,14 +34,14 @@ class SecurityPostureTest {
 
     /** One headline whatever else is on the class path: the guard answers for the path on its own. */
     @Test
-    void armedSaysTheGuardChallengesEveryRequest() {
+    void armedSaysTheGuardCoversEveryRequest() {
         var report = SecurityPosture.armed(
                         DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
         assertThat(report.text())
-                .contains(" Peekaboot challenges every /peekaboot/** request with HTTP Basic.")
+                .contains(" Peekaboot requires its own HTTP Basic credentials for every /peekaboot/** request.")
                 .doesNotContain("stop-gap");
     }
 
@@ -57,7 +57,8 @@ class SecurityPostureTest {
                 .report()
                 .orElseThrow();
 
-        assertThat(report.text()).contains(" Peekaboot challenges every /app/peekaboot/** request with HTTP Basic.");
+        assertThat(report.text())
+                .contains(" Peekaboot requires its own HTTP Basic credentials for every /app/peekaboot/** request.");
     }
 
     @Test
@@ -145,8 +146,8 @@ class SecurityPostureTest {
 
     /**
      * A WARN nested inside an INFO-level report is invisible to anyone running at WARN, which is
-     * exactly the audience that needs to hear that the toolbar will now raise credential dialogs
-     * on ordinary application pages.
+     * exactly the audience that needs to hear that the toolbar is on and shows signed-out visitors
+     * a sign-in notice.
      */
     @Test
     void armedWarnsWhenTheToolbarIsOn() {

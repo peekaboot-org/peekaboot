@@ -143,7 +143,7 @@ public class PeekabootSecurityAutoConfiguration {
                 DashboardCredentials credentials, CredentialCache credentialCache, PeekabootPaths paths) {
 
             FilterRegistrationBean<DashboardAuthenticationFilter> registration = new FilterRegistrationBean<>();
-            registration.setFilter(new DashboardAuthenticationFilter(credentials, credentialCache));
+            registration.setFilter(new DashboardAuthenticationFilter(credentials, credentialCache, paths));
             // under the DispatcherServlet's prefix, where spring.mvc.servlet.path moves the dashboard's controllers
             registration.addUrlPatterns(paths.dashboardPath() + "/*");
             // an application path that forwards or includes into the dashboard, or an async dispatch

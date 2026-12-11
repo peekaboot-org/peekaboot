@@ -592,7 +592,8 @@ class PeekabootSecurityAutoConfigurationTest {
                 .run(context -> assertThat(
                                 context.getBean(SecurityPosture.class).report())
                         .hasValueSatisfying(report -> assertThat(report.text())
-                                .contains("Peekaboot challenges every /peekaboot/** request")
+                                .contains(
+                                        "Peekaboot requires its own HTTP Basic credentials for every /peekaboot/** request")
                                 .doesNotContain("peekaboot.remote-access.enabled")));
     }
 
@@ -705,7 +706,8 @@ class PeekabootSecurityAutoConfigurationTest {
                     null,
                     Instant.parse("2026-09-11T08:15:30Z"),
                     DashboardCredentials.Origin.CONFIGURED);
-            return new FilterRegistrationBean<>(new DashboardAuthenticationFilter(credentials, new CredentialCache()));
+            return new FilterRegistrationBean<>(
+                    new DashboardAuthenticationFilter(credentials, new CredentialCache(), PeekabootPaths.defaults()));
         }
     }
 
