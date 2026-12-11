@@ -64,20 +64,6 @@ public final class SecurityPosture {
     }
 
     /**
-     * The operator opened a local run to other clients and no guard stands in front of it. One
-     * reminder, not a banner.
-     *
-     * @param dashboardPath where the dashboard sits below the context path, as {@code PeekabootPaths} resolves it
-     */
-    public static SecurityPosture remoteAccessOnALocalRun(String dashboardPath) {
-        return new SecurityPosture(new Report(
-                Level.WARN,
-                "peekaboot.remote-access.enabled=true on a local run. Anyone who can reach this port reads "
-                        + dashboardPath + "/** without signing in and gets the dev toolbar and the error page."
-                        + " Set peekaboot.security.enabled=true to put Peekaboot's login in front. See " + DOCS));
-    }
-
-    /**
      * The guard is armed: a banner with the credentials, at WARN while the toolbar is on.
      *
      * @param dashboardPath where the dashboard sits below the context path, as {@code PeekabootPaths} resolves it

@@ -30,7 +30,8 @@ public final class LoopbackOnlyAccess implements DashboardAccess {
             HttpStatus.FORBIDDEN,
             "On a local run Peekaboot answers only requests from this machine, with a loopback client address"
                     + " and Host header and no other site as their origin."
-                    + " Set peekaboot.remote-access.enabled=true to open it to other clients.");
+                    + " To reach it from another machine, set peekaboot.security.enabled=true,"
+                    + " which puts Peekaboot's login in front.");
 
     private static final String HTTP_2 = "HTTP/2.0";
     private static final String LOCALHOST = "localhost";

@@ -1385,7 +1385,8 @@ container default to off. What is left for an explicit `peekaboot.enabled=false`
 shape the signals cannot separate: a build output directory mounted into a non-container
 process that is not a developer's own launch. A launch read as local answers only the machine it
 runs on (see *Automatic Dashboard Security*), so a misread launch on a shared host or a CI runner
-does not serve the dashboard to the network. `peekaboot.remote-access.enabled=true` opens it.
+does not serve the dashboard to the network. The guard (`peekaboot.security.enabled=true`) is the
+only way another machine reaches a local run.
 
 `peekaboot.lifecycle.enabled` is read by a `@ConditionalOnBooleanProperty` condition, since it
 has to be evaluated before any Peekaboot bean exists, and is also bound as
@@ -1521,9 +1522,7 @@ It carries the same servlet-and-`peekaboot.enabled` guard as most auto-configura
 above; `peekaboot.security.enabled` gates a nested configuration one level down rather than the
 class itself, because the startup posture report is registered whenever Peekaboot is enabled,
 not only while the guard is armed: an operator who switched it off on a deployment launch still
-gets told at startup that the application's own security must cover `/peekaboot/**`. A developer
-who opened a local run with `peekaboot.remote-access.enabled=true` is told that anyone who reaches
-the port reads the dashboard.
+gets told at startup that the application's own security must cover `/peekaboot/**`.
 
 With the guard on, `peekabootDashboardCredentials` refuses to start on any launch when
 `peekaboot.security.password` holds an unresolved `${...}` placeholder (Boot leaves one as literal
@@ -1590,12 +1589,10 @@ API hands the request out, and a client in its internal-proxy ranges passes with
 `X-Forwarded-For: 127.0.0.1` and `Host: localhost`. The site documents that limit; nothing warns of
 it at startup.
 
-`peekaboot.remote-access.enabled=true` swaps the rule for `DashboardAccess.open()`, and
-`SecurityPosture.remoteAccessOnALocalRun` says so in one WARN line at startup. On `TEST` and
-`DEPLOYMENT` there is no rule: a test drives the application with whatever client it likes, and a
-deployment with the guard off is the application's own security's to cover. The switch is read
-from the bound `PeekabootProperties.RemoteAccess` and gates no condition, so it is not in
-`PeekabootPropertyKeys.BOOLEAN_SWITCHES`.
+The guard is the only way another machine reaches a local run, and the rule's refusal names
+`peekaboot.security.enabled=true` for that. On `TEST` and `DEPLOYMENT` there is no rule: a test
+drives the application with whatever client it likes, and a deployment with the guard off is the
+application's own security's to cover.
 
 The same rule answers two more questions. `permitsDebugDetail` is the dev toolbar's, read by
 `DevToolbarAutoConfiguration` through `DashboardAccessConfiguration.debugDetailPermitted`.

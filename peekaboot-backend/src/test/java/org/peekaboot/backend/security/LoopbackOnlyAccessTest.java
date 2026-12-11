@@ -26,7 +26,7 @@ class LoopbackOnlyAccessTest {
 
     private static final String REFUSAL_DETAIL = "On a local run Peekaboot answers only requests from this machine,"
             + " with a loopback client address and Host header and no other site as their origin."
-            + " Set peekaboot.remote-access.enabled=true to open it to other clients.";
+            + " To reach it from another machine, set peekaboot.security.enabled=true, which puts Peekaboot's login in front.";
 
     private static final String PATH = "/peekaboot/api/features";
 

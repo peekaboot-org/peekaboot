@@ -26,7 +26,7 @@ class LoopbackOnlyIT {
     private static final String ANOTHER_HOST = "evil.example";
 
     /** Only the loopback rule's refusal names it, so a 403 from anything else does not pass for one. */
-    private static final String THE_SWITCH = "peekaboot.remote-access.enabled";
+    private static final String THE_WAY_IN = "peekaboot.security.enabled=true";
 
     /** The markup of a rendered frame. The class name alone is in the stylesheet every error page inlines. */
     private static final String STACK_FRAME = "<span class=\"pk-stack-trace__frame";
@@ -52,7 +52,7 @@ class LoopbackOnlyIT {
         assertThat(server.rawGet("/peekaboot/api/features", Map.of("Host", ANOTHER_HOST)))
                 .startsWith("HTTP/1.1 403")
                 .contains("application/problem+json")
-                .contains(THE_SWITCH);
+                .contains(THE_WAY_IN);
     }
 
     @Test
@@ -62,7 +62,7 @@ class LoopbackOnlyIT {
 
         assertThat(server.rawGet("/peekaboot/api/features", crossSite))
                 .startsWith("HTTP/1.1 403")
-                .contains(THE_SWITCH);
+                .contains(THE_WAY_IN);
     }
 
     @Test
@@ -71,14 +71,14 @@ class LoopbackOnlyIT {
 
         assertThat(server.rawGet("/peekaboot/api/features", foreignOrigin))
                 .startsWith("HTTP/1.1 403")
-                .contains(THE_SWITCH);
+                .contains(THE_WAY_IN);
     }
 
     @Test
     void theUiIsRefusedToo() {
         assertThat(server.rawGet("/peekaboot/ui/dashboard/main.js", Map.of("Host", ANOTHER_HOST)))
                 .startsWith("HTTP/1.1 403")
-                .contains(THE_SWITCH);
+                .contains(THE_WAY_IN);
     }
 
     @Test
