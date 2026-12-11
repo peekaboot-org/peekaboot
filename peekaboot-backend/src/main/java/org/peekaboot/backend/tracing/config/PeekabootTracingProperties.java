@@ -14,6 +14,9 @@ public class PeekabootTracingProperties {
     /** Whether Peekaboot observes the application's @EventListener methods; on unless set to false. */
     private boolean eventListeners = true;
 
+    /** SQL bind-value capture. */
+    private BindParameters bindParameters = new BindParameters();
+
     /** Maximum number of traces held in the All bucket, oldest evicted first; at least 1. */
     private int maxTraces = 1000;
 
@@ -69,6 +72,14 @@ public class PeekabootTracingProperties {
 
     public void setEventListeners(boolean eventListeners) {
         this.eventListeners = eventListeners;
+    }
+
+    public BindParameters getBindParameters() {
+        return bindParameters;
+    }
+
+    public void setBindParameters(BindParameters bindParameters) {
+        this.bindParameters = bindParameters;
     }
 
     public int getMaxTraces() {
@@ -173,5 +184,23 @@ public class PeekabootTracingProperties {
                     "peekaboot.tracing." + key + " must be at least " + floor + " (" + value + " configured)");
         }
         return value;
+    }
+
+    public static class BindParameters {
+
+        /**
+         * Records each SQL statement's bind values on its query span, where the Queries view shows them and a trace
+         * exporter sends them unmasked. Defaulted from the launch context: on for a local run or a test, off on a
+         * deployment.
+         */
+        private boolean enabled = false;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
     }
 }

@@ -57,8 +57,9 @@ run and how to override the detection are in
 - Request tracing via Micrometer and OpenTelemetry, with no collector to run. On a local run
   the traces also survive a restart, in `~/.peekaboot`.
 - Every SQL statement a request runs is timed, listed and highlighted, and shown formatted
-  with its bind parameters on request. From 1.1.0 each one is labelled with the DataSource it
-  ran on. The starter brings the JDBC instrumentation, so there is none to wire up yourself.
+  with its bind parameters on request, on a local run. From 1.1.0 each one is labelled with
+  the DataSource it ran on. The starter brings the JDBC instrumentation, so there is none to
+  wire up yourself.
 - Charts that mark every application start and stop, with metric history surviving a
   restart.
 - An error page on a local run, in place of the whitelabel page, carrying the exception,

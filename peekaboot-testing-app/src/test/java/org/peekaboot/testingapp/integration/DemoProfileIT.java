@@ -18,8 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -489,17 +487,7 @@ class DemoProfileIT {
                         sidecarAddresses().entrySet().stream()
                                 .map(sidecar -> "--" + sidecar.getKey() + "=" + sidecar.getValue()))
                 .toArray(String[]::new);
-        FutureTask<ConfigurableApplicationContext> launch = new FutureTask<>(() ->
-                new SpringApplicationBuilder(TestingApp.class).profiles("demo").run(args));
-        new Thread(launch, "deployment-launch").start();
-        try {
-            return launch.get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted while the deployment launch started", e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("the deployment launch failed", e.getCause());
-        }
+        return DeploymentLaunch.start(new SpringApplicationBuilder(TestingApp.class).profiles("demo"), args);
     }
 
     private static String address(GenericContainer<?> container, int port) {
