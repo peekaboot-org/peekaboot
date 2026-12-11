@@ -43,8 +43,7 @@ import org.springframework.util.StringUtils;
  *
  * <p>The posture listener is registered whenever Peekaboot is enabled, not only while the guard
  * is armed: an operator who switched it off on a deployment launch still gets told their own
- * security must cover {@code /peekaboot/**}, and a developer who opened a local run with
- * {@code peekaboot.remote-access.enabled} that anyone who reaches the port reads the dashboard.
+ * security must cover {@code /peekaboot/**}.
  */
 @AutoConfiguration(after = {PeekabootAutoConfiguration.class, PeekabootStorageAutoConfiguration.class})
 @ConditionalOnPeekabootServlet
@@ -101,9 +100,7 @@ public class PeekabootSecurityAutoConfiguration {
         if (deploymentLaunch(environment)) {
             return SecurityPosture.disabledOnADeployment(paths.dashboardPath(), errorPage);
         }
-        return openToRemoteClients(beanFactory, environment, properties)
-                ? SecurityPosture.remoteAccessOnALocalRun(paths.dashboardPath())
-                : SecurityPosture.quiet();
+        return SecurityPosture.quiet();
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -225,13 +222,5 @@ public class PeekabootSecurityAutoConfiguration {
     /** Detected-only, so an explicit override of {@code peekaboot.security.enabled} does not hide what was detected. */
     private static boolean deploymentLaunch(Environment environment) {
         return DetectedLaunch.is(environment, LocalDevDetector.LaunchKind.DEPLOYMENT);
-    }
-
-    /** Where {@link DashboardAccessConfiguration} would answer this machine only and the switch opened it instead. */
-    private static boolean openToRemoteClients(
-            ListableBeanFactory beanFactory, Environment environment, PeekabootProperties properties) {
-        return !guardRegistered(beanFactory)
-                && DetectedLaunch.is(environment, LocalDevDetector.LaunchKind.LOCAL_DEV)
-                && properties.getRemoteAccess().isEnabled();
     }
 }

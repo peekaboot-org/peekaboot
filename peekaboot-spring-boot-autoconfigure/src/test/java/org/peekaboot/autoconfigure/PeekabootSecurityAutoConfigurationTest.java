@@ -698,12 +698,16 @@ class PeekabootSecurityAutoConfigurationTest {
                 });
     }
 
+    /** An upgrader's leftover key must not open a local run. */
     @Test
-    void remoteAccessOpensALocalRun(@TempDir Path storageDir) {
+    void theRemovedRemoteAccessKeyOpensNothing(@TempDir Path storageDir) {
         runner(storageDir)
                 .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.LOCAL_DEV))
                 .withPropertyValues("peekaboot.security.enabled=false", "peekaboot.remote-access.enabled=true")
-                .run(context -> assertThat(admitsFromAnotherMachine(context)).isTrue());
+                .run(context -> {
+                    assertThat(admitsFromAnotherMachine(context)).isFalse();
+                    assertThat(context.getBean(SecurityPosture.class).report()).isEmpty();
+                });
     }
 
     /** The login is the answer to a remote client there, so the loopback rule never refuses one it would admit. */
@@ -743,21 +747,6 @@ class PeekabootSecurityAutoConfigurationTest {
     }
 
     @Test
-    void warnsThatRemoteAccessLeavesALocalRunOpen(@TempDir Path storageDir) {
-        runner(storageDir)
-                .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.LOCAL_DEV))
-                .withPropertyValues("peekaboot.security.enabled=false", "peekaboot.remote-access.enabled=true")
-                .run(context -> assertThat(
-                                context.getBean(SecurityPosture.class).report())
-                        .hasValueSatisfying(report -> {
-                            assertThat(report.level()).isEqualTo(SecurityPosture.Level.WARN);
-                            assertThat(report.text())
-                                    .contains("peekaboot.remote-access.enabled=true on a local run")
-                                    .contains(" /peekaboot/** ");
-                        }));
-    }
-
-    @Test
     void staysQuietOnALoopbackOnlyLocalRun(@TempDir Path storageDir) {
         runner(storageDir)
                 .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.LOCAL_DEV))
@@ -765,54 +754,6 @@ class PeekabootSecurityAutoConfigurationTest {
                 .run(context -> assertThat(
                                 context.getBean(SecurityPosture.class).report())
                         .isEmpty());
-    }
-
-    /** The switch opens nothing there, so there is nothing to warn about. */
-    @Test
-    void saysNothingAboutRemoteAccessBehindAnArmedGuard(@TempDir Path storageDir) {
-        runner(storageDir)
-                .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.LOCAL_DEV))
-                .withPropertyValues("peekaboot.remote-access.enabled=true")
-                .run(context -> assertThat(
-                                context.getBean(SecurityPosture.class).report())
-                        .hasValueSatisfying(report -> assertThat(report.text())
-                                .contains(
-                                        "Peekaboot requires its own HTTP Basic credentials for every /peekaboot/** request")
-                                .doesNotContain("peekaboot.remote-access.enabled")));
-    }
-
-    /** The application's own guard asks for credentials, so nobody reads the dashboard without signing in. */
-    @Test
-    void saysNothingAboutRemoteAccessBehindAGuardTheApplicationReplaced(@TempDir Path storageDir) {
-        runner(storageDir)
-                .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.LOCAL_DEV))
-                .withUserConfiguration(ReplacedGuard.class)
-                .withPropertyValues("peekaboot.security.enabled=false", "peekaboot.remote-access.enabled=true")
-                .run(context -> assertThat(
-                                context.getBean(SecurityPosture.class).report())
-                        .isEmpty());
-    }
-
-    @Test
-    void saysNothingAboutRemoteAccessOnATestLaunch(@TempDir Path storageDir) {
-        runner(storageDir)
-                .withPropertyValues("peekaboot.security.enabled=false", "peekaboot.remote-access.enabled=true")
-                .run(context -> assertThat(
-                                context.getBean(SecurityPosture.class).report())
-                        .isEmpty());
-    }
-
-    /** The deployment's own warning stands: the switch means nothing there. */
-    @Test
-    void saysNothingAboutRemoteAccessOnADeployment(@TempDir Path storageDir) {
-        runner(storageDir)
-                .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.DEPLOYMENT))
-                .withPropertyValues("peekaboot.security.enabled=false", "peekaboot.remote-access.enabled=true")
-                .run(context -> assertThat(
-                                context.getBean(SecurityPosture.class).report())
-                        .hasValueSatisfying(report -> assertThat(report.text())
-                                .contains("peekaboot.security.enabled=false on a deployment")
-                                .doesNotContain("peekaboot.remote-access.enabled")));
     }
 
     private static boolean admitsFromAnotherMachine(ApplicationContext context) throws IOException {

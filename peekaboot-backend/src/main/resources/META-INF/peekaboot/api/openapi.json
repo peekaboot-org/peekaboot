@@ -510,7 +510,7 @@
         }
       },
       "Forbidden": {
-        "description": "The application is on a local run without the guard and the request does not come from the machine it runs on. `detail` names `peekaboot.remote-access.enabled`.",
+        "description": "The application is on a local run without the guard and the request does not come from the machine it runs on. `detail` names `peekaboot.security.enabled=true`, which admits other machines behind Peekaboot's login.",
         "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/ApiProblem"}}}
       },
       "NotFound": {

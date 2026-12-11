@@ -2,7 +2,6 @@ package org.peekaboot.autoconfigure;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.function.Predicate;
-import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.security.DashboardAccess;
 import org.peekaboot.backend.security.DashboardAccessInterceptor;
 import org.peekaboot.backend.security.DashboardAuthenticationFilter;
@@ -38,12 +37,10 @@ class DashboardAccessConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    DashboardAccess peekabootDashboardAccess(
-            ListableBeanFactory beanFactory, Environment environment, PeekabootProperties properties) {
+    DashboardAccess peekabootDashboardAccess(ListableBeanFactory beanFactory, Environment environment) {
         String[] guards = beanFactory.getBeanNamesForType(PeekabootSecurityAutoConfiguration.GUARD_TYPE, true, false);
         if (guards.length == 0) {
             return DetectedLaunch.is(environment, LocalDevDetector.LaunchKind.LOCAL_DEV)
-                            && !properties.getRemoteAccess().isEnabled()
                     ? new LoopbackOnlyAccess()
                     : DashboardAccess.open();
         }
