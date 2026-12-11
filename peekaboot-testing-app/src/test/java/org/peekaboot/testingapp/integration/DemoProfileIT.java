@@ -210,6 +210,27 @@ class DemoProfileIT {
         }
     }
 
+    /** The demo's data is fake, so it keeps the bind values a deployment leaves out by default. */
+    @Test
+    void theDemoRecordsBindValuesOnADeploymentLaunch() {
+        try (LogCapture posture = LogCapture.attach(SecurityPostureListener.class);
+                ConfigurableApplicationContext deployed = launchAsDeployment()) {
+            TraceApiClient deployedTraces = new TraceApiClient(
+                    ((WebServerApplicationContext) deployed).getWebServer().getPort());
+            String traceId = deployedTraces.get("/api/person/424242");
+            JsonNode trace = deployedTraces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
+
+            assertThat(TraceQueries.queryContaining(trace, "from person")
+                            .path("statement")
+                            .path("parameters")
+                            .toString())
+                    .isEqualTo("[[\"424242\"]]");
+            assertThat(posture.events())
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getLevel()).isEqualTo(Level.WARN));
+        }
+    }
+
     @Test
     void pagesCarryTheToolbar() {
         String page = api.get("/persons");
