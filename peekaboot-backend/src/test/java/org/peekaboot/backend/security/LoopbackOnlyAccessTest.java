@@ -223,6 +223,14 @@ class LoopbackOnlyAccessTest {
         assertThat(access.permitsDebugDetail(get("127.0.0.1", "evil.example"))).isFalse();
     }
 
+    @Test
+    void exceptionDetailGoesOnlyToARequestItPermits() {
+        assertThat(access.permitsExceptionDetail(get("127.0.0.1", "localhost"))).isTrue();
+        assertThat(access.permitsExceptionDetail(get("10.0.0.5", "localhost"))).isFalse();
+        assertThat(access.permitsExceptionDetail(get("127.0.0.1", "evil.example")))
+                .isFalse();
+    }
+
     static Stream<Named<MockHttpServletRequest>> crossSiteRequests() {
         return Stream.of(
                 named("a fetch from another site", fetched("GET", "cross-site", "cors", "empty")),

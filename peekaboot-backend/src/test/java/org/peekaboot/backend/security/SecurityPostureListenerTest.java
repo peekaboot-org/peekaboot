@@ -40,7 +40,7 @@ class SecurityPostureListenerTest {
     @Test
     void onApplicationEventLogsAnInfoPostureAtInfo() {
         var posture = SecurityPosture.armed(
-                "/peekaboot", Credentials.generated("hunter2"), FILE, false, false, ZoneOffset.UTC);
+                "/peekaboot", Credentials.generated("hunter2"), FILE, false, false, false, ZoneOffset.UTC);
         var expectedText = posture.report().orElseThrow().text();
 
         try (var logs = LogCapture.attach(SecurityPostureListener.class)) {

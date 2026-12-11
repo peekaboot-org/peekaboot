@@ -89,6 +89,12 @@ public final class CredentialsAccess implements DashboardAccess {
         return false;
     }
 
+    // the browser sends the guard's credentials only under the dashboard, never with an app page
+    @Override
+    public boolean permitsExceptionDetail(HttpServletRequest request) {
+        return false;
+    }
+
     private boolean admitSignedIn(HttpServletRequest request, HttpServletResponse response, String base, String uri) {
         if (!uri.equals(base + "/")) {
             return true;

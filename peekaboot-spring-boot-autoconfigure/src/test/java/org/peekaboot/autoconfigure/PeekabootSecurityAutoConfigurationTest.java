@@ -49,9 +49,9 @@ class PeekabootSecurityAutoConfigurationTest {
                     + " which is what Spring Boot leaves of a placeholder whose variable is not set."
                     + " Peekaboot cannot tell that from a password, so it refuses both.";
 
-    /** Peekaboot's error page and the ErrorAttributes it renders with. */
-    private static final AutoConfigurations ERROR_PAGE =
-            AutoConfigurations.of(ErrorPageAutoConfiguration.class, ErrorMvcAutoConfiguration.class);
+    /** Peekaboot's error page, the ErrorAttributes it renders with and the rule that decides who sees its detail. */
+    private static final AutoConfigurations ERROR_PAGE = AutoConfigurations.of(
+            ErrorPageAutoConfiguration.class, ErrorMvcAutoConfiguration.class, DashboardAccessConfiguration.class);
 
     @Test
     void registersTheGuardWhenSecurityIsEnabled(@TempDir Path storageDir) {
@@ -310,7 +310,7 @@ class PeekabootSecurityAutoConfigurationTest {
     }
 
     @Test
-    void warnsAboutTheErrorPageOnADeploymentWithTheGuardArmed(@TempDir Path storageDir) {
+    void theArmedPostureSaysTheErrorPageWithholdsDetail(@TempDir Path storageDir) {
         runner(storageDir)
                 .withConfiguration(ERROR_PAGE)
                 .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.DEPLOYMENT))
@@ -318,9 +318,47 @@ class PeekabootSecurityAutoConfigurationTest {
                 .run(context -> assertThat(
                                 context.getBean(SecurityPosture.class).report())
                         .hasValueSatisfying(report -> {
-                            assertThat(report.level()).isEqualTo(SecurityPosture.Level.WARN);
-                            assertThat(report.text()).contains("peekaboot.error-page.enabled=true");
+                            assertThat(report.level()).isEqualTo(SecurityPosture.Level.INFO);
+                            assertThat(report.text())
+                                    .contains("The error page shows visitors the status and path only."
+                                            + " The exception is in the request's trace.")
+                                    .doesNotContain("peekaboot.error-page.enabled=true");
                         }));
+    }
+
+    /** An application's own rule may permit the detail, so the guard's promise is not the banner's to make. */
+    @Test
+    void theArmedPostureWarnsAboutTheErrorPageBehindTheApplicationsOwnAccessRule(@TempDir Path storageDir) {
+        runner(storageDir)
+                .withConfiguration(ERROR_PAGE)
+                .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.DEPLOYMENT))
+                .withBean(DashboardAccess.class, DashboardAccess::open)
+                .withPropertyValues("peekaboot.error-page.enabled=true", "peekaboot.security.password=s3cret")
+                .run(context -> assertThat(
+                                context.getBean(SecurityPosture.class).report())
+                        .hasValueSatisfying(report -> {
+                            assertThat(report.level()).isEqualTo(SecurityPosture.Level.WARN);
+                            assertThat(report.text())
+                                    .contains("peekaboot.error-page.enabled=true on a deployment")
+                                    .doesNotContain("The error page shows visitors");
+                        }));
+    }
+
+    /** With tracing off no trace holds the exception. */
+    @Test
+    void theArmedPostureDoesNotPointAtATraceWhileTracingIsOff(@TempDir Path storageDir) {
+        runner(storageDir)
+                .withConfiguration(ERROR_PAGE)
+                .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.DEPLOYMENT))
+                .withPropertyValues(
+                        "peekaboot.error-page.enabled=true",
+                        "peekaboot.tracing.enabled=false",
+                        "peekaboot.security.password=s3cret")
+                .run(context -> assertThat(
+                                context.getBean(SecurityPosture.class).report())
+                        .hasValueSatisfying(report -> assertThat(report.text())
+                                .contains("The error page shows visitors the status and path only.")
+                                .doesNotContain("trace")));
     }
 
     @Test
@@ -348,14 +386,14 @@ class PeekabootSecurityAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).doesNotHaveBean("error");
                     assertThat(context.getBean(SecurityPosture.class).report())
-                            .hasValueSatisfying(
-                                    report -> assertThat(report.text()).doesNotContain("peekaboot.error-page.enabled"));
+                            .hasValueSatisfying(report ->
+                                    assertThat(report.text()).doesNotContain("The error page shows visitors"));
                 });
     }
 
-    /** The override registers the page whatever templates the application has, so the warning stands. */
+    /** The override registers the page whatever templates the application has, so the note stands. */
     @Test
-    void warnsAboutAnOverridingErrorPageDespiteTheApplicationsTemplate(@TempDir Path storageDir) {
+    void notesAnOverridingErrorPageDespiteTheApplicationsTemplate(@TempDir Path storageDir) {
         runner(storageDir)
                 .withConfiguration(ERROR_PAGE)
                 .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.DEPLOYMENT))
@@ -366,20 +404,24 @@ class PeekabootSecurityAutoConfigurationTest {
                         "peekaboot.security.password=s3cret")
                 .run(context -> assertThat(
                                 context.getBean(SecurityPosture.class).report())
-                        .hasValueSatisfying(
-                                report -> assertThat(report.text()).contains("peekaboot.error-page.enabled=true")));
+                        .hasValueSatisfying(report -> assertThat(report.text())
+                                .contains("The error page shows visitors the status and path only.")));
     }
 
-    /** A local run is where the page belongs. */
+    /** The page withholds the detail on every launch, so the banner says so on a local run too. */
     @Test
-    void saysNothingAboutTheErrorPageOnALocalRun(@TempDir Path storageDir) {
+    void theArmedPostureNotesTheWithheldDetailOnALocalRunToo(@TempDir Path storageDir) {
         runner(storageDir)
                 .withConfiguration(ERROR_PAGE)
+                .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.LOCAL_DEV))
                 .withPropertyValues("peekaboot.error-page.enabled=true")
                 .run(context -> assertThat(
                                 context.getBean(SecurityPosture.class).report())
-                        .hasValueSatisfying(
-                                report -> assertThat(report.text()).doesNotContain("peekaboot.error-page.enabled")));
+                        .hasValueSatisfying(report -> {
+                            assertThat(report.level()).isEqualTo(SecurityPosture.Level.INFO);
+                            assertThat(report.text())
+                                    .contains("The error page shows visitors the status and path only.");
+                        }));
     }
 
     /**
@@ -579,14 +621,7 @@ class PeekabootSecurityAutoConfigurationTest {
     @Test
     void anApplicationsOwnCredentialsNeedNoPassword(@TempDir Path storageDir) {
         deployment(storageDir)
-                .withBean(
-                        DashboardCredentials.class,
-                        () -> new DashboardCredentials(
-                                "ops",
-                                PasswordHash.of("s3cret"),
-                                null,
-                                Instant.EPOCH,
-                                DashboardCredentials.Origin.CONFIGURED))
+                .withBean(DashboardCredentials.class, GuardFixtures::credentials)
                 .run(context -> assertThat(context).hasNotFailed());
     }
 

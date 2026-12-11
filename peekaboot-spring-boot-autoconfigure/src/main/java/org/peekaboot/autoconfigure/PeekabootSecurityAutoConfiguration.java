@@ -11,7 +11,9 @@ import org.peekaboot.backend.errorpage.PeekabootErrorExceptionResolver;
 import org.peekaboot.backend.errorpage.PeekabootErrorView;
 import org.peekaboot.backend.errorpage.PeekabootErrorViewResolver;
 import org.peekaboot.backend.security.CredentialCache;
+import org.peekaboot.backend.security.CredentialsAccess;
 import org.peekaboot.backend.security.CredentialsFile;
+import org.peekaboot.backend.security.DashboardAccess;
 import org.peekaboot.backend.security.DashboardAuthenticationFilter;
 import org.peekaboot.backend.security.DashboardCredentials;
 import org.peekaboot.backend.security.DashboardCredentialsResolver;
@@ -75,25 +77,29 @@ public class PeekabootSecurityAutoConfiguration {
     public SecurityPosture peekabootSecurityPosture(
             ObjectProvider<DashboardCredentials> credentials,
             ObjectProvider<CredentialsFile> credentialsFile,
+            ObjectProvider<DashboardAccess> access,
             PeekabootPaths paths,
             PeekabootProperties properties,
             ListableBeanFactory beanFactory,
             Environment environment) {
         DashboardCredentials resolvedCredentials = credentials.getIfAvailable();
         CredentialsFile resolvedCredentialsFile = credentialsFile.getIfAvailable();
-        boolean deploymentLaunch = deploymentLaunch(environment);
-        boolean errorPageOnADeployment = deploymentLaunch && errorPageRegistered(beanFactory);
+        boolean errorPage = errorPageRegistered(beanFactory);
         if (resolvedCredentials != null && resolvedCredentialsFile != null && guardRegistered(beanFactory)) {
-            return SecurityPosture.armed(
+            // an application's own rule may permit the detail the page withholds under the guard's
+            boolean withheld = errorPage && access.getIfAvailable() instanceof CredentialsAccess;
+            SecurityPosture armed = SecurityPosture.armed(
                     paths.dashboardPath(),
                     resolvedCredentials,
                     resolvedCredentialsFile.path().orElse(null),
                     properties.getDevToolbar().isEnabled(),
-                    errorPageOnADeployment,
+                    withheld,
+                    environment.getProperty(PeekabootPropertyKeys.TRACING_ENABLED, Boolean.class, true),
                     ZoneId.systemDefault());
+            return errorPage && !withheld && deploymentLaunch(environment) ? armed.withErrorPageExposed() : armed;
         }
-        if (deploymentLaunch) {
-            return SecurityPosture.disabledOnADeployment(paths.dashboardPath(), errorPageOnADeployment);
+        if (deploymentLaunch(environment)) {
+            return SecurityPosture.disabledOnADeployment(paths.dashboardPath(), errorPage);
         }
         return openToRemoteClients(beanFactory, environment, properties)
                 ? SecurityPosture.remoteAccessOnALocalRun(paths.dashboardPath())

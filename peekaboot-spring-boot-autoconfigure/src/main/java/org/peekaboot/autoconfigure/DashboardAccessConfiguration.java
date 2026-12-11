@@ -57,13 +57,21 @@ class DashboardAccessConfiguration {
     }
 
     /**
-     * Whether a request may see the dev toolbar and the error page's exception detail, which
-     * show outside the dashboard what the dashboard holds. An application that excluded the
-     * access rule altogether has none to ask, so everything is permitted there.
+     * Whether a request may see the dev toolbar, which shows outside the dashboard what the
+     * dashboard holds. An application that excluded the access rule altogether has none to
+     * ask, so everything is permitted there.
      */
     static Predicate<HttpServletRequest> debugDetailPermitted(ObjectProvider<DashboardAccess> access) {
-        DashboardAccess rule = access.getIfAvailable(DashboardAccess::open);
-        return rule::permitsDebugDetail;
+        return rule(access)::permitsDebugDetail;
+    }
+
+    /** Whether a request may see the error page's exception detail, with the same fallback when no rule exists. */
+    static Predicate<HttpServletRequest> exceptionDetailPermitted(ObjectProvider<DashboardAccess> access) {
+        return rule(access)::permitsExceptionDetail;
+    }
+
+    private static DashboardAccess rule(ObjectProvider<DashboardAccess> access) {
+        return access.getIfAvailable(DashboardAccess::open);
     }
 
     @Configuration(proxyBeanMethods = false)

@@ -413,6 +413,22 @@ class ErrorPageAutoConfigurationTest {
                         .isSameAs(own));
     }
 
+    /** The browser never sends the guard's credentials with an app page, so the guard leaves the exception off it. */
+    @Test
+    void thePageWithholdsExceptionDetailBehindTheGuard() {
+        contextRunner
+                .withPropertyValues("peekaboot.error-page.enabled=true")
+                .withBean(DashboardAccess.class, GuardFixtures::access)
+                .run(context -> {
+                    MockHttpServletRequest request = errorDispatchOf(exceptionWithVendorFrame());
+                    request.addHeader("Host", "localhost");
+
+                    assertThat(rendered(context.getBean("error", View.class), request))
+                            .contains("pk-error__status")
+                            .doesNotContain("IllegalStateException", MESSAGE_ON_THE_PAGE, "com.acme.vendor");
+                });
+    }
+
     /** What the resolver answers a browser that asked {@code host} for a page whose handler gave up on its gateway. */
     private static String pageFor(PeekabootErrorExceptionResolver resolver, String host) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");

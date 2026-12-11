@@ -134,6 +134,30 @@ class DevToolbarAutoConfigurationTest {
                 });
     }
 
+    /** The guard's rule for exception detail must not take the bar off the pages it is served. */
+    @Test
+    void theToolbarStaysOnPagesBehindTheGuard() {
+        contextRunner
+                .withPropertyValues("peekaboot.dev-toolbar.enabled=true")
+                .withUserConfiguration(TracerOnlyConfig.class)
+                .withBean(DashboardAccess.class, GuardFixtures::access)
+                .run(context -> {
+                    DevToolbarFilter filter = (DevToolbarFilter)
+                            context.getBean("peekabootDevToolbarFilter", FilterRegistrationBean.class)
+                                    .getFilter();
+                    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/users");
+                    request.setServletPath("/users");
+                    request.addHeader("Host", "evil.example");
+                    MockHttpServletResponse response = new MockHttpServletResponse();
+                    filter.doFilter(request, response, (req, res) -> {
+                        res.setContentType("text/html");
+                        res.getWriter().write("<html><body></body></html>");
+                    });
+
+                    assertThat(response.getContentAsString()).isNotEqualTo("<html><body></body></html>");
+                });
+    }
+
     /** The error page is rendered on the ERROR dispatch; a REQUEST-only registration never sees it. */
     @Test
     void theToolbarFilterIsRegisteredForTheErrorDispatchToo() {
