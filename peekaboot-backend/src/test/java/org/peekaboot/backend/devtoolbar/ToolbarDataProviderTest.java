@@ -3,6 +3,7 @@ package org.peekaboot.backend.devtoolbar;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.RecordComponent;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,9 +89,9 @@ class ToolbarDataProviderTest {
     /** The overlay the bar opens colours by these, so they have to be the configured ones, in both modes. */
     @Test
     void carriesTheEffectiveThresholds() {
-        tracingProperties.setSlowSpanThresholdMs(250);
-        tracingProperties.setVerySlowSpanThresholdMs(900);
-        tracingProperties.setSlowQueryThresholdMs(75);
+        tracingProperties.setSlowSpanThreshold(Duration.ofMillis(250));
+        tracingProperties.setVerySlowSpanThreshold(Duration.ofMillis(900));
+        tracingProperties.setSlowQueryThreshold(Duration.ofMillis(75));
 
         for (String json : new String[] {
             provider.getToolbarSummaryJson("/peekaboot", "GET", "/users", 200, null),

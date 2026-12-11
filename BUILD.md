@@ -405,7 +405,7 @@ either and the jar ships without metadata, silently. `requireFilesExist` at
 
 `ConfigurationMetadataTest` in the backend reads that file off the module's own classes and
 fails when a property carries no description. It also samples one default,
-`peekaboot.tracing.slow-span-threshold-ms`, and fails when its field initializer did not reach
+`peekaboot.tracing.slow-span-threshold`, and fails when its field initializer did not reach
 the file. Both builds run it, so a property added without Javadoc fails either one. The processor registers
 with Gradle as an aggregating processor. An incremental Gradle compile hands it every
 `@ConfigurationProperties` class as a class file, which holds neither Javadoc nor field

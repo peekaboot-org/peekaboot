@@ -46,7 +46,8 @@ class TraceSummaryIT extends TestingAppITBase {
     }
 
     private boolean ranSlow(JsonNode trace) {
-        return trace.path("summary").path("durationMs").asLong() >= tracingProperties.getSlowTraceThresholdMs();
+        return trace.path("summary").path("durationMs").asLong()
+                >= tracingProperties.getSlowTraceThreshold().toMillis();
     }
 
     /** Load can hold any request past the slow-trace threshold, and SLOW then follows every other reason and bucket. */

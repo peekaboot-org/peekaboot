@@ -69,7 +69,10 @@ public class InsightsAutoConfiguration {
             InsightsService insightsService,
             InsightsProperties properties,
             PeekabootTracingProperties tracingProperties) {
-        return new InsightsDataReader(insightsService, properties, tracingProperties.getSlowTraceThresholdMs());
+        return new InsightsDataReader(
+                insightsService,
+                properties,
+                tracingProperties.getSlowTraceThreshold().toMillis());
     }
 
     @Bean

@@ -20,7 +20,7 @@ final class TraceSummaries {
     private final long slowTraceThresholdMs;
 
     TraceSummaries(PeekabootTracingProperties properties) {
-        this.slowTraceThresholdMs = properties.getSlowTraceThresholdMs();
+        this.slowTraceThresholdMs = properties.getSlowTraceThreshold().toMillis();
     }
 
     TraceSummary of(TraceTree tree, TraceFacts facts) {

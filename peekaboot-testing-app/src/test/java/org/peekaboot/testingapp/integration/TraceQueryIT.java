@@ -124,7 +124,7 @@ class TraceQueryIT extends TestingAppITBase {
      */
     @Test
     void theFilteredCountsCountWhatEveryFilterKeeps() {
-        long thresholdMs = tracingProperties.getSlowTraceThresholdMs();
+        long thresholdMs = tracingProperties.getSlowTraceThreshold().toMillis();
         request(200);
         String quick = request(503);
         String paused = traces.getAndAwaitComplete(QueryFixtureController.path(tag, 503, thresholdMs + 200));

@@ -38,7 +38,8 @@ class TraceInsightsServiceDetailTest extends TraceInsightsServiceTestBase {
 
     @Test
     void theDetailGivesTheSummaryTheListGives() {
-        addTrace("slow", new PeekabootTracingProperties().getSlowTraceThresholdMs(), true);
+        addTrace(
+                "slow", new PeekabootTracingProperties().getSlowTraceThreshold().toMillis(), true);
 
         TraceResource listed =
                 service.listTraces(listing().limit(10).build()).traces().getFirst();

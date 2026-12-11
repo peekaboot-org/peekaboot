@@ -168,7 +168,8 @@ class TraceRoutesTest {
     /** The newest request at or above the slow threshold, the Slow bucket's rule. */
     @Test
     void namesTheNewestSlowRequest() {
-        long threshold = new PeekabootTracingProperties().getSlowTraceThresholdMs();
+        long threshold =
+                new PeekabootTracingProperties().getSlowTraceThreshold().toMillis();
         add("slow1", "GET", "/r", 200, threshold + 500);
         add("quick1", "GET", "/r", 200, threshold - 1);
         add("slow2", "GET", "/r", 200, threshold);

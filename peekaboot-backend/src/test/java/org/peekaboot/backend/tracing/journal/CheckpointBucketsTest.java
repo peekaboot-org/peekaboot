@@ -100,7 +100,7 @@ class CheckpointBucketsTest {
             properties.setMaxSpansPerTrace(maxSpans);
             properties.setMaxLogsPerTrace(maxLogs);
             properties.setMaxUntracedLogs(2);
-            properties.setSlowTraceThresholdMs(100);
+            properties.setSlowTraceThreshold(Duration.ofMillis(100));
         };
     }
 

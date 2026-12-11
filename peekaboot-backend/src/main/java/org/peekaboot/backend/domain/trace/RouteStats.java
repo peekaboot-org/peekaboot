@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * @param p50Ms the median duration, nearest rank over every request
  * @param p95Ms the 95th percentile duration, nearest rank over every request
  * @param latestErrorTraceId the newest request whose outcome is {@code ERROR}; null when none failed
- * @param latestSlowTraceId the newest request that reached {@code slow-trace-threshold-ms}, the one a
+ * @param latestSlowTraceId the newest request that reached {@code slow-trace-threshold}, the one a
  *     {@code SLOW} reason names; null when none did
  * @param issueCounts per issue type, every type named, the requests carrying at least one such issue
  */

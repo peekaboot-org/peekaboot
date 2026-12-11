@@ -71,9 +71,9 @@ public class ToolbarDataProvider {
 
     private ToolbarFeatures features() {
         return new ToolbarFeatures(
-                tracingProperties.getSlowSpanThresholdMs(),
-                tracingProperties.getVerySlowSpanThresholdMs(),
-                tracingProperties.getSlowQueryThresholdMs(),
+                tracingProperties.getSlowSpanThreshold().toMillis(),
+                tracingProperties.getVerySlowSpanThreshold().toMillis(),
+                tracingProperties.getSlowQueryThreshold().toMillis(),
                 MaskingEngine.MASK_LITERAL);
     }
 

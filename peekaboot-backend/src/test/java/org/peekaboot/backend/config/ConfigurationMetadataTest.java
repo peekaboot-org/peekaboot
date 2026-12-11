@@ -6,8 +6,11 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.springframework.boot.convert.DurationStyle;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -37,13 +40,35 @@ class ConfigurationMetadataTest {
         JsonNode slowSpan = metadata()
                 .path("properties")
                 .valueStream()
-                .filter(property -> "peekaboot.tracing.slow-span-threshold-ms"
+                .filter(property -> "peekaboot.tracing.slow-span-threshold"
                         .equals(property.path("name").asString()))
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(slowSpan.path("defaultValue").asLong())
-                .isEqualTo(new PeekabootTracingProperties().getSlowSpanThresholdMs());
+        assertThat(DurationStyle.detectAndParse(slowSpan.path("defaultValue").asString(), ChronoUnit.MILLIS))
+                .isEqualTo(new PeekabootTracingProperties().getSlowSpanThreshold());
+    }
+
+    @Test
+    void aThresholdIsADuration() throws IOException, URISyntaxException {
+        JsonNode properties = metadata().path("properties");
+
+        assertThat(List.of(
+                        "slow-trace-threshold",
+                        "slow-span-threshold",
+                        "very-slow-span-threshold",
+                        "slow-query-threshold"))
+                .allSatisfy(key -> assertThat(properties
+                                .valueStream()
+                                .filter(property -> ("peekaboot.tracing." + key)
+                                        .equals(property.path("name").asString()))
+                                .map(property -> property.path("type").asString()))
+                        .containsExactly("java.time.Duration"));
+        assertThat(properties
+                        .valueStream()
+                        .map(property -> property.path("name").asString())
+                        .filter(name -> name.endsWith("-threshold-ms")))
+                .isEmpty();
     }
 
     /** Read off this module's classes directory, never off the classpath, where Spring Boot's own jars carry the same name. */

@@ -63,7 +63,7 @@ class TraceOverlayIT extends TraceOverlayTestBase {
     }
 
     private long slowTraceThresholdMs() {
-        return tracingProperties.getSlowTraceThresholdMs();
+        return tracingProperties.getSlowTraceThreshold().toMillis();
     }
 
     /**

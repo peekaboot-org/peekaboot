@@ -372,7 +372,7 @@ which judge self time for SLOW/VERY_SLOW and the whole duration for SLOW_QUERY, 
 only waited stays uncoloured.
 `durationSeverity()` re-derives a severity only for durations no issue describes, meaning a
 trace's total query time. The overlay header, the dev toolbar and the Traces tab read the
-`SLOW` reason in `summary.reasons`, which follows `peekaboot.tracing.slow-trace-threshold-ms` (1 s by
+`SLOW` reason in `summary.reasons`, which follows `peekaboot.tracing.slow-trace-threshold` (1 s by
 default) with background work left out. On a whole trace that is the rule the Slow bucket
 admits by; an async row is judged on its own subtree's window, while its buckets are the
 trace's. A slow

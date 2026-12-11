@@ -13,15 +13,15 @@ import org.springframework.test.context.TestPropertySource;
 
 /**
  * The bar and the overlay it opens colour by the effective thresholds, not by the defaults. No
- * span is slow here however long it takes, and every query is, so each assertion reads the
- * opposite of what the defaults would show.
+ * span, query or trace is slow here however long it takes, so each assertion reads the opposite
+ * of what the defaults would show.
  */
 @TestPropertySource(
         properties = {
-            "peekaboot.tracing.slow-span-threshold-ms=600000",
-            "peekaboot.tracing.very-slow-span-threshold-ms=600000",
-            "peekaboot.tracing.slow-query-threshold-ms=0",
-            "peekaboot.tracing.slow-trace-threshold-ms=600000"
+            "peekaboot.tracing.slow-span-threshold=10m",
+            "peekaboot.tracing.very-slow-span-threshold=10m",
+            "peekaboot.tracing.slow-query-threshold=10m",
+            "peekaboot.tracing.slow-trace-threshold=10m"
         })
 class ToolbarConfiguredThresholdsIT extends PlaywrightTestBase {
 
@@ -54,15 +54,20 @@ class ToolbarConfiguredThresholdsIT extends PlaywrightTestBase {
         }
     }
 
+    /** The statistics query sleeps 80 ms, which the default 50 ms marks slow. */
     @Test
     void theOverlayItOpensColoursQueriesByTheConfiguredThreshold() {
-        openPersonsPage();
+        page.navigate(baseUrl + contextPath() + "/orders/stats");
+        page.waitForSelector("#peekaboot-toolbar-host[data-pk-ready='true']");
         toolbar.awaitMetrics("quer");
 
         TraceOverlay opened = toolbar.openOverlay();
         opened.openTab("queries");
         opened.waitFor(".pk-query-meta");
 
-        assertThat(opened.text(".pk-query-meta")).contains("SLOW");
+        @SuppressWarnings("unchecked")
+        List<String> rows = (List<String>)
+                opened.evaluate("root => [...root.querySelectorAll('.pk-query-meta')].map(row => row.textContent)");
+        assertThat(rows).isNotEmpty().allSatisfy(row -> assertThat(row).doesNotContain("SLOW"));
     }
 }

@@ -170,7 +170,7 @@ class PeekabootTracingAutoConfigurationTest {
     void bucketPropertiesReachTheStore() {
         contextRunner
                 .withPropertyValues(
-                        "peekaboot.tracing.max-error-traces=1", "peekaboot.tracing.slow-trace-threshold-ms=1")
+                        "peekaboot.tracing.max-error-traces=1", "peekaboot.tracing.slow-trace-threshold=1ms")
                 .run(context -> {
                     TraceStore store = context.getBean(TraceStore.class);
                     // slow threshold 1ms: a 5ms span classifies as slow
@@ -273,7 +273,7 @@ class PeekabootTracingAutoConfigurationTest {
         WebApplicationContextRunner persisted = storageRunner.withPropertyValues(
                 "peekaboot.storage.enabled=true",
                 "peekaboot.storage.dir=" + storageDir,
-                "peekaboot.tracing.slow-trace-threshold-ms=1");
+                "peekaboot.tracing.slow-trace-threshold=1ms");
 
         persisted.run(context -> context.getBean(CaptureEventPublisher.class)
                 .publishEvent(new SpanDataEvent(TraceFixtures.rootSpanLasting(5))));
