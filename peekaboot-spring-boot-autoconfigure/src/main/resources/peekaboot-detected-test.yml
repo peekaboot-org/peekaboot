@@ -1,0 +1,17 @@
+# The launch-context defaults for a test run. An explicit setting always wins.
+
+peekaboot:
+  enabled: false
+  dev-toolbar:
+    enabled: false
+  storage:
+    enabled: false
+  error-page:
+    enabled: false
+  # A consumer's own @SpringBootTest is not made to authenticate.
+  security:
+    enabled: false
+  tracing:
+    bind-parameters:
+      # A test exercises the capture and exports nowhere.
+      enabled: true

@@ -25,6 +25,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertySource;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
@@ -362,17 +363,98 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
      * A switch nothing sets reads as what the detection put in the environment or as its entry
      * in {@code UNSET_SWITCH_DEFAULTS}. A switch in both has two answers, one in neither has none.
      */
-    @Test
-    void theDetectionAndTheUnsetDefaultsCoverEverySwitchExactlyOnce() {
+    @ParameterizedTest
+    @EnumSource(LocalDevDetector.LaunchKind.class)
+    void theDetectionAndTheUnsetDefaultsCoverEverySwitchExactlyOnce(LocalDevDetector.LaunchKind launchKind) {
         MockEnvironment environment = new MockEnvironment();
 
-        postProcessor(LocalDevDetector.LaunchKind.TEST).postProcessEnvironment(environment, servletApplication());
+        postProcessor(launchKind).postProcessEnvironment(environment, servletApplication());
 
         List<String> detected = List.of(detection(environment).getPropertyNames());
         Set<String> defaultedWhenUnset = PeekabootPropertyKeys.UNSET_SWITCH_DEFAULTS.keySet();
         assertThat(detected).doesNotContainAnyElementsOf(defaultedWhenUnset);
         assertThat(Stream.concat(detected.stream(), defaultedWhenUnset.stream()))
                 .containsExactlyInAnyOrderElementsOf(PeekabootPropertyKeys.BOOLEAN_SWITCHES);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+        "LOCAL_DEV, true,  true,  true,  true,  false, true",
+        "DEPLOYMENT, false, false, false, false, true,  false",
+        "TEST,       false, false, false, false, false, true"
+    })
+    void eachDetectedSwitchTakesItsLaunchKindsValue(
+            LocalDevDetector.LaunchKind launchKind,
+            boolean enabled,
+            boolean devToolbar,
+            boolean storage,
+            boolean errorPage,
+            boolean security,
+            boolean bindParameters) {
+        MockEnvironment environment = new MockEnvironment();
+
+        postProcessor(launchKind).postProcessEnvironment(environment, servletApplication());
+
+        assertThat(Map.of(
+                        PeekabootPropertyKeys.ENABLED, enabled,
+                        PeekabootPropertyKeys.DEV_TOOLBAR_ENABLED, devToolbar,
+                        PeekabootPropertyKeys.STORAGE_ENABLED, storage,
+                        PeekabootPropertyKeys.ERROR_PAGE_ENABLED, errorPage,
+                        PeekabootPropertyKeys.SECURITY_ENABLED, security,
+                        PeekabootPropertyKeys.TRACING_BIND_PARAMETERS_ENABLED, bindParameters))
+                .allSatisfy((key, expected) -> assertThat(environment.getProperty(key, Boolean.class))
+                        .as(key)
+                        .isEqualTo(expected));
+    }
+
+    /** compose leaves PEEKABOOT_SECURITY_ENABLED= blank for an unset variable; a deployment must still be guarded. */
+    @Test
+    void aBlankDetectedSwitchReadsItsLaunchKindsValue() {
+        MockEnvironment environment = new MockEnvironment();
+        environment
+                .getPropertySources()
+                .addFirst(new SystemEnvironmentPropertySource(
+                        "systemEnvironment", Map.of("PEEKABOOT_SECURITY_ENABLED", "")));
+
+        postProcessor(LocalDevDetector.LaunchKind.DEPLOYMENT).postProcessEnvironment(environment, servletApplication());
+
+        assertThat(environment.getProperty(PeekabootPropertyKeys.SECURITY_ENABLED))
+                .isEqualToIgnoringCase("true");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "LOCAL_DEV, peekaboot-detected-local-dev.yml",
+        "TEST, peekaboot-detected-test.yml",
+        "DEPLOYMENT, peekaboot-detected-deployment.yml"
+    })
+    void eachLaunchKindHasItsOwnDetectionFile(LocalDevDetector.LaunchKind launchKind, String resource) {
+        assertThat(PeekabootDefaultsEnvironmentPostProcessor.detectionResource(launchKind))
+                .isEqualTo(resource);
+    }
+
+    @Test
+    void failsFastWhenTheLaunchKindsDetectionFileIsMissing() {
+        PeekabootDefaultsEnvironmentPostProcessor postProcessor =
+                postProcessorReading(resourceName -> resourceName.startsWith("peekaboot-detected-")
+                        ? new ClassPathResource("filtered-out/" + resourceName)
+                        : new ClassPathResource(resourceName));
+
+        assertThatThrownBy(() -> postProcessor.postProcessEnvironment(new MockEnvironment(), servletApplication()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("peekaboot-detected-deployment.yml");
+    }
+
+    @Test
+    void failsFastWhenTheLaunchKindsDetectionFileIsEmpty() {
+        PeekabootDefaultsEnvironmentPostProcessor postProcessor =
+                postProcessorReading(resourceName -> resourceName.startsWith("peekaboot-detected-")
+                        ? new ByteArrayResource(new byte[0])
+                        : new ClassPathResource(resourceName));
+
+        assertThatThrownBy(() -> postProcessor.postProcessEnvironment(new MockEnvironment(), servletApplication()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("peekaboot-detected-deployment.yml");
     }
 
     @Test
@@ -719,7 +801,9 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
     @Test
     void failsFastWhenABundledDefaultsFileIsMissing() {
         PeekabootDefaultsEnvironmentPostProcessor postProcessor =
-                postProcessorReading(resourceName -> new ClassPathResource("filtered-out/" + resourceName));
+                postProcessorReading(resourceName -> "peekaboot-no-push-defaults.yml".equals(resourceName)
+                        ? new ClassPathResource("filtered-out/" + resourceName)
+                        : new ClassPathResource(resourceName));
 
         assertThatThrownBy(() -> postProcessor.postProcessEnvironment(new MockEnvironment(), servletApplication()))
                 .isInstanceOf(IllegalStateException.class)
@@ -729,7 +813,9 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
     @Test
     void failsFastWhenABundledDefaultsFileIsEmpty() {
         PeekabootDefaultsEnvironmentPostProcessor postProcessor =
-                postProcessorReading(resourceName -> new ByteArrayResource(new byte[0]));
+                postProcessorReading(resourceName -> "peekaboot-no-push-defaults.yml".equals(resourceName)
+                        ? new ByteArrayResource(new byte[0])
+                        : new ClassPathResource(resourceName));
 
         assertThatThrownBy(() -> postProcessor.postProcessEnvironment(new MockEnvironment(), servletApplication()))
                 .isInstanceOf(IllegalStateException.class)

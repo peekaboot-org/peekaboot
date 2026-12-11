@@ -36,7 +36,7 @@ final class PeekabootPropertyKeys {
     /** The insights-feature switch; on unless set to false. */
     static final String INSIGHTS_ENABLED = "peekaboot.insights.enabled";
 
-    /** The automatic-security switch; defaulted from the launch context like {@link #ENABLED}. */
+    /** The automatic-security switch; detected on for a deployment, off for a local run or a test. */
     static final String SECURITY_ENABLED = "peekaboot.security.enabled";
 
     /** The error-page switch; defaulted from the launch context like {@link #ENABLED}. */

@@ -1,0 +1,18 @@
+# The launch-context defaults for a deployment, anything that is neither a local run nor a test.
+# An explicit setting always wins.
+
+peekaboot:
+  enabled: false
+  dev-toolbar:
+    enabled: false
+  storage:
+    enabled: false
+  error-page:
+    enabled: false
+  # Others can reach a deployment's dashboard.
+  security:
+    enabled: true
+  tracing:
+    bind-parameters:
+      # Bind values leave the process with any trace export.
+      enabled: false
