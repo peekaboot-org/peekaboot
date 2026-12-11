@@ -18,6 +18,7 @@ public class IssueDetector {
     private final PeekabootTracingProperties properties;
 
     public IssueDetector(PeekabootTracingProperties properties) {
+        properties.validate();
         this.properties = properties;
     }
 
@@ -31,8 +32,8 @@ public class IssueDetector {
     private SpanNode processSpan(SpanNode span) {
         List<TraceIssue> issues = new ArrayList<>();
         long selfMs = span.selfMs();
-        long verySlowMs = properties.getVerySlowSpanThresholdMs();
-        long slowMs = properties.getSlowSpanThresholdMs();
+        long verySlowMs = properties.getVerySlowSpanThreshold().toMillis();
+        long slowMs = properties.getSlowSpanThreshold().toMillis();
         if (selfMs >= verySlowMs) {
             issues.add(selfTimeIssue(
                     span, IssueType.VERY_SLOW, IssueSeverity.ERROR, selfMs, verySlowMs, "very-slow-span"));
@@ -41,7 +42,7 @@ public class IssueDetector {
         }
 
         long queryMs = span.durationMs();
-        long slowQueryMs = properties.getSlowQueryThresholdMs();
+        long slowQueryMs = properties.getSlowQueryThreshold().toMillis();
         if (DbSpans.isQuery(span) && queryMs >= slowQueryMs) {
             issues.add(new SpanIssue(
                     IssueType.SLOW_QUERY,

@@ -8,6 +8,7 @@ import static org.peekaboot.backend.testsupport.Spans.span;
 import static org.peekaboot.backend.testsupport.TraceListings.listing;
 
 import io.micrometer.tracing.Span;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -123,7 +124,7 @@ class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
     /** The counting pass over the buckets a request did not ask for runs against Slow too, and only a slow match counts. */
     @Test
     void theSlowBucketIsFilteredAndCountedLikeTheOthers() {
-        InMemoryTraceStore slowStore = TraceStores.with(p -> p.setSlowTraceThresholdMs(100));
+        InMemoryTraceStore slowStore = TraceStores.with(p -> p.setSlowTraceThreshold(Duration.ofMillis(100)));
         slowStore.addSpan(
                 rootSpan("slow-http", "GET /orders", Span.Kind.SERVER, 150).build());
         slowStore.addSpan(

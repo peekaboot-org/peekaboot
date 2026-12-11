@@ -64,7 +64,7 @@ public class InMemoryTraceStore implements RestorableTraceStore {
     public InMemoryTraceStore(PeekabootTracingProperties properties) {
         this.maxTraces = properties.getMaxTraces();
         this.maxSpansPerTrace = properties.getMaxSpansPerTrace();
-        this.slowTraceThresholdMs = properties.getSlowTraceThresholdMs();
+        this.slowTraceThresholdMs = properties.getSlowTraceThreshold().toMillis();
         this.maxLogsPerTrace = properties.getMaxLogsPerTrace();
         this.untracedLogs = new UntracedLogRing(properties.getMaxUntracedLogs());
         buckets.put(TraceBucket.ALL, boundedMap(maxTraces, () -> allHeld));

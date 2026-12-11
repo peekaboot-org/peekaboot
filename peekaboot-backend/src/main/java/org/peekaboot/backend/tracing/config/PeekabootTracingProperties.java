@@ -1,6 +1,10 @@
 package org.peekaboot.backend.tracing.config;
 
+import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.convert.DurationUnit;
+import org.springframework.boot.diagnostics.FailureAnalyzedException;
 
 @ConfigurationProperties(prefix = "peekaboot.tracing")
 public class PeekabootTracingProperties {
@@ -29,17 +33,24 @@ public class PeekabootTracingProperties {
     /** Maximum traces held in the Slow bucket; 0 keeps none. */
     private int maxSlowTraces = 100;
 
-    /** Duration in milliseconds, background async work excluded, at or above which a trace enters the Slow bucket. */
-    private long slowTraceThresholdMs = 1000;
+    /** Duration, background async work excluded, at or above which a trace enters the Slow bucket. A bare number is milliseconds. */
+    @DurationUnit(ChronoUnit.MILLIS)
+    private Duration slowTraceThreshold = Duration.ofSeconds(1);
 
-    /** A span's self time in milliseconds, its duration minus what its child spans cover, at or above which it gets the SLOW issue. */
-    private long slowSpanThresholdMs = 100;
+    /**
+     * A span's self time, its duration minus what its child spans cover, at or above which it gets the SLOW
+     * issue. A bare number is milliseconds.
+     */
+    @DurationUnit(ChronoUnit.MILLIS)
+    private Duration slowSpanThreshold = Duration.ofMillis(100);
 
-    /** A span's self time in milliseconds at or above which it gets VERY_SLOW instead of SLOW. */
-    private long verySlowSpanThresholdMs = 500;
+    /** A span's self time at or above which it gets VERY_SLOW instead of SLOW. A bare number is milliseconds. */
+    @DurationUnit(ChronoUnit.MILLIS)
+    private Duration verySlowSpanThreshold = Duration.ofMillis(500);
 
-    /** A database query span's duration in milliseconds at or above which it gets the SLOW_QUERY issue. */
-    private long slowQueryThresholdMs = 50;
+    /** A database query span's duration at or above which it gets the SLOW_QUERY issue. A bare number is milliseconds. */
+    @DurationUnit(ChronoUnit.MILLIS)
+    private Duration slowQueryThreshold = Duration.ofMillis(50);
 
     /** Identical statements, literals ignored, among a span's direct children that give the span the REPEATED_QUERY issue; at least 2. */
     private int repeatedQueryThreshold = 5;
@@ -118,36 +129,48 @@ public class PeekabootTracingProperties {
         this.maxSlowTraces = atLeast(0, "max-slow-traces", maxSlowTraces);
     }
 
-    public long getSlowTraceThresholdMs() {
-        return slowTraceThresholdMs;
+    public Duration getSlowTraceThreshold() {
+        return slowTraceThreshold;
     }
 
-    public void setSlowTraceThresholdMs(long slowTraceThresholdMs) {
-        this.slowTraceThresholdMs = slowTraceThresholdMs;
+    public void setSlowTraceThreshold(Duration slowTraceThreshold) {
+        this.slowTraceThreshold = atLeastOneMillisecond("slow-trace-threshold", slowTraceThreshold);
     }
 
-    public long getSlowSpanThresholdMs() {
-        return slowSpanThresholdMs;
+    public Duration getSlowSpanThreshold() {
+        return slowSpanThreshold;
     }
 
-    public void setSlowSpanThresholdMs(long slowSpanThresholdMs) {
-        this.slowSpanThresholdMs = slowSpanThresholdMs;
+    public void setSlowSpanThreshold(Duration slowSpanThreshold) {
+        this.slowSpanThreshold = atLeastOneMillisecond("slow-span-threshold", slowSpanThreshold);
     }
 
-    public long getVerySlowSpanThresholdMs() {
-        return verySlowSpanThresholdMs;
+    public Duration getVerySlowSpanThreshold() {
+        return verySlowSpanThreshold;
     }
 
-    public void setVerySlowSpanThresholdMs(long verySlowSpanThresholdMs) {
-        this.verySlowSpanThresholdMs = verySlowSpanThresholdMs;
+    public void setVerySlowSpanThreshold(Duration verySlowSpanThreshold) {
+        this.verySlowSpanThreshold = atLeastOneMillisecond("very-slow-span-threshold", verySlowSpanThreshold);
     }
 
-    public long getSlowQueryThresholdMs() {
-        return slowQueryThresholdMs;
+    public Duration getSlowQueryThreshold() {
+        return slowQueryThreshold;
     }
 
-    public void setSlowQueryThresholdMs(long slowQueryThresholdMs) {
-        this.slowQueryThresholdMs = slowQueryThresholdMs;
+    public void setSlowQueryThreshold(Duration slowQueryThreshold) {
+        this.slowQueryThreshold = atLeastOneMillisecond("slow-query-threshold", slowQueryThreshold);
+    }
+
+    /** Refuses a very slow span threshold below the slow one, which would make a span very slow before it is slow. */
+    public void validate() {
+        if (verySlowSpanThreshold.compareTo(slowSpanThreshold) < 0) {
+            throw new FailureAnalyzedException(
+                    "peekaboot.tracing.very-slow-span-threshold (" + verySlowSpanThreshold.toMillis()
+                            + "ms) is below peekaboot.tracing.slow-span-threshold (" + slowSpanThreshold.toMillis()
+                            + "ms), so a span would be very slow before it is slow.",
+                    "Set peekaboot.tracing.very-slow-span-threshold to at least"
+                            + " peekaboot.tracing.slow-span-threshold.");
+        }
     }
 
     public int getRepeatedQueryThreshold() {
@@ -182,6 +205,15 @@ public class PeekabootTracingProperties {
         if (value < floor) {
             throw new IllegalArgumentException(
                     "peekaboot.tracing." + key + " must be at least " + floor + " (" + value + " configured)");
+        }
+        return value;
+    }
+
+    /** Every comparison runs in whole milliseconds, so a finer threshold would read as 0 and mark everything slow. */
+    private static Duration atLeastOneMillisecond(String key, Duration value) {
+        if (value == null || value.compareTo(Duration.ofMillis(1)) < 0) {
+            throw new IllegalArgumentException(
+                    "peekaboot.tracing." + key + " must be at least 1ms (" + value + " configured)");
         }
         return value;
     }

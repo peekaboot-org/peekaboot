@@ -114,7 +114,7 @@ only when its own subtree's reasons hold a failure. See [trace status](https://w
 ### Trace Reason
 `TraceSummary.reasons` lists `TraceReason(kind, spanId, detail)`s, built by `TraceReasons`: an
 `EXCEPTION` per failed span, a `SERVER_ERROR` per SERVER span answering 5xx, an `ERROR_LOG` per
-ERROR log, then one `SLOW` once the duration reaches `peekaboot.tracing.slow-trace-threshold-ms`.
+ERROR log, then one `SLOW` once the duration reaches `peekaboot.tracing.slow-trace-threshold`.
 The first three are failures. The span and log caps bound them, so an evicted failure leaves the
 trace `ERROR` without its reason. `TraceSummary.buckets` names the Errors and Slow buckets listing it.
 

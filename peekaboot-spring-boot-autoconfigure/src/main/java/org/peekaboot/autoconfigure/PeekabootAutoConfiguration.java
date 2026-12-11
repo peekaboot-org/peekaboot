@@ -156,9 +156,9 @@ public class PeekabootAutoConfiguration {
                 properties.getUnmasking().isEnabled(),
                 insightsService.getIfAvailable() != null,
                 lifecycleController.getIfAvailable() != null,
-                tracingProperties.getSlowSpanThresholdMs(),
-                tracingProperties.getVerySlowSpanThresholdMs(),
-                tracingProperties.getSlowQueryThresholdMs(),
+                tracingProperties.getSlowSpanThreshold().toMillis(),
+                tracingProperties.getVerySlowSpanThreshold().toMillis(),
+                tracingProperties.getSlowQueryThreshold().toMillis(),
                 MaskingEngine.MASK_LITERAL);
         return new PeekabootController(actuatorInsightsService, metricsService, features);
     }

@@ -290,7 +290,7 @@ class InMemoryTraceStoreTest {
     @Test
     void aTruncatedTraceStaysSlowWhenALateAsyncEntryArrives() {
         InMemoryTraceStore store = TraceStores.with(p -> {
-            p.setSlowTraceThresholdMs(1_000);
+            p.setSlowTraceThreshold(Duration.ofSeconds(1));
             p.setMaxSpansPerTrace(3);
         });
         store.addSpan(span("slow")
@@ -464,7 +464,7 @@ class InMemoryTraceStoreTest {
     void lastNEvictionDropsOldestSlowTrace() {
         InMemoryTraceStore store = TraceStores.with(p -> {
             p.setMaxSlowTraces(2);
-            p.setSlowTraceThresholdMs(100);
+            p.setSlowTraceThreshold(Duration.ofMillis(100));
         });
         for (String traceId : List.of("t1", "t2", "t3")) {
             store.addSpan(span(traceId + "-s")
@@ -531,7 +531,7 @@ class InMemoryTraceStoreTest {
     void slowTraceSurvivesAllBucketEviction() {
         InMemoryTraceStore store = TraceStores.with(p -> {
             p.setMaxTraces(1);
-            p.setSlowTraceThresholdMs(100);
+            p.setSlowTraceThreshold(Duration.ofMillis(100));
         });
         store.addSpan(spanIn("t1", "s1")); // 100ms, on the threshold
         store.addSpan(span("s2").in("t2").at(START, Duration.ofMillis(10)).build());
@@ -546,7 +546,7 @@ class InMemoryTraceStoreTest {
     void lateEventAfterAllBucketEvictionReusesTheSlowBucketsBundle() {
         InMemoryTraceStore store = TraceStores.with(p -> {
             p.setMaxTraces(1);
-            p.setSlowTraceThresholdMs(100);
+            p.setSlowTraceThreshold(Duration.ofMillis(100));
         });
         store.addSpan(spanIn("t1", "s1"));
         store.addSpan(span("s2").in("t2").at(START, Duration.ofMillis(10)).build());
@@ -807,7 +807,7 @@ class InMemoryTraceStoreTest {
         InMemoryTraceStore store = pausingBeforeItFilesIn(TraceBucket.SLOW, reached, release);
         store.addSpan(spanIn("warm-up", "s0"));
         store.addLog(log("warm-up").at("ERROR").build());
-        long slowMs = new PeekabootTracingProperties().getSlowTraceThresholdMs();
+        long slowMs = new PeekabootTracingProperties().getSlowTraceThreshold().toMillis();
         Thread writer = Thread.ofPlatform()
                 .start(() -> store.addSpan(span("root")
                         .in("t1")
@@ -1002,7 +1002,7 @@ class InMemoryTraceStoreTest {
     }
 
     private static InMemoryTraceStore storeWithSlowThreshold(long slowTraceThresholdMs) {
-        return TraceStores.with(p -> p.setSlowTraceThresholdMs(slowTraceThresholdMs));
+        return TraceStores.with(p -> p.setSlowTraceThreshold(Duration.ofMillis(slowTraceThresholdMs)));
     }
 
     /** The ids {@code store} lists in {@code bucket}, in listing order. */

@@ -4,14 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.diagnostics.FailureAnalyzedException;
 
 class PeekabootTracingPropertiesTest {
 
@@ -87,5 +93,69 @@ class PeekabootTracingPropertiesTest {
     })
     void bindsACapAtItsFloor(String property, int value) {
         assertThatCode(() -> bind(property, String.valueOf(value))).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"slow-trace-threshold", "slow-span-threshold", "very-slow-span-threshold", "slow-query-threshold"})
+    void bindsABareThresholdAsMilliseconds(String key) {
+        assertThat(thresholdOf(bind(key, "250"), key)).isEqualTo(Duration.ofMillis(250));
+        assertThat(thresholdOf(bind(key, "2s"), key)).isEqualTo(Duration.ofSeconds(2));
+    }
+
+    /** Every comparison runs in whole milliseconds, so anything finer would read as 0 and mark everything slow. */
+    @ParameterizedTest
+    @CsvSource({
+        "slow-trace-threshold,0,PT0S",
+        "slow-span-threshold,-5,PT-0.005S",
+        "very-slow-span-threshold,500us,PT0.0005S",
+        "slow-query-threshold,0ms,PT0S"
+    })
+    void refusesAThresholdBelowOneMillisecond(String key, String value, String shown) {
+        assertThatThrownBy(() -> bind(key, value))
+                .isInstanceOf(BindException.class)
+                .rootCause()
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("peekaboot.tracing." + key + " must be at least 1ms (" + shown + " configured)");
+    }
+
+    @Test
+    void theThresholdDefaultsAreUnchanged() {
+        PeekabootTracingProperties properties = new PeekabootTracingProperties();
+
+        assertThat(properties.getSlowTraceThreshold()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(properties.getSlowSpanThreshold()).isEqualTo(Duration.ofMillis(100));
+        assertThat(properties.getVerySlowSpanThreshold()).isEqualTo(Duration.ofMillis(500));
+        assertThat(properties.getSlowQueryThreshold()).isEqualTo(Duration.ofMillis(50));
+        assertThatCode(properties::validate).doesNotThrowAnyException();
+    }
+
+    @Test
+    void refusesAVerySlowSpanThresholdBelowTheSlowOne() {
+        PeekabootTracingProperties properties = new PeekabootTracingProperties();
+        properties.setSlowSpanThreshold(Duration.ofMillis(300));
+        properties.setVerySlowSpanThreshold(Duration.ofMillis(200));
+
+        assertThatThrownBy(properties::validate).isInstanceOfSatisfying(FailureAnalyzedException.class, failure -> {
+            assertThat(failure.analysis().getDescription())
+                    .contains("peekaboot.tracing.very-slow-span-threshold (200ms) is below"
+                            + " peekaboot.tracing.slow-span-threshold (300ms)");
+            assertThat(failure.analysis().getAction()).contains("at least peekaboot.tracing.slow-span-threshold");
+        });
+    }
+
+    @Test
+    void acceptsEqualSpanThresholds() {
+        PeekabootTracingProperties properties = new PeekabootTracingProperties();
+        properties.setSlowSpanThreshold(Duration.ofMillis(300));
+        properties.setVerySlowSpanThreshold(Duration.ofMillis(300));
+
+        assertThatCode(properties::validate).doesNotThrowAnyException();
+    }
+
+    private static Object thresholdOf(PeekabootTracingProperties properties, String key) {
+        String property = Pattern.compile("-(\\p{Lower})")
+                .matcher(key)
+                .replaceAll(match -> match.group(1).toUpperCase(Locale.ROOT));
+        return new BeanWrapperImpl(properties).getPropertyValue(property);
     }
 }

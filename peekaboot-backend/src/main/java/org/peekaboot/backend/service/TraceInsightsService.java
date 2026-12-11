@@ -36,7 +36,7 @@ public class TraceInsightsService {
             StackTraceRules stackTraceRules) {
         this.traceStore = traceStore;
         this.traceResources = new TraceResources(maskingEngine, sqlFormatter, tracingProperties, stackTraceRules);
-        this.slowTraceThresholdMs = tracingProperties.getSlowTraceThresholdMs();
+        this.slowTraceThresholdMs = tracingProperties.getSlowTraceThreshold().toMillis();
     }
 
     /**

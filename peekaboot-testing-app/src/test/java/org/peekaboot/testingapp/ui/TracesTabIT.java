@@ -150,7 +150,7 @@ class TracesTabIT extends PlaywrightTestBase {
 
     /** The Slow bucket's admission threshold, as the store was configured with it. */
     private long slowTraceThresholdMs() {
-        return tracingProperties.getSlowTraceThresholdMs();
+        return tracingProperties.getSlowTraceThreshold().toMillis();
     }
 
     /** A JS predicate on the trace JSON: a reconciler run's own trace, carrying its WARN about {@code order}. */

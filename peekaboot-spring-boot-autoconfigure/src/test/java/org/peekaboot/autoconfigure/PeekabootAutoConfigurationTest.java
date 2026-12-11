@@ -3,6 +3,7 @@ package org.peekaboot.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import ch.qos.logback.classic.Level;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
 import java.io.IOException;
@@ -49,6 +50,7 @@ import org.springframework.boot.actuate.autoconfigure.info.InfoContributorAutoCo
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.info.ProjectInfoAutoConfiguration;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.diagnostics.FailureAnalyzedException;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.info.GitProperties;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
@@ -57,6 +59,7 @@ import org.springframework.boot.test.context.assertj.AssertableWebApplicationCon
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.ReactiveWebApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.web.context.servlet.AnnotationConfigServletWebApplicationContext;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -207,9 +210,9 @@ class PeekabootAutoConfigurationTest {
         contextRunner
                 .withPropertyValues(
                         "peekaboot.enabled=true",
-                        "peekaboot.tracing.slow-span-threshold-ms=250",
-                        "peekaboot.tracing.very-slow-span-threshold-ms=900",
-                        "peekaboot.tracing.slow-query-threshold-ms=75")
+                        "peekaboot.tracing.slow-span-threshold=250ms",
+                        "peekaboot.tracing.very-slow-span-threshold=900",
+                        "peekaboot.tracing.slow-query-threshold=75ms")
                 .run(context -> {
                     Features features =
                             context.getBean(PeekabootController.class).getFeatures();
@@ -219,11 +222,53 @@ class PeekabootAutoConfigurationTest {
                 });
     }
 
+    /** The renamed thresholds replace the old keys without a trace of them: the old ones are plain unknown properties. */
+    @Test
+    void ignoresTheOldMillisecondKeys() {
+        contextRunner
+                .withPropertyValues(
+                        "peekaboot.enabled=true",
+                        "peekaboot.tracing.slow-span-threshold-ms=250",
+                        "peekaboot.tracing.very-slow-span-threshold-ms=900",
+                        "peekaboot.tracing.slow-query-threshold-ms=75")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    Features features =
+                            context.getBean(PeekabootController.class).getFeatures();
+                    assertThat(features.slowSpanThresholdMs()).isEqualTo(100L);
+                    assertThat(features.verySlowSpanThresholdMs()).isEqualTo(500L);
+                    assertThat(features.slowQueryThresholdMs()).isEqualTo(50L);
+                });
+    }
+
+    @Test
+    void refusesToStartWithAVerySlowThresholdBelowTheSlowOne() {
+        try (LogCapture refreshWarnings = LogCapture.attach(AnnotationConfigServletWebApplicationContext.class)) {
+            contextRunner
+                    .withPropertyValues(
+                            "peekaboot.enabled=true",
+                            "peekaboot.tracing.slow-span-threshold=300ms",
+                            "peekaboot.tracing.very-slow-span-threshold=200ms")
+                    .run(context -> assertThat(context)
+                            .getFailure()
+                            .rootCause()
+                            .isInstanceOfSatisfying(
+                                    FailureAnalyzedException.class,
+                                    failure -> assertThat(failure.analysis().getDescription())
+                                            .contains("very-slow-span-threshold")));
+
+            assertThat(refreshWarnings.appender().list).singleElement().satisfies(warning -> {
+                assertThat(warning.getLevel()).isEqualTo(Level.WARN);
+                assertThat(warning.getFormattedMessage()).contains("cancelling refresh attempt");
+            });
+        }
+    }
+
     /** A 200 ms span is SLOW at the default 100 ms; the configured threshold has to reach the detector to clear it. */
     @Test
     void raisesIssuesAtTheSpanThresholdBoundUnderTracing() {
         tracingRunner()
-                .withPropertyValues("peekaboot.tracing.slow-span-threshold-ms=250")
+                .withPropertyValues("peekaboot.tracing.slow-span-threshold=250ms")
                 .run(context -> {
                     context.getBean(TraceStore.class).addSpan(TraceFixtures.rootSpanLasting(200));
 

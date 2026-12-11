@@ -1,10 +1,12 @@
 package org.peekaboot.backend.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.peekaboot.backend.testsupport.SpanNodes.node;
 import static org.peekaboot.backend.testsupport.TraceTrees.tree;
 
 import io.micrometer.tracing.Span;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -25,6 +27,7 @@ import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.domain.trace.TraceIssue;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.springframework.boot.diagnostics.FailureAnalyzedException;
 
 class IssueDetectorTest {
 
@@ -46,11 +49,21 @@ class IssueDetectorTest {
         assertThat(result.rootSpan().issues()).containsExactly(expected);
     }
 
+    @Test
+    void refusesSpanThresholdsInTheWrongOrder() {
+        PeekabootTracingProperties misordered = new PeekabootTracingProperties();
+        misordered.setSlowSpanThreshold(Duration.ofMillis(300));
+        misordered.setVerySlowSpanThreshold(Duration.ofMillis(200));
+
+        assertThatThrownBy(() -> new IssueDetector(misordered)).isInstanceOf(FailureAnalyzedException.class);
+    }
+
     /** The spans of a trace still running are judged like any others. */
     @Test
     void judgesTheSubtreesOfAnInFlightTrace() {
-        SpanNode slowOrphan =
-                node("orphan").durationMs(properties.getSlowSpanThresholdMs()).build();
+        SpanNode slowOrphan = node("orphan")
+                .durationMs(properties.getSlowSpanThreshold().toMillis())
+                .build();
         TraceTree inFlight =
                 tree(null).complete(false).orphans(List.of(slowOrphan)).build();
 
@@ -138,9 +151,9 @@ class IssueDetectorTest {
                 .allSatisfy(query ->
                         assertThat(query.issues()).extracting(TraceIssue::type).containsExactly(IssueType.SLOW_QUERY));
 
-        properties.setSlowSpanThresholdMs(700);
-        properties.setVerySlowSpanThresholdMs(1000);
-        properties.setSlowQueryThresholdMs(100);
+        properties.setSlowSpanThreshold(Duration.ofMillis(700));
+        properties.setVerySlowSpanThreshold(Duration.ofSeconds(1));
+        properties.setSlowQueryThreshold(Duration.ofMillis(100));
 
         TraceTree raised = detector.detectIssues(trace);
         assertThat(raised.rootSpan().issues()).isEmpty();
@@ -187,7 +200,7 @@ class IssueDetectorTest {
     /** A slow child is the child's issue; its ancestors only waited for it. */
     @Test
     void aSlowChildDoesNotMarkItsParent() {
-        long slowMs = properties.getSlowSpanThresholdMs();
+        long slowMs = properties.getSlowSpanThreshold().toMillis();
         SpanNode child = node("child").durationMs(slowMs).build();
         SpanNode parent = node("parent")
                 .durationMs(slowMs + 5)
@@ -206,7 +219,7 @@ class IssueDetectorTest {
     /** A query's own wait is the database's, so SLOW_QUERY keeps judging the whole query. */
     @Test
     void slowQueryJudgesTheWholeQuery() {
-        long slowQueryMs = properties.getSlowQueryThresholdMs();
+        long slowQueryMs = properties.getSlowQueryThreshold().toMillis();
         SpanNode query = node("q")
                 .kind(Span.Kind.CLIENT)
                 .tags(Map.of("db.system", "h2"))

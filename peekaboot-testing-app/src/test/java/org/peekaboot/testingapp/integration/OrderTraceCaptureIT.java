@@ -179,7 +179,7 @@ class OrderTraceCaptureIT extends TestingAppITBase {
 
         assertThat(trace.path("summary").path("durationMs").asLong())
                 .as("the report endpoint must exceed the default "
-                        + "peekaboot.tracing.slow-trace-threshold-ms of 1000, or the Slow bucket "
+                        + "peekaboot.tracing.slow-trace-threshold of 1s, or the Slow bucket "
                         + "has nothing to show")
                 .isGreaterThanOrEqualTo(1000L);
 

@@ -30,7 +30,8 @@ class TraceInsightsServiceListingTest extends TraceInsightsServiceTestBase {
     /** The SLOW reason is the Slow bucket's rule, so the list's badge and the bucket agree. */
     @Test
     void aTraceIsSlowAtTheSlowTraceThreshold() {
-        long thresholdMs = new PeekabootTracingProperties().getSlowTraceThresholdMs();
+        long thresholdMs =
+                new PeekabootTracingProperties().getSlowTraceThreshold().toMillis();
         addTrace("fast", thresholdMs - 1, false);
         addTrace("slow", thresholdMs, false);
 
