@@ -8,13 +8,17 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.jar.Attributes;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.autoconfigure.LocalDevDetector.LaunchKind;
 import org.peekaboot.autoconfigure.LocalDevDetector.LaunchSignals;
@@ -161,7 +165,7 @@ class LocalDevDetectorTest {
 
     @Test
     void rejectsAnIdeShapedLaunchInsideAContainer() {
-        LaunchSignals signals = new LaunchSignals(IDE_LAUNCH.classPath(), true, APPLICATION_CLASS_LOADER);
+        LaunchSignals signals = new LaunchSignals(IDE_LAUNCH.classPath(), true, false, APPLICATION_CLASS_LOADER);
 
         assertThat(LocalDevDetector.launchKind(mainThreadWithAppClassLoader(), CLEAN_STACK, signals))
                 .isEqualTo(LaunchKind.DEPLOYMENT);
@@ -198,7 +202,7 @@ class LocalDevDetectorTest {
     void rejectsADevToolsRestartInsideAContainer() {
         // build output present, so only the container marker can produce the rejection -
         // a Jib-shaped class path would pass through buildOutputOnClassPath() alone
-        LaunchSignals signals = new LaunchSignals(IDE_LAUNCH.classPath(), true, APPLICATION_CLASS_LOADER);
+        LaunchSignals signals = new LaunchSignals(IDE_LAUNCH.classPath(), true, false, APPLICATION_CLASS_LOADER);
 
         assertThat(LocalDevDetector.launchKind(devToolsRestartedThread(), CLEAN_STACK, signals))
                 .isEqualTo(LaunchKind.DEPLOYMENT);
@@ -325,11 +329,62 @@ class LocalDevDetectorTest {
     @Test
     void isADeploymentInAContainerDespiteBuildOutput() {
         var stack = stackOf("com.acme.App");
-        var signals = new LaunchSignals("/app/target/classes", true, APPLICATION_CLASS_LOADER);
+        var signals = new LaunchSignals("/app/target/classes", true, false, APPLICATION_CLASS_LOADER);
 
         var kind = LocalDevDetector.launchKind(mainThreadWithAppClassLoader(), stack, signals);
 
         assertThat(kind).isEqualTo(LaunchKind.DEPLOYMENT);
+    }
+
+    @Test
+    void isALocalLaunchInADevcontainer() {
+        var signals = new LaunchSignals("/workspace/target/classes", true, true, APPLICATION_CLASS_LOADER);
+
+        var kind = LocalDevDetector.launchKind(mainThreadWithAppClassLoader(), stackOf("com.acme.App"), signals);
+
+        assertThat(kind).isEqualTo(LaunchKind.LOCAL_DEV);
+    }
+
+    @Test
+    void isADeploymentInADevcontainerWithoutBuildOutput() {
+        var signals = new LaunchSignals("/app/app.jar", true, true, APPLICATION_CLASS_LOADER);
+
+        var kind = LocalDevDetector.launchKind(mainThreadWithAppClassLoader(), stackOf("com.acme.App"), signals);
+
+        assertThat(kind).isEqualTo(LaunchKind.DEPLOYMENT);
+    }
+
+    @Test
+    void detectsLocalDevForADevToolsRestartInADevcontainer() {
+        LaunchSignals signals = new LaunchSignals(IDE_LAUNCH.classPath(), true, true, APPLICATION_CLASS_LOADER);
+
+        assertThat(LocalDevDetector.launchKind(devToolsRestartedThread(), CLEAN_STACK, signals))
+                .isEqualTo(LaunchKind.LOCAL_DEV);
+    }
+
+    @Test
+    void isATestLaunchInADevcontainer() {
+        var signals = new LaunchSignals("/workspace/target/classes", true, true, APPLICATION_CLASS_LOADER);
+        var stack = stackOf("com.acme.App", "org.junit.platform.launcher.Launcher");
+
+        assertThat(LocalDevDetector.launchKind(mainThreadWithAppClassLoader(), stack, signals))
+                .isEqualTo(LaunchKind.TEST);
+    }
+
+    @ParameterizedTest
+    @MethodSource("devcontainerEnvironments")
+    void readsTheDevcontainerMarkers(Map<String, String> env, boolean expected) {
+        assertThat(LaunchSignals.devcontainerMarkers(env)).isEqualTo(expected);
+    }
+
+    private static Stream<Arguments> devcontainerEnvironments() {
+        return Stream.of(
+                Arguments.of(Map.of("REMOTE_CONTAINERS", "true"), true),
+                Arguments.of(Map.of("CODESPACES", "true"), true),
+                Arguments.of(Map.of(), false),
+                Arguments.of(Map.of("REMOTE_CONTAINERS", "false"), false),
+                Arguments.of(Map.of("CODESPACES", ""), false),
+                Arguments.of(Map.of("REMOTE_CONTAINERS", "TRUE"), false));
     }
 
     private static StackTraceElement[] stackOf(String... classNames) {
@@ -339,7 +394,8 @@ class LocalDevDetectorTest {
     }
 
     private static LaunchSignals signals(String... classPathEntries) {
-        return new LaunchSignals(String.join(File.pathSeparator, classPathEntries), false, APPLICATION_CLASS_LOADER);
+        return new LaunchSignals(
+                String.join(File.pathSeparator, classPathEntries), false, false, APPLICATION_CLASS_LOADER);
     }
 
     /** An empty jar whose manifest carries the given space-separated Class-Path entries. */

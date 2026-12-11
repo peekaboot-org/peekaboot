@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.jar.Attributes;
@@ -28,9 +29,10 @@ import org.springframework.core.NativeDetector;
  * {@code extract} layout, a hand-written {@code java -cp} - so two further signals decide:
  * the class path must contain a build tool's output directory (the positive proof of an
  * IDE, {@code spring-boot:run} or {@code bootRun} launch), and the process must not show
- * a container marker. The output directory may sit behind a jar's {@code Class-Path}
- * manifest attribute: IntelliJ's "JAR manifest" command-line shortening leaves one temp
- * jar on {@code java.class.path} and moves every real entry into that jar's manifest.
+ * a container marker, unless it shows a devcontainer marker as well. The output directory
+ * may sit behind a jar's {@code Class-Path} manifest attribute: IntelliJ's "JAR manifest"
+ * command-line shortening leaves one temp jar on {@code java.class.path} and moves every
+ * real entry into that jar's manifest.
  *
  * <p>With DevTools on the classpath the application is relaunched on the
  * {@code restartedMain} thread under DevTools' {@code RestartClassLoader}
@@ -46,11 +48,13 @@ import org.springframework.core.NativeDetector;
  * check exists to reject. The class-path and container checks below both still
  * apply to this branch.
  *
- * <p>A container marker is a container marker wherever it comes from, so a checkout worked on
- * inside a devcontainer - VS Code Dev Containers, GitHub Codespaces - is not a local launch by
- * this measure however it was started; what the detection would have switched on there
- * ({@code peekaboot.enabled}, {@code peekaboot.dev-toolbar.enabled}, {@code peekaboot.storage.enabled},
- * {@code peekaboot.error-page.enabled}) has to be set explicitly.
+ * <p>A container marker rejects the launch, unless VS Code Dev Containers or GitHub Codespaces
+ * set their marker ({@code REMOTE_CONTAINERS=true} or {@code CODESPACES=true}). Build output
+ * on the class path is still required, so a packaged jar in a devcontainer stays a deployment.
+ * {@code REMOTE_CONTAINERS} reaches only processes VS Code starts, so an application started
+ * by the container's entrypoint or from a {@code docker exec} shell is a deployment. Besides
+ * {@code peekaboot.enabled} and the other switches, it needs {@code peekaboot.security.password}
+ * or {@code peekaboot.security.enabled=false}.
  */
 final class LocalDevDetector {
 
@@ -79,18 +83,27 @@ final class LocalDevDetector {
 
     /**
      * The launch facts the thread and its stack do not carry: the class path, whether the
-     * process runs in a container, and the class loader the JVM starts an application on.
+     * process runs in a container, whether VS Code Dev Containers or Codespaces started it,
+     * and the class loader the JVM starts an application on.
      * A record so tests can state a launch shape outright instead of faking a JVM.
      */
-    record LaunchSignals(String classPath, boolean containerMarkers, ClassLoader applicationClassLoader) {
+    record LaunchSignals(
+            String classPath,
+            boolean containerMarkers,
+            boolean devcontainerMarkers,
+            ClassLoader applicationClassLoader) {
 
         static LaunchSignals fromRuntime() {
-            // any detected runtime means the exploded class path is an image
-            // layout, not a developer's checkout
+            // a detected runtime means the exploded class path is an image layout, unless a devcontainer marks it
             return new LaunchSignals(
                     System.getProperty("java.class.path", ""),
                     ContainerRuntime.current() != ContainerRuntime.NONE,
+                    devcontainerMarkers(System.getenv()),
                     ClassLoader.getSystemClassLoader());
+        }
+
+        static boolean devcontainerMarkers(Map<String, String> env) {
+            return "true".equals(env.get("REMOTE_CONTAINERS")) || "true".equals(env.get("CODESPACES"));
         }
 
         boolean buildOutputOnClassPath() {
@@ -210,9 +223,9 @@ final class LocalDevDetector {
         return false;
     }
 
-    /** The two signals a class loader and a clean stack cannot see, shared by every branch that gets this far. */
+    /** The three signals a class loader and a clean stack cannot see, shared by every branch that gets this far. */
     private static boolean isDeveloperLaunch(LaunchSignals signals) {
         // container check first: two file probes, against a scan of every jar manifest on the class path
-        return !signals.containerMarkers() && signals.buildOutputOnClassPath();
+        return (!signals.containerMarkers() || signals.devcontainerMarkers()) && signals.buildOutputOnClassPath();
     }
 }

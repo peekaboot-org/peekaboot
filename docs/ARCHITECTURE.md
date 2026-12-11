@@ -1366,7 +1366,9 @@ database product tag stays on every launch.
 thread on the JVM's system class loader, with no test-framework or AOT frame on the stack. Those
 hold for every exploded-classpath launch, so two signals of its own decide: `java.class.path`
 must contain a build tool's output directory, and `ContainerRuntime.current()` must report
-`NONE`. The class's Javadoc has the checks and their order. What a change is most likely to undo:
+`NONE`, unless `REMOTE_CONTAINERS` or `CODESPACES` is `true` (VS Code Dev Containers, GitHub
+Codespaces). `REMOTE_CONTAINERS` reaches only processes VS Code starts. The class's Javadoc has
+the checks and their order. What a change is most likely to undo:
 
 - The system class loader is compared as an object. A match on its class name would also take a
   servlet container's webapp loader.
@@ -1384,11 +1386,11 @@ must contain a build tool's output directory, and `ContainerRuntime.current()` m
 So an IDE run, `mvn spring-boot:run` and `gradle bootRun` default to on. A `java -jar` of the
 packaged artifact, a war in a servlet container, a native image, an AOT-processed build, a
 test, a Jib image, the `extract` layout, a plain `java -cp` of jars and anything inside a
-container default to off. What is left for an explicit `peekaboot.enabled=false` is the one
-shape the signals cannot separate: a build output directory mounted into a non-container
-process that is not a developer's own launch. A launch read as local answers only the machine it
-runs on (see *Automatic Dashboard Security*), so a misread launch on a shared host or a CI runner
-does not serve the dashboard to the network. The guard (`peekaboot.security.enabled=true`) is the
+container, except a devcontainer launch with build output, default to off. What is left for an
+explicit `peekaboot.enabled=false` is the one shape the signals cannot separate: a build output
+directory mounted into a non-container process that is not a developer's own launch. A launch
+read as local answers only the machine it runs on (see *Automatic Dashboard Security*), so a
+misread launch on a shared host or a CI runner does not serve the dashboard to the network. The guard (`peekaboot.security.enabled=true`) is the
 only way another machine reaches a local run.
 
 `peekaboot.lifecycle.enabled` is read by a `@ConditionalOnBooleanProperty` condition, since it
@@ -1514,8 +1516,8 @@ integration tests, would start receiving 401s.
 The launch kind itself travels in a property source of its own type, `DetectedLaunch`
 (`peekabootDetectedLaunch`), never as a property. `SecurityPosture` is built from what it holds,
 so it can tell a deployment from a local or test launch after `peekaboot.security.enabled` has
-already resolved either way. The source answers no property, so no property file, environment
-variable or system property can claim or deny a launch, and it survives the fold into Boot's
+already resolved either way. The source answers no property, so no Peekaboot property, in any
+source, can claim or deny a launch, and it survives the fold into Boot's
 `defaultProperties` described above, which the detection source's own name does not.
 
 `DetectedLaunch` extends `PropertySource.StubPropertySource`, which Boot's binder skips, so the
