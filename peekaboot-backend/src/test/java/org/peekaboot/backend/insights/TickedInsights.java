@@ -3,6 +3,7 @@ package org.peekaboot.backend.insights;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.function.Consumer;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.springframework.core.io.DefaultResourceLoader;
 
@@ -60,7 +61,12 @@ public final class TickedInsights {
     private static InsightsDataReader ticked(SimpleMeterRegistry registry, Runnable beforeEachTick) {
         InsightsProperties properties = new InsightsProperties();
         InsightsService service = new InsightsService(
-                registry, properties, new DefaultResourceLoader(), InsightsCollectors.noOpListener(), null);
+                registry,
+                properties,
+                new DefaultResourceLoader(),
+                InsightsCollectors.noOpListener(),
+                null,
+                new PeekabootProperties.Storage.Insights());
         beforeEachTick.run();
         service.collector().tick(TICK_MS);
         beforeEachTick.run();

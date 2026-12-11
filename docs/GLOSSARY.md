@@ -246,7 +246,7 @@ samples on read.
 
 The insights journal, `insights.journal`, holds what changed in the rings since the last fold. A
 fold rewrites the snapshot whole and starts the journal empty. A crash loses at most one interval
-of `peekaboot.insights.persistence.interval`.
+of `peekaboot.storage.insights.interval`.
 
 ### Target (scheduled tasks)
 `ScheduledTaskInfo.target` is the fully qualified method name of a `@Scheduled` method

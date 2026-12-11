@@ -2,6 +2,7 @@ package org.peekaboot.autoconfigure;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import org.peekaboot.backend.config.PeekabootJson;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.insights.InsightsDataReader;
 import org.peekaboot.backend.insights.InsightsService;
 import org.peekaboot.backend.insights.config.InsightsProperties;
@@ -35,7 +36,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @ConditionalOnClass(SseEmitter.class)
 @ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.INSIGHTS_ENABLED, matchIfMissing = true)
 @ConditionalOnBean(MeterRegistry.class)
-@EnableConfigurationProperties({InsightsProperties.class, PeekabootTracingProperties.class})
+@EnableConfigurationProperties({InsightsProperties.class, PeekabootProperties.class, PeekabootTracingProperties.class})
 public class InsightsAutoConfiguration {
 
     /**
@@ -57,9 +58,15 @@ public class InsightsAutoConfiguration {
             InsightsProperties properties,
             ResourceLoader resourceLoader,
             InsightsSsePublisher insightsSsePublisher,
-            ObjectProvider<StorageDirectory> storageDirectory) {
+            ObjectProvider<StorageDirectory> storageDirectory,
+            PeekabootProperties peekabootProperties) {
         return new InsightsService(
-                meterRegistry, properties, resourceLoader, insightsSsePublisher, storageDirectory.getIfAvailable());
+                meterRegistry,
+                properties,
+                resourceLoader,
+                insightsSsePublisher,
+                storageDirectory.getIfAvailable(),
+                peekabootProperties.getStorage().getInsights());
     }
 
     /** {@code SLOW_HTTP} judges the HTTP latency by the slow-trace threshold, so both name one slow request. */

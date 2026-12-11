@@ -134,55 +134,6 @@ class InsightsPropertiesTest {
                 .hasMessageContaining("whole number of milliseconds");
     }
 
-    /** The snapshot writer schedules in whole milliseconds; below one it would die on its first boundary. */
-    @Test
-    void rejectsAPersistenceIntervalBelowOneMillisecond() {
-        InsightsProperties properties = new InsightsProperties();
-        properties.getPersistence().setInterval(Duration.ofNanos(500_000));
-        assertThatThrownBy(properties::validate)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining(
-                        "peekaboot.insights.persistence.interval must be a positive whole number of milliseconds");
-    }
-
-    @Test
-    void rejectsNonPositivePersistenceInterval() {
-        InsightsProperties properties = new InsightsProperties();
-        properties.getPersistence().setInterval(Duration.ZERO);
-        assertThatThrownBy(properties::validate)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("interval");
-
-        properties.getPersistence().setInterval(Duration.ofSeconds(-1));
-        assertThatThrownBy(properties::validate)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("interval");
-    }
-
-    @Test
-    void rejectsNonPositivePersistenceMaxAge() {
-        InsightsProperties properties = new InsightsProperties();
-        properties.getPersistence().setMaxAge(Duration.ZERO);
-        assertThatThrownBy(properties::validate)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("max-age");
-
-        properties.getPersistence().setMaxAge(Duration.ofSeconds(-1));
-        assertThatThrownBy(properties::validate)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("max-age");
-    }
-
-    /** A YAML null binds through the setter, so the block has to say so rather than fail on a dereference. */
-    @Test
-    void rejectsAPersistenceBlockBoundToNothing() {
-        InsightsProperties properties = new InsightsProperties();
-        properties.setPersistence(null);
-        assertThatThrownBy(properties::validate)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("peekaboot.insights.persistence must not be null");
-    }
-
     /** A YAML null binds through the setter, so the list has to say so rather than fail on a dereference. */
     @Test
     void rejectsALevelsListBoundToNothing() {
@@ -193,24 +144,12 @@ class InsightsPropertiesTest {
                 .hasMessageContaining("peekaboot.insights.levels must contain at least one level");
     }
 
-    /** A crash costs at most one minute of history; the age limit still spans the coarsest level. */
     @Test
-    void persistenceWritesEveryMinuteAndKeepsTheCoarsestLevelsSpan() {
+    void theSnapshotMaxAgeIsTheConfiguredOneOrTheCoarsestLevelsSpan() {
         InsightsProperties properties = new InsightsProperties();
 
-        assertThat(properties.getPersistence().getInterval()).isEqualTo(Duration.ofMinutes(1));
-        assertThat(properties.resolvePersistenceMaxAge()).isEqualTo(Duration.ofDays(30)); // 720 one-hour slots
-    }
-
-    /** A YAML null binds through the setter, so the interval has to say so rather than fail on its first boundary. */
-    @Test
-    void rejectsAPersistenceIntervalBoundToNothing() {
-        InsightsProperties properties = new InsightsProperties();
-        properties.getPersistence().setInterval(null);
-        assertThatThrownBy(properties::validate)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("peekaboot.insights.persistence.interval must be a positive whole number of milliseconds"
-                        + " (null configured)");
+        assertThat(properties.snapshotMaxAge(null)).isEqualTo(Duration.ofDays(30)); // 720 one-hour slots
+        assertThat(properties.snapshotMaxAge(Duration.ofHours(1))).isEqualTo(Duration.ofHours(1));
     }
 
     @Test

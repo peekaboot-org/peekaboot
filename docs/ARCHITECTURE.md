@@ -87,7 +87,7 @@ that `InsightsJournalCodec` reads and writes. Its header carries the level geome
 table every record follows.
 
 `InsightsSnapshotStore` owns both files. On each boundary of
-`peekaboot.insights.persistence.interval` (default: one minute) it appends one record with the
+`peekaboot.storage.insights.interval` (default: one minute) it appends one record with the
 entries newer than the last write, or folds as described below. A fold rewrites the snapshot
 through `OwnerOnlyFiles.replaceAtomically` and starts a header-only journal.
 
@@ -113,7 +113,7 @@ history. Five things count as wrong:
 - A bad magic number.
 - A schema version this build doesn't know.
 - A ring geometry that no longer matches `peekaboot.insights.levels`.
-- An age past `peekaboot.insights.persistence.max-age` (default: the coarsest level's span).
+- An age past `peekaboot.storage.insights.max-age` (default: the coarsest level's span).
 - A date more than five minutes in the future (`InsightsSnapshotStore.CLOCK_SKEW`), which a
   stepped-back clock or a restored backup leaves behind.
 

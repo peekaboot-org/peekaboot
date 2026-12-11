@@ -3,6 +3,8 @@ package org.peekaboot.backend.insights.config;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
+import org.peekaboot.backend.config.Durations;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Binds {@code peekaboot.insights.*}; {@link #validate()} enforces the level rules. */
@@ -35,8 +37,6 @@ public class InsightsProperties {
      */
     private String configLocation;
 
-    private Persistence persistence = new Persistence();
-
     private Problems problems = new Problems();
 
     private static List<Level> defaultLevels() {
@@ -49,7 +49,6 @@ public class InsightsProperties {
 
     public void validate() {
         validateLevels();
-        validatePersistence();
         validateProblems();
     }
 
@@ -72,7 +71,7 @@ public class InsightsProperties {
     }
 
     private static void validateLevel(Level level) {
-        if (!isWholePositiveMillis(level.interval)) {
+        if (!Durations.isWholePositiveMillis(level.interval)) {
             throw new IllegalStateException("peekaboot.insights.levels: interval must be a positive whole number of"
                     + " milliseconds (" + level.interval + " configured)");
         }
@@ -96,19 +95,6 @@ public class InsightsProperties {
             throw new IllegalStateException("peekaboot.insights.levels: each interval must fit in the previous"
                     + " level's ring (" + level.interval + " spans " + entries + " entries of " + previous.interval
                     + ", but that ring holds " + previous.size + ")");
-        }
-    }
-
-    private void validatePersistence() {
-        if (persistence == null) {
-            throw new IllegalStateException("peekaboot.insights.persistence must not be null");
-        }
-        if (!isWholePositiveMillis(persistence.interval)) {
-            throw new IllegalStateException("peekaboot.insights.persistence.interval must be a positive whole number"
-                    + " of milliseconds (" + persistence.interval + " configured)");
-        }
-        if (persistence.maxAge != null && (persistence.maxAge.isZero() || persistence.maxAge.isNegative())) {
-            throw new IllegalStateException("peekaboot.insights.persistence.max-age must be positive");
         }
     }
 
@@ -140,11 +126,6 @@ public class InsightsProperties {
         }
     }
 
-    /** Rings, roll-ups and the boundary schedule all count in milliseconds, so a finer interval cannot be honoured. */
-    private static boolean isWholePositiveMillis(Duration interval) {
-        return interval != null && interval.toMillis() >= 1 && interval.equals(Duration.ofMillis(interval.toMillis()));
-    }
-
     public boolean isEnabled() {
         return enabled;
     }
@@ -169,14 +150,6 @@ public class InsightsProperties {
         this.configLocation = configLocation;
     }
 
-    public Persistence getPersistence() {
-        return persistence;
-    }
-
-    public void setPersistence(Persistence persistence) {
-        this.persistence = persistence;
-    }
-
     public Problems getProblems() {
         return problems;
     }
@@ -186,37 +159,12 @@ public class InsightsProperties {
     }
 
     /** The configured value, else the coarsest level's span. */
-    public Duration resolvePersistenceMaxAge() {
-        if (persistence.getMaxAge() != null) {
-            return persistence.getMaxAge();
+    public Duration snapshotMaxAge(@Nullable Duration configured) {
+        if (configured != null) {
+            return configured;
         }
         Level coarsest = levels.get(levels.size() - 1);
         return coarsest.getInterval().multipliedBy(coarsest.getSize());
-    }
-
-    public static class Persistence {
-
-        /** How often the changes to the rings are written. A crash loses at most this much, a normal shutdown nothing. */
-        private Duration interval = Duration.ofMinutes(1);
-
-        /** How old a snapshot may be and still be loaded; defaults to the coarsest level's span (interval x size). */
-        private Duration maxAge;
-
-        public Duration getInterval() {
-            return interval;
-        }
-
-        public void setInterval(Duration interval) {
-            this.interval = interval;
-        }
-
-        public Duration getMaxAge() {
-            return maxAge;
-        }
-
-        public void setMaxAge(Duration maxAge) {
-            this.maxAge = maxAge;
-        }
     }
 
     /** The thresholds of the problems {@code /api/insights/data} names; first guesses for an application in development. */
