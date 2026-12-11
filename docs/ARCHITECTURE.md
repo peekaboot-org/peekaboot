@@ -1344,11 +1344,17 @@ toolbar keys on the same local-development detection as `peekaboot.enabled`, not
 `peekaboot.enabled`'s resolved value, so turning Peekaboot on deliberately in a shared
 environment does not inject the toolbar into every page as a side effect.
 
-`peekaboot.error-page.enabled` is the fourth switch this detection derives, alongside
-`peekaboot.enabled`, `peekaboot.dev-toolbar.enabled` and `peekaboot.storage.enabled` (see *Persisted
-state*): on for a detected local run, off otherwise, with an explicit setting always winning.
-`peekaboot.stack-trace.fold` is not among them: folding only decides what a trace shows first,
-so it defaults to `true` on every launch.
+The detection derives six switches: `peekaboot.enabled`, `peekaboot.dev-toolbar.enabled`,
+`peekaboot.storage.enabled` (see *Persisted state*), `peekaboot.error-page.enabled` and
+`peekaboot.security.enabled`. The first four are on for a detected local run and off otherwise.
+An explicit setting always wins. `peekaboot.stack-trace.fold` is not among them: folding only
+decides what a trace shows first, so it defaults to `true` on every launch.
+
+`peekaboot.tracing.bind-parameters.enabled` is the sixth. It follows the deployment reading like
+`peekaboot.security.enabled`, inverted: on for `LOCAL_DEV` and `TEST`, off for `DEPLOYMENT`. Bind
+values leave the process with any trace export, and a test exercises the capture and the export
+nowhere, so only a deployment turns it off. The switch gates the parameter filter only. The
+database product tag stays on every launch.
 
 `LocalDevDetector` starts from the heuristics Spring Boot DevTools itself uses: the `main`
 thread on the JVM's system class loader, with no test-framework or AOT frame on the stack. Those
@@ -1475,17 +1481,18 @@ Peekaboot is off, or `peekabootDefaults` and `peekabootDevToolbarDefaults` while
 more source, `peekabootDetectedLaunch`, sits first. It answers no property, so its place gives it
 no precedence.
 
-`peekabootDetection` is where all five launch-context-detected values land, since none of them
+`peekabootDetection` is where all six launch-context-detected values land, since none of them
 needs a yml resource of its own (see *Conditional Loading*). Four follow a local run:
 `peekaboot.enabled`, `peekaboot.dev-toolbar.enabled`, `peekaboot.storage.enabled` and
-`peekaboot.error-page.enabled`. One follows a deployment launch: `peekaboot.security.enabled`
-(see *Automatic Dashboard Security*). `PeekabootDefaultsRegistrationTest` pins both halves.
+`peekaboot.error-page.enabled`. Two follow the deployment launch instead:
+`peekaboot.security.enabled` (see *Automatic Dashboard Security*) and, inverted,
+`peekaboot.tracing.bind-parameters.enabled`. `PeekabootDefaultsEnvironmentPostProcessorTest` pins both halves.
 
 ### Automatic Dashboard Security
 
-`peekaboot.security.enabled` follows the same idiom as the other four launch-context switches:
+`peekaboot.security.enabled` follows the same idiom as the other launch-context switches:
 `PeekabootDefaultsEnvironmentPostProcessor` publishes a detected default at lowest precedence,
-and any explicit setting wins over it. Unlike the other four the default does not follow
+and any explicit setting wins over it. Unlike `peekaboot.enabled`, the toolbar, storage and the error page, the default does not follow
 `LOCAL_DEV`; it is `true` on a `DEPLOYMENT` launch and `false` on both `LOCAL_DEV` and `TEST`,
 the third value `LocalDevDetector.LaunchKind` grows for this. `TEST` is matched against
 `SKIPPED_STACK_ELEMENTS` before the local-dev checks run at all, not folded into them: several
@@ -2295,9 +2302,9 @@ Values bound by name are skipped, and a statement without parameters gets no key
 The key sits on the real span, unmasked. An application that also exports its traces, over OTLP
 say, exports the bind values with them; masking applies only where Peekaboot serves a trace.
 
-Excluding `org.peekaboot.autoconfigure.QueryParameterAutoConfiguration` via
-`spring.autoconfigure.exclude` turns bind-value capture off, leaving every other Peekaboot
-feature untouched.
+`peekaboot.tracing.bind-parameters.enabled` gates the capture. It defaults to on for a local run or
+a test and off on a deployment, so a deployed app that exports its traces sends no bind values.
+The database product tag stays either way.
 
 Three caps bound what a single query can add. `SqlLiterals.MAX_LITERAL_LENGTH` (1000) cuts a
 literal past that many source characters, or bytes for a `byte[]`. A `byte[]` is capped before

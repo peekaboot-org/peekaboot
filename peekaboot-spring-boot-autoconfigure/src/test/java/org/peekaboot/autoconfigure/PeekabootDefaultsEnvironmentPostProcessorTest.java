@@ -51,6 +51,26 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
         };
     }
 
+    /** Tests exercise the capture and export nowhere, so only a deployment turns it off. */
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource({"LOCAL_DEV, true", "TEST, true", "DEPLOYMENT, false"})
+    void bindValueCaptureFollowsTheDeploymentDetection(LocalDevDetector.LaunchKind launchKind, boolean expected) {
+        MockEnvironment environment = new MockEnvironment();
+        postProcessor(launchKind).postProcessEnvironment(environment, servletApplication());
+        assertThat(environment.getProperty("peekaboot.tracing.bind-parameters.enabled", Boolean.class))
+                .isEqualTo(expected);
+    }
+
+    @ParameterizedTest(name = "{0} with {1}")
+    @CsvSource({"DEPLOYMENT, true", "LOCAL_DEV, false"})
+    void anExplicitBindValueSettingBeatsTheDetection(LocalDevDetector.LaunchKind launchKind, boolean explicit) {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty("peekaboot.tracing.bind-parameters.enabled", String.valueOf(explicit));
+        postProcessor(launchKind).postProcessEnvironment(environment, servletApplication());
+        assertThat(environment.getProperty("peekaboot.tracing.bind-parameters.enabled", Boolean.class))
+                .isEqualTo(explicit);
+    }
+
     /** Pinned rather than deduced from the test classpath: the defaults depend on the web type. */
     private static SpringApplication servletApplication() {
         return application(WebApplicationType.SERVLET);
@@ -330,7 +350,8 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
                         PeekabootPropertyKeys.DEV_TOOLBAR_ENABLED,
                         PeekabootPropertyKeys.STORAGE_ENABLED,
                         PeekabootPropertyKeys.SECURITY_ENABLED,
-                        PeekabootPropertyKeys.ERROR_PAGE_ENABLED);
+                        PeekabootPropertyKeys.ERROR_PAGE_ENABLED,
+                        PeekabootPropertyKeys.TRACING_BIND_PARAMETERS_ENABLED);
         assertThat(environment.getProperty("management.endpoint.env.show-values"))
                 .isNull();
         assertThat(environment.getProperty("management.endpoint.configprops.show-values"))

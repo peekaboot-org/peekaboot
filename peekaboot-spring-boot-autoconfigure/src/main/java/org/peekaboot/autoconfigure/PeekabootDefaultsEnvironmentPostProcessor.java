@@ -25,13 +25,14 @@ import org.springframework.core.io.Resource;
 /**
  * Derives the defaults for {@code peekaboot.enabled}, {@code peekaboot.dev-toolbar.enabled},
  * {@code peekaboot.storage.enabled} and {@code peekaboot.error-page.enabled} from the launch
- * context (on only when running locally in an IDE or via spring-boot:run/bootRun), and for
- * {@code peekaboot.security.enabled} from the same detection reading
- * {@link LocalDevDetector.LaunchKind#DEPLOYMENT} rather than local development: a test launch
- * is neither, so a consumer's own {@code @SpringBootTest} is not made to start authenticating
- * against a dashboard it never armed. Peekaboot's defaults apply at the lowest precedence, so
+ * context (on only when running locally in an IDE or via spring-boot:run/bootRun). Two more
+ * switches read {@link LocalDevDetector.LaunchKind#DEPLOYMENT} instead. {@code peekaboot.security.enabled}
+ * is on only for a deployment, so a consumer's own {@code @SpringBootTest} is not made to start
+ * authenticating against a dashboard it never armed. {@code peekaboot.tracing.bind-parameters.enabled}
+ * is the inverse, off only for a deployment, because bind values leave the process with any trace export.
+ * A test exercises the capture and exports nowhere. Peekaboot's defaults apply at the lowest precedence, so
  * any application property wins - {@code SpringApplication.setDefaultProperties} included. An
- * explicit setting for any of the five always overrides the detection. The launch itself
+ * explicit setting for any of the six always overrides the detection. The launch itself
  * travels in {@link DetectedLaunch}, which no setting reaches.
  *
  * <p>All defaults live in yml resources. {@code peekaboot-no-push-defaults.yml} is applied
@@ -95,6 +96,8 @@ public class PeekabootDefaultsEnvironmentPostProcessor implements EnvironmentPos
         // Security follows the deployment launch rather than localDevelopment: a test is
         // neither, and a consumer's @SpringBootTest must not start being challenged.
         detected.put(PeekabootPropertyKeys.SECURITY_ENABLED, deploymentLaunch);
+        // Bind values leave the process with any trace export, and a test exercises the capture.
+        detected.put(PeekabootPropertyKeys.TRACING_BIND_PARAMETERS_ENABLED, !deploymentLaunch);
         contribute(environment, new MapPropertySource(DETECTION_PROPERTY_SOURCE_NAME, detected));
         // It answers no property, so first gives it no precedence and leaves the defaults the last sources.
         environment.getPropertySources().addFirst(new DetectedLaunch(launchKind));
@@ -107,7 +110,8 @@ public class PeekabootDefaultsEnvironmentPostProcessor implements EnvironmentPos
         log.debug("Local development " + (localDevelopment ? "detected" : "not detected") + " - peekaboot, the"
                 + " dev toolbar, storage and error page "
                 + (localDevelopment ? "enabled" : "disabled")
-                + " by default, security " + (deploymentLaunch ? "enabled" : "disabled") + " by default");
+                + " by default, security " + (deploymentLaunch ? "enabled" : "disabled")
+                + " by default, SQL bind values " + (deploymentLaunch ? "disabled" : "enabled") + " by default");
 
         applyDefaults(environment, NO_PUSH_PROPERTY_SOURCE_NAME, NO_PUSH_DEFAULTS_RESOURCE);
 

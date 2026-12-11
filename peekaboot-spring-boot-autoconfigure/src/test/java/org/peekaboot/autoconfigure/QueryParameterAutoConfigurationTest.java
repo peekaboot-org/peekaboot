@@ -16,7 +16,28 @@ class QueryParameterAutoConfigurationTest {
 
     private final WebApplicationContextRunner contextRunner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(QueryParameterAutoConfiguration.class))
-            .withPropertyValues("peekaboot.enabled=true");
+            .withPropertyValues("peekaboot.enabled=true", "peekaboot.tracing.bind-parameters.enabled=true");
+
+    /** The database product carries no values, so it stays when bind values are off. */
+    @Test
+    void recordsNoBindValuesWhenTheSwitchIsOff() {
+        contextRunner
+                .withPropertyValues("peekaboot.tracing.bind-parameters.enabled=false")
+                .run(context -> assertThat(context)
+                        .doesNotHaveBean(QueryParameterObservationFilter.class)
+                        .hasSingleBean(QueryDatabaseProductObservationFilter.class));
+    }
+
+    /** A detected switch is always in the environment; without it the capture fails closed. */
+    @Test
+    void recordsNoBindValuesWhenTheSwitchIsUnset() {
+        new WebApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(QueryParameterAutoConfiguration.class))
+                .withPropertyValues("peekaboot.enabled=true")
+                .run(context -> assertThat(context)
+                        .doesNotHaveBean(QueryParameterObservationFilter.class)
+                        .hasSingleBean(QueryDatabaseProductObservationFilter.class));
+    }
 
     @Test
     void registersTheFiltersWithDatasourceMicrometerPresent() {
@@ -67,7 +88,7 @@ class QueryParameterAutoConfigurationTest {
     void staysAwayOnNonServletApplication() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(QueryParameterAutoConfiguration.class))
-                .withPropertyValues("peekaboot.enabled=true")
+                .withPropertyValues("peekaboot.enabled=true", "peekaboot.tracing.bind-parameters.enabled=true")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context)
@@ -80,7 +101,7 @@ class QueryParameterAutoConfigurationTest {
     void staysAwayOnReactiveApplication() {
         new ReactiveWebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(QueryParameterAutoConfiguration.class))
-                .withPropertyValues("peekaboot.enabled=true")
+                .withPropertyValues("peekaboot.enabled=true", "peekaboot.tracing.bind-parameters.enabled=true")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context)

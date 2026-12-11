@@ -3,13 +3,14 @@ package org.peekaboot.autoconfigure;
 import org.peekaboot.backend.tracing.query.QueryDatabaseProductObservationFilter;
 import org.peekaboot.backend.tracing.query.QueryParameterObservationFilter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
 /**
- * Records every JDBC query's bind parameters and database product on its span; Boot applies the filter beans to the
- * registry itself.
+ * Records every JDBC query's database product on its span, and its bind parameters only while
+ * {@code peekaboot.tracing.bind-parameters.enabled} is on; Boot applies the filter beans to the registry itself.
  */
 @AutoConfiguration
 @ConditionalOnPeekabootTracing
@@ -17,6 +18,7 @@ import org.springframework.context.annotation.Bean;
 public class QueryParameterAutoConfiguration {
 
     @Bean
+    @ConditionalOnBooleanProperty(PeekabootPropertyKeys.TRACING_BIND_PARAMETERS_ENABLED)
     @ConditionalOnMissingBean
     public QueryParameterObservationFilter peekabootQueryParameterObservationFilter() {
         return new QueryParameterObservationFilter();

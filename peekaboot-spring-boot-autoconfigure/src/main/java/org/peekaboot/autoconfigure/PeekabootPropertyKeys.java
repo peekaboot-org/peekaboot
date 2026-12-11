@@ -30,6 +30,9 @@ final class PeekabootPropertyKeys {
     /** The event-listener-instrumentation switch; on unless set to false. */
     static final String TRACING_EVENT_LISTENERS = "peekaboot.tracing.event-listeners";
 
+    /** The bind-value capture switch; defaulted from the launch context, on everywhere but a deployment. */
+    static final String TRACING_BIND_PARAMETERS_ENABLED = "peekaboot.tracing.bind-parameters.enabled";
+
     /** The insights-feature switch; on unless set to false. */
     static final String INSIGHTS_ENABLED = "peekaboot.insights.enabled";
 
@@ -56,6 +59,7 @@ final class PeekabootPropertyKeys {
             TRACING_ENABLED,
             TRACING_ASYNC,
             TRACING_EVENT_LISTENERS,
+            TRACING_BIND_PARAMETERS_ENABLED,
             INSIGHTS_ENABLED,
             SECURITY_ENABLED,
             ERROR_PAGE_ENABLED,
