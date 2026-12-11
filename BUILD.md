@@ -836,11 +836,17 @@ sees. Before each release, run these once by hand on the Mac in a real Chrome ag
 testing app built from `dev`:
 
 - The toolbar behind Peekaboot's guard (`peekaboot.security.enabled=true`), signed out: open an
-  ordinary page of the app and note whether the credential dialog appears. Cancel it and check
-  that the placeholder bar says the toolbar could not start and links to the dashboard. Sign in
-  there, reload the page and check that the toolbar loads.
-- The dashboard behind the guard: the dialog appears at `/peekaboot/`, a wrong password is
-  refused and the right one opens it.
+  ordinary page of the app. No credential dialog appears, and the placeholder bar says to sign in
+  at the dashboard and links to it.
+- A deep link, signed out: in a fresh session open
+  `/peekaboot/ui/dashboard/index.html?probe=1#loggers`. The browser first lands on
+  `/peekaboot/?to=...` and the dialog appears once. After signing in it returns to
+  `index.html?probe=1`, the `?probe=1` query and the hash both intact, and the dashboard opens on
+  that view.
+- No leaked credentials: after signing in at the dashboard, open an ordinary app page such as
+  `/app/page` and check in the network panel that its request carries no `Authorization` header.
+- Bare `/peekaboot`: the dialog appears at `/peekaboot/`, a wrong password is refused and the
+  right one loads the dashboard in full.
 
 Add a check here whenever a feature depends on a native browser dialog or prompt.
 

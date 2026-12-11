@@ -491,7 +491,7 @@ org.peekaboot.backend/
 |--------|-------|-----------------|---------|
 | `RequestCaptureFilter` | `HIGHEST_PRECEDENCE + 100` | a `Tracer` **and** a `TraceStore` bean exist | Captures request/response metadata for traces, and sets the `Server-Timing` header |
 | `DevToolbarFilter` | `LOWEST_PRECEDENCE` | a `Tracer` bean exists | Renders the toolbar (markup, inlined styles, data) into HTML responses via `ToolbarShell`, and loads the script that enhances it. Registered for `REQUEST` and `ERROR`: the `REQUEST` dispatch stashes the failing request's method, URI and trace id on a request attribute, and the `ERROR` dispatch reads it back so the error page's bar reports the request that failed, not the `/error` dispatch that renders it. Skips a request the access rule refuses (`DashboardAccess.permitsDebugDetail`), on both dispatches, so a loopback-only local run puts no bar on a page it serves to another machine. A `206` response is passed through as written |
-| `DashboardAuthenticationFilter` | `0` | `peekaboot.enabled` **and** `peekaboot.security.enabled` | Challenges every `/peekaboot/**` request with Peekaboot's credentials, whatever else authenticated it |
+| `DashboardAuthenticationFilter` | `0` | `peekaboot.enabled` **and** `peekaboot.security.enabled` | Admits a `/peekaboot/**` request only with Peekaboot's credentials, whatever else authenticated it; browsers sign in only at `/peekaboot/` (see *Guard sign-in path*) |
 
 Both `RequestCaptureFilter` and `DevToolbarFilter` map `/*`. `RequestCaptureFilter`'s order is
 documented in the registration: it sits *inside* Boot's `ServerHttpObservationFilter`
@@ -1519,9 +1519,35 @@ The banner is logged and not captured: `PeekabootLogbackAppender` drops the list
 the plain-text password exists in the application's log and nowhere in Peekaboot's own data.
 
 `SecurityPostureListener` logs the armed guard's block at INFO. It logs it at WARN while the dev
-toolbar is on, since the toolbar's requests then raise a credential dialog on ordinary pages, and
+toolbar is on, since signed-out visitors then see a sign-in notice in it on ordinary pages, and
 while `peekaboot.error-page.enabled` serves a deployment's error page, which has no guard in
 front of it. A rejected sign-in logs at DEBUG.
+
+*Guard sign-in path.* A browser signs in only at `<base>/`, where `<base>` is the dashboard base
+the toolbar receives (context path, servlet prefix, `/peekaboot`). Chrome scopes a sign-in to the
+directory of the challenged URL, so a challenge whose directory sits above `<base>/`, such as one
+at bare `<base>`, would make it send Peekaboot's `Authorization` header to app paths outside the
+dashboard. The guard therefore answers a request without valid credentials by `Sec-Fetch-Mode`:
+
+- Bare `<base>`, in every spelling the container maps there (`<base>;x`, `<base>` with an encoded
+  letter), is never challenged. A GET or HEAD redirects to `<base>/`, anything else gets a 401
+  without `WWW-Authenticate`.
+- `<base>/` answers 401 with the `WWW-Authenticate` challenge.
+- A GET or HEAD to another path with `Sec-Fetch-Mode: navigate` redirects to
+  `<base>/?to=<path and query>`. After sign-in, `<base>/` redirects to `to`. Neither `Location`
+  carries a fragment, so the browser keeps the original hash across both redirects. `to` is
+  honoured only as a path under `<base>/` (printable ASCII, no scheme, `//`, backslash or `;`, and
+  still under `<base>/` after `.` and `..` are resolved); anything else lands on the dashboard.
+- Any other request to another path that carries `Sec-Fetch-Mode` (stylesheets, scripts, images,
+  fetches, a navigating POST) answers 401 without `WWW-Authenticate`. A challenge there would open
+  a credential dialog on whatever page asked for it. A navigating POST can't be redirected, since
+  the redirect would turn it into a GET, and its URL may be a spelling the container maps under
+  `<base>` whose directory sits above it.
+- A request without `Sec-Fetch-Mode` (curl, agents) is challenged as before. Browsers send
+  `Sec-Fetch-*` only to HTTPS and localhost origins, so over plain HTTP to another host the toolbar
+  still raises a dialog on every page.
+
+`DashboardAccessInterceptor` applies the same decision to the handler-level check.
 
 Without a registered guard, `peekabootDashboardAccess` depends on the detected launch. On
 `LOCAL_DEV` it is a `LoopbackOnlyAccess`, which admits a request only when all four hold:
