@@ -12,11 +12,11 @@ public class PeekabootTracingProperties {
     /** Whether the in-memory trace store is created at all. */
     private boolean enabled = true;
 
-    /** Whether Peekaboot observes tasks handed to Spring's task executors; on unless set to false. */
-    private boolean async = true;
+    /** Observation of tasks handed to Spring's task executors. */
+    private Async async = new Async();
 
-    /** Whether Peekaboot observes the application's @EventListener methods; on unless set to false. */
-    private boolean eventListeners = true;
+    /** Observation of the application's @EventListener methods. */
+    private EventListeners eventListeners = new EventListeners();
 
     /** SQL bind-value capture. */
     private BindParameters bindParameters = new BindParameters();
@@ -69,19 +69,19 @@ public class PeekabootTracingProperties {
         this.enabled = enabled;
     }
 
-    public boolean isAsync() {
+    public Async getAsync() {
         return async;
     }
 
-    public void setAsync(boolean async) {
+    public void setAsync(Async async) {
         this.async = async;
     }
 
-    public boolean isEventListeners() {
+    public EventListeners getEventListeners() {
         return eventListeners;
     }
 
-    public void setEventListeners(boolean eventListeners) {
+    public void setEventListeners(EventListeners eventListeners) {
         this.eventListeners = eventListeners;
     }
 
@@ -216,6 +216,34 @@ public class PeekabootTracingProperties {
                     "peekaboot.tracing." + key + " must be at least 1ms (" + value + " configured)");
         }
         return value;
+    }
+
+    public static class Async {
+
+        /** Whether Peekaboot observes tasks handed to Spring's task executors. */
+        private boolean enabled = true;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    public static class EventListeners {
+
+        /** Whether Peekaboot observes the application's @EventListener methods. */
+        private boolean enabled = true;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
     }
 
     public static class BindParameters {

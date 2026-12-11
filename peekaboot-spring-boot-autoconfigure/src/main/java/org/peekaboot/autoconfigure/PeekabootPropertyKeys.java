@@ -25,10 +25,10 @@ final class PeekabootPropertyKeys {
     static final String TRACING_ENABLED = "peekaboot.tracing.enabled";
 
     /** The async-instrumentation switch; on unless set to false. */
-    static final String TRACING_ASYNC = "peekaboot.tracing.async";
+    static final String TRACING_ASYNC_ENABLED = "peekaboot.tracing.async.enabled";
 
     /** The event-listener-instrumentation switch; on unless set to false. */
-    static final String TRACING_EVENT_LISTENERS = "peekaboot.tracing.event-listeners";
+    static final String TRACING_EVENT_LISTENERS_ENABLED = "peekaboot.tracing.event-listeners.enabled";
 
     /** The bind-value capture switch; defaulted from the launch context, on everywhere but a deployment. */
     static final String TRACING_BIND_PARAMETERS_ENABLED = "peekaboot.tracing.bind-parameters.enabled";
@@ -57,8 +57,8 @@ final class PeekabootPropertyKeys {
             STORAGE_TRACES_ENABLED,
             LIFECYCLE_ENABLED,
             TRACING_ENABLED,
-            TRACING_ASYNC,
-            TRACING_EVENT_LISTENERS,
+            TRACING_ASYNC_ENABLED,
+            TRACING_EVENT_LISTENERS_ENABLED,
             TRACING_BIND_PARAMETERS_ENABLED,
             INSIGHTS_ENABLED,
             SECURITY_ENABLED,
@@ -81,8 +81,8 @@ final class PeekabootPropertyKeys {
             STORAGE_TRACES_ENABLED, "true",
             LIFECYCLE_ENABLED, "true",
             TRACING_ENABLED, "true",
-            TRACING_ASYNC, "true",
-            TRACING_EVENT_LISTENERS, "true",
+            TRACING_ASYNC_ENABLED, "true",
+            TRACING_EVENT_LISTENERS_ENABLED, "true",
             INSIGHTS_ENABLED, "true",
             ERROR_PAGE_OVERRIDE, "false");
 

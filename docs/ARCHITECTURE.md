@@ -1869,7 +1869,7 @@ Like the async decorator, the interceptor observes only while an observation is 
 listener called with nothing in scope, one on `ApplicationReadyEvent` say, gets no span. An
 `@Async` listener runs on an executor thread, so it gets one only when the application sets
 `spring.task.execution.propagate-context=true`; Peekaboot never sets it.
-`peekaboot.tracing.event-listeners=false` turns the feature off.
+`peekaboot.tracing.event-listeners.enabled=false` turns the feature off.
 
 Known trade-offs:
 

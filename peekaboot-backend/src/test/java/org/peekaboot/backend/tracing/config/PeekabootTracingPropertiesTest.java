@@ -16,8 +16,11 @@ import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.boot.diagnostics.FailureAnalyzedException;
+import org.springframework.core.convert.ConverterNotFoundException;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 class PeekabootTracingPropertiesTest {
 
@@ -150,6 +153,45 @@ class PeekabootTracingPropertiesTest {
         properties.setVerySlowSpanThreshold(Duration.ofMillis(300));
 
         assertThatCode(properties::validate).doesNotThrowAnyException();
+    }
+
+    @Test
+    void bindsTheTracingSwitchesUnderEnabled() {
+        PeekabootTracingProperties unset = new PeekabootTracingProperties();
+        assertThat(unset.getAsync().isEnabled()).isTrue();
+        assertThat(unset.getEventListeners().isEnabled()).isTrue();
+
+        assertThat(bind("async.enabled", "false").getAsync().isEnabled()).isFalse();
+        assertThat(bind("event-listeners.enabled", "false").getEventListeners().isEnabled())
+                .isFalse();
+    }
+
+    /** The upgrade notes rely on this: a leftover scalar at an old switch key stops startup and names the key. */
+    @ParameterizedTest
+    @ValueSource(strings = {"async", "event-listeners"})
+    void aScalarAtAnOldSwitchKeyFailsTheBinding(String key) {
+        assertThatThrownBy(() -> bind(key, "false"))
+                .isInstanceOf(BindException.class)
+                .hasMessageContaining("peekaboot.tracing." + key)
+                .rootCause()
+                .isInstanceOf(ConverterNotFoundException.class);
+    }
+
+    /** Boot maps environment variables only for the source named systemEnvironment, so the old keys are pinned there too. */
+    @ParameterizedTest
+    @CsvSource({
+        "PEEKABOOT_TRACING_ASYNC,peekaboot.tracing.async",
+        "PEEKABOOT_TRACING_EVENTLISTENERS,peekaboot.tracing.event-listeners"
+    })
+    void aScalarAtAnOldSwitchEnvironmentVariableFailsTheBinding(String variable, String key) {
+        var environment = new SystemEnvironmentPropertySource("systemEnvironment", Map.of(variable, "false"));
+        Binder binder = new Binder(ConfigurationPropertySources.from(environment));
+
+        assertThatThrownBy(() -> binder.bind("peekaboot.tracing", Bindable.of(PeekabootTracingProperties.class)))
+                .isInstanceOf(BindException.class)
+                .hasMessageContaining(key)
+                .rootCause()
+                .isInstanceOf(ConverterNotFoundException.class);
     }
 
     private static Object thresholdOf(PeekabootTracingProperties properties, String key) {
