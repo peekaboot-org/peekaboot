@@ -1100,15 +1100,16 @@ bean for these, with every `Include` switched on, so the application's own
 browser.
 
 The bean reaches the view wrapped in `GatedErrorAttributes`. `ErrorPageAutoConfiguration.errorView`
-is the one place all three paths get their view, so each asks `DashboardAccess.permitsDebugDetail`
+is the one place all three paths get their view, so each asks `DashboardAccess.permitsExceptionDetail`
 first: a request the rule refuses is answered with `ErrorAttributeOptions.defaults()`, and the page
 shows it the status, the reason and the path and no exception, message or trace.
 
 `peekaboot.error-page.enabled` gates all three paths, defaulted from the same launch-context
 detection as `peekaboot.enabled` and the dev toolbar: on for a detected local run, off otherwise,
 with an explicit setting winning either way (see *Conditional Loading*). Switched on for a
-deployment launch, the page serves full stack traces outside the guard, so `SecurityPosture`
-adds a WARN to the startup report. For a request the access rule permits, it carries the dev
+deployment launch with the guard off, the page serves full stack traces outside any guard, so
+`SecurityPosture` adds a WARN to the startup report. Behind Peekaboot's guard the page shows no
+exception at all, and the armed banner says so. For a request the access rule permits, it carries the dev
 toolbar the same way any other HTML response does, because `DevToolbarFilter` is registered for
 the `ERROR` dispatch as well as `REQUEST` (see *Servlet Filters*). The bar reports the request
 that failed, never the dispatch that rendered the page.
@@ -1537,9 +1538,12 @@ The banner is logged and not captured: `PeekabootLogbackAppender` drops the list
 the plain-text password exists in the application's log and nowhere in Peekaboot's own data.
 
 `SecurityPostureListener` logs the armed guard's block at INFO. It logs it at WARN while the dev
-toolbar is on, since signed-out visitors then see a sign-in notice in it on ordinary pages, and
-while `peekaboot.error-page.enabled` serves a deployment's error page, which has no guard in
-front of it. A rejected sign-in logs at DEBUG.
+toolbar is on, since signed-out visitors then see a sign-in notice in it on ordinary pages. While
+Peekaboot's error page is registered and the guard's own `DashboardAccess` decides, on any launch, the
+block carries one INFO line saying the page shows visitors the status and path only, and, while
+tracing is on, that the exception is in the request's trace. An application's own `DashboardAccess`
+may permit the detail, so it gets no line. The WARN about a deployment's error page stays only
+without the guard, where nothing withholds the exception. A rejected sign-in logs at DEBUG.
 
 *Guard sign-in path.* A browser signs in only at `<base>/`, where `<base>` is the dashboard base
 the toolbar receives (context path, servlet prefix, `/peekaboot`). Chrome scopes a sign-in to the
@@ -1593,9 +1597,13 @@ deployment with the guard off is the application's own security's to cover. The 
 from the bound `PeekabootProperties.RemoteAccess` and gates no condition, so it is not in
 `PeekabootPropertyKeys.BOOLEAN_SWITCHES`.
 
-The same rule answers `permitsDebugDetail`. `DevToolbarAutoConfiguration` and
-`ErrorPageAutoConfiguration` read it through `DashboardAccessConfiguration.debugDetailPermitted`,
-so the bar and the error page's exception detail go only where the dashboard goes. Without a
+The same rule answers two more questions. `permitsDebugDetail` is the dev toolbar's, read by
+`DevToolbarAutoConfiguration` through `DashboardAccessConfiguration.debugDetailPermitted`.
+`permitsExceptionDetail` is the error page's, read by `ErrorPageAutoConfiguration` through
+`DashboardAccessConfiguration.exceptionDetailPermitted`. `CredentialsAccess` refuses it for every
+request, because the browser sends the guard's credentials only under the dashboard and never with
+an app page, so the page cannot tell who is looking. Every other rule answers it as
+`permitsDebugDetail`, so a rule that narrowed the detail keeps narrowing it. Without a
 `DashboardAccess` bean, where the application excluded `PeekabootSecurityAutoConfiguration`, both
 permit.
 

@@ -3,6 +3,7 @@ package org.peekaboot.backend.security;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.text.BannerFrame;
@@ -21,6 +22,10 @@ public final class SecurityPosture {
     private static final String ERROR_PAGE_ON_A_DEPLOYMENT =
             "peekaboot.error-page.enabled=true on a deployment: any client that asks for HTML"
                     + " gets full stack traces, and no guard covers the error page.";
+
+    private static final String ERROR_PAGE_BEHIND_THE_GUARD = "The error page shows visitors the status and path only.";
+
+    private static final String EXCEPTION_IN_THE_TRACE = " The exception is in the request's trace.";
 
     public enum Level {
         WARN,
@@ -73,9 +78,11 @@ public final class SecurityPosture {
     }
 
     /**
-     * The guard is armed: a banner with the credentials, at WARN while the toolbar or a deployed error page is on.
+     * The guard is armed: a banner with the credentials, at WARN while the toolbar is on.
      *
      * @param dashboardPath where the dashboard sits below the context path, as {@code PeekabootPaths} resolves it
+     * @param errorDetailWithheld whether the error page is registered and the guard's rule keeps its detail from visitors
+     * @param tracingOn whether a trace holds the exception the page withholds
      * @param zone the time zone a stored password's date is printed in
      */
     public static SecurityPosture armed(
@@ -83,7 +90,8 @@ public final class SecurityPosture {
             DashboardCredentials credentials,
             @Nullable Path credentialsFile,
             boolean devToolbarOn,
-            boolean errorPageOnADeployment,
+            boolean errorDetailWithheld,
+            boolean tracingOn,
             ZoneId zone) {
 
         StringBuilder report = BannerFrame.open("Peekaboot Security");
@@ -95,14 +103,20 @@ public final class SecurityPosture {
         if (devToolbarOn) {
             BannerFrame.line(report, " The dev toolbar is on: signed-out visitors see a sign-in notice in it.");
         }
-        if (errorPageOnADeployment) {
-            BannerFrame.line(report, " " + ERROR_PAGE_ON_A_DEPLOYMENT);
+        if (errorDetailWithheld) {
+            BannerFrame.line(report, " " + ERROR_PAGE_BEHIND_THE_GUARD + (tracingOn ? EXCEPTION_IN_THE_TRACE : ""));
         }
         BannerFrame.line(report, " To use your own security instead, set peekaboot.security.enabled=false: " + DOCS);
         BannerFrame.close(report);
 
-        Level level = devToolbarOn || errorPageOnADeployment ? Level.WARN : Level.INFO;
+        Level level = devToolbarOn ? Level.WARN : Level.INFO;
         return new SecurityPosture(new Report(level, report.toString()));
+    }
+
+    /** The guard is armed but the application's own access rule can show the error page's detail to visitors. */
+    public SecurityPosture withErrorPageExposed() {
+        Report armed = Objects.requireNonNull(report);
+        return new SecurityPosture(new Report(Level.WARN, armed.text() + "\n" + ERROR_PAGE_ON_A_DEPLOYMENT));
     }
 
     private static String passwordLine(DashboardCredentials credentials, @Nullable Path credentialsFile, ZoneId zone) {

@@ -249,6 +249,15 @@ class CredentialsAccessTest {
         assertThat(response.getHeader("WWW-Authenticate")).isNull();
     }
 
+    /** The browser sends the guard's credentials only under the dashboard, so no app page can tell who is looking. */
+    @Test
+    void withholdsExceptionDetailFromEveryRequest() {
+        assertThat(guard.permitsExceptionDetail(navigate("GET", "/boom"))).isFalse();
+        assertThat(guard.permitsExceptionDetail(signedIn("GET", "/boom"))).isFalse();
+        assertThat(guard.permitsDebugDetail(navigate("GET", "/boom"))).isTrue();
+        assertThat(guard.permitsDebugDetail(signedIn("GET", "/boom"))).isTrue();
+    }
+
     private static MockHttpServletRequest navigate(String method, String path) {
         var request = request(method, path);
         request.addHeader("Sec-Fetch-Mode", "navigate");

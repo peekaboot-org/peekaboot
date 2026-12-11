@@ -21,7 +21,7 @@ class SecurityPostureTest {
     @Test
     void armedPrintsTheGeneratedPasswordOnce() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -36,7 +36,7 @@ class SecurityPostureTest {
     @Test
     void armedSaysTheGuardCoversEveryRequest() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -53,6 +53,7 @@ class SecurityPostureTest {
                         FILE,
                         false,
                         false,
+                        false,
                         ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
@@ -64,7 +65,7 @@ class SecurityPostureTest {
     @Test
     void armedNamesTheSwitchThatHandsThePathToYourOwnSecurity() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -77,7 +78,7 @@ class SecurityPostureTest {
     @Test
     void armedOnlyInformsWhileTheToolbarIsOff() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -88,10 +89,11 @@ class SecurityPostureTest {
     void armedDatesALoadedPasswordInTheZoneItIsGiven() {
         var loaded = Credentials.loaded("hunter2");
 
-        var inPagoPago = SecurityPosture.armed(DASHBOARD, loaded, FILE, false, false, ZoneId.of("Pacific/Pago_Pago"))
+        var inPagoPago = SecurityPosture.armed(
+                        DASHBOARD, loaded, FILE, false, false, false, ZoneId.of("Pacific/Pago_Pago"))
                 .report()
                 .orElseThrow();
-        var inUtc = SecurityPosture.armed(DASHBOARD, loaded, FILE, false, false, ZoneOffset.UTC)
+        var inUtc = SecurityPosture.armed(DASHBOARD, loaded, FILE, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -103,7 +105,7 @@ class SecurityPostureTest {
     void armedSaysNothingAboutAFileForAConfiguredPassword() {
         var configured = Credentials.configured("from-the-vault");
 
-        var report = SecurityPosture.armed(DASHBOARD, configured, FILE, false, false, ZoneOffset.UTC)
+        var report = SecurityPosture.armed(DASHBOARD, configured, FILE, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -113,19 +115,17 @@ class SecurityPostureTest {
     @Test
     void armedWarnsThatAWriteFailureWillChangeThePassword() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.unpersisted("hunter2"), FILE, false, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.unpersisted("hunter2"), FILE, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
-        assertThat(report.text())
-                .contains("change on the next restart")
-                .contains("make " + FILE + " writable");
+        assertThat(report.text()).contains("change on the next restart").contains("make " + FILE + " writable");
     }
 
     @Test
     void armedSaysStorageIsOffWhenThereIsNoCredentialsFile() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.unpersisted("hunter2"), null, false, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.unpersisted("hunter2"), null, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -139,7 +139,7 @@ class SecurityPostureTest {
     @Test
     void armedWarnsAboutTheToolbarWhenItIsOn() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.generated("hunter2"), FILE, true, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, true, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -154,7 +154,7 @@ class SecurityPostureTest {
     @Test
     void armedWarnsWhenTheToolbarIsOn() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.generated("hunter2"), FILE, true, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, true, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
@@ -221,26 +221,53 @@ class SecurityPostureTest {
         assertThat(SecurityPosture.quiet().report()).isEmpty();
     }
 
-    /** The error page serves stack traces to anyone, outside the guard; an operator running at WARN has to hear it. */
     @Test
-    void armedWarnsWhenTheErrorPageIsOnADeployment() {
+    void armedSaysTheErrorPageWithholdsDetailAndWhereTheExceptionIs() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, true, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, true, true, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
-        assertThat(report.level()).isEqualTo(SecurityPosture.Level.WARN);
-        assertThat(report.text()).contains("peekaboot.error-page.enabled=true").contains("stack traces");
+        assertThat(report.level()).isEqualTo(SecurityPosture.Level.INFO);
+        assertThat(report.text())
+                .contains(
+                        "The error page shows visitors the status and path only. The exception is in the request's trace.")
+                .doesNotContain("stack traces");
+    }
+
+    /** With tracing off no trace holds the exception, so the banner must not point at one. */
+    @Test
+    void armedDoesNotPointAtATraceWhileTracingIsOff() {
+        var report = SecurityPosture.armed(
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, true, false, ZoneOffset.UTC)
+                .report()
+                .orElseThrow();
+
+        assertThat(report.text())
+                .contains("The error page shows visitors the status and path only.")
+                .doesNotContain("trace");
     }
 
     @Test
     void armedSaysNothingAboutTheErrorPageWhileItIsOff() {
         var report = SecurityPosture.armed(
-                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, ZoneOffset.UTC)
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, false, ZoneOffset.UTC)
                 .report()
                 .orElseThrow();
 
-        assertThat(report.text()).doesNotContain("peekaboot.error-page.enabled");
+        assertThat(report.text()).doesNotContain("error page");
+    }
+
+    @Test
+    void armedWithTheErrorPageExposedWarnsAboutStackTraces() {
+        var report = SecurityPosture.armed(
+                        DASHBOARD, Credentials.generated("hunter2"), FILE, false, false, false, ZoneOffset.UTC)
+                .withErrorPageExposed()
+                .report()
+                .orElseThrow();
+
+        assertThat(report.level()).isEqualTo(SecurityPosture.Level.WARN);
+        assertThat(report.text()).contains("hunter2").contains("peekaboot.error-page.enabled=true on a deployment");
     }
 
     @Test

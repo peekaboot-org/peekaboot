@@ -29,6 +29,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.util.StreamUtils;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -334,6 +335,32 @@ class AutoSecuredDashboardIT {
             assertThat(navigating.headersOf("/ctx/app/peekaboot").getFirst(HttpHeaders.LOCATION))
                     .isEqualTo("/ctx/app/peekaboot/");
         }
+    }
+
+    /** The browser never sends the guard's credentials with an app page, so nobody gets inline detail there. */
+    @Test
+    void theErrorPageWithholdsExceptionDetailBehindTheGuard(@TempDir Path dir) {
+        try (ConfigurableApplicationContext app =
+                boot(dir.resolve("security.properties"), "--peekaboot.error-page.enabled=true")) {
+            DashboardCredentials appCredentials = app.getBean(DashboardCredentials.class);
+            PeekabootApi anonymous = apiOf(app);
+            PeekabootApi signedIn = anonymous.withBasicAuth(appCredentials.username(), appCredentials.plaintext());
+
+            for (PeekabootApi visitor : new PeekabootApi[] {anonymous, signedIn}) {
+                assertThat(errorPageOf(visitor, "/boom"))
+                        .contains("pk-error")
+                        .doesNotContain("IllegalStateException", "order reconciliation gateway is unreachable");
+            }
+        }
+    }
+
+    /** The body a browser gets for a failing page, whatever the status. */
+    private static String errorPageOf(PeekabootApi api, String path) {
+        return api.restClient()
+                .get()
+                .uri(path)
+                .accept(MediaType.TEXT_HTML)
+                .exchange((request, response) -> StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8));
     }
 
     /** Where a browser following the redirect from {@code entry} lands, relative or absolute as the server wrote it. */

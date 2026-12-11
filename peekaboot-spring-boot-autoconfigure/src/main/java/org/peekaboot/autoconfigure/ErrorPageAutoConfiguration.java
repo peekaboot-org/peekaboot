@@ -112,8 +112,8 @@ public class ErrorPageAutoConfiguration {
             PeekabootPaths paths,
             MaskingEngine maskingEngine,
             ObjectProvider<DashboardAccess> access) {
-        ErrorAttributes gated =
-                new GatedErrorAttributes(errorAttributes, DashboardAccessConfiguration.debugDetailPermitted(access));
+        ErrorAttributes gated = new GatedErrorAttributes(
+                errorAttributes, DashboardAccessConfiguration.exceptionDetailPermitted(access));
         return new PeekabootErrorView(gated, stackTraceRules, paths, maskingEngine);
     }
 
