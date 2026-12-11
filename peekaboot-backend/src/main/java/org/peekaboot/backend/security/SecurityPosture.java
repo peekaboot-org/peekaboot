@@ -121,7 +121,7 @@ public final class SecurityPosture {
                                 + " your own)"
                         : " Password: " + credentials.plaintext()
                                 + "  (could not be saved, so it will change on the next restart - set"
-                                + " peekaboot.security.password or mount a volume for " + credentialsFile + ")";
+                                + " peekaboot.security.password or make " + credentialsFile + " writable)";
         };
     }
 }

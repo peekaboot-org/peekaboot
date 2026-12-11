@@ -117,7 +117,9 @@ class SecurityPostureTest {
                 .report()
                 .orElseThrow();
 
-        assertThat(report.text()).contains("change on the next restart").contains(FILE.toString());
+        assertThat(report.text())
+                .contains("change on the next restart")
+                .contains("make " + FILE + " writable");
     }
 
     @Test

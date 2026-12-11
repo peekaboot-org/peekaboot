@@ -24,6 +24,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.diagnostics.FailureAnalyzedException;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -123,10 +124,42 @@ public class PeekabootSecurityAutoConfiguration {
         DashboardCredentials peekabootDashboardCredentials(
                 PeekabootProperties properties,
                 CredentialsFile credentialsFile,
-                ApplicationIdentity applicationIdentity) {
+                ApplicationIdentity applicationIdentity,
+                PeekabootPaths paths,
+                Environment environment) {
+            String password = properties.getSecurity().getPassword();
+            String dashboard = paths.dashboardPath() + "/**";
+            // Boot leaves a placeholder it cannot resolve as literal text, which would become a public password
+            if (StringUtils.hasText(password) && password.contains("${")) {
+                throw passwordRefusal(
+                        dashboard,
+                        "set to a value that contains \"${\", which is what Spring Boot leaves of a placeholder"
+                                + " whose variable is not set.",
+                        "Peekaboot cannot tell that from a password, so it refuses both.");
+            }
+            // a generated password would go to the application log, which usually ships
+            if (!StringUtils.hasText(password)
+                    && DetectedLaunch.is(environment, LocalDevDetector.LaunchKind.DEPLOYMENT)) {
+                throw passwordRefusal(
+                        dashboard,
+                        "not set.",
+                        "On a deployment Peekaboot does not generate a password,"
+                                + " because it would print it to the application log."
+                                + " A password stored by an earlier run does not count.");
+            }
             return new DashboardCredentialsResolver(
                             properties.getSecurity(), credentialsFile, applicationIdentity.shortName())
                     .resolve();
+        }
+
+        private static FailureAnalyzedException passwordRefusal(String dashboard, String problem, String consequence) {
+            return new FailureAnalyzedException(
+                    "Peekaboot's guard protects " + dashboard + " and peekaboot.security.password is " + problem + " "
+                            + consequence,
+                    "Set peekaboot.security.password, for example from a secret or the"
+                            + " PEEKABOOT_SECURITY_PASSWORD environment variable."
+                            + " Or set peekaboot.security.enabled=false and protect " + dashboard
+                            + " with your own security.");
         }
 
         @Bean

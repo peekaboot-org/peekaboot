@@ -25,8 +25,10 @@ a shared environment therefore writes nothing to that host's `$HOME`.
 
 `security.properties`, the PBKDF2 hash of the dashboard guard's password, follows the same
 switch: with storage off, `CredentialsFile` has no path to write and the password regenerates on
-every restart, which the startup report says explicitly, naming `peekaboot.storage.enabled=true`
-as what keeps it stable. `peekaboot.security.credentials-file` is the one way around the switch:
+every restart on a local run or a test, which the startup report says explicitly, naming
+`peekaboot.storage.enabled=true` as what keeps it stable there. A deployment never generates a
+password (see `PeekabootSecurityAutoConfiguration` below). On a local run or a test,
+`peekaboot.security.credentials-file` is the one way around the switch:
 an explicit path is written and read regardless of `peekaboot.storage.enabled`, the same way an
 explicit property beats a detected default everywhere else in this codebase.
 
@@ -1521,6 +1523,15 @@ not only while the guard is armed: an operator who switched it off on a deployme
 gets told at startup that the application's own security must cover `/peekaboot/**`. A developer
 who opened a local run with `peekaboot.remote-access.enabled=true` is told that anyone who reaches
 the port reads the dashboard.
+
+With the guard on, `peekabootDashboardCredentials` refuses to start on any launch when
+`peekaboot.security.password` holds an unresolved `${...}` placeholder (Boot leaves one as literal
+text, which would become a public password). On a deployment launch it also refuses a missing or
+blank password. Both throw a `FailureAnalyzedException`, which never prints the value,
+before anything is generated or written. On a deployment, a hash left in the credentials file by
+an earlier run does not count, because that run printed the password in the banner to a log that
+usually ships. An application's own `DashboardCredentials` bean replaces the check along with the
+resolution.
 
 The banner is logged and not captured: `PeekabootLogbackAppender` drops the listener's logger, so
 the plain-text password exists in the application's log and nowhere in Peekaboot's own data.
