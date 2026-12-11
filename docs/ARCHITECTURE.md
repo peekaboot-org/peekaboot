@@ -1340,7 +1340,10 @@ captured behind it.
 
 There is no `matchIfMissing` fallback for `peekaboot.enabled` or `peekaboot.dev-toolbar.enabled`. Both
 default from `PeekabootDefaultsEnvironmentPostProcessor` into a `peekabootDetection` property
-source at lowest precedence, so any explicit application setting wins in either direction.
+source at lowest precedence, so any explicit application setting wins in either direction. The
+source is the launch kind's own yml file (`peekaboot-detected-local-dev.yml`,
+`peekaboot-detected-test.yml` or `peekaboot-detected-deployment.yml`), and the IDE metadata shows
+no default for these switches because their fields carry no initializer.
 `PeekabootOffByDefaultTest` pins that for every registered auto-configuration at once: without
 `peekaboot.enabled`, no Peekaboot bean exists, the toolbar switch alone included. The
 toolbar keys on the same local-development detection as `peekaboot.enabled`, not on
@@ -1417,17 +1420,20 @@ conversion, and throws Boot's `FailureAnalyzedException`, so startup ends
 with a failure report naming each offending property and value. Both lists are hand-kept because
 a native image has no class files to scan for the conditions at startup; `BooleanSwitchesTest`
 reads every `@ConditionalOnBooleanProperty` on a registered auto-configuration and fails when a
-`peekaboot.*` key is missing from either. `PeekabootDefaultsEnvironmentPostProcessorTest` fails
-when a switch is in both the detection map and `UNSET_SWITCH_DEFAULTS` or in neither, and
+`peekaboot.*` key is missing from either. `PeekabootDefaultsEnvironmentPostProcessorTest` fails,
+for each launch kind, when a switch is in both its detection file and `UNSET_SWITCH_DEFAULTS` or in neither, and
 `BooleanSwitchesTest` when the value a property bean starts with differs from what the switch reads
 as unset. A YAML file never trips the check with a bare `yes`:
 YAML 1.1 already parses that as the boolean `true`.
 
 ### Default Properties
 
-`PeekabootDefaultsEnvironmentPostProcessor` loads four yml resources with lowest precedence,
+`PeekabootDefaultsEnvironmentPostProcessor` loads seven yml resources with lowest precedence,
 all overridable by an app's own `application.yml`:
 
+- `peekaboot-detected-local-dev.yml`, `peekaboot-detected-test.yml` and
+  `peekaboot-detected-deployment.yml`. Applied unconditionally, one per launch kind. Each holds the
+  six launch-detected switches with that launch kind's values.
 - `peekaboot-defaults.yml`. Enables full observability, but only when Peekaboot is enabled
   *and* the application is a servlet web application, since everything that would read it is
   servlet-only. The web type is `spring.main.web-application-type` where the environment
@@ -1485,8 +1491,8 @@ Peekaboot is off, or `peekabootDefaults` and `peekabootDevToolbarDefaults` while
 more source, `peekabootDetectedLaunch`, sits first. It answers no property, so its place gives it
 no precedence.
 
-`peekabootDetection` is where all six launch-context-detected values land, since none of them
-needs a yml resource of its own (see *Conditional Loading*). Four follow a local run:
+`peekabootDetection` is where all six launch-context-detected values land, read from the launch
+kind's detection file (see *Conditional Loading*). Four follow a local run:
 `peekaboot.enabled`, `peekaboot.dev-toolbar.enabled`, `peekaboot.storage.enabled` and
 `peekaboot.error-page.enabled`. Two follow the deployment launch instead:
 `peekaboot.security.enabled` (see *Automatic Dashboard Security*) and, inverted,

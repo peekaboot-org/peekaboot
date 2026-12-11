@@ -1,7 +1,6 @@
 package org.peekaboot.autoconfigure;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,26 +15,22 @@ import org.springframework.boot.logging.DeferredLogFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.EnumerablePropertySource;
-import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.MutablePropertySources;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
 /**
- * Derives the defaults for {@code peekaboot.enabled}, {@code peekaboot.dev-toolbar.enabled},
- * {@code peekaboot.storage.enabled} and {@code peekaboot.error-page.enabled} from the launch
- * context (on only when running locally in an IDE or via spring-boot:run/bootRun). Two more
- * switches read {@link LocalDevDetector.LaunchKind#DEPLOYMENT} instead. {@code peekaboot.security.enabled}
- * is on only for a deployment, so a consumer's own {@code @SpringBootTest} is not made to start
- * authenticating against a dashboard it never armed. {@code peekaboot.tracing.bind-parameters.enabled}
- * is the inverse, off only for a deployment, because bind values leave the process with any trace export.
- * A test exercises the capture and exports nowhere. Peekaboot's defaults apply at the lowest precedence, so
- * any application property wins - {@code SpringApplication.setDefaultProperties} included. An
- * explicit setting for any of the six always overrides the detection. The launch itself
- * travels in {@link DetectedLaunch}, which no setting reaches.
+ * Derives the defaults for the six launch-detected switches from the launch context: a local
+ * run in an IDE or via spring-boot:run/bootRun, a test, or a deployment. Each launch kind has its
+ * own file, {@code peekaboot-detected-local-dev.yml}, {@code peekaboot-detected-test.yml} or
+ * {@code peekaboot-detected-deployment.yml}, which holds the six values. Peekaboot's defaults
+ * apply at the lowest precedence, so any application property wins - {@code
+ * SpringApplication.setDefaultProperties} included. An explicit setting for any of the six
+ * always overrides the detection. The launch itself travels in {@link DetectedLaunch}, which no
+ * setting reaches.
  *
- * <p>All defaults live in yml resources. {@code peekaboot-no-push-defaults.yml} is applied
+ * <p>All defaults live in yml resources, seven in all. {@code peekaboot-no-push-defaults.yml} is applied
  * unconditionally, so the starter never pushes telemetry anywhere unless the application
  * explicitly opts in. {@code peekaboot-off-defaults.yml} applies only while Peekaboot resolves
  * disabled and keeps the starter's datasource-micrometer from wrapping the application's
@@ -82,23 +77,11 @@ public class PeekabootDefaultsEnvironmentPostProcessor implements EnvironmentPos
         LocalDevDetector.LaunchKind launchKind = launchKind();
         boolean localDevelopment = launchKind == LocalDevDetector.LaunchKind.LOCAL_DEV;
         boolean servlet = webApplicationType(environment, application) == WebApplicationType.SERVLET;
-        boolean deploymentLaunch = launchKind == LocalDevDetector.LaunchKind.DEPLOYMENT;
 
-        // The toolbar, persistence and error page follow the launch context rather than
-        // peekaboot.enabled, so switching Peekaboot on deliberately in a shared environment
-        // neither injects a toolbar into every page, nor writes files into that host's home
-        // directory, nor starts serving stack traces there.
-        Map<String, Object> detected = new HashMap<>();
-        detected.put(PeekabootPropertyKeys.ENABLED, localDevelopment);
-        detected.put(PeekabootPropertyKeys.DEV_TOOLBAR_ENABLED, localDevelopment);
-        detected.put(PeekabootPropertyKeys.STORAGE_ENABLED, localDevelopment);
-        detected.put(PeekabootPropertyKeys.ERROR_PAGE_ENABLED, localDevelopment);
-        // Security follows the deployment launch rather than localDevelopment: a test is
-        // neither, and a consumer's @SpringBootTest must not start being challenged.
-        detected.put(PeekabootPropertyKeys.SECURITY_ENABLED, deploymentLaunch);
-        // Bind values leave the process with any trace export, and a test exercises the capture.
-        detected.put(PeekabootPropertyKeys.TRACING_BIND_PARAMETERS_ENABLED, !deploymentLaunch);
-        contribute(environment, new MapPropertySource(DETECTION_PROPERTY_SOURCE_NAME, detected));
+        EnumerablePropertySource<?> detection =
+                applyDefaults(environment, DETECTION_PROPERTY_SOURCE_NAME, detectionResource(launchKind));
+        Map<String, Object> detected = new LinkedHashMap<>();
+        copyInto(detected, detection);
         // It answers no property, so first gives it no precedence and leaves the defaults the last sources.
         environment.getPropertySources().addFirst(new DetectedLaunch(launchKind));
         // After the detected defaults, which a blank detected switch falls back to.
@@ -107,11 +90,6 @@ public class PeekabootDefaultsEnvironmentPostProcessor implements EnvironmentPos
         // peekaboot.enabled below, whose conversion would take yes for true.
         BooleanSwitches.requireUnambiguous(environment);
         boolean enabled = environment.getProperty(PeekabootPropertyKeys.ENABLED, Boolean.class, localDevelopment);
-        log.debug("Local development " + (localDevelopment ? "detected" : "not detected") + " - peekaboot, the"
-                + " dev toolbar, storage and error page "
-                + (localDevelopment ? "enabled" : "disabled")
-                + " by default, security " + (deploymentLaunch ? "enabled" : "disabled")
-                + " by default, SQL bind values " + (deploymentLaunch ? "disabled" : "enabled") + " by default");
 
         applyDefaults(environment, NO_PUSH_PROPERTY_SOURCE_NAME, NO_PUSH_DEFAULTS_RESOURCE);
 
@@ -138,6 +116,14 @@ public class PeekabootDefaultsEnvironmentPostProcessor implements EnvironmentPos
         applyDefaults(environment, DEV_TOOLBAR_PROPERTY_SOURCE_NAME, DEV_TOOLBAR_DEFAULTS_RESOURCE);
     }
 
+    static String detectionResource(LocalDevDetector.LaunchKind launchKind) {
+        return switch (launchKind) {
+            case LOCAL_DEV -> "peekaboot-detected-local-dev.yml";
+            case TEST -> "peekaboot-detected-test.yml";
+            case DEPLOYMENT -> "peekaboot-detected-deployment.yml";
+        };
+    }
+
     /** Overridable for tests: real detection reads the launch context of the current thread. */
     LocalDevDetector.LaunchKind launchKind() {
         return LocalDevDetector.launchKind(Thread.currentThread());
@@ -159,7 +145,8 @@ public class PeekabootDefaultsEnvironmentPostProcessor implements EnvironmentPos
         return new ClassPathResource(resourceName);
     }
 
-    private void applyDefaults(ConfigurableEnvironment environment, String propertySourceName, String resourceName) {
+    private EnumerablePropertySource<?> applyDefaults(
+            ConfigurableEnvironment environment, String propertySourceName, String resourceName) {
         Resource resource = bundledDefaults(resourceName);
         if (!resource.exists()) {
             // only a consumer's shade or repackage filter removes a bundled file; for the
@@ -169,8 +156,10 @@ public class PeekabootDefaultsEnvironmentPostProcessor implements EnvironmentPos
         }
 
         try {
-            contribute(environment, loadYaml(propertySourceName, resource, resourceName));
+            EnumerablePropertySource<?> loaded = loadYaml(propertySourceName, resource, resourceName);
+            contribute(environment, loaded);
             log.debug("Loaded peekaboot defaults from " + resourceName);
+            return loaded;
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load peekaboot defaults from " + resourceName, e);
         }

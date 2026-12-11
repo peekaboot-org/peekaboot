@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.springframework.boot.convert.DurationStyle;
 import tools.jackson.databind.JsonNode;
@@ -47,6 +49,31 @@ class ConfigurationMetadataTest {
 
         assertThat(DurationStyle.detectAndParse(slowSpan.path("defaultValue").asString(), ChronoUnit.MILLIS))
                 .isEqualTo(new PeekabootTracingProperties().getSlowSpanThreshold());
+    }
+
+    /** The value comes from the launch, so the IDE shows none; the description says which. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "peekaboot.enabled",
+                "peekaboot.dev-toolbar.enabled",
+                "peekaboot.storage.enabled",
+                "peekaboot.error-page.enabled",
+                "peekaboot.security.enabled",
+                "peekaboot.tracing.bind-parameters.enabled"
+            })
+    void aDetectedSwitchCarriesNoDefault(String name) throws IOException, URISyntaxException {
+        JsonNode property = metadata()
+                .path("properties")
+                .valueStream()
+                .filter(candidate -> name.equals(candidate.path("name").asString()))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(property.has("defaultValue")).isFalse();
+        assertThat(property.path("description").asString())
+                .contains("local run")
+                .contains("deployment");
     }
 
     @Test

@@ -1,0 +1,17 @@
+# The launch-context defaults for a local run from an IDE, spring-boot:run or bootRun.
+# An explicit setting always wins.
+
+peekaboot:
+  # The toolbar, storage and error page follow the launch, so a shared host gets none of them.
+  enabled: true
+  dev-toolbar:
+    enabled: true
+  storage:
+    enabled: true
+  error-page:
+    enabled: true
+  security:
+    enabled: false
+  tracing:
+    bind-parameters:
+      enabled: true

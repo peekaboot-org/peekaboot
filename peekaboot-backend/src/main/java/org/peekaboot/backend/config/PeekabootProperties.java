@@ -10,11 +10,10 @@ import org.springframework.util.unit.DataSize;
 public class PeekabootProperties {
 
     /**
-     * The master switch for the dashboard, its API and Peekaboot's own defaults. Off unless
-     * Peekaboot detects a local launch from an IDE, spring-boot:run or bootRun; an explicit
-     * setting wins over that detection.
+     * The master switch for the dashboard, its API and Peekaboot's own defaults. On for a local run from an IDE,
+     * spring-boot:run or bootRun, off on a deployment or in a test. An explicit setting wins.
      */
-    private boolean enabled = false;
+    private Boolean enabled;
 
     private DevToolbar devToolbar = new DevToolbar();
 
@@ -35,7 +34,7 @@ public class PeekabootProperties {
     private Health health = new Health();
 
     public boolean isEnabled() {
-        return enabled;
+        return Boolean.TRUE.equals(enabled);
     }
 
     public void setEnabled(boolean enabled) {
@@ -116,11 +115,11 @@ public class PeekabootProperties {
 
     public static class DevToolbar {
 
-        /** Injects the dev toolbar into HTML responses. Defaulted from the launch context like peekaboot.enabled. */
-        private boolean enabled = false;
+        /** Injects the dev toolbar into HTML responses. On for a local run, off on a deployment or in a test. */
+        private Boolean enabled;
 
         public boolean isEnabled() {
-            return enabled;
+            return Boolean.TRUE.equals(enabled);
         }
 
         public void setEnabled(boolean enabled) {
@@ -181,14 +180,12 @@ public class PeekabootProperties {
 
     /**
      * Where Peekaboot keeps the state it wants to survive a restart, and whether it
-     * keeps any at all: the trace journal and the insights history. The {@code false} is what
-     * remains without the launch-context detection, so an embedded dev tool that is merely on
-     * the classpath still writes nothing to disk.
+     * keeps any at all: the trace journal and the insights history.
      */
     public static class Storage {
 
-        /** Whether anything is written to disk at all. Defaulted from the launch context like peekaboot.enabled. */
-        private boolean enabled = false;
+        /** Whether anything is written to disk at all. On for a local run, off on a deployment or in a test. */
+        private Boolean enabled;
 
         /**
          * Where the persisted files live; unset resolves to ${user.home}/.peekaboot/ followed by
@@ -202,7 +199,7 @@ public class PeekabootProperties {
         private Insights insights = new Insights();
 
         public boolean isEnabled() {
-            return enabled;
+            return Boolean.TRUE.equals(enabled);
         }
 
         public void setEnabled(boolean enabled) {
@@ -349,14 +346,15 @@ public class PeekabootProperties {
     }
 
     /**
-     * The credentials of Peekaboot's own {@code /peekaboot/**} guard. Everything here is unset by default; {@code enabled} is
-     * defaulted from the launch context like {@code peekaboot.enabled}, and on only for a
-     * deployment launch.
+     * The credentials of Peekaboot's own {@code /peekaboot/**} guard. Everything here is unset by default.
      */
     public static class Security {
 
-        /** Whether Peekaboot requires its own HTTP Basic credentials for every /peekaboot/** request. */
-        private boolean enabled = false;
+        /**
+         * Whether Peekaboot requires its own HTTP Basic credentials for every /peekaboot/** request. On for a
+         * deployment, off for a local run or a test.
+         */
+        private Boolean enabled;
 
         /** Unset derives the username from the build's artifact id or the application name, plus -admin. */
         private String username;
@@ -373,7 +371,7 @@ public class PeekabootProperties {
         private String credentialsFile;
 
         public boolean isEnabled() {
-            return enabled;
+            return Boolean.TRUE.equals(enabled);
         }
 
         public void setEnabled(boolean enabled) {
@@ -413,14 +411,17 @@ public class PeekabootProperties {
      */
     public static class ErrorPage {
 
-        /** Renders the failing request, the exception and its stack trace where Boot would render the whitelabel page, or the application's own page where override is set. */
-        private boolean enabled = false;
+        /**
+         * Renders the failing request, the exception and its stack trace where Boot would render the whitelabel page,
+         * or the application's own page where override is set. On for a local run, off on a deployment or in a test.
+         */
+        private Boolean enabled;
 
         /** Renders Peekaboot's page even where the application brings an error page of its own. */
         private boolean override = false;
 
         public boolean isEnabled() {
-            return enabled;
+            return Boolean.TRUE.equals(enabled);
         }
 
         public void setEnabled(boolean enabled) {

@@ -250,13 +250,12 @@ public class PeekabootTracingProperties {
 
         /**
          * Records each SQL statement's bind values on its query span, where the Queries view shows them and a trace
-         * exporter sends them unmasked. Defaulted from the launch context: on for a local run or a test, off on a
-         * deployment.
+         * exporter sends them unmasked. On for a local run or a test, off on a deployment.
          */
-        private boolean enabled = false;
+        private Boolean enabled;
 
         public boolean isEnabled() {
-            return enabled;
+            return Boolean.TRUE.equals(enabled);
         }
 
         public void setEnabled(boolean enabled) {
