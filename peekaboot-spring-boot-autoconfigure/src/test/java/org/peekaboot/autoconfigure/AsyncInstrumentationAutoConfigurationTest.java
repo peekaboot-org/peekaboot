@@ -42,7 +42,7 @@ class AsyncInstrumentationAutoConfigurationTest {
     void doesNotRegisterAsyncInstrumentationWhenAsyncTracingDisabled() {
         contextRunner
                 .withUserConfiguration(ObservationRegistryConfig.class)
-                .withPropertyValues("peekaboot.tracing.async=false")
+                .withPropertyValues("peekaboot.tracing.async.enabled=false")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).doesNotHaveBean(AsyncTaskDecorator.class);

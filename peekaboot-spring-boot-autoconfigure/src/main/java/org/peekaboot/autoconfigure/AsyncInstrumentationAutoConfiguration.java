@@ -20,7 +20,7 @@ import org.springframework.core.task.TaskDecorator;
 @AutoConfiguration(after = ObservationAutoConfiguration.class)
 @ConditionalOnPeekabootTracing
 @ConditionalOnBean(ObservationRegistry.class)
-@ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_ASYNC, matchIfMissing = true)
+@ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_ASYNC_ENABLED, matchIfMissing = true)
 public class AsyncInstrumentationAutoConfiguration {
 
     /**

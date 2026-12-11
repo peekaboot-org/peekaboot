@@ -3,6 +3,7 @@ package org.peekaboot.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -21,6 +22,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.storage.StorageDirectory;
 import org.peekaboot.backend.tracing.bridge.otel.OtelSpanExporter;
@@ -39,12 +42,15 @@ import org.peekaboot.testsupport.LogCapture;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.web.context.servlet.AnnotationConfigServletWebApplicationContext;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.ConverterNotFoundException;
 import org.springframework.util.function.SingletonSupplier;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -92,6 +98,35 @@ class PeekabootTracingAutoConfigurationTest {
             assertThat(context).hasSingleBean(ErrorDigest.class).hasBean("peekabootErrorDigest");
             assertThat(context).hasSingleBean(ErrorDigestRecorder.class).hasBean("peekabootErrorDigestRecorder");
         });
+    }
+
+    /** The upgrade notes rely on this: a leftover scalar at an old switch key stops startup and names the key. */
+    @ParameterizedTest
+    @ValueSource(strings = {"async", "event-listeners"})
+    void aScalarAtAnOldSwitchKeyStopsStartup(String key) {
+        try (LogCapture refreshWarnings = LogCapture.attach(AnnotationConfigServletWebApplicationContext.class)) {
+            contextRunner
+                    .withPropertyValues("peekaboot.tracing." + key + "=false")
+                    .run(context -> assertThat(context)
+                            .getFailure()
+                            .hasRootCauseInstanceOf(ConverterNotFoundException.class)
+                            .extracting(failure -> causeOfType(failure, BindException.class))
+                            .satisfies(bind -> assertThat(bind).hasMessageContaining("peekaboot.tracing." + key)));
+
+            assertThat(refreshWarnings.appender().list).singleElement().satisfies(warning -> {
+                assertThat(warning.getLevel()).isEqualTo(Level.WARN);
+                assertThat(warning.getFormattedMessage()).contains("cancelling refresh attempt");
+            });
+        }
+    }
+
+    private static Throwable causeOfType(Throwable failure, Class<? extends Throwable> type) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (type.isInstance(cause)) {
+                return cause;
+            }
+        }
+        return null;
     }
 
     /** Without a journal the listener hands a live input to the store and then to the error digest. */

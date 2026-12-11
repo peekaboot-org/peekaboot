@@ -41,7 +41,7 @@ class EventListenerInstrumentationAutoConfigurationTest {
     void doesNotRegisterThePostProcessorWhenEventListenerInstrumentationDisabled() {
         contextRunner
                 .withUserConfiguration(ObservationRegistryConfig.class)
-                .withPropertyValues("peekaboot.tracing.event-listeners=false")
+                .withPropertyValues("peekaboot.tracing.event-listeners.enabled=false")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).doesNotHaveBean(EventListenerObservationPostProcessor.class);

@@ -25,7 +25,9 @@ import org.springframework.context.annotation.Configuration;
 class ComposedConditionsTest {
 
     private static final List<String> SWITCHES = List.of(
-            PeekabootPropertyKeys.ENABLED, PeekabootPropertyKeys.TRACING_ENABLED, PeekabootPropertyKeys.TRACING_ASYNC);
+            PeekabootPropertyKeys.ENABLED,
+            PeekabootPropertyKeys.TRACING_ENABLED,
+            PeekabootPropertyKeys.TRACING_ASYNC_ENABLED);
 
     private static final List<String> SWITCH_VALUES = List.of("unset", "true", "false");
 
@@ -122,14 +124,14 @@ class ComposedConditionsTest {
     /** The shape of the async and event-listener auto-configurations: one more switch of their own. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnPeekabootTracing
-    @ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_ASYNC, matchIfMissing = true)
+    @ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_ASYNC_ENABLED, matchIfMissing = true)
     static class ComposedTracingWithASwitch {}
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @ConditionalOnBooleanProperty(PeekabootPropertyKeys.ENABLED)
     @ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_ENABLED, matchIfMissing = true)
-    @ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_ASYNC, matchIfMissing = true)
+    @ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_ASYNC_ENABLED, matchIfMissing = true)
     static class CopiedTracingWithASwitch {}
 
     static Stream<Arguments> composedAndCopiedStacks() {

@@ -14,7 +14,7 @@ import org.springframework.scheduling.support.DelegatingErrorHandlingRunnable;
  *
  * <p>This is instrumentation Peekaboot adds, not instrumentation it consumes. The observation
  * reaches every exporter the application has configured, not only Peekaboot's store, and
- * {@code peekaboot.tracing.async} turns it off.
+ * {@code peekaboot.tracing.async.enabled=false} turns it off.
  *
  * <p>Two things this deliberately does not do. It does not observe a task dispatched with no
  * observation in scope: the span exists to continue a propagated trace, and without one it

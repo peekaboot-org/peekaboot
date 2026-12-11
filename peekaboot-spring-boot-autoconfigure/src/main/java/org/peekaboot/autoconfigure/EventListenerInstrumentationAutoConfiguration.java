@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Role;
 @AutoConfiguration(after = ObservationAutoConfiguration.class)
 @ConditionalOnPeekabootTracing
 @ConditionalOnBean(ObservationRegistry.class)
-@ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_EVENT_LISTENERS, matchIfMissing = true)
+@ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.TRACING_EVENT_LISTENERS_ENABLED, matchIfMissing = true)
 public final class EventListenerInstrumentationAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(EventListenerInstrumentationAutoConfiguration.class);
