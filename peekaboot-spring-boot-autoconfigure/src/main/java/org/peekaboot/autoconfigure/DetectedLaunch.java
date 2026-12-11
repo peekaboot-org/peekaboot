@@ -7,8 +7,8 @@ import org.springframework.core.env.PropertySource;
 
 /**
  * The launch {@link PeekabootDefaultsEnvironmentPostProcessor} detected, carried on the
- * environment in a source of its own type. It answers no property, so no property file,
- * environment variable or system property can claim or deny a launch, and it needs no bean,
+ * environment in a source of its own type. It answers no property, so no Peekaboot property,
+ * in any source, can claim or deny a launch, and it needs no bean,
  * so it is readable before the context exists. It also stays where the detected defaults are
  * folded into {@code defaultProperties}.
  *

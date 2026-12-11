@@ -124,6 +124,18 @@ class LoopbackOnlyAccessTest {
         assertThat(access.permits(local(header, value))).isFalse();
     }
 
+    /** Headers measured in a real codespace: only the visitor's address in X-Forwarded-For gives the relay away. */
+    @Test
+    void refusesARequestACodespacesPortRelays() {
+        MockHttpServletRequest relayed = local("Origin", "http://localhost:8080");
+        relayed.setMethod("POST");
+        relayed.addHeader("X-Forwarded-Host", "example-8080.app.github.dev");
+        relayed.addHeader("X-Forwarded-Proto", "https");
+        relayed.addHeader("X-Forwarded-For", "203.0.113.9");
+
+        assertThat(access.permits(relayed)).isFalse();
+    }
+
     @Test
     void refusesARelayThatNamesTheOtherMachineInASecondHeader() {
         MockHttpServletRequest relayed = local("X-Forwarded-For", "127.0.0.1");
