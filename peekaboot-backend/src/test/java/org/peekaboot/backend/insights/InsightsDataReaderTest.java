@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.peekaboot.backend.problem.ApiProblemException;
 import org.springframework.core.io.DefaultResourceLoader;
@@ -40,7 +41,12 @@ class InsightsDataReaderTest {
         Gauge.builder("hikaricp.connections.pending", pending::get).register(registry);
         InsightsProperties properties = new InsightsProperties();
         service = new InsightsService(
-                registry, properties, new DefaultResourceLoader(), InsightsCollectors.noOpListener(), null);
+                registry,
+                properties,
+                new DefaultResourceLoader(),
+                InsightsCollectors.noOpListener(),
+                null,
+                new PeekabootProperties.Storage.Insights());
         reader = new InsightsDataReader(service, properties, 1000);
     }
 

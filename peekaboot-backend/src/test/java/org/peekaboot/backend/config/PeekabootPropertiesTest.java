@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -16,6 +18,13 @@ class PeekabootPropertiesTest {
 
     private static PeekabootProperties bind(String property, String value) {
         Binder binder = new Binder(new MapConfigurationPropertySource(Map.of("peekaboot." + property, value)));
+        return binder.bind("peekaboot", Bindable.of(PeekabootProperties.class)).get();
+    }
+
+    /** A sibling value makes the Binder visit the storage block, so the empty key is bound rather than skipped with it. */
+    private static PeekabootProperties bindBesideAStorageValue(String property, String value) {
+        Binder binder = new Binder(new MapConfigurationPropertySource(
+                Map.of("peekaboot." + property, value, "peekaboot.storage.dir", "/tmp/peekaboot")));
         return binder.bind("peekaboot", Bindable.of(PeekabootProperties.class)).get();
     }
 
@@ -101,6 +110,73 @@ class PeekabootPropertiesTest {
                 .isInstanceOf(BindException.class)
                 .rootCause()
                 .hasMessage("peekaboot.storage.traces.max-journal-size must be positive (0B configured)");
+    }
+
+    @Test
+    void theInsightsHistoryIsWrittenEveryMinuteByDefault() {
+        PeekabootProperties.Storage.Insights insights =
+                new PeekabootProperties().getStorage().getInsights();
+
+        assertThat(insights.getInterval()).isEqualTo(Duration.ofMinutes(1));
+        assertThat(insights.getMaxAge()).isNull();
+    }
+
+    @Test
+    void bindsTheInsightsHistorySettings() {
+        assertThat(bind("storage.insights.interval", "30s")
+                        .getStorage()
+                        .getInsights()
+                        .getInterval())
+                .isEqualTo(Duration.ofSeconds(30));
+        assertThat(bind("storage.insights.max-age", "7d")
+                        .getStorage()
+                        .getInsights()
+                        .getMaxAge())
+                .isEqualTo(Duration.ofDays(7));
+    }
+
+    /** The snapshot writer schedules in whole milliseconds; a finer or empty interval would kill it on its first boundary. */
+    @ParameterizedTest
+    @CsvSource({"0s,PT0S", "-1s,PT-1S", "500us,PT0.0005S", "1500us,PT0.0015S"})
+    void refusesAnInsightsIntervalThatIsNotAWholePositiveMillisecond(String configured, String shown) {
+        assertThatThrownBy(() -> bind("storage.insights.interval", configured))
+                .isInstanceOf(BindException.class)
+                .rootCause()
+                .hasMessage("peekaboot.storage.insights.interval must be a positive whole number of milliseconds ("
+                        + shown + " configured)");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0s,PT0S", "-1s,PT-1S"})
+    void refusesANonPositiveInsightsMaxAge(String configured, String shown) {
+        assertThatThrownBy(() -> bind("storage.insights.max-age", configured))
+                .isInstanceOf(BindException.class)
+                .rootCause()
+                .hasMessage("peekaboot.storage.insights.max-age must be positive (" + shown + " configured)");
+    }
+
+    /** Boot's Binder leaves the block and its default alone for a key with no value, so only a caller can pass null. */
+    @Test
+    void keepsTheInsightsDefaultsForAKeyWithNoValue() {
+        var block = bindBesideAStorageValue("storage.insights", "").getStorage().getInsights();
+        var interval = bindBesideAStorageValue("storage.insights.interval", "")
+                .getStorage()
+                .getInsights();
+
+        assertThat(block).isNotNull();
+        assertThat(block.getInterval()).isEqualTo(Duration.ofMinutes(1));
+        assertThat(interval.getInterval()).isEqualTo(Duration.ofMinutes(1));
+    }
+
+    @Test
+    void refusesAnInsightsIntervalOrBlockSetToNullByACaller() {
+        assertThatThrownBy(() -> new PeekabootProperties.Storage.Insights().setInterval(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("peekaboot.storage.insights.interval must be a positive whole number of milliseconds"
+                        + " (null configured)");
+        assertThatThrownBy(() -> new PeekabootProperties.Storage().setInsights(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("peekaboot.storage.insights must not be null");
     }
 
     @Test

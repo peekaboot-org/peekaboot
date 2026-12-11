@@ -35,18 +35,23 @@ class InsightsServicePersistenceTest {
     Path images;
 
     private static InsightsProperties properties() {
-        return properties(new InsightsProperties.Persistence().getInterval());
+        InsightsProperties properties = new InsightsProperties();
+        properties.setLevels(List.of(InsightsProperties.Level.of(Duration.ofMillis(100), 6000)));
+        return properties;
     }
 
-    private static InsightsProperties properties(Duration persistenceInterval) {
-        InsightsProperties properties = new InsightsProperties();
-        properties.getPersistence().setInterval(persistenceInterval);
-        properties.setLevels(List.of(InsightsProperties.Level.of(Duration.ofMillis(100), 6000)));
+    private static PeekabootProperties.Storage.Insights persistence() {
+        return persistence(new PeekabootProperties.Storage.Insights().getInterval());
+    }
+
+    private static PeekabootProperties.Storage.Insights persistence(Duration interval) {
+        PeekabootProperties.Storage.Insights persistence = new PeekabootProperties.Storage.Insights();
+        persistence.setInterval(interval);
         // The ring spans 10 minutes, so no stall between two runs evicts restored samples.
         // The default max-age derives from that span and is raised so the file is never
         // stale between the runs; these tests exercise restoration, not the cutoff.
-        properties.getPersistence().setMaxAge(Duration.ofHours(1));
-        return properties;
+        persistence.setMaxAge(Duration.ofHours(1));
+        return persistence;
     }
 
     private StorageDirectory storage(boolean enabled) {
@@ -69,13 +74,21 @@ class InsightsServicePersistenceTest {
     }
 
     private InsightsService service(boolean enabled, MeterRegistry registry) {
-        return service(properties(), storage(enabled), registry);
+        return service(properties(), persistence(), storage(enabled), registry);
     }
 
     private static InsightsService service(
-            InsightsProperties properties, StorageDirectory storage, MeterRegistry registry) {
+            InsightsProperties properties,
+            PeekabootProperties.Storage.Insights persistence,
+            StorageDirectory storage,
+            MeterRegistry registry) {
         return new InsightsService(
-                registry, properties, new DefaultResourceLoader(), InsightsCollectors.noOpListener(), storage);
+                registry,
+                properties,
+                new DefaultResourceLoader(),
+                InsightsCollectors.noOpListener(),
+                storage,
+                persistence);
     }
 
     /**
@@ -167,7 +180,8 @@ class InsightsServicePersistenceTest {
     @Test
     void historyWrittenSinceTheLastFoldSurvivesAKill() throws Exception {
         // A persistence interval equal to the tick interval lets the journal get ahead of the snapshot.
-        InsightsService first = service(properties(Duration.ofMillis(100)), storage(true), registryReading(7));
+        InsightsService first =
+                service(properties(), persistence(Duration.ofMillis(100)), storage(true), registryReading(7));
         start(first);
         Path image;
         long snapshotEnd;
@@ -187,7 +201,8 @@ class InsightsServicePersistenceTest {
             first.stop();
         }
 
-        InsightsService second = service(properties(Duration.ofMillis(100)), storage(true, image), registryReading(1));
+        InsightsService second =
+                service(properties(), persistence(Duration.ofMillis(100)), storage(true, image), registryReading(1));
         start(second);
         try {
             await("the second run's own sample on top of the restored history")

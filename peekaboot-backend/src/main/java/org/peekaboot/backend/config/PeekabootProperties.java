@@ -2,6 +2,7 @@ package org.peekaboot.backend.config;
 
 import java.time.Duration;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
 
@@ -190,9 +191,9 @@ public class PeekabootProperties {
 
     /**
      * Where Peekaboot keeps the state it wants to survive a restart, and whether it
-     * keeps any at all. The {@code false} is what remains without the launch-context
-     * detection, so an embedded dev tool that is merely on the classpath still writes
-     * nothing to disk.
+     * keeps any at all: the trace journal and the insights history. The {@code false} is what
+     * remains without the launch-context detection, so an embedded dev tool that is merely on
+     * the classpath still writes nothing to disk.
      */
     public static class Storage {
 
@@ -207,6 +208,8 @@ public class PeekabootProperties {
         private String dir;
 
         private Traces traces = new Traces();
+
+        private Insights insights = new Insights();
 
         public boolean isEnabled() {
             return enabled;
@@ -230,6 +233,18 @@ public class PeekabootProperties {
 
         public void setTraces(Traces traces) {
             this.traces = traces;
+        }
+
+        public Insights getInsights() {
+            return insights;
+        }
+
+        /** Rejected when null, so a programmatic caller fails by name instead of on a dereference later. */
+        public void setInsights(Insights insights) {
+            if (insights == null) {
+                throw new IllegalArgumentException("peekaboot.storage.insights must not be null");
+            }
+            this.insights = insights;
         }
 
         /**
@@ -284,6 +299,42 @@ public class PeekabootProperties {
                             + maxJournalSize + " configured)");
                 }
                 this.maxJournalSize = maxJournalSize;
+            }
+        }
+
+        /** The insights history, which keeps the charts across restarts while storage is on. */
+        public static class Insights {
+
+            /** How often the insights history is written. A crash loses at most this much, a normal shutdown nothing. */
+            private Duration interval = Duration.ofMinutes(1);
+
+            /** How old an insights snapshot may be and still be loaded; unset, the coarsest level's span (interval x size). */
+            private @Nullable Duration maxAge;
+
+            public Duration getInterval() {
+                return interval;
+            }
+
+            /** Rejected unless a positive whole number of milliseconds, since the writer schedules in whole milliseconds. */
+            public void setInterval(Duration interval) {
+                if (!Durations.isWholePositiveMillis(interval)) {
+                    throw new IllegalArgumentException("peekaboot.storage.insights.interval must be a positive whole"
+                            + " number of milliseconds (" + interval + " configured)");
+                }
+                this.interval = interval;
+            }
+
+            public @Nullable Duration getMaxAge() {
+                return maxAge;
+            }
+
+            /** Rejected when zero or negative, since no snapshot is that young. */
+            public void setMaxAge(@Nullable Duration maxAge) {
+                if (maxAge != null && (maxAge.isZero() || maxAge.isNegative())) {
+                    throw new IllegalArgumentException(
+                            "peekaboot.storage.insights.max-age must be positive (" + maxAge + " configured)");
+                }
+                this.maxAge = maxAge;
             }
         }
     }

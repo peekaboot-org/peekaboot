@@ -137,6 +137,39 @@ class InsightsAutoConfigurationTest {
         }
     }
 
+    /** The first write always folds, so the file appears on the first boundary; at the default minute it would not. */
+    @Test
+    void theStorageInsightsIntervalReachesTheSnapshotStore(@TempDir Path tempDir) {
+        try (LogCapture startupLog = startupInfoCapture()) {
+            storageRunner(tempDir, true)
+                    .withPropertyValues("peekaboot.storage.insights.interval=100ms")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        InsightsService service = context.getBean(InsightsService.class);
+                        InsightsDataReader reader = context.getBean(InsightsDataReader.class);
+
+                        await().atMost(Duration.ofSeconds(5))
+                                .pollInterval(Duration.ofMillis(20))
+                                .until(() -> reader.read(LEVEL_0).count() > 0);
+                        await().atMost(Duration.ofSeconds(5))
+                                .pollInterval(Duration.ofMillis(20))
+                                .until(() -> Files.exists(tempDir.resolve("insights.snapshot")));
+                        service.stop();
+                    });
+            assertThat(assertStartupInfo(startupLog)).contains("persisted across restarts");
+        }
+    }
+
+    @Test
+    void ignoresTheOldPersistenceKeys(@TempDir Path tempDir) {
+        try (LogCapture startupLog = startupInfoCapture()) {
+            storageRunner(tempDir, true)
+                    .withPropertyValues("peekaboot.insights.persistence.interval=0s")
+                    .run(context -> assertThat(context).hasNotFailed());
+            assertStartupInfo(startupLog);
+        }
+    }
+
     @Test
     void writesNothingWhenStorageIsDisabled(@TempDir Path tempDir) {
         try (LogCapture startupLog = startupInfoCapture()) {

@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.insights.config.InsightsProperties;
+import org.peekaboot.backend.storage.StorageDirectory;
 import org.peekaboot.backend.testsupport.PosixPermissions;
 import org.peekaboot.testsupport.LogCapture;
 
@@ -447,6 +450,41 @@ class InsightsSnapshotStoreTest {
         assertThat(discardIsAnnounced(() -> loadWith(store(Duration.ofDays(30)))))
                 .isEmpty();
         assertThat(directory.resolve(InsightsSnapshotStore.FILE_NAME)).doesNotExist();
+    }
+
+    /** A one-sample series; level 0 has the one column, each coarser level one per statistic. */
+    private static List<double[][]> columnsPerLevel(int levelCount) {
+        return IntStream.range(0, levelCount)
+                .mapToObj(level -> {
+                    double[][] columns = new double[level == 0 ? 1 : InsightsSnapshot.STAT_COLUMNS.size()][];
+                    Arrays.setAll(columns, column -> new double[] {1.0});
+                    return columns;
+                })
+                .toList();
+    }
+
+    /** The default cutoff is the coarsest level's span, 30 days, so only the configured one can refuse this file. */
+    @Test
+    void theConfiguredMaxAgeIsTheCutoffTheCreatedStoreApplies() throws IOException {
+        InsightsProperties properties = new InsightsProperties();
+        List<InsightsSnapshot.Level> levels = properties.getLevels().stream()
+                .map(level -> new InsightsSnapshot.Level(level.intervalMillis(), level.getSize(), 20_000, 1))
+                .toList();
+        long twoDaysAgo = System.currentTimeMillis() - Duration.ofDays(2).toMillis();
+        writeSnapshot(new InsightsSnapshot(twoDaysAgo, levels, Map.of("cpu.process", columnsPerLevel(levels.size()))));
+        PeekabootProperties.Storage storage = new PeekabootProperties.Storage();
+        storage.setEnabled(true);
+        storage.setDir(directory.toString());
+        storage.getInsights().setMaxAge(Duration.ofDays(1));
+
+        SnapshotStore created = InsightsSnapshotStore.create(
+                StorageDirectory.resolve(storage, "test"), properties, storage.getInsights());
+
+        assertThat(discardIsAnnounced(() -> {
+                    created.beginLoad(CONFIGURED_SERIES);
+                    return created.awaitSnapshot(Duration.ofSeconds(5));
+                }))
+                .isEmpty();
     }
 
     @Test

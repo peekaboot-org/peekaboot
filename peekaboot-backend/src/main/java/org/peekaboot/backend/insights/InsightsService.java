@@ -2,6 +2,7 @@ package org.peekaboot.backend.insights;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.stream.Collectors;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.peekaboot.backend.storage.StorageDirectory;
 import org.peekaboot.backend.text.ByteFormat;
@@ -30,11 +31,12 @@ public final class InsightsService implements SmartLifecycle {
             InsightsProperties properties,
             ResourceLoader resourceLoader,
             InsightsCollector.Listener listener,
-            StorageDirectory storage) {
+            StorageDirectory storage,
+            PeekabootProperties.Storage.Insights persistence) {
         properties.validate();
         this.properties = properties;
         this.panels = InsightsPanels.load(resourceLoader, properties);
-        this.store = InsightsSnapshotStore.create(storage, properties);
+        this.store = InsightsSnapshotStore.create(storage, properties, persistence);
         this.collector = new InsightsCollector(
                 properties.getLevels(),
                 panels.series(),

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.insights.config.Chart;
 import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.peekaboot.backend.insights.config.Unit;
@@ -32,7 +33,8 @@ class InsightsServiceTest {
                 new InsightsProperties(),
                 new DefaultResourceLoader(),
                 InsightsCollectors.noOpListener(),
-                null);
+                null,
+                new PeekabootProperties.Storage.Insights());
     }
 
     @Test
@@ -110,7 +112,12 @@ class InsightsServiceTest {
         };
 
         InsightsService loaded = new InsightsService(
-                registry, new InsightsProperties(), recording, InsightsCollectors.noOpListener(), null);
+                registry,
+                new InsightsProperties(),
+                recording,
+                InsightsCollectors.noOpListener(),
+                null,
+                new PeekabootProperties.Storage.Insights());
 
         assertThat(requested).contains("classpath:peekaboot-insights-defaults.yml");
         assertThat(loaded.config().panels())
@@ -178,6 +185,11 @@ class InsightsServiceTest {
         InsightsProperties properties = new InsightsProperties();
         properties.setConfigLocation(location);
         return new InsightsService(
-                registry, properties, new DefaultResourceLoader(), InsightsCollectors.noOpListener(), null);
+                registry,
+                properties,
+                new DefaultResourceLoader(),
+                InsightsCollectors.noOpListener(),
+                null,
+                new PeekabootProperties.Storage.Insights());
     }
 }

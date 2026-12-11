@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.peekaboot.backend.storage.BackgroundLoad;
 import org.peekaboot.backend.storage.StorageDirectory;
@@ -83,10 +84,11 @@ final class InsightsSnapshotStore implements SnapshotStore {
     }
 
     /**
-     * The store for {@code properties}' persistence settings, or {@link SnapshotStore#NONE} where
-     * this instance writes no file.
+     * The store for the {@code persistence} settings over {@code properties}' levels, or
+     * {@link SnapshotStore#NONE} where this instance writes no file.
      */
-    static SnapshotStore create(StorageDirectory storage, InsightsProperties properties) {
+    static SnapshotStore create(
+            StorageDirectory storage, InsightsProperties properties, PeekabootProperties.Storage.Insights persistence) {
         if (storage == null) {
             return NONE;
         }
@@ -94,8 +96,8 @@ final class InsightsSnapshotStore implements SnapshotStore {
                 .<SnapshotStore>map(path -> new InsightsSnapshotStore(
                         path,
                         geometry(properties),
-                        properties.getPersistence().getInterval(),
-                        properties.resolvePersistenceMaxAge()))
+                        persistence.getInterval(),
+                        properties.snapshotMaxAge(persistence.getMaxAge())))
                 .orElse(NONE);
     }
 
