@@ -321,8 +321,10 @@ public class PeekabootProperties {
         private String username;
 
         /**
-         * Unset generates a password on first start and persists its hash. An explicit value
-         * is never written to disk.
+         * Unset generates a password on a local run or a test and persists its hash. A deployment
+         * with the guard on does not start without it. A password must not contain ${, which Boot leaves of
+         * a placeholder whose variable is not set: any launch with the guard on refuses it. An explicit
+         * value is never written to disk.
          */
         private String password;
 

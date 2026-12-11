@@ -13,6 +13,7 @@ import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.security.CredentialCache;
@@ -25,6 +26,7 @@ import org.peekaboot.backend.security.SecurityPosture;
 import org.peekaboot.backend.security.SecurityPostureListener;
 import org.peekaboot.testsupport.LogCapture;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.diagnostics.FailureAnalyzedException;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
@@ -41,6 +43,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 class PeekabootSecurityAutoConfigurationTest {
+
+    private static final String PASSWORD_WITH_A_PLACEHOLDER_OPENER =
+            "peekaboot.security.password is set to a value that contains \"${\","
+                    + " which is what Spring Boot leaves of a placeholder whose variable is not set."
+                    + " Peekaboot cannot tell that from a password, so it refuses both.";
 
     /** Peekaboot's error page and the ErrorAttributes it renders with. */
     private static final AutoConfigurations ERROR_PAGE =
@@ -307,7 +314,7 @@ class PeekabootSecurityAutoConfigurationTest {
         runner(storageDir)
                 .withConfiguration(ERROR_PAGE)
                 .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.DEPLOYMENT))
-                .withPropertyValues("peekaboot.error-page.enabled=true")
+                .withPropertyValues("peekaboot.error-page.enabled=true", "peekaboot.security.password=s3cret")
                 .run(context -> assertThat(
                                 context.getBean(SecurityPosture.class).report())
                         .hasValueSatisfying(report -> {
@@ -334,7 +341,10 @@ class PeekabootSecurityAutoConfigurationTest {
         runner(storageDir)
                 .withConfiguration(ERROR_PAGE)
                 .withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.DEPLOYMENT))
-                .withPropertyValues("peekaboot.error-page.enabled=true", "test.error-template=true")
+                .withPropertyValues(
+                        "peekaboot.error-page.enabled=true",
+                        "test.error-template=true",
+                        "peekaboot.security.password=s3cret")
                 .run(context -> {
                     assertThat(context).doesNotHaveBean("error");
                     assertThat(context.getBean(SecurityPosture.class).report())
@@ -352,7 +362,8 @@ class PeekabootSecurityAutoConfigurationTest {
                 .withPropertyValues(
                         "peekaboot.error-page.enabled=true",
                         "peekaboot.error-page.override=true",
-                        "test.error-template=true")
+                        "test.error-template=true",
+                        "peekaboot.security.password=s3cret")
                 .run(context -> assertThat(
                                 context.getBean(SecurityPosture.class).report())
                         .hasValueSatisfying(
@@ -478,6 +489,144 @@ class PeekabootSecurityAutoConfigurationTest {
                         .contains("emptyGuard");
             });
         }
+    }
+
+    @Test
+    void refusesADeploymentGuardWithoutAPassword(@TempDir Path storageDir) {
+        refusesToStart(deployment(storageDir));
+        assertThat(storageDir.resolve("security.properties")).doesNotExist();
+    }
+
+    @Test
+    void refusesAPasswordThatResolvesBlankOnADeployment(@TempDir Path storageDir) {
+        refusesToStart(deployment(storageDir)
+                .withPropertyValues("peekaboot.security.password=${PEEKABOOT_TEST_UNSET_PASSWORD:}"));
+    }
+
+    @Test
+    void refusesAPasswordOfOnlyWhitespaceOnADeployment(@TempDir Path storageDir) {
+        // a literal "password=   " loses its blanks when the property is parsed
+        refusesToStart(deployment(storageDir)
+                .withPropertyValues("peekaboot.security.password=${PEEKABOOT_TEST_UNSET_PASSWORD:   }"));
+    }
+
+    /** A placeholder Boot could not resolve would otherwise be the public password, wherever the app runs. */
+    @ParameterizedTest
+    @EnumSource(LocalDevDetector.LaunchKind.class)
+    void refusesAnUnresolvedPlaceholderPasswordOnEveryLaunchKind(
+            LocalDevDetector.LaunchKind launch, @TempDir Path storageDir) {
+        refusesToStart(
+                runner(storageDir)
+                        .withInitializer(DetectedLaunches.as(launch))
+                        .withPropertyValues("peekaboot.security.password=${PEEKABOOT_TEST_UNSET_PASSWORD}"),
+                PASSWORD_WITH_A_PLACEHOLDER_OPENER);
+    }
+
+    /** The check cannot tell a placeholder from a real password that contains the opener, so it refuses both. */
+    @ParameterizedTest
+    @EnumSource(LocalDevDetector.LaunchKind.class)
+    void refusesAPasswordThatContainsAPlaceholderOpenerWithoutBeingOne(
+            LocalDevDetector.LaunchKind launch, @TempDir Path storageDir) {
+        refusesToStart(
+                runner(storageDir)
+                        .withInitializer(DetectedLaunches.as(launch))
+                        .withPropertyValues("peekaboot.security.password=aB${x9"),
+                PASSWORD_WITH_A_PLACEHOLDER_OPENER);
+    }
+
+    /** The banner would print a generated password to the log, and a stored hash is one that was. */
+    @Test
+    void refusesADeploymentWhoseOnlyPasswordIsAStoredOne(@TempDir Path storageDir) {
+        runner(storageDir)
+                .run(context -> assertThat(
+                                context.getBean(DashboardCredentials.class).origin())
+                        .isEqualTo(DashboardCredentials.Origin.GENERATED));
+
+        refusesToStart(deployment(storageDir));
+    }
+
+    @Test
+    void aDeploymentStartsWithAConfiguredPassword(@TempDir Path storageDir) {
+        deployment(storageDir)
+                .withPropertyValues("peekaboot.security.password=s3cret")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(DashboardCredentials.class).origin())
+                            .isEqualTo(DashboardCredentials.Origin.CONFIGURED);
+                });
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = LocalDevDetector.LaunchKind.class,
+            names = {"LOCAL_DEV", "TEST"})
+    void aLocalRunOrATestStillGeneratesAPassword(LocalDevDetector.LaunchKind launch, @TempDir Path storageDir) {
+        runner(storageDir)
+                .withInitializer(DetectedLaunches.as(launch))
+                .run(context -> assertThat(
+                                context.getBean(DashboardCredentials.class).origin())
+                        .isEqualTo(DashboardCredentials.Origin.GENERATED));
+    }
+
+    @Test
+    void aDeploymentWithPeekabootOffNeedsNoPassword(@TempDir Path storageDir) {
+        deployment(storageDir).withPropertyValues("peekaboot.enabled=false").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(DashboardCredentials.class);
+        });
+    }
+
+    @Test
+    void anApplicationsOwnCredentialsNeedNoPassword(@TempDir Path storageDir) {
+        deployment(storageDir)
+                .withBean(
+                        DashboardCredentials.class,
+                        () -> new DashboardCredentials(
+                                "ops",
+                                PasswordHash.of("s3cret"),
+                                null,
+                                Instant.EPOCH,
+                                DashboardCredentials.Origin.CONFIGURED))
+                .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    /** The failed refresh is logged as a WARN, which this asserts and keeps off the console. */
+    private static void refusesToStart(WebApplicationContextRunner runner) {
+        refusesToStart(
+                runner,
+                "Peekaboot's guard protects /peekaboot/** and peekaboot.security.password is not set."
+                        + " On a deployment Peekaboot does not generate a password,"
+                        + " because it would print it to the application log."
+                        + " A password stored by an earlier run does not count.");
+    }
+
+    private static void refusesToStart(WebApplicationContextRunner runner, String expectedDescription) {
+        try (LogCapture refreshWarnings = LogCapture.attach(AnnotationConfigServletWebApplicationContext.class)) {
+            runner.run(context -> assertThat(context)
+                    .getFailure()
+                    .rootCause()
+                    .isInstanceOfSatisfying(FailureAnalyzedException.class, failure -> {
+                        assertThat(failure.analysis().getDescription()).contains(expectedDescription);
+                        assertThat(failure.analysis().getAction())
+                                .contains("Set peekaboot.security.password")
+                                .contains("peekaboot.security.enabled=false");
+                        assertThat(failure.getMessage()
+                                        + failure.analysis().getDescription()
+                                        + failure.analysis().getAction())
+                                .doesNotContain("PEEKABOOT_TEST_UNSET_PASSWORD")
+                                .doesNotContain("aB")
+                                .doesNotContain("x9");
+                    }));
+
+            assertThat(refreshWarnings.appender().list).singleElement().satisfies(warning -> {
+                assertThat(warning.getLevel()).isEqualTo(Level.WARN);
+                assertThat(warning.getFormattedMessage()).contains("cancelling refresh attempt");
+            });
+        }
+    }
+
+    private static WebApplicationContextRunner deployment(Path storageDir) {
+        return runner(storageDir).withInitializer(DetectedLaunches.as(LocalDevDetector.LaunchKind.DEPLOYMENT));
     }
 
     @Test
