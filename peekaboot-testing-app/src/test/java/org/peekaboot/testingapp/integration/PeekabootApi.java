@@ -2,6 +2,7 @@ package org.peekaboot.testingapp.integration;
 
 import static org.awaitility.Awaitility.await;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
@@ -61,11 +62,17 @@ final class PeekabootApi {
 
     /** The response headers of a GET, whatever its status: a refused or failing request answers with headers too. */
     HttpHeaders headersOf(String path) {
-        return restClient
-                .get()
-                .uri(path)
-                .accept(MediaType.ALL)
-                .exchange((request, response) -> HttpHeaders.copyOf(response.getHeaders()));
+        return headersOf(restClient.get().uri(path));
+    }
+
+    /** Like {@link #headersOf(String)} for a location already encoded, which a path template would encode a second time. */
+    HttpHeaders headersOf(URI encoded) {
+        return headersOf(restClient.get().uri(encoded));
+    }
+
+    private static HttpHeaders headersOf(RestClient.RequestHeadersSpec<?> request) {
+        return request.accept(MediaType.ALL)
+                .exchange((exchangedRequest, response) -> HttpHeaders.copyOf(response.getHeaders()));
     }
 
     /** The status of a GET, whatever it is. */

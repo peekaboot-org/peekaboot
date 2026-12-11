@@ -19,8 +19,8 @@ class DashboardAccessInterceptorTest {
 
     private static final String PASSWORD = "s3cret";
 
-    private final DashboardAccessInterceptor interceptor =
-            new DashboardAccessInterceptor(new CredentialsAccess(Credentials.loaded(PASSWORD), new CredentialCache()));
+    private final DashboardAccessInterceptor interceptor = new DashboardAccessInterceptor(
+            new CredentialsAccess(Credentials.loaded(PASSWORD), new CredentialCache(), PeekabootPaths.defaults()));
 
     /** A host's path prefix moved the handler here, where the guard's filter is not mapped. */
     @Test

@@ -8,9 +8,11 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.peekaboot.backend.config.PeekabootPaths;
 
 /**
- * Challenges every {@code /peekaboot/**} request that does not carry Peekaboot's own credentials.
+ * Turns away every {@code /peekaboot/**} request that does not carry Peekaboot's own credentials:
+ * a browser signs in only at the dashboard root, see {@link CredentialsAccess}.
  *
  * <p>Whatever else authenticated the request does not count. An application that secures the
  * dashboard itself switches this guard off with {@code peekaboot.security.enabled=false}.
@@ -30,8 +32,9 @@ public class DashboardAuthenticationFilter implements Filter {
 
     private final DashboardAccess access;
 
-    public DashboardAuthenticationFilter(DashboardCredentials credentials, CredentialCache cache) {
-        this.access = new CredentialsAccess(credentials, cache);
+    public DashboardAuthenticationFilter(
+            DashboardCredentials credentials, CredentialCache cache, PeekabootPaths paths) {
+        this.access = new CredentialsAccess(credentials, cache, paths);
     }
 
     @Override

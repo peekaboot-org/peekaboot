@@ -314,7 +314,7 @@ public class PeekabootProperties {
      */
     public static class Security {
 
-        /** Whether Peekaboot challenges every /peekaboot/** request with its own HTTP Basic credentials. */
+        /** Whether Peekaboot requires its own HTTP Basic credentials for every /peekaboot/** request. */
         private boolean enabled = false;
 
         /** Unset derives the username from the build's artifact id or the application name, plus -admin. */

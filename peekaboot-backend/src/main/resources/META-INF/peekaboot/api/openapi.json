@@ -504,7 +504,7 @@
         "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/ApiProblem"}}},
         "headers": {
           "WWW-Authenticate": {
-            "description": "`Basic realm=\"Peekaboot\", charset=\"UTF-8\"`",
+            "description": "`Basic realm=\"Peekaboot\", charset=\"UTF-8\"`. Absent when a browser asks for a subresource (`Sec-Fetch-Mode` other than `navigate`) outside the dashboard root.",
             "schema": {"type": "string"}
           }
         }

@@ -113,10 +113,41 @@ class AutoSecuredDashboardIT {
         assertThat(headers.getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
     }
 
+    /** A challenge here would scope the browser's sign-in to the parent path, so the bare path only redirects. */
     @Test
-    void theBareDashboardPathIsChallengedToo() {
-        assertThat(api().statusOf("/peekaboot")).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(api().headersOf("/peekaboot").getFirst("WWW-Authenticate")).contains("realm=\"Peekaboot\"");
+    void theBareDashboardPathRedirectsToTheSignInPath() {
+        HttpHeaders headers = api().headersOf("/peekaboot");
+
+        assertThat(api().statusOf("/peekaboot")).isEqualTo(HttpStatus.FOUND);
+        assertThat(headers.getLocation()).hasPath("/peekaboot/");
+        assertThat(headers.getFirst("WWW-Authenticate")).isNull();
+    }
+
+    @Test
+    void aPageLoadIsSentToTheSignInPathAndBack() {
+        PeekabootApi navigating = api().withHeader("Sec-Fetch-Mode", "navigate");
+        String page = "/peekaboot/ui/dashboard/index.html?a=1";
+
+        HttpHeaders sentToSignIn = navigating.headersOf(page);
+        PeekabootApi signedIn = navigating.withBasicAuth(credentials.username(), credentials.plaintext());
+        HttpHeaders sentBack = signedIn.headersOf(sentToSignIn.getLocation());
+
+        assertThat(navigating.statusOf(page)).isEqualTo(HttpStatus.FOUND);
+        assertThat(sentToSignIn.getFirst(HttpHeaders.LOCATION))
+                .isEqualTo("/peekaboot/?to=%2Fpeekaboot%2Fui%2Fdashboard%2Findex.html%3Fa%3D1");
+        assertThat(sentToSignIn.getFirst("WWW-Authenticate")).isNull();
+        assertThat(sentBack.getFirst(HttpHeaders.LOCATION)).isEqualTo(page);
+    }
+
+    /** A challenge on a script or stylesheet would raise a browser credential dialog for each one. */
+    @Test
+    void aSubresourceIsRefusedWithoutAChallenge() {
+        PeekabootApi subresource = api().withHeader("Sec-Fetch-Mode", "no-cors");
+        String toolbarScript = "/peekaboot/ui/toolbar/toolbar.js";
+
+        assertThat(subresource.statusOf(toolbarScript)).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(subresource.headersOf(toolbarScript).getFirst("WWW-Authenticate"))
+                .isNull();
     }
 
     /** The document and the index sit at /peekaboot/api, so the guard challenges them like every endpoint. */
@@ -272,7 +303,7 @@ class AutoSecuredDashboardIT {
             PeekabootApi signedIn = anonymous.withBasicAuth(appCredentials.username(), appCredentials.plaintext());
 
             assertThat(redirectTarget(signedIn, "/app/peekaboot/")).isEqualTo("/app/peekaboot/ui/dashboard/index.html");
-            assertThat(redirectTarget(signedIn, "/app/peekaboot")).isEqualTo("/app/peekaboot/ui/dashboard/index.html");
+            assertThat(redirectTarget(signedIn, "/app/peekaboot")).isEqualTo("/app/peekaboot/");
             assertThat(signedIn.get("/app/peekaboot/ui/dashboard/index.html")).doesNotContain("peekaboot-toolbar-data");
             assertThat(anonymous.get("/app/persons")).contains("src=\"/app/peekaboot/ui/toolbar/toolbar.js\"");
             assertThat(signedIn.getJson("/app/peekaboot/api/openapi.json")
@@ -283,6 +314,25 @@ class AutoSecuredDashboardIT {
                     .isEqualTo("/app");
             assertThat(signedIn.getJson("/app/peekaboot/api").path("openapi").asString())
                     .isEqualTo("/app/peekaboot/api/openapi.json");
+        }
+    }
+
+    /** The sign-in redirects name the whole prefix a request was served under, context path and servlet path alike. */
+    @Test
+    void sendsPageLoadsAndTheBarePathToTheSignInPathUnderTheContextAndServletPath(@TempDir Path dir) {
+        try (ConfigurableApplicationContext app = boot(
+                dir.resolve("security.properties"),
+                "--server.servlet.context-path=/ctx",
+                "--spring.mvc.servlet.path=/app")) {
+            PeekabootApi navigating = apiOf(app).withHeader("Sec-Fetch-Mode", "navigate");
+
+            assertThat(navigating
+                            .headersOf("/ctx/app/peekaboot/ui/dashboard/index.html?a=1")
+                            .getFirst(HttpHeaders.LOCATION))
+                    .isEqualTo("/ctx/app/peekaboot/"
+                            + "?to=%2Fctx%2Fapp%2Fpeekaboot%2Fui%2Fdashboard%2Findex.html%3Fa%3D1");
+            assertThat(navigating.headersOf("/ctx/app/peekaboot").getFirst(HttpHeaders.LOCATION))
+                    .isEqualTo("/ctx/app/peekaboot/");
         }
     }
 
