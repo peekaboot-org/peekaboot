@@ -60,6 +60,9 @@ peekaboot:
     enabled: false
   tracing:
     max-traces: 200
+    # The demo's data is fake, and visitors should see the bind values.
+    bind-parameters:
+      enabled: true
 
 app:
   profile-service:
