@@ -710,8 +710,9 @@ alone (see [Snapshots](#snapshots)). `maven-release-plugin` is configured in the
 `pluginManagement`, outside both, so `release:prepare` runs with neither.
 
 A local build activates neither profile nor a `deploy` goal, so it never signs or publishes
-anything. Releases start by hand. First write the release's notes into `CHANGELOG.md` and
-push them to `dev` (see [Release notes](#release-notes)). Then run the `release` workflow
+anything. Releases start by hand. First run the [manual browser checks](#manual-browser-checks).
+Then write the release's notes into `CHANGELOG.md` and push them to `dev` (see
+[Release notes](#release-notes)). Then run the `release` workflow
 from the Actions tab with `dev` selected. It fails immediately if dispatched from anything
 else. Leave `releaseVersion` empty unless git-cliff reads the bump wrong. The run does:
 
@@ -825,6 +826,23 @@ lifecycle plugins Maven would otherwise bind on its own. The testing-app pins, i
 `pluginManagement`, each plugin whose root pom version differs from the one
 `spring-boot-dependencies` manages, so Dependabot bumps both poms in one pull request and a
 reactor build runs one version of each.
+
+### Manual browser checks
+
+Some behaviour only a real browser shows, and Playwright does not reproduce it reliably. The
+browser's native HTTP Basic credential dialog is the main case: Playwright either answers the
+challenge itself from `httpCredentials` or never shows the dialog, so no test sees what a user
+sees. Before each release, run these once by hand on the Mac in a real Chrome against the
+testing app built from `dev`:
+
+- The toolbar behind Peekaboot's guard (`peekaboot.security.enabled=true`), signed out: open an
+  ordinary page of the app and note whether the credential dialog appears. Cancel it and check
+  that the placeholder bar says the toolbar could not start and links to the dashboard. Sign in
+  there, reload the page and check that the toolbar loads.
+- The dashboard behind the guard: the dialog appears at `/peekaboot/`, a wrong password is
+  refused and the right one opens it.
+
+Add a check here whenever a feature depends on a native browser dialog or prompt.
 
 ### Recovering a release
 
