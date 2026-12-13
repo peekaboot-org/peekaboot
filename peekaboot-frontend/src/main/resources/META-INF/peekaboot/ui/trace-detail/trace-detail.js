@@ -21,6 +21,7 @@ import {registerBundledFonts} from '../shared/fonts.js';
 import {createClient, BASE_PATH} from '../shared/api.js';
 import {badge, tabStrip} from '../shared/components.js';
 import {copyableId, bindCopyables} from '../shared/copyable.js';
+import {isRouteId} from '../shared/url-state.js';
 import {spanTreeLink} from './span-tree-link.js';
 import {inProgressBadge, interruptedBadge, isSlowTrace, slowBadge, truncatedBadge} from '../shared/trace-stats.js';
 import * as request from './tabs/request.js';
@@ -241,12 +242,15 @@ function render(content, trace, urlState, display) {
 
     container.querySelector('.pk-overlay__close').addEventListener('click', closeTraceDetail);
 
-    goToSpan = wireTabs(container, trace, urlState, display);
+    const tabs = wireTabs(container, trace, urlState, display);
+    goToSpan = tabs.goToSpan;
 
     // Move focus into the dialog. No single interior control is the obvious "first" one
     // given the tab strip + header controls, so the dialog itself (a real ARIA APG
     // fallback) takes focus; closeTraceDetail() restores it to the invoker.
     container.focus();
+    // After the dialog takes focus, so focus ends on the linked row.
+    tabs.landOnLinkedSpan();
 }
 
 function header(trace, goToSpan, locale) {
@@ -309,7 +313,8 @@ function causeLine(cause, goToSpan) {
  * (goToSpan, from the Queries and Logs tabs) rides along on the view object every tab
  * receives, so a tab can reach it without a hand-off channel of its own - as do the
  * display settings (locale, timeZone, features) the tabs format and colour by.
- * Returns goToSpan, which the header's cause link takes too.
+ * Returns goToSpan, which the header's cause link takes too, and landOnLinkedSpan, which
+ * takes a "?span=" deep link to its row.
  */
 function wireTabs(container, trace, urlState, display) {
     const tabContent = container.querySelector('#pk-tab-content');
@@ -365,6 +370,11 @@ function wireTabs(container, trace, urlState, display) {
             tabApi.select(tabId, {silent: true, focus: true});
             return;
         }
+        land(target, reveal);
+    }
+
+    /** Opens what hides `target`, then scrolls to it, focuses it and flashes it. */
+    function land(target, reveal) {
         reveal(target);
         target.scrollIntoView({block: 'center'});
         target.tabIndex = -1;
@@ -373,8 +383,22 @@ function wireTabs(container, trace, urlState, display) {
         setTimeout(() => target.classList.remove('pk-jump-flash'), JUMP_FLASH_MS);
     }
 
+    const spanRowSelector = spanId => `.pk-gantt-row[data-span-id="${CSS.escape(spanId)}"]`;
+
     function goToSpan(spanId) {
-        jumpToElement('spans', `.pk-gantt-row[data-span-id="${CSS.escape(spanId)}"]`, spans.revealRow);
+        jumpToElement('spans', spanRowSelector(spanId), spans.revealRow);
+    }
+
+    /**
+     * "#traces/<id>/spans?span=<spanId>": lands on that span's row once the tab is drawn. It neither
+     * switches tabs nor writes the URL, so the link stays shareable as opened, and a span the
+     * (possibly root-scoped) tab does not hold opens the trace as if the link had none.
+     */
+    function landOnLinkedSpan() {
+        const spanId = urlState?.initial?.params?.span;
+        if (initialTab !== 'spans' || !isRouteId(spanId)) return;
+        const row = tabContent.querySelector(spanRowSelector(spanId));
+        if (row) land(row, spans.revealRow);
     }
 
     tabApi = tabStrip(container.querySelector('.pk-tabs'), TABS.map(tab => ({
@@ -390,7 +414,7 @@ function wireTabs(container, trace, urlState, display) {
     });
 
     renderTabContent(tabContent, initialTab, trace, tabView(initialTab, urlState?.initial?.params || {}));
-    return goToSpan;
+    return {goToSpan, landOnLinkedSpan};
 }
 
 function renderTabContent(container, tabId, trace, view) {

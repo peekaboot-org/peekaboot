@@ -1,3 +1,11 @@
+## 1.7.0
+
+### New
+
+- **A dashboard link can open a trace on one span.** `#traces/<traceId>/spans?span=<spanId>`
+  opens the trace on its Spans tab, expands the rows above that span, scrolls to it and
+  highlights it. It combines with `root`. A span the trace does not hold opens the trace as before.
+
 ## 1.6.0 - 2026-12-08
 
 ### Upgrading from 1.5.1

@@ -303,7 +303,7 @@ must.
 | `#lifecycle` | `page` | The pager's 1-based page. Page one stays out of the URL; an out-of-range value clamps to the last page and the URL is corrected. |
 | `#traces` | `bucket`, `type`, `op` | Bucket (`all`/`errors`/`slow`), comma-separated root action types, root operation. |
 | `#traces/<traceId>` | none | Opens the trace overlay on its Spans tab. |
-| `#traces/<traceId>/<subview>` | The overlay tab's own filters | `request`/`spans`/`queries`/`logs`; the Logs tab carries `q`, `level`, `span`. |
+| `#traces/<traceId>/<subview>` | The overlay tab's own filters | `request`/`spans`/`queries`/`logs`; the Spans tab carries `root` and `span`, the Logs tab `q`, `level`, `span`. |
 | `#meters` | `q` | The text filter. |
 | `#environment` | `q` | The text filter. |
 | `#flyway` | none | No filter. |
@@ -332,6 +332,9 @@ filtering the log list to a span. A jump switches the overlay tab the way the st
 (`replaceState`, params reset), opens any collapsed subtree hiding the target, scrolls to it,
 moves keyboard focus onto it and marks it with the temporary `.pk-jump-flash` highlight. The
 anchors are `data-span-id` on the gantt rows and on `.pk-query-item` (`QueryInfo.spanId`).
+A `#traces/<traceId>/spans?span=<spanId>` link lands the same way when the overlay opens, and
+keeps the param in the URL. It does nothing for a span the tab does not hold (a `root` scope
+excludes the rest of the trace) or on another overlay tab.
 
 A span's row carries its own query and logs as two more panels, not cross-links: a "1 query"
 button opens the statement (`shared/sql-view.js`) and its row count, an "N logs" button opens
