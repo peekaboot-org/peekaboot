@@ -96,7 +96,8 @@ peekaboot/
 ├── peekaboot-spring-boot-autoconfigure/  # Auto-configuration
 ├── peekaboot-spring-boot-starter/        # Dependency aggregator
 ├── peekaboot-testing-app/                # Sample app + UI tests
-└── peekaboot-coverage/                   # JaCoCo aggregate report + coverage floor
+├── peekaboot-coverage/                   # JaCoCo aggregate report + coverage floor
+└── spring-petclinic/                     # Upstream Spring PetClinic (submodule), for the PetClinic demo only
 ```
 
 ```bash

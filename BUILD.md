@@ -17,7 +17,7 @@ Gradle build must be kept in lockstep.
 | --- | --- |
 | JDK | **25**, the root pom's `peekaboot.java.version`, which both builds compile against. No toolchains, no fallback |
 | Maven / Gradle | The checked-in wrappers. Each fetches its own build tool at the version and SHA-256 pinned in `.mvn/wrapper/maven-wrapper.properties` and `gradle/wrapper/gradle-wrapper.properties`. A local Maven 3.9+ works the same |
-| Git | `git` on PATH when building from a checkout: wherever `.git` exists the testing app reads its git state with native git (see [Things that will bite you](#things-that-will-bite-you)) |
+| Git | `git` on PATH when building from a checkout: wherever `.git` exists the testing app reads its git state with native git (see [Things that will bite you](#things-that-will-bite-you)). `git submodule update --init` is needed only for the PetClinic demo; Peekaboot itself builds without it |
 | Docker | Needed by `./mvnw verify`: four testing-app ITs start containers through Testcontainers (see its [README](peekaboot-testing-app/README.md#the-automated-ui-suite-srctest)). Also for running the sample app and for `ScreenshotCapture` |
 | Network | First run only: the wrappers fetch their build tool, the frontend gate fetches Node and its npm packages, Playwright fetches Chromium into `~/.cache/ms-playwright`, and Testcontainers pulls the PostgreSQL, MySQL, Redis and go-httpbin images |
 
@@ -145,6 +145,10 @@ hand.
 The one deliberate exception is the dependency check: the sample app is the module that
 violates it (see [the dependency check](#the-dependency-check)), and gating an unpublished
 sample on a third-party version clash would buy nothing but two permanent exclusions.
+
+`spring-petclinic/` and `peekaboot-petclinic/` sit outside the reactor and the Gradle build. The first is
+the pinned upstream Spring PetClinic, the second wraps it for the PetClinic demo. See
+[`peekaboot-petclinic/README.md`](peekaboot-petclinic/README.md).
 
 ## The parallel Gradle build
 

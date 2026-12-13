@@ -73,3 +73,10 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+  # The PetClinic demo's upstream pin. A bump that changes upstream's dependencies turns the
+  # wrapper's guard red until peekaboot-petclinic/pom.xml is synced. No auto-merge: the
+  # ecosystem is not on dependabot-pr-auto-merge's allow-list.
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
