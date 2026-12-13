@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.deque.html.axecore.playwright.AxeBuilder;
 import com.deque.html.axecore.results.AxeResults;
 import com.deque.html.axecore.results.Rule;
+import com.microsoft.playwright.options.ColorScheme;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * axe-core over the four surfaces, at the WCAG levels the project holds itself to.
+ * axe-core over Peekaboot's four surfaces and the demo's hub and banner, at the WCAG levels the
+ * project holds itself to.
  * {@code AccessibilityIT} pins the regressions this project has actually had, one assertion
  * each; this is the other direction - a control that arrives unlabelled, a contrast pair
  * nobody measured, a landmark that stopped being one. Neither replaces the other: the sweep
@@ -101,6 +103,61 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
         page.waitForSelector(".pk-error");
 
         assertNoViolations("the error page", sweep());
+    }
+
+    /**
+     * The demo's own markup, in both colour schemes, with one card in its ran state: the outcome
+     * and the Open trace link only exist after a run, so a sweep of the fresh hub would skip them.
+     */
+    @Test
+    void theScenarioHubHasNoAccessibilityViolations() {
+        for (ColorScheme scheme : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            emulateOsColorScheme(scheme);
+            page.navigate(baseUrl + "/");
+            ScenarioHub.run(page, "order-stats");
+            ScenarioHub.awaitLink(page, "order-stats");
+
+            assertNoViolations("the scenario hub in " + scheme, sweep());
+        }
+    }
+
+    /**
+     * Scoped to the banner: the rest of a scenario page is plain sample markup, the banner is
+     * what a visitor reads first.
+     */
+    @Test
+    void thePageBannerHasNoAccessibilityViolations() {
+        for (ColorScheme scheme : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            emulateOsColorScheme(scheme);
+            page.navigate(baseUrl + "/orders/stats");
+            page.waitForSelector("#banner-trace:not([hidden])");
+
+            assertNoViolations(
+                    "the page banner in " + scheme,
+                    new AxeBuilder(page)
+                            .include("#scenario-banner")
+                            .withTags(WCAG_AA)
+                            .analyze());
+        }
+    }
+
+    /**
+     * The tables at a phone's width, where they scroll sideways: a scroll region the keyboard can't reach hides its
+     * columns from anyone without a pointer. The banner sweep above leaves the rest of the page out.
+     */
+    @Test
+    void theScenarioTablesScrollByKeyboardOnAPhone() {
+        page.setViewportSize(390, 844);
+        for (String path : List.of("/persons", "/orders", "/orders/stats")) {
+            page.navigate(baseUrl + path);
+
+            assertNoViolations(
+                    "the table on " + path,
+                    new AxeBuilder(page)
+                            .include(".table-wrap")
+                            .withTags(WCAG_AA)
+                            .analyze());
+        }
     }
 
     private AxeResults sweep() {

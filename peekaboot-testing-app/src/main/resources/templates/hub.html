@@ -11,8 +11,8 @@
         <header>
             <h1>Order back-office</h1>
             <p>A small order back-office with Peekaboot in it. Run a scenario, then open the trace it left behind.</p>
-            <a th:href="@{/peekaboot/}">Peekaboot dashboard</a>
-            <a th:href="@{/swagger-ui.html}">Swagger UI</a>
+            <a class="button" th:href="@{/peekaboot/}">Peekaboot dashboard</a>
+            <a class="button" th:href="@{/swagger-ui.html}">Swagger UI</a>
         </header>
         <section class="theme" th:each="theme : ${themes}" th:attr="aria-labelledby='theme-' + ${theme.key.name()}">
             <h2 th:id="'theme-' + ${theme.key.name()}" th:text="${theme.key.title()}">Theme</h2>
@@ -35,7 +35,7 @@
                 <div class="scenario__actions">
                     <button type="button" class="scenario__run" th:if="${scenario.run() != null}">Run</button>
                     <button type="button" class="scenario__latest" th:if="${scenario.latestRun() != null}">Show latest run</button>
-                    <a class="scenario__page" th:if="${scenario.page() != null}" th:href="@{${scenario.page().href()}}">Open page</a>
+                    <a class="scenario__page button" th:if="${scenario.page() != null}" th:href="@{${scenario.page().href()}}">Open page</a>
                 </div>
                 <p class="scenario__outcome" aria-live="polite"></p>
                 <a class="scenario__trace" hidden>Open trace</a>
