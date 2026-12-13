@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 class UpstreamPomSyncTest {
 
 	// Dependencies the wrapper adds on purpose; everything else must match upstream's main scope.
-	static final Set<String> WRAPPER_ONLY = Set.of("org.peekaboot:peekaboot-spring-boot-starter");
+	static final Set<String> WRAPPER_ONLY = Set.of("org.peekaboot:peekaboot-spring-boot-starter",
+			"org.springframework.boot:spring-boot-docker-compose");
 
 	// Build-tool properties of upstream's own build, which the wrapper doesn't carry. java.version differs on purpose:
 	// Peekaboot's classes need a newer Java than upstream's.
