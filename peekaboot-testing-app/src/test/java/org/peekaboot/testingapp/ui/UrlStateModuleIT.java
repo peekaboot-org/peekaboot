@@ -55,4 +55,12 @@ class UrlStateModuleIT extends PlaywrightTestBase {
         assertThat(evalModule("JSON.stringify(m.parseAppHash('#loggers?q=what?'))"))
                 .isEqualTo("{\"tab\":\"loggers\",\"detail\":null,\"subview\":null,\"params\":{\"q\":\"what?\"}}");
     }
+
+    @Test
+    void isRouteIdAcceptsOnlyTheIdCharacterClass() {
+        assertThat(evalModule("['abc-123_X', '0af7651916cd43dd'].map(m.isRouteId).join()"))
+                .isEqualTo("true,true");
+        assertThat(evalModule("['', null, undefined, 'a\"]', 'a b', 'a/b', '../x'].map(m.isRouteId).join()"))
+                .isEqualTo("false,false,false,false,false,false,false");
+    }
 }
