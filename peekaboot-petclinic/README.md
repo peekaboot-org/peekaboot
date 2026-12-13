@@ -35,6 +35,16 @@ The `demo` profile runs PetClinic as the anonymous public demo on a container ho
 
 `compose.yml` starts the same PostgreSQL image for local runs, and `PetClinicDemoIT` reads its image from there.
 
+## Image
+
+```bash
+./mvnw --batch-mode -f peekaboot-petclinic/pom.xml -Pcontainer-image package -DskipTests
+```
+
+This builds `ghcr.io/peekaboot-org/peekaboot-petclinic:<Peekaboot version>-<upstream commit>`, for example `1.6.0-1a87d29`, with Paketo buildpacks. Docker must be running. The tag names both parts that make up the app, so it says what runs. The app listens on 8085, and the image carries a health checker that probes `THC_PATH`.
+
+The labels `org.opencontainers.image.version` (the tag), `org.opencontainers.image.revision` (this repository's commit) and `org.opencontainers.image.source` identify the build.
+
 ## Validating a Peekaboot snapshot
 
 The starter version is the `peekaboot.version` property, `1.6.0` by default. To build against unreleased work:
