@@ -2,6 +2,7 @@ package org.peekaboot.testingapp.ui;
 
 import com.microsoft.playwright.Page;
 import java.util.List;
+import tools.jackson.databind.JsonNode;
 
 /** How the browser tests read the hub's scenario cards. */
 final class ScenarioHub {
@@ -58,5 +59,15 @@ final class ScenarioHub {
     static String traceIdOf(String href) {
         String afterMarker = href.substring(href.indexOf("#traces/") + "#traces/".length());
         return afterMarker.substring(0, afterMarker.indexOf('/'));
+    }
+
+    /** The span the trace's first issue of {@code issueType} points at. */
+    static String firstIssueSpan(JsonNode trace, String issueType) {
+        for (JsonNode issue : trace.path("summary").path("issues")) {
+            if (issueType.equals(issue.path("type").asString())) {
+                return issue.path("spanId").asString();
+            }
+        }
+        throw new AssertionError("no " + issueType + " issue on " + trace.path("summary"));
     }
 }

@@ -62,7 +62,7 @@ class ScenarioHubIT extends PlaywrightTestBase {
         String traceId = traceIdOf(answer);
         JsonNode trace =
                 awaitTrace(traceId, "trace => trace.summary.issues.some(issue => issue.type === 'SLOW_QUERY')");
-        String slowQuerySpan = firstIssueSpan(trace, "SLOW_QUERY");
+        String slowQuerySpan = ScenarioHub.firstIssueSpan(trace, "SLOW_QUERY");
         ScenarioHub.awaitLink(page, "order-stats");
 
         assertThat(ScenarioHub.awaitOutcome(page, "order-stats", "200, as expected"))
@@ -90,19 +90,30 @@ class ScenarioHubIT extends PlaywrightTestBase {
                 .endsWith("/spans?span=" + spanIdNamed(trace.path("data").path("rootSpan"), "order.placed"));
     }
 
+    /** Spring resolves the exception into the 409 before the observation sees it, so the trace has no cause to wait for. */
     @Test
-    void anExpectedFailureReadsAsExpected() {
+    void anExpectedFailureReadsAsExpectedAndLinksItsClientError() {
         page.navigate(baseUrl + "/");
 
         Response answer = page.waitForResponse(
                 response -> response.url().endsWith("/api/orders")
                         && "POST".equals(response.request().method()),
                 () -> ScenarioHub.run(page, "out-of-stock"));
-        String href = ScenarioHub.awaitLink(page, "out-of-stock");
+        String traceId = traceIdOf(answer);
+        ScenarioHub.awaitLink(page, "out-of-stock");
+        JsonNode trace = awaitTrace(
+                traceId,
+                "trace => trace.summary.complete && trace.summary.issues.some(issue => issue.type === 'CLIENT_ERROR')");
 
         assertThat(ScenarioHub.awaitOutcome(page, "out-of-stock", "409, as expected"))
                 .startsWith("409, as expected");
-        assertThat(ScenarioHub.traceIdOf(href)).isEqualTo(traceIdOf(answer));
+        assertThat(trace.path("summary").path("cause").isNull())
+                .as("the card's text says nothing failed")
+                .isTrue();
+        assertThat(page.locator(ScenarioHub.card("out-of-stock") + " .scenario__trace")
+                        .evaluate("link => link.href"))
+                .isEqualTo(dashboardUrl(
+                        "#traces/" + traceId + "/spans?span=" + ScenarioHub.firstIssueSpan(trace, "CLIENT_ERROR")));
     }
 
     @Test
@@ -207,15 +218,6 @@ class ScenarioHubIT extends PlaywrightTestBase {
                 awaitTrace(linkedTrace, "trace => trace.summary.rootOperation").path("summary");
         assertThat(summary.path("rootOperation").asString()).contains("reconcileOrders");
         assertThat(Instant.parse(summary.path("startTime").asString())).isAfterOrEqualTo(before);
-    }
-
-    private static String firstIssueSpan(JsonNode trace, String issueType) {
-        for (JsonNode issue : trace.path("summary").path("issues")) {
-            if (issueType.equals(issue.path("type").asString())) {
-                return issue.path("spanId").asString();
-            }
-        }
-        throw new AssertionError("no " + issueType + " issue on " + trace.path("summary"));
     }
 
     private static String spanIdNamed(JsonNode span, String name) {

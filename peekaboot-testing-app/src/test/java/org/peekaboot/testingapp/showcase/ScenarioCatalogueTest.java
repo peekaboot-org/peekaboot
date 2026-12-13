@@ -72,14 +72,6 @@ class ScenarioCatalogueTest {
                 .allSatisfy(scenario -> assertThat(scenario.focus().tab()).isIn("spans", "queries", "logs", "request"));
     }
 
-    /** The page's SERVER span carries {@code http.url} too and its JDBC spans are CLIENT spans; only the HTTP client tags {@code client.name}. */
-    @Test
-    void theProfileScenariosLookForTheOutboundCallByItsClientName() {
-        assertThat(rulesOf("profile-lookup")).isEqualTo("tag:client.name");
-        assertThat(rulesOf("profile-slow")).isEqualTo("tag:client.name");
-        assertThat(rulesOf("profile-down")).isEqualTo("cause|tag:client.name");
-    }
-
     @Test
     void everyDescriptionIsOneOrTwoSentences() {
         Pattern sentenceEnd = Pattern.compile("[.!?](\\s|$)");
@@ -116,9 +108,8 @@ class ScenarioCatalogueTest {
                 .map(Scenario::id)
                 .hasValue("edit-person");
         assertThat(catalogue.forPage("/nowhere", Map.of())).isEmpty();
-    }
-
-    private String rulesOf(String id) {
-        return catalogue.byId(id).orElseThrow().focus().rules();
+        assertThat(catalogue.forPage("/", Map.of()))
+                .as("the hub is no scenario's page")
+                .isEmpty();
     }
 }

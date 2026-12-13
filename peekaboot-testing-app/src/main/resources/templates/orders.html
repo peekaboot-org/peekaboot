@@ -7,8 +7,17 @@
     <style th:replace="~{fragments/styles :: pageStyles}"></style>
 </head>
 <body>
-    <nav th:replace="~{fragments/nav :: demoNav}"></nav>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
     <h1>Orders List</h1>
+    <form id="place-order-form" method="post" th:action="@{/orders}">
+        <input type="hidden" name="customerId" value="1">
+        <input type="hidden" name="sku" value="WIDGET-1">
+        <input type="hidden" name="quantity" value="1">
+        <button type="submit">Place an order</button>
+    </form>
+    <form id="restock-form" method="post" th:action="@{/inventory/restock}">
+        <button type="submit">Restock all products</button>
+    </form>
     <table>
         <thead>
             <tr><th>Reference</th><th>Status</th><th>Placed At</th><th>Lines</th><th>Products</th><th>Total</th><th>Customer</th></tr>
@@ -25,5 +34,6 @@
             </tr>
         </tbody>
     </table>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
 </body>
 </html>

@@ -49,7 +49,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -109,9 +108,7 @@ class DemoProfileIT {
     static final GenericContainer<?> REDIS = new GenericContainer<>(TestImages.REDIS).withExposedPorts(6379);
 
     @Container
-    static final GenericContainer<?> HTTPBIN = new GenericContainer<>(TestImages.HTTPBIN)
-            .withExposedPorts(8080)
-            .waitingFor(Wait.forHttp("/status/200").forPort(8080));
+    static final GenericContainer<?> HTTPBIN = ProfileServiceSidecar.httpbin();
 
     static {
         writeSecret("spring.datasource.password", POSTGRES.getPassword());

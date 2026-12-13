@@ -7,7 +7,7 @@
     <style th:replace="~{fragments/styles :: pageStyles}"></style>
 </head>
 <body>
-    <nav th:replace="~{fragments/nav :: demoNav}"></nav>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
     <h1 th:text="|${person.firstName} ${person.lastName}|">Person</h1>
     <dl>
         <dt>ID</dt>
@@ -35,5 +35,6 @@
         <a class="button" th:href="@{/persons/{id}/edit(id=${person.id})}">Edit</a>
         <a class="button" th:href="@{/persons}">All persons</a>
     </p>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
 </body>
 </html>

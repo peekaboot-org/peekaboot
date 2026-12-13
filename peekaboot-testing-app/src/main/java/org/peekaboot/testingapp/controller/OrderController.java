@@ -60,7 +60,7 @@ public class OrderController {
     }
 
     /**
-     * The nav's order forms: the JSON API's placement behind a post-redirect-get. An unknown SKU
+     * The orders page's place-order form: the JSON API's placement behind a post-redirect-get. An unknown SKU
      * (400) or too large a quantity (409) renders the error page instead.
      */
     @PostMapping("/orders")

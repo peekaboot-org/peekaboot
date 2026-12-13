@@ -7,6 +7,8 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.FormData;
 import com.microsoft.playwright.options.RequestOptions;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.fixtures.VisitorMarkupController;
@@ -191,6 +193,21 @@ class VisitorMarkupIT extends SeededPersonTestBase {
         assertShownAsText(page.locator(".pk-error__frames"), PAYLOAD);
     }
 
+    /**
+     * The edit form's redirect names its trace in {@code via}, and the landing page links that
+     * trace. Anyone can write the parameter, so a value that is no trace id is dropped.
+     */
+    @Test
+    void aViaParameterNeverBecomesMarkup() {
+        page.navigate(baseUrl + "/persons?via=" + URLEncoder.encode(PAYLOAD, StandardCharsets.UTF_8));
+
+        // The via link is settled before the page's own trace is awaited, so a shown trace link proves it ran.
+        page.waitForSelector("#banner-trace:not([hidden])");
+
+        assertNothingInjected();
+        assertThat(page.locator("#banner-via").isHidden()).isTrue();
+    }
+
     /** One of the overlay's Request tab sections, by its heading. */
     private Locator requestSection(String heading) {
         return page.locator(OVERLAY_TAB_CONTENT + " .pk-request-section")
@@ -215,16 +232,20 @@ class VisitorMarkupIT extends SeededPersonTestBase {
     private void assertShownAsText(Locator scope, String text) {
         scope.first().waitFor();
 
+        assertNothingInjected();
+        assertThat(scope.filter(new Locator.FilterOptions().setHasText(text))
+                        .first()
+                        .isVisible())
+                .as("%s shows %s as text, not %s", scope, text, scope.allTextContents())
+                .isTrue();
+    }
+
+    private void assertNothingInjected() {
         assertThat((List<?>) page.locator(INJECTED_ELEMENT)
                         .evaluateAll("elements => elements.map(element => element.parentElement.className"
                                 + " || element.parentElement.tagName)"))
                 .as("parents of elements parsed out of the payload")
                 .isEmpty();
         assertThat(page.evaluate("() => window.__pkInjected")).isNull();
-        assertThat(scope.filter(new Locator.FilterOptions().setHasText(text))
-                        .first()
-                        .isVisible())
-                .as("%s shows %s as text, not %s", scope, text, scope.allTextContents())
-                .isTrue();
     }
 }

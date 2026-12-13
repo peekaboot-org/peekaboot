@@ -3,39 +3,20 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.options.RequestOptions;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.testingapp.showcase.Scenario;
 import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The nav is how a person running the app finds every scenario, so each entry must name the
- * target its scenario lives at, and every page the app renders must carry it.
+ * The hub cards are how a person running the app finds every scenario, so each card must name
+ * the target its scenario lives at, and every page the app renders must carry its scenario's banner.
  */
 class NavigationIT extends SeededPersonTestBase {
-
-    /** Every entry as "label -> target"; a form reads as its method, action and fields. */
-    static final List<String> ENTRIES = List.of(
-            "Persons -> /persons",
-            "Orders (N+1, two datasources, outbound call) -> /orders",
-            "Order statistics (slow query) -> /orders/stats",
-            "Profile lookup -> /persons/1",
-            "Slow profile lookup -> /persons/1?profile=slow",
-            "Profile service down -> /persons/1?profile=unavailable",
-            "Async enrichment -> /orders/enrich",
-            "Failing async enrichment -> /orders/enrich?fail=true",
-            "Nested async enrichment -> /orders/enrich?notify=true",
-            "Logged error, page still 200 -> /persons?error=true",
-            "Exception, error page -> /boom",
-            "Forward (nested dispatch) -> /people",
-            "Slow report (JSON) -> /api/orders/1/report",
-            "Place order -> post /orders customerId=1&sku=WIDGET-1&quantity=1",
-            "Order unknown product (400) -> post /orders customerId=1&sku=NO-SUCH-PRODUCT&quantity=1",
-            "Order more than in stock (409) -> post /orders customerId=1&sku=GADGET-1&quantity=100000",
-            "Restock all products (JDBC batch) -> post /inventory/restock",
-            "Peekaboot dashboard -> /peekaboot",
-            "Swagger UI -> /swagger-ui.html");
 
     /** Spelled out from the catalogue's table, so a typo in the catalogue shows. */
     static final List<String> CARDS = List.of(
@@ -79,16 +60,8 @@ class NavigationIT extends SeededPersonTestBase {
     @Autowired
     private ScenarioCatalogue catalogue;
 
-    private static final String DESCRIBE_ENTRIES = DemoNav.mapEntries("""
-            entry.tagName === 'A'
-                ? entry.textContent.trim() + ' -> ' + %1$s
-                : entry.querySelector('button').textContent.trim() + ' -> '
-                    + [entry.method, %1$s, new URLSearchParams(new FormData(entry)).toString()]
-                        .filter(Boolean).join(' ')
-            """.formatted(DemoNav.TARGET));
-
     private static final String DESCRIBE_FORMS = """
-            () => [...document.querySelectorAll('#demo-nav form')]
+            () => [...document.querySelectorAll('#place-order-form, #restock-form')]
                 .map(form => [form.getAttribute('action'), new URLSearchParams(new FormData(form)).toString()])
             """;
 
@@ -100,24 +73,25 @@ class NavigationIT extends SeededPersonTestBase {
     }
 
     @Test
-    void everyEntryNamesItsScenariosTarget() {
-        page.navigate(baseUrl + "/persons");
+    void everyPageTheAppRendersCarriesItsScenariosBanner() {
+        String id = String.valueOf(person.getId());
+        Map<String, String> scenarioIdByPath = new LinkedHashMap<>();
+        scenarioIdByPath.put("/persons", "json-vs-view");
+        scenarioIdByPath.put("/persons?error=true", "logged-error");
+        scenarioIdByPath.put("/people", "forward");
+        scenarioIdByPath.put("/persons/" + id, "profile-lookup");
+        scenarioIdByPath.put("/persons/" + id + "?profile=slow", "profile-slow");
+        scenarioIdByPath.put("/persons/" + id + "/edit", "edit-person");
+        scenarioIdByPath.put("/orders", "orders");
+        scenarioIdByPath.put("/orders/stats", "order-stats");
 
-        assertThat(entries()).containsExactlyElementsOf(ENTRIES);
-    }
-
-    @Test
-    void everyPageTheAppRendersCarriesTheNav() {
-        for (String path : List.of(
-                "/persons",
-                "/orders",
-                "/orders/stats",
-                "/persons/" + person.getId(),
-                "/persons/" + person.getId() + "/edit")) {
+        scenarioIdByPath.forEach((path, scenarioId) -> {
             page.navigate(baseUrl + path);
 
-            assertThat(entries()).as("the nav on %s", path).hasSize(ENTRIES.size());
-        }
+            assertThat(page.textContent("#scenario-banner .banner__title"))
+                    .as("the banner on %s", path)
+                    .isEqualTo(catalogue.byId(scenarioId).orElseThrow().title());
+        });
     }
 
     /**
@@ -141,17 +115,25 @@ class NavigationIT extends SeededPersonTestBase {
     }
 
     @Test
-    void everyOtherNavLinkAnswersOk() {
-        for (String path : List.of("/persons", "/peekaboot", "/swagger-ui.html")) {
-            assertThat(page.request().get(baseUrl + path).status())
-                    .as("GET %s, redirects followed", path)
+    void everyHubHeaderAndBannerLinkAnswersOk() {
+        page.navigate(baseUrl + "/");
+        List<String> hubLinks = hrefsOf("#scenario-hub header a");
+        page.navigate(baseUrl + "/persons");
+        List<String> bannerLinks = hrefsOf("#scenario-banner .banner__hub");
+
+        assertThat(hubLinks).hasSize(2);
+        assertThat(bannerLinks).hasSize(1);
+        for (String href :
+                Stream.concat(hubLinks.stream(), bannerLinks.stream()).toList()) {
+            assertThat(page.request().get(baseUrl + href).status())
+                    .as("GET %s, redirects followed", href)
                     .isEqualTo(200);
         }
     }
 
     @Test
-    void everyFormAnswersWithItsScenariosStatus() {
-        page.navigate(baseUrl + "/persons");
+    void everyOrdersPageFormAnswersWithItsStatus() {
+        page.navigate(baseUrl + "/orders");
         @SuppressWarnings("unchecked")
         List<List<String>> forms = (List<List<String>>) page.evaluate(DESCRIBE_FORMS);
 
@@ -166,7 +148,7 @@ class NavigationIT extends SeededPersonTestBase {
                         .status())
                 .toList();
 
-        assertThat(statuses).containsExactly(302, 400, 409, 302);
+        assertThat(statuses).containsExactly(302, 302);
     }
 
     @SuppressWarnings("unchecked")
@@ -175,7 +157,9 @@ class NavigationIT extends SeededPersonTestBase {
     }
 
     @SuppressWarnings("unchecked")
-    private List<String> entries() {
-        return (List<String>) page.evaluate(DESCRIBE_ENTRIES);
+    private List<String> hrefsOf(String selector) {
+        return (List<String>) page.evaluate(
+                "selector => [...document.querySelectorAll(selector)].map(link => link.getAttribute('href'))",
+                selector);
     }
 }
