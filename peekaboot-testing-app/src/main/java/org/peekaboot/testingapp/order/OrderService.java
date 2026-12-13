@@ -148,7 +148,8 @@ public class OrderService {
 
         log.info("placed order {} for customer {}", saved.getReference(), request.customerId());
         meterRegistry.counter(ORDERS_PLACED).increment();
-        eventPublisher.publishEvent(new OrderPlacedEvent(saved.getId(), saved.getReference(), product.sku()));
+        eventPublisher.publishEvent(new OrderPlacedEvent(
+                saved.getId(), saved.getReference(), saved.getCustomerId(), product.sku(), request.quantity()));
         return new OrderSummary(
                 saved.getId(),
                 saved.getReference(),

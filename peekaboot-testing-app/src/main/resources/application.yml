@@ -27,6 +27,33 @@ spring:
       repositories:
         enabled: false
 
+  kafka:
+    # compose.yml's broker, on a fixed port since Boot's compose support has no Kafka.
+    bootstrap-servers: 127.0.0.1:19092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        # Kafka's defaults would hold an order request for up to a minute when the broker is gone.
+        max.block.ms: 2000
+        request.timeout.ms: 2000
+        # Must be at least linger.ms plus request.timeout.ms, or the producer refuses to start.
+        delivery.timeout.ms: 3000
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # A group's first poll must still see a record sent right after it joined.
+      auto-offset-reset: earliest
+    template:
+      # The producer span, and the trace headers that carry the order's trace to its consumer.
+      observation-enabled: true
+    listener:
+      # The consumer span, continuing the trace the record's headers carry.
+      observation-enabled: true
+    admin:
+      # Topic creation at startup gives up this soon on an absent broker, rather than after 30 s.
+      operation-timeout: 5s
+
   task:
     # This application's choice, never Peekaboot's: @Async work then stays inside the request that started it.
     execution:
@@ -62,6 +89,13 @@ springdoc:
 # actuator endpoints are invoked in-process, so no web exposure is needed
 
 app:
+  messaging:
+    enabled: true
+    # compose.yml's Mailpit, on a fixed port since Boot has no connection details for it.
+    mail-url: smtp://127.0.0.1:1029
+    mail-timeout: 2s
+    send-timeout: 5s
+    partner-reply-timeout: 5s
   # ProfileClient's server: compose.yml's go-httpbin, on a fixed port since Boot cannot wire it.
   profile-service:
     url: http://127.0.0.1:18093

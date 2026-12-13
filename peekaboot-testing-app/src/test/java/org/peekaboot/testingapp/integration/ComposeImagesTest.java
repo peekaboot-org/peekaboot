@@ -13,7 +13,8 @@ class ComposeImagesTest {
     @Test
     void composePinsEveryImagePastItsMajorVersion() {
         assertThat(TestImages.composeImages())
-                .containsKeys("postgres", "mysql", "redis", "httpbin")
-                .allSatisfy((service, image) -> assertThat(image).as(service).matches(".+:\\d+\\.\\d+(\\.\\d+)?"));
+                .containsKeys("postgres", "mysql", "redis", "httpbin", "kafka", "mailpit")
+                // Mailpit's tags carry a leading v
+                .allSatisfy((service, image) -> assertThat(image).as(service).matches(".+:v?\\d+\\.\\d+(\\.\\d+)?"));
     }
 }

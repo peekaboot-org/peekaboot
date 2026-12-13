@@ -31,6 +31,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-liquibase")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-cache")
+    implementation("org.springframework.boot:spring-boot-starter-kafka")
+    // the order confirmation mail; the app declares its own sender, in lockstep with pom.xml
+    implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation(project(":peekaboot-spring-boot-starter"))
 
     // developmentOnly comes from the Boot plugin, so the convention plugin's BOM import
@@ -45,8 +48,6 @@ dependencies {
     // test scope only, exactly like the Maven build: proves the SecurityFilterChain the
     // website's security page tells readers to write, without securing the sample app.
     testImplementation("org.springframework.boot:spring-boot-starter-security")
-    // test scope only, exactly like the Maven build: gives HealthEndpointIT a mail target to report DOWN.
-    testImplementation("org.springframework.boot:spring-boot-starter-mail")
     testImplementation("com.h2database:h2")
     testImplementation("io.micrometer:micrometer-observation-test")
     // real engines for the ITs whose subject is that engine or the demo profile, in lockstep with pom.xml
@@ -54,6 +55,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-mysql")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-kafka")
     // shared test support (LogCapture, IntentionalLogFilter)
     testImplementation(project(":peekaboot-test-support"))
     testImplementation("com.microsoft.playwright:playwright:${pomProperty("playwright.version")}")
