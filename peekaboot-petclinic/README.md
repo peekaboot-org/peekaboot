@@ -13,6 +13,16 @@ git submodule update --init
 
 Without the submodule, the build stops at `require-petclinic-submodule` and says so.
 
+## Running locally
+
+Docker must be running. Boot's Docker Compose support starts the PostgreSQL service from `compose.yml` and wires the datasource, so no database setup is needed.
+
+```bash
+./mvnw --batch-mode -f peekaboot-petclinic/pom.xml spring-boot:run -Dspring-boot.run.profiles=postgres
+```
+
+The app listens on port 8085. The Peekaboot dashboard is at `http://localhost:8085/peekaboot/`. Stop the run, then `docker compose -f peekaboot-petclinic/compose.yml down` removes the container.
+
 ## Demo profile (`application-demo.yml`)
 
 The `demo` profile runs PetClinic as the anonymous public demo on a container host, with PostgreSQL as a sidecar and a proxy in front. Activate it with `postgres`, so upstream's profile comes first and `demo` wins on shared keys. Peekaboot's guard and unmasking are off, storage is off, and the trace store keeps 200 traces. Tomcat applies the proxy's `X-Forwarded-*` headers. Docker Compose is off. Actuator exposes `health` and `metrics` only, and readiness covers the database. The probes are left to the host, which sets them as environment variables. PetClinic's data resets to upstream's seed every hour (`petclinic.demo.reset-cron`).

@@ -1,0 +1,3 @@
+# Registered in project-ports.md; 8085 was the free port next to the testing app's 8093 block.
+server:
+  port: 8085
