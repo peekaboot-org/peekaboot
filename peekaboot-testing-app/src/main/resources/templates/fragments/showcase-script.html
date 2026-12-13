@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Showcase page script</title>
+</head>
+<body>
+<!-- Inline rather than a static file: a second request would trace as a page load of its own. -->
+<script id="showcase-script" th:fragment="showcaseScript" th:inline="none">
+(() => {
+    const TRACE_ID = /^[0-9a-f]{32}$/;
+    const SPAN_ID = /^[0-9a-f]{16}$/;
+
+    function traceIdFromTraceparent(value) {
+        const match = /^00-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}$/.exec(value || '');
+        return match ? match[1] : null;
+    }
+
+    function traceIdFromServerTiming(header) {
+        const match = /(?:^|,)\s*trace;desc="([^"]*)"/.exec(header || '');
+        return match ? traceIdFromTraceparent(match[1]) : null;
+    }
+
+    function traceIdFromNavigation() {
+        const [navigation] = performance.getEntriesByType('navigation');
+        const timing = navigation && (navigation.serverTiming || []).find(metric => metric.name === 'trace');
+        return timing ? traceIdFromTraceparent(timing.description) : null;
+    }
+
+    function* spansOf(span) {
+        yield span;
+        for (const child of span.children || []) yield* spansOf(child);
+    }
+
+    const topSpans = trace => (trace.data.rootSpan ? [trace.data.rootSpan] : trace.data.orphans || []);
+
+    function* traceSpans(trace) {
+        for (const top of topSpans(trace)) yield* spansOf(top);
+    }
+
+    const firstSpan = (trace, matches) => {
+        for (const span of traceSpans(trace)) if (matches(span)) return span.spanId;
+        return null;
+    };
+
+    function deepestAsyncEntry(trace) {
+        let best = null;
+        const visit = (span, depth) => {
+            if (span.asyncEntry && (best === null || depth > best.depth)) best = {depth, spanId: span.spanId};
+            for (const child of span.children || []) visit(child, depth + 1);
+        };
+        for (const top of topSpans(trace)) visit(top, 0);
+        return best && best.spanId;
+    }
+
+    const RULES = {
+        cause: trace => trace.summary.cause?.spanId ?? null,
+        hotspot: trace => trace.summary.hotspots?.[0]?.spanId ?? null,
+        issue: (trace, type) => (trace.summary.issues || []).find(issue => issue.type === type)?.spanId ?? null,
+        kind: (trace, kind) => firstSpan(trace, span => span.kind === kind),
+        tag: (trace, key) => firstSpan(trace, span => (span.tags || {})[key] != null),
+        name: (trace, prefix) => firstSpan(trace, span => (span.name || '').startsWith(prefix)),
+        async: trace => deepestAsyncEntry(trace)
+    };
+
+    function focusSpanId(trace, rules) {
+        for (const rule of (rules || '').split('|')) {
+            const separator = rule.indexOf(':');
+            const name = separator < 0 ? rule : rule.slice(0, separator);
+            const argument = separator < 0 ? undefined : rule.slice(separator + 1);
+            const apply = Object.hasOwn(RULES, name) ? RULES[name] : null;
+            const spanId = apply ? apply(trace, argument) : null;
+            if (spanId) return spanId;
+        }
+        return null;
+    }
+
+    function traceLink(dashboardUrl, traceId, spanId, tab) {
+        if (!TRACE_ID.test(traceId || '')) return null;
+        return SPAN_ID.test(spanId || '')
+            ? `${dashboardUrl}#traces/${traceId}/spans?span=${spanId}`
+            : `${dashboardUrl}#traces/${traceId}/${tab}`;
+    }
+
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    async function fetchJson(url) {
+        try {
+            const response = await fetch(url, {headers: {Accept: 'application/json'}});
+            return response.ok ? await response.json() : null;
+        } catch {
+            return null;
+        }
+    }
+
+    // Polls past `complete`: that only means the root arrived, and async and Kafka spans land after it.
+    async function awaitTrace(apiBase, traceId, rules, {timeoutMs = 10000, intervalMs = 250} = {}) {
+        const deadline = Date.now() + timeoutMs;
+        const wantsFocus = (rules || '') !== '';
+        let last = null;
+        for (;;) {
+            const trace = await fetchJson(`${apiBase}traces/${traceId}`);
+            if (trace) {
+                last = trace;
+                if (trace.summary.complete && (!wantsFocus || focusSpanId(trace, rules))) return trace;
+            }
+            if (Date.now() + intervalMs > deadline) return last;
+            await sleep(intervalMs);
+        }
+    }
+
+    // On the script element rather than window: the page script, like the bar, adds no global (ToolbarIT).
+    document.currentScript.showcase = {
+        traceIdFromTraceparent, traceIdFromServerTiming, traceIdFromNavigation, focusSpanId, traceLink, awaitTrace
+    };
+
+    const hub = document.getElementById('scenario-hub');
+    if (!hub) return;
+    const dashboardUrl = hub.dataset.dashboard;
+    const apiBase = hub.dataset.api;
+
+    function showTrace(card, traceId, trace) {
+        const spanId = trace ? focusSpanId(trace, card.dataset.focus) : null;
+        const href = traceLink(dashboardUrl, traceId, spanId, card.dataset.tab);
+        const link = card.querySelector('.scenario__trace');
+        if (href) {
+            link.setAttribute('href', href);
+            link.hidden = false;
+        }
+    }
+
+    async function run(card) {
+        const button = card.querySelector('.scenario__run');
+        const outcome = card.querySelector('.scenario__outcome');
+        const link = card.querySelector('.scenario__trace');
+        button.disabled = true;
+        outcome.textContent = '';
+        link.hidden = true;
+        try {
+            const headers = {Accept: 'application/json'};
+            const body = card.dataset.body;
+            if (body) headers['Content-Type'] = 'application/json';
+            const started = performance.now();
+            let response;
+            try {
+                response = await fetch(card.dataset.path, {method: card.dataset.method, headers, body});
+            } catch (error) {
+                outcome.textContent = `The request failed: ${error.message}`;
+                return;
+            }
+            const elapsed = Math.round(performance.now() - started);
+            const status = response.status;
+            const expected = status === Number(card.dataset.expectedStatus);
+            const answer = expected ? `${status}, as expected · ${elapsed} ms` : `Unexpected ${status} · ${elapsed} ms`;
+            outcome.textContent = answer;
+            const traceId = card.dataset.traceSource === 'RESPONSE_BODY'
+                ? await traceIdFromBody(response)
+                : traceIdFromServerTiming(response.headers.get('Server-Timing'));
+            if (!traceId) return;
+            outcome.textContent = `${answer}. Waiting for its trace…`;
+            const trace = await awaitTrace(apiBase, traceId, card.dataset.focus);
+            outcome.textContent = answer;
+            showTrace(card, traceId, trace);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function traceIdFromBody(response) {
+        try {
+            const traceId = (await response.json()).traceId;
+            return TRACE_ID.test(traceId || '') ? traceId : null;
+        } catch {
+            return null;
+        }
+    }
+
+    async function showLatestRun(card) {
+        const button = card.querySelector('.scenario__latest');
+        const outcome = card.querySelector('.scenario__outcome');
+        card.querySelector('.scenario__trace').hidden = true;
+        button.disabled = true;
+        try {
+            const query = `rootActionType=${encodeURIComponent(card.dataset.latestType)}`
+                + `&rootOperation=${encodeURIComponent(card.dataset.latestOperation)}&limit=1`;
+            const listing = await fetchJson(`${apiBase}traces?${query}`);
+            const latest = listing?.traces?.[0];
+            if (!latest) {
+                outcome.textContent = `No run yet. It runs ${card.dataset.schedule}.`;
+                return;
+            }
+            outcome.textContent = 'Waiting for its trace…';
+            const traceId = latest.summary.traceId;
+            const trace = await awaitTrace(apiBase, traceId, card.dataset.focus);
+            outcome.textContent = '';
+            showTrace(card, traceId, trace);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    for (const card of hub.querySelectorAll('.scenario')) {
+        card.querySelector('.scenario__run')?.addEventListener('click', () => run(card));
+        card.querySelector('.scenario__latest')?.addEventListener('click', () => showLatestRun(card));
+    }
+})();
+</script>
+</body>
+</html>
