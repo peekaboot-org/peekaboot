@@ -411,7 +411,7 @@ abstract class PlaywrightTestBase {
      * could render a tab with nothing left to bring the rows in.
      */
     protected String openPageThatLogsAnError() {
-        page.navigate(baseUrl + contextPath() + "/?error=true");
+        page.navigate(baseUrl + contextPath() + "/persons?error=true");
         String traceId = toolbar.traceId();
         awaitTrace(traceId, "trace => (" + ROOT_SPAN_EXPORTED + ")(trace) && (" + ERROR_LOGGED + ")(trace)");
         return traceId;
