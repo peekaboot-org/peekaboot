@@ -13,6 +13,26 @@ git submodule update --init
 
 Without the submodule, the build stops at `require-petclinic-submodule` and says so.
 
+## Demo profile (`application-demo.yml`)
+
+The `demo` profile runs PetClinic as the anonymous public demo on a container host, with PostgreSQL as a sidecar and a proxy in front. Activate it with `postgres`, so upstream's profile comes first and `demo` wins on shared keys. Peekaboot's guard and unmasking are off, storage is off, and the trace store keeps 200 traces. Tomcat applies the proxy's `X-Forwarded-*` headers. Docker Compose is off. Actuator exposes `health` and `metrics` only, and readiness covers the database. The probes are left to the host, which sets them as environment variables.
+
+| Expects | What |
+| --- | --- |
+| `DEMO_POSTGRES_ADDRESS` | The sidecar's `host:port`. It serves database `petclinic` to user `petclinic`. |
+| `/run/secrets/spring.datasource.password` | The database password. Without it the password is empty and the connection fails. |
+| `SPRING_PROFILES_ACTIVE=postgres,demo` | The profile pair. |
+
+`compose.yml` starts the same PostgreSQL image for local runs, and `PetClinicDemoIT` reads its image from there.
+
+## Validating a Peekaboot snapshot
+
+The starter version is the `peekaboot.version` property, `1.6.0` by default. To build against unreleased work:
+
+```bash
+./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify -Dpeekaboot.version=<x.y.z-SNAPSHOT or x.y.z-<branch>-SNAPSHOT>
+```
+
 ## Keeping up with upstream
 
 `UpstreamPomSyncTest` compares this pom with `spring-petclinic/pom.xml`. It fails when the Boot parent version differs, or when a dependency outside test scope differs in version, scope or `optional`. Versions are compared after resolving properties. It also fails when upstream declares a `dependencyManagement` section, and when an upstream property is missing or different here. Properties of upstream's own build tooling are listed in `IGNORED_PROPERTIES`, as is `java.version`, which differs on purpose. Dependencies the wrapper adds on purpose are listed in `WRAPPER_ONLY`.
