@@ -65,3 +65,10 @@ After bumping the submodule pin, run the build. Each line of the failure names o
 - `property missing from the wrapper: ...` and `property differs: ...` mean upstream added or changed a property. Copy it, or add it to `IGNORED_PROPERTIES` if the wrapper doesn't need it.
 - `dependencyManagement: ...` means upstream now manages versions itself. Mirror the section.
 - `differs: ...` means a version, scope or `optional` changed. Copy upstream's value, including the `webjars-*` version properties.
+
+## How a release and an upstream bump reach the demo
+
+1. Dependabot opens a pull request for a Peekaboot release (`peekaboot.version`) or for a new upstream pin. The `validate` job checks it.
+2. Merge it into `dev`. The `image` job pushes `ghcr.io/peekaboot-org/peekaboot-petclinic:<peekaboot.version>-<upstream commit>`. When the merge was automatic it starts no push run, so dispatch it: `gh workflow run petclinic.yml --ref dev -f job=image`.
+3. Bump the tag in compose-h1r2 `containerized-services/petclinic/compose.yml` and in the README row.
+4. Deploy, with Xar's go.

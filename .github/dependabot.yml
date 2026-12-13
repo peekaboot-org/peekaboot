@@ -80,3 +80,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+  # Only Peekaboot: every other version in this pom copies upstream PetClinic's, held to the submodule by the guard.
+  - package-ecosystem: "maven"
+    directory: "/peekaboot-petclinic"
+    schedule:
+      interval: "daily"
+    allow:
+      - dependency-name: "org.peekaboot:*"
