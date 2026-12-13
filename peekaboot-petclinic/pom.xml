@@ -229,4 +229,81 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <profile>
+      <id>container-image</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>io.github.git-commit-id</groupId>
+            <artifactId>git-commit-id-maven-plugin</artifactId>
+            <version>10.1.0</version>
+            <configuration>
+              <generateGitPropertiesFile>false</generateGitPropertiesFile>
+              <useNativeGit>true</useNativeGit>
+              <abbrevLength>7</abbrevLength>
+              <commitIdGenerationMode>full</commitIdGenerationMode>
+            </configuration>
+            <executions>
+              <execution>
+                <id>petclinic-commit</id>
+                <goals>
+                  <goal>revision</goal>
+                </goals>
+                <configuration>
+                  <prefix>petclinic</prefix>
+                  <!-- Native git runs in the resolved gitdir's parent, which is no work tree for a submodule inside a linked worktree: https://github.com/git-commit-id/git-commit-id-plugin-core/blob/v6.3.0/src/main/java/pl/project13/core/util/GitDirLocator.java#L77-L115, fix: https://github.com/rvullriede/git-commit-id-plugin-core/pull/1 -->
+                  <useNativeGit>false</useNativeGit>
+                  <dotGitDirectory>${petclinic.dir}/.git</dotGitDirectory>
+                </configuration>
+              </execution>
+              <execution>
+                <id>peekaboot-commit</id>
+                <goals>
+                  <goal>revision</goal>
+                </goals>
+                <configuration>
+                  <dotGitDirectory>${project.basedir}</dotGitDirectory>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <image>
+                <name>ghcr.io/peekaboot-org/peekaboot-petclinic:${peekaboot.version}-${petclinic.commit.id.abbrev}</name>
+                <!-- Some 0.0.2xx builder tags were arm64-only (paketo-buildpacks/builder-noble-java-tiny#344); this one has a linux/amd64 manifest. -->
+                <builder>docker.io/paketobuildpacks/builder-noble-java-tiny:0.0.228</builder>
+                <buildpacks>
+                  <buildpack>docker.io/paketobuildpacks/java</buildpack>
+                  <buildpack>docker.io/paketobuildpacks/health-checker</buildpack>
+                </buildpacks>
+                <env>
+                  <BP_OCI_SOURCE>https://github.com/peekaboot-org/peekaboot</BP_OCI_SOURCE>
+                  <BP_OCI_REVISION>${git.commit.id.full}</BP_OCI_REVISION>
+                  <BP_OCI_VERSION>${peekaboot.version}-${petclinic.commit.id.abbrev}</BP_OCI_VERSION>
+                  <BP_HEALTH_CHECKER_ENABLED>true</BP_HEALTH_CHECKER_ENABLED>
+                  <!-- The memory calculator's ~25k class estimate starves Metaspace; the warm app loads ~30k. -->
+                  <BPE_DEFAULT_BPL_JVM_LOADED_CLASS_COUNT>40000</BPE_DEFAULT_BPL_JVM_LOADED_CLASS_COUNT>
+                  <!-- Spring Cloud Bindings 2.x is incompatible with Spring Boot 4.2 (paketo-buildpacks/spring-boot#690). -->
+                  <BP_SPRING_CLOUD_BINDINGS_DISABLED>true</BP_SPRING_CLOUD_BINDINGS_DISABLED>
+                </env>
+              </image>
+            </configuration>
+            <executions>
+              <execution>
+                <id>build-image-no-fork</id>
+                <goals>
+                  <goal>build-image-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
