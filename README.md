@@ -97,6 +97,7 @@ peekaboot/
 ├── peekaboot-spring-boot-starter/        # Dependency aggregator
 ├── peekaboot-testing-app/                # Sample app + UI tests
 ├── peekaboot-coverage/                   # JaCoCo aggregate report + coverage floor
+├── peekaboot-petclinic/                  # Upstream PetClinic with Peekaboot added (standalone build)
 └── spring-petclinic/                     # Upstream Spring PetClinic (submodule), for the PetClinic demo only
 ```
 
