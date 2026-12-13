@@ -22,6 +22,8 @@ class OrderFormIT extends TestingAppITBase {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(response.getHeaders().getLocation()).hasPath("/orders");
+        assertThat(response.getHeaders().getLocation())
+                .hasParameter("via", TraceApiClient.traceIdOf(response.getHeaders()));
         assertThat(orderInsertsOf(response)).hasSize(1);
     }
 

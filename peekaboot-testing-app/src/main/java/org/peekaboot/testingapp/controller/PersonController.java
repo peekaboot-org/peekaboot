@@ -7,6 +7,7 @@ import org.peekaboot.testingapp.PersonUpdateService;
 import org.peekaboot.testingapp.entity.Person;
 import org.peekaboot.testingapp.profile.ProfileCall;
 import org.peekaboot.testingapp.profile.ProfileClient;
+import org.peekaboot.testingapp.showcase.OriginRedirects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -26,15 +27,18 @@ public class PersonController {
     private final PersonQueryService personQueryService;
     private final PersonUpdateService personUpdateService;
     private final ProfileClient profileClient;
+    private final OriginRedirects originRedirects;
 
     public PersonController(
             PersonQueryService personQueryService,
             PersonUpdateService personUpdateService,
-            ProfileClient profileClient) {
+            ProfileClient profileClient,
+            OriginRedirects originRedirects) {
 
         this.personQueryService = personQueryService;
         this.personUpdateService = personUpdateService;
         this.profileClient = profileClient;
+        this.originRedirects = originRedirects;
     }
 
     /**
@@ -102,7 +106,7 @@ public class PersonController {
     public String updatePerson(@PathVariable("id") long id, @Valid PersonForm form) {
 
         Person updated = personUpdateService.update(id, form).orElseThrow(() -> notFound(id));
-        return "redirect:/persons/" + updated.getId();
+        return originRedirects.redirectTo("/persons/" + updated.getId());
     }
 
     private Person existingPerson(long id) {

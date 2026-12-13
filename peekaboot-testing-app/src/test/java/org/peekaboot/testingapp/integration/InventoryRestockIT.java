@@ -35,9 +35,21 @@ class InventoryRestockIT extends TestingAppITBase {
     }
 
     @Test
+    void theFormRestockRedirectNamesItsOwnTrace() {
+        ResponseEntity<String> response = api.postForm("/inventory/restock", new LinkedMultiValueMap<>());
+
+        assertThat(response.getHeaders().getLocation())
+                .hasParameter("via", TraceApiClient.traceIdOf(response.getHeaders()));
+    }
+
+    @Test
     void theRestockIsOneStatementWithSevenParameterSets() {
         ResponseEntity<String> response = api.postForm("/inventory/restock", new LinkedMultiValueMap<>());
 
+        assertSevenParameterSets(response);
+    }
+
+    private void assertSevenParameterSets(ResponseEntity<String> response) {
         JsonNode trace =
                 traces.awaitTrace(TraceApiClient.traceIdOf(response.getHeaders()), TraceApiClient.ROOT_SPAN_EXPORTED);
 

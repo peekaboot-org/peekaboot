@@ -3,10 +3,13 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.APIResponse;
+import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.FormData;
 import com.microsoft.playwright.options.RequestOptions;
+import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.testingapp.entity.Person;
+import org.peekaboot.testingapp.integration.ServerTiming;
 
 /** The person pages exist to put a parameterised lookup and an UPDATE behind a click. */
 class PersonPagesIT extends SeededPersonTestBase {
@@ -37,9 +40,13 @@ class PersonPagesIT extends SeededPersonTestBase {
         page.navigate(baseUrl + "/persons/" + person.getId() + "/edit");
 
         page.fill("#email", "ada@analytical.example");
-        page.click("#person-edit-form button[type=submit]");
+        Response save = page.waitForResponse(
+                r -> r.request().method().equals("POST") && r.status() == 302,
+                () -> page.click("#person-edit-form button[type=submit]"));
 
-        page.waitForURL(baseUrl + "/persons/" + person.getId());
+        page.waitForURL(baseUrl + "/persons/" + person.getId() + "?via=*");
+        assertThat(URI.create(page.url()).getQuery())
+                .isEqualTo("via=" + ServerTiming.traceId(save.headerValue("server-timing")));
         assertThat(page.textContent("#person-email")).isEqualTo("ada@analytical.example");
         assertThat(personRepository.findById(person.getId()))
                 .get()
