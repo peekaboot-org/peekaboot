@@ -30,7 +30,7 @@ class LogCaptureIT extends TestingAppITBase {
 
     @Test
     void errorLoggedInsideRequestIsCapturedAgainstThatRequestsTrace() {
-        JsonNode trace = traces.awaitTrace(traces.get("/?error=true"), TraceApiClient.ROOT_SPAN_EXPORTED);
+        JsonNode trace = traces.awaitTrace(traces.get("/persons?error=true"), TraceApiClient.ROOT_SPAN_EXPORTED);
 
         assertThat(trace.path("summary")
                         .path("counts")
@@ -38,7 +38,7 @@ class LogCaptureIT extends TestingAppITBase {
                         .path("errorCount")
                         .asInt())
                 .as(
-                        "the ERROR PersonController logs for /?error=true must be captured against "
+                        "the ERROR PersonController logs for /persons?error=true must be captured against "
                                 + "trace %s; a count of 0 means the log event carried no MDC traceId",
                         trace.path("summary").path("traceId").asString())
                 .isEqualTo(1);
@@ -51,7 +51,7 @@ class LogCaptureIT extends TestingAppITBase {
      */
     @Test
     void theCapturedErrorCarriesItsStackTrace() {
-        JsonNode trace = traces.awaitTrace(traces.get("/?error=true"), TraceApiClient.ROOT_SPAN_EXPORTED);
+        JsonNode trace = traces.awaitTrace(traces.get("/persons?error=true"), TraceApiClient.ROOT_SPAN_EXPORTED);
 
         JsonNode withTrace = trace.path("data")
                 .path("logs")
@@ -73,7 +73,7 @@ class LogCaptureIT extends TestingAppITBase {
     /** The line names who wrote it: the controller's logger, on the Tomcat thread that served the request. */
     @Test
     void aCapturedLogNamesItsTraceLoggerAndThread() {
-        String traceId = traces.get("/?error=true");
+        String traceId = traces.get("/persons?error=true");
         JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
 
         JsonNode log = trace.path("data")

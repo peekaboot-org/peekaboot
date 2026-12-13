@@ -19,4 +19,22 @@ class ContextPathNavigationIT extends ContextPathTestBase {
                 .hasSize(NavigationIT.ENTRIES.size())
                 .allSatisfy(target -> assertThat(target).startsWith(CONTEXT_PATH + "/"));
     }
+
+    @Test
+    void everyHubTargetCarriesTheContextPath() {
+        page.navigate(baseUrl + CONTEXT_PATH + "/");
+
+        @SuppressWarnings("unchecked")
+        List<String> targets = (List<String>) page.evaluate("""
+                () => [
+                    ...[...document.querySelectorAll('%s')].map(card => card.getAttribute('data-path')),
+                    ...[...document.querySelectorAll('#scenario-hub .scenario__page, #scenario-hub header a')]
+                        .map(link => link.getAttribute('href')),
+                    document.querySelector('#scenario-hub').getAttribute('data-dashboard'),
+                    document.querySelector('#scenario-hub').getAttribute('data-api')
+                ].filter(Boolean)
+                """.formatted(ScenarioHub.CARDS));
+
+        assertThat(targets).isNotEmpty().allSatisfy(target -> assertThat(target).startsWith(CONTEXT_PATH + "/"));
+    }
 }

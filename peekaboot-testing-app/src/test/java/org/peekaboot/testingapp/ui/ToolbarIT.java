@@ -160,12 +160,12 @@ class ToolbarIT extends PlaywrightTestBase {
     }
 
     /**
-     * /?error=true logs a real ERROR from inside the request, so the trace's log summary
+     * /persons?error=true logs a real ERROR from inside the request, so the trace's log summary
      * carries a real error count once the toolbar's poll picks it up.
      */
     @Test
     void toolbarShowsErrorLogCountWhenRequestLogsAnError() {
-        page.navigate(baseUrl + "/?error=true");
+        page.navigate(baseUrl + "/persons?error=true");
         toolbar.awaitMetrics("err");
 
         assertThat(toolbar.text("#pk-metrics")).contains("1 err");

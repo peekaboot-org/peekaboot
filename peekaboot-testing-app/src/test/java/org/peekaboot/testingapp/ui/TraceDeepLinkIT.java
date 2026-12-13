@@ -32,7 +32,7 @@ class TraceDeepLinkIT extends PlaywrightTestBase {
      * logs "reconciling 0 orders".)
      *
      * <p>Fired per test through the scheduler's own runnable rather than relying on the
-     * boot-time run: every /?error=true and /boom the concurrent classes issue pushes an
+     * boot-time run: every /persons?error=true and /boom the concurrent classes issue pushes an
      * older error trace further down the list, so only a freshly minted one is guaranteed
      * to be found. TracesTabIT fires the same job against the same store, so the wait
      * names the run this call fired rather than any trace of that job. The listing names a
@@ -98,7 +98,7 @@ class TraceDeepLinkIT extends PlaywrightTestBase {
      */
     @Test
     void changingOverlayFiltersRewritesTheUrlWithoutAddingHistoryEntries() {
-        // /?error=true (PersonController) logs a single real ERROR line - just needs a
+        // /persons?error=true (PersonController) logs a single real ERROR line - just needs a
         // trace with at least one log row so the Logs tab actually renders #pk-log-level;
         // unlike deepLinkToATraceLogsTabRestoresTabAndFilters this test isn't checking
         // filter correctness, only that changing a filter rewrites the URL without pushing

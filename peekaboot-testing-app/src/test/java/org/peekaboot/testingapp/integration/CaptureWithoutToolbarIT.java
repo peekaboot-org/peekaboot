@@ -27,11 +27,11 @@ class CaptureWithoutToolbarIT extends TestingAppITBase {
     void aTraceCarriesItsRequestAndLogsWithTheToolbarOff() {
         assertThat(context.getBeanNamesForType(ToolbarDataProvider.class)).isEmpty();
 
-        JsonNode trace = traces.awaitTrace(traces.get("/?error=true"), TraceApiClient.ROOT_SPAN_EXPORTED);
+        JsonNode trace = traces.awaitTrace(traces.get("/persons?error=true"), TraceApiClient.ROOT_SPAN_EXPORTED);
 
         JsonNode request = trace.path("data").path("httpExchange").path("request");
         assertThat(request.path("method").asString()).isEqualTo("GET");
-        assertThat(request.path("path").asString()).isEqualTo("/");
+        assertThat(request.path("path").asString()).isEqualTo("/persons");
         assertThat(trace.path("data")
                         .path("logs")
                         .valueStream()

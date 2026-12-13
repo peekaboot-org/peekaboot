@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order back-office</title>
+    <style th:replace="~{fragments/styles :: pageStyles}"></style>
+</head>
+<body>
+    <main id="scenario-hub" th:attr="data-dashboard=@{/peekaboot/ui/dashboard/index.html},data-api=@{/peekaboot/api/}">
+        <header>
+            <h1>Order back-office</h1>
+            <p>A small order back-office with Peekaboot in it. Run a scenario, then open the trace it left behind.</p>
+            <a th:href="@{/peekaboot/}">Peekaboot dashboard</a>
+            <a th:href="@{/swagger-ui.html}">Swagger UI</a>
+        </header>
+        <section class="theme" th:each="theme : ${themes}" th:attr="aria-labelledby='theme-' + ${theme.key.name()}">
+            <h2 th:id="'theme-' + ${theme.key.name()}" th:text="${theme.key.title()}">Theme</h2>
+            <article class="scenario" th:each="scenario : ${theme.value}"
+                     th:id="'scenario-' + ${scenario.id()}"
+                     th:attr="data-scenario=${scenario.id()},data-focus=${scenario.focus().rules()},data-tab=${scenario.focus().tab()},
+                              data-method=${scenario.run()?.method()},
+                              data-path=${scenario.run() != null} ? @{${scenario.run().path()}},
+                              data-body=${scenario.run()?.jsonBody()},
+                              data-expected-status=${scenario.run()?.expectedStatus()},
+                              data-trace-source=${scenario.run()?.traceSource()},
+                              data-latest-type=${scenario.latestRun()?.rootActionType()},
+                              data-latest-operation=${scenario.latestRun()?.rootOperation()},
+                              data-schedule=${scenario.latestRun()?.schedule()}">
+                <h3 class="scenario__title" th:text="${scenario.title()}">Title</h3>
+                <p class="scenario__description" th:text="${scenario.description()}">Description</p>
+                <ul class="scenario__chips">
+                    <li th:each="chip : ${scenario.chips()}" th:text="${chip}">Chip</li>
+                </ul>
+                <div class="scenario__actions">
+                    <button type="button" class="scenario__run" th:if="${scenario.run() != null}">Run</button>
+                    <button type="button" class="scenario__latest" th:if="${scenario.latestRun() != null}">Show latest run</button>
+                    <a class="scenario__page" th:if="${scenario.page() != null}" th:href="@{${scenario.page().href()}}">Open page</a>
+                </div>
+                <p class="scenario__outcome" aria-live="polite"></p>
+                <a class="scenario__trace" hidden>Open trace</a>
+            </article>
+        </section>
+    </main>
+</body>
+</html>
