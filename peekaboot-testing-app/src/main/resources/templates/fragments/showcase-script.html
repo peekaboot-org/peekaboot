@@ -183,14 +183,21 @@
         try {
             const query = `rootActionType=${encodeURIComponent(card.dataset.latestType)}`
                 + `&rootOperation=${encodeURIComponent(card.dataset.latestOperation)}&limit=1`;
-            const listing = await fetchJson(`${apiBase}traces?${query}`);
-            const latest = listing?.traces?.[0];
-            if (!latest) {
+            let listing;
+            try {
+                const response = await fetch(`${apiBase}traces?${query}`, {headers: {Accept: 'application/json'}});
+                if (!response.ok) throw new Error(`status ${response.status}`);
+                listing = await response.json();
+            } catch (error) {
+                outcome.textContent = `The request failed: ${error.message}`;
+                return;
+            }
+            const traceId = listing.traces?.[0]?.summary?.traceId;
+            if (!TRACE_ID.test(traceId || '')) {
                 outcome.textContent = `No run yet. It runs ${card.dataset.schedule}.`;
                 return;
             }
             outcome.textContent = 'Waiting for its trace…';
-            const traceId = latest.summary.traceId;
             const trace = await awaitTrace(apiBase, traceId, card.dataset.focus);
             outcome.textContent = '';
             showTrace(card, traceId, trace);
