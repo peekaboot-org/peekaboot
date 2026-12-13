@@ -66,6 +66,7 @@ import tools.jackson.databind.JsonNode;
         properties = {
             "spring.config.import=" + DemoProfileIT.CONFIG_IMPORT,
             "logging.file.name=" + DemoProfileIT.LOG_FILE,
+            DemoProfileIT.MESSAGING_OFF,
             // The container host sets both, as environment variables.
             "management.endpoint.health.probes.enabled=true",
             "management.endpoint.health.probes.add-additional-paths=true",
@@ -81,6 +82,9 @@ class DemoProfileIT {
             "optional:configtree:target/demo-profile-it/secrets/,classpath:servlet-security-exclusions.yml";
 
     static final String LOG_FILE = "target/demo-profile-it/peekaboot-testing-app.log";
+
+    // No Kafka or Mailpit container here yet; Task 12 adds both and drops this.
+    static final String MESSAGING_OFF = "app.messaging.enabled=false";
 
     private static final Path SECRETS = Path.of("target", "demo-profile-it", "secrets");
 
@@ -502,7 +506,8 @@ class DemoProfileIT {
                         Stream.of(
                                 "--server.port=0",
                                 "--spring.config.import=" + CONFIG_IMPORT,
-                                "--logging.file.name=" + LOG_FILE),
+                                "--logging.file.name=" + LOG_FILE,
+                                "--" + MESSAGING_OFF),
                         sidecarAddresses().entrySet().stream()
                                 .map(sidecar -> "--" + sidecar.getKey() + "=" + sidecar.getValue()))
                 .toArray(String[]::new);

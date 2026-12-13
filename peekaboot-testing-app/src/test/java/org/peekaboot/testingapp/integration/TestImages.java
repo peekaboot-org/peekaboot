@@ -26,6 +26,10 @@ final class TestImages {
 
     static final String HTTPBIN = image("httpbin");
 
+    static final String KAFKA = image("kafka");
+
+    static final String MAILPIT = image("mailpit");
+
     private TestImages() {}
 
     /** Service name to image, for every service of compose.yml that names one. */
