@@ -7,6 +7,7 @@ import org.peekaboot.testingapp.order.OrderLimit;
 import org.peekaboot.testingapp.order.OrderService;
 import org.peekaboot.testingapp.order.PartnerFeedImporter;
 import org.peekaboot.testingapp.repository.OrderStatisticsRepository;
+import org.peekaboot.testingapp.showcase.OriginRedirects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
@@ -33,18 +34,22 @@ public class OrderController {
 
     private final PartnerFeedImporter partnerFeedImporter;
 
+    private final OriginRedirects originRedirects;
+
     public OrderController(
             OrderService orderService,
             OrderLimit orderLimit,
             EnrichmentService enrichmentService,
             OrderStatisticsRepository orderStatistics,
-            PartnerFeedImporter partnerFeedImporter) {
+            PartnerFeedImporter partnerFeedImporter,
+            OriginRedirects originRedirects) {
 
         this.orderService = orderService;
         this.orderLimit = orderLimit;
         this.enrichmentService = enrichmentService;
         this.orderStatistics = orderStatistics;
         this.partnerFeedImporter = partnerFeedImporter;
+        this.originRedirects = originRedirects;
     }
 
     @GetMapping("/orders")
@@ -63,7 +68,7 @@ public class OrderController {
 
         orderLimit.checkRoomForAnotherOrder();
         orderService.placeOrder(order);
-        return "redirect:/orders";
+        return originRedirects.redirectTo("/orders");
     }
 
     /** One deliberately slow query, so the trace view has a SLOW_QUERY issue to point at. */

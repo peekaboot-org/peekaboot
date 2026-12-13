@@ -295,7 +295,8 @@ class DemoProfileIT {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(requested.resolve(response.getHeaders().getLocation()))
-                .isEqualTo(URI.create("https://demo.peekaboot.org/orders"));
+                .isEqualTo(URI.create(
+                        "https://demo.peekaboot.org/orders?via=" + TraceApiClient.traceIdOf(response.getHeaders())));
     }
 
     /** With the framework strategy Spring would read the prefix into the page's base path and load the bar from it. */
