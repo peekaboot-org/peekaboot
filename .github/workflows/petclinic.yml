@@ -1,0 +1,130 @@
+name: petclinic
+
+on:
+  # After dev's build, which published the snapshot this validates.
+  workflow_run:
+    workflows: [build-on-push]
+    types: [completed]
+    branches: [dev]
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'validate: check against peekaboot-version. image: build and push the image at the released default.'
+        type: choice
+        options: [validate, image]
+        default: validate
+      peekaboot-version:
+        description: 'For validate: x.y.z, x.y.z-SNAPSHOT or x.y.z-<branch>-SNAPSHOT.'
+        required: false
+        type: string
+  # A Dependabot bump of the pin or of peekaboot.version is checked on its own pull request.
+  pull_request:
+    paths:
+      - 'peekaboot-petclinic/**'
+      - 'spring-petclinic'
+  push:
+    branches: [dev]
+    paths:
+      - 'peekaboot-petclinic/**'
+      - 'spring-petclinic'
+
+permissions: {}
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.job == 'validate') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    steps:
+      # A workflow_run starts on the default branch, so it names the commit its build ran on.
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          submodules: true
+          persist-credentials: false
+
+      - name: setup-jdk
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 25
+          distribution: 'temurin'
+          cache: maven
+
+      # Through `env`, never `${{ }}` in the script: an interpolated input is shell injection.
+      - name: resolve-peekaboot-version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.peekaboot-version }}
+        run: |
+          version=''
+          case "$EVENT" in
+            workflow_run)
+              version=$(./mvnw --batch-mode --quiet -N help:evaluate -Dexpression=project.version -DforceStdout)
+              ;;
+            workflow_dispatch)
+              version="$INPUT_VERSION"
+              if [[ -z "$version" ]]; then
+                echo "::error::peekaboot-version is required for validate"
+                exit 1
+              fi
+              ;;
+          esac
+          if [[ -n "$version" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$version' is not a Peekaboot version"
+            exit 1
+          fi
+          echo "peekaboot-version=$version" >> "$GITHUB_OUTPUT"
+
+      # -U because a restored cache may hold yesterday's snapshot metadata.
+      - name: verify
+        env:
+          PEEKABOOT_VERSION: ${{ steps.version.outputs.peekaboot-version }}
+        run: >
+          ./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify
+          ${PEEKABOOT_VERSION:+-Dpeekaboot.version="$PEEKABOOT_VERSION"}
+
+  image:
+    # Dispatched as well: an auto-merged Dependabot bump pushes with GITHUB_TOKEN, which starts no push run.
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.job == 'image')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    concurrency:
+      group: petclinic-image
+      cancel-in-progress: false
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: setup-jdk
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 25
+          distribution: 'temurin'
+
+      # The guard and the IT run at the released default, so a red build pushes nothing.
+      - name: build-image
+        run: ./mvnw --batch-mode -f peekaboot-petclinic/pom.xml -Pcontainer-image verify
+
+      - name: login-ghcr
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # --all-tags pushes the one tag this runner built, so the tag format lives only in the pom.
+      - name: push-image
+        run: docker push --all-tags ghcr.io/peekaboot-org/peekaboot-petclinic

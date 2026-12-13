@@ -611,6 +611,27 @@ publish any tag from 1.6.0 on, run `container-image` from the Actions tab with t
 Nothing moves the demo to the new image: the deployment that runs the demo pins the tag, and it
 is bumped by hand after each release.
 
+### `petclinic.yml`
+
+Checks and ships the PetClinic demo in `peekaboot-petclinic/`. It builds standalone, outside the
+reactor, and no release gate depends on it.
+
+`validate` runs `./mvnw -U -f peekaboot-petclinic/pom.xml verify` with the wrapper's guard and
+its ITs. It runs after a green `build-on-push` on `dev`, against the snapshot that run
+published, and on a pull request that touches `peekaboot-petclinic/` or the `spring-petclinic`
+pin, at the version the pull request sets. A dispatch with `job` set to `validate` takes the
+version from its `peekaboot-version` input (`x.y.z`, `x.y.z-SNAPSHOT` or
+`x.y.z-<branch>-SNAPSHOT`). `-U` is there because a restored Maven cache may hold yesterday's
+snapshot metadata.
+
+`image` runs on a push to `dev` that touches the wrapper or the pin, and on a dispatch with `job`
+set to `image`. It builds with `-Pcontainer-image verify` at the released default, so the guard
+and the IT run first, then pushes the image
+`ghcr.io/peekaboot-org/peekaboot-petclinic:<peekaboot.version>-<upstream commit>`, for example
+`1.6.0-1a87d29`. Only this job holds `packages: write`. A pull request Dependabot merges itself
+pushes with `GITHUB_TOKEN`, which starts no push run, so dispatch the
+job: `gh workflow run petclinic.yml --ref dev -f job=image`.
+
 ### `dependabot-pr-auto-merge.yml`
 
 Merges a Dependabot pull request into `dev` once the `build-on-push` run of its head commit is
@@ -621,11 +642,19 @@ It derives from `osslabz/github-actions`' shared `.github/workflows/dependabot-a
 Why it waits for the build itself, why the allow-list leaves out what it does and how the jobs
 split their permissions are in the [workflow](.github/workflows/dependabot-pr-auto-merge.yml).
 Dependabot watches Maven, Gradle and the frontend's npm packages daily, GitHub Actions and the
-testing app's `compose.yml` weekly. An image bump is not on the allow-list, so a person merges
-it. The container ITs start a bumped MySQL, Redis or go-httpbin image on its pull request.
-Nothing in the build starts the Postgres image; only the sample app and `ScreenshotCapture` do,
-through Docker Compose. Every ecosystem holds an update back for seven days after its release,
-security updates excepted ([`dependabot.yml`](.github/dependabot.yml)).
+testing app's `compose.yml` weekly. It also watches the PetClinic submodule weekly and the
+`peekaboot.version` of `peekaboot-petclinic/` daily. An image bump is not on the allow-list, so
+a person merges it. The container ITs start a bumped MySQL, Redis or go-httpbin image on its
+pull request. Nothing in the build starts the Postgres image; only the sample app and
+`ScreenshotCapture` do, through Docker Compose. Every ecosystem except the two PetClinic entries
+holds an update back for seven days after its release, security updates excepted
+([`dependabot.yml`](.github/dependabot.yml)). The wrapper's `maven` entry only offers
+Peekaboot's own releases, and a person reviews each submodule bump, so neither has a cooldown.
+The submodule bump is not on the allow-list either, so a person merges
+it and runs `./mvnw --batch-mode -f peekaboot-petclinic/pom.xml verify`. A wrapper
+`peekaboot.version` bump is on it, and it auto-merges on `build-on-push` alone: `petclinic.yml`
+checks it on its pull request but the merge doesn't wait for it, and the image is only built
+when `image` is dispatched.
 
 Branch model: `dev` is the default and integration branch, and the only branch that
 originates commits. `main` is a pointer to the last released commit; the release job
@@ -644,6 +673,7 @@ compute it from the downloaded archive with `sha512sum` or `sha256sum`.
 | --- | --- | --- |
 | git-cliff | `version` and `sha512` in `.github/actions/install-git-cliff/action.yml` | `.github/release-notes/test/run.sh`, with the new git-cliff on `PATH` |
 | actionlint, shellcheck | `VERSION` and `SHA256` in the `lint` job of `build-on-push.yml` | that job's `actionlint` and `shellcheck` commands, with the new binaries |
+| PetClinic wrapper plugins | the plugin versions in `peekaboot-petclinic/pom.xml` (git-commit-id and the others). The wrapper's Dependabot entry offers `org.peekaboot:*` only | `./mvnw --batch-mode -f peekaboot-petclinic/pom.xml -Pcontainer-image verify` |
 | Node | `peekaboot.node.version` in `peekaboot-frontend/pom.xml`, which both builds read | `./mvnw -pl peekaboot-frontend -am verify` |
 
 ## Snapshots
