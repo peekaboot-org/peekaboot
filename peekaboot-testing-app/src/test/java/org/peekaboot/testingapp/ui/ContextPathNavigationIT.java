@@ -37,4 +37,14 @@ class ContextPathNavigationIT extends ContextPathTestBase {
 
         assertThat(targets).isNotEmpty().allSatisfy(target -> assertThat(target).startsWith(CONTEXT_PATH + "/"));
     }
+
+    @Test
+    void aRunBehindAContextPathLinksTheDashboardUnderIt() {
+        page.navigate(baseUrl + CONTEXT_PATH + "/");
+
+        ScenarioHub.run(page, "order-stats");
+
+        assertThat(ScenarioHub.awaitLink(page, "order-stats"))
+                .startsWith(CONTEXT_PATH + "/peekaboot/ui/dashboard/index.html#traces/");
+    }
 }

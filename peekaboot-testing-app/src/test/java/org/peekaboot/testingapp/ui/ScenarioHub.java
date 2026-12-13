@@ -1,5 +1,8 @@
 package org.peekaboot.testingapp.ui;
 
+import com.microsoft.playwright.Page;
+import java.util.List;
+
 /** How the browser tests read the hub's scenario cards. */
 final class ScenarioHub {
 
@@ -30,5 +33,30 @@ final class ScenarioHub {
 
     static String card(String id) {
         return "#scenario-" + id;
+    }
+
+    /** Clicks the card's Run button. */
+    static void run(Page page, String id) {
+        page.click(card(id) + " .scenario__run");
+    }
+
+    /** Waits until the card shows its Open trace link and returns the link's href attribute. */
+    static String awaitLink(Page page, String id) {
+        return page.waitForSelector(card(id) + " .scenario__trace:not([hidden])")
+                .getAttribute("href");
+    }
+
+    /** Waits until the card's outcome starts with {@code prefix} and returns the whole text. */
+    static String awaitOutcome(Page page, String id, String prefix) {
+        page.waitForFunction(
+                "([selector, prefix]) => document.querySelector(selector).textContent.startsWith(prefix)",
+                List.of(card(id) + " .scenario__outcome", prefix));
+        return page.textContent(card(id) + " .scenario__outcome");
+    }
+
+    /** The trace a dashboard link names: what sits between {@code #traces/} and the next slash. */
+    static String traceIdOf(String href) {
+        String afterMarker = href.substring(href.indexOf("#traces/") + "#traces/".length());
+        return afterMarker.substring(0, afterMarker.indexOf('/'));
     }
 }
