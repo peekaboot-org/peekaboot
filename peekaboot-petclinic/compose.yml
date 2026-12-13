@@ -1,0 +1,9 @@
+services:
+  postgres:
+    image: postgres:19.0
+    ports:
+      - '5432'
+    environment:
+      - POSTGRES_DB=petclinic
+      - POSTGRES_USER=petclinic
+      - POSTGRES_PASSWORD=petclinic

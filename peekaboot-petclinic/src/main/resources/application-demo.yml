@@ -1,0 +1,50 @@
+# The public demo on a container host. The database's host:port arrives in DEMO_POSTGRES_ADDRESS;
+# its password in a secret file named after the property it sets.
+spring:
+  config:
+    import: optional:configtree:/run/secrets/
+  docker:
+    compose:
+      enabled: false
+  datasource:
+    url: jdbc:postgresql://${DEMO_POSTGRES_ADDRESS}/petclinic
+    username: petclinic
+    # Empty, so a missing secret fails the connection instead of falling back to a dev password.
+    password: ""
+
+server:
+  request:
+    header:
+      forwarded:
+        # Tomcat applies the proxy's X-Forwarded-Proto and -Host; X-Forwarded-Prefix is ignored under either strategy on Boot 4.2.
+        strategy: web-server
+
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db
+  endpoints:
+    web:
+      exposure:
+        # The container host drains a deployment on http.server.requests.active; nginx 404s /actuator publicly.
+        include: health,metrics
+
+peekaboot:
+  enabled: true
+  security:
+    enabled: false
+  dev-toolbar:
+    enabled: true
+  error-page:
+    enabled: true
+  unmasking:
+    enabled: false
+  storage:
+    enabled: false
+  tracing:
+    max-traces: 200
+    # Deployments default it off; the demo's data is fake, and visitors should see the bind values.
+    bind-parameters:
+      enabled: true
