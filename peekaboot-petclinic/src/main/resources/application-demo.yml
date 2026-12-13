@@ -48,3 +48,8 @@ peekaboot:
     # Deployments default it off; the demo's data is fake, and visitors should see the bind values.
     bind-parameters:
       enabled: true
+
+petclinic:
+  demo:
+    # Hourly, so text a visitor enters doesn't stay public.
+    reset-cron: "0 0 * * * *"

@@ -14,15 +14,19 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.config.ScheduledTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.samples.petclinic.PetClinicApplication;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -46,7 +50,9 @@ import tools.jackson.databind.json.JsonMapper;
 				// The container host sets all three, as environment variables.
 				"management.endpoint.health.probes.enabled=true",
 				"management.endpoint.health.probes.add-additional-paths=true",
-				"management.endpoint.health.group.readiness.show-components=always" })
+				"management.endpoint.health.group.readiness.show-components=always",
+				// Once a year, so no scheduled run races the tests.
+				"petclinic.demo.reset-cron=0 0 0 1 1 *" })
 @ActiveProfiles({ "postgres", "demo" })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class PetClinicDemoIT {
@@ -60,10 +66,7 @@ class PetClinicDemoIT {
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 
 	@Container
-	static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(composeImage("postgres"))
-		.withDatabaseName("petclinic")
-		.withUsername("petclinic")
-		.withPassword(UUID.randomUUID().toString());
+	static final PostgreSQLContainer POSTGRES = DemoPostgres.container();
 
 	static {
 		writeSecret("spring.datasource.password", POSTGRES.getPassword());
@@ -73,6 +76,15 @@ class PetClinicDemoIT {
 
 	@LocalServerPort
 	private int port;
+
+	@Autowired
+	private DemoDataReset reset;
+
+	@Autowired
+	private DataSource dataSource;
+
+	@Autowired
+	private List<ScheduledTaskHolder> scheduledTaskHolders;
 
 	@DynamicPropertySource
 	static void databaseAddress(DynamicPropertyRegistry registry) {
@@ -145,6 +157,40 @@ class PetClinicDemoIT {
 		assertThat(urls).isNotEmpty().allMatch(url -> url.startsWith("/peekaboot"));
 	}
 
+	@Test
+	void theResetRemovesVisitorDataAndRestoresTheSeed() {
+		JdbcClient jdbc = JdbcClient.create(dataSource);
+		String insertOwner = "INSERT INTO owners (first_name, last_name, address, city, telephone) "
+				+ "VALUES ('Visitor', 'Entry', '1 Road', 'Town', '0123456789') RETURNING id";
+		jdbc.sql(insertOwner).query(Integer.class).single();
+		jdbc.sql("UPDATE owners SET first_name = 'Renamed' WHERE id = 1").update();
+
+		reset.reset();
+
+		assertThat(jdbc.sql("SELECT count(*) FROM owners WHERE last_name = 'Entry'").query(Integer.class).single())
+			.isZero();
+		assertThat(jdbc.sql("SELECT first_name || ' ' || last_name FROM owners WHERE id = 1")
+			.query(String.class)
+			.single()).isEqualTo("George Franklin");
+		assertThat(jdbc.sql("SELECT count(*) FROM owners").query(Integer.class).single()).isEqualTo(10);
+		// Identities restart after the seed.
+		assertThat(jdbc.sql(insertOwner).query(Integer.class).single()).isEqualTo(11);
+		reset.reset();
+	}
+
+	@Test
+	void theResetRunsOnTheConfiguredSchedule() {
+		List<CronTask> resets = scheduledTaskHolders.stream()
+			.flatMap(holder -> holder.getScheduledTasks().stream())
+			.map(ScheduledTask::getTask)
+			.filter(CronTask.class::isInstance)
+			.map(CronTask.class::cast)
+			.filter(task -> task.getRunnable().toString().contains("DemoDataReset.reset"))
+			.toList();
+
+		assertThat(resets).singleElement().extracting(CronTask::getExpression).isEqualTo("0 0 0 1 1 *");
+	}
+
 	// Spans reach the store as they finish, children first, so the root request names the trace only once it is in.
 	private JsonNode awaitTrace(String traceId) {
 		JsonNode[] trace = new JsonNode[1];
@@ -186,13 +232,6 @@ class PetClinicDemoIT {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException(ex);
 		}
-	}
-
-	// compose.yml stays the one place the PostgreSQL version lives.
-	private static String composeImage(String service) {
-		YamlPropertiesFactoryBean compose = new YamlPropertiesFactoryBean();
-		compose.setResources(new FileSystemResource("compose.yml"));
-		return compose.getObject().getProperty("services." + service + ".image");
 	}
 
 	private static void writeSecret(String name, String value) {
