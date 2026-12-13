@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.Route;
+import com.microsoft.playwright.options.ColorScheme;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.testingapp.integration.ScheduledJobs;
 import org.peekaboot.testingapp.order.OrderReconciler;
@@ -19,6 +21,8 @@ import org.springframework.scheduling.config.ScheduledTaskHolder;
 import tools.jackson.databind.JsonNode;
 
 class ScenarioHubIT extends PlaywrightTestBase {
+
+    private static final Pattern COLOUR_CHANNEL = Pattern.compile("\\d+");
 
     @Autowired
     private ScenarioCatalogue catalogue;
@@ -218,6 +222,74 @@ class ScenarioHubIT extends PlaywrightTestBase {
                 awaitTrace(linkedTrace, "trace => trace.summary.rootOperation").path("summary");
         assertThat(summary.path("rootOperation").asString()).contains("reconcileOrders");
         assertThat(Instant.parse(summary.path("startTime").asString())).isAfterOrEqualTo(before);
+    }
+
+    /** 632 px sits just under the 40rem breakpoint, where two 18rem columns would still fit without it. */
+    @Test
+    void theCardsStackInOneColumnOnANarrowScreen() {
+        page.setViewportSize(1280, 800);
+        page.navigate(baseUrl + "/");
+        assertThat(cardColumns()).as("card columns at 1280 px").hasSizeGreaterThan(1);
+
+        for (int width : List.of(632, 375)) {
+            page.setViewportSize(width, 800);
+            assertThat(cardColumns()).as("card columns at %d px", width).hasSize(1);
+        }
+    }
+
+    @Test
+    void theHubFollowsTheOsColourScheme() {
+        emulateOsColorScheme(ColorScheme.LIGHT);
+        page.navigate(baseUrl + "/");
+        String light = bodyBackground();
+
+        emulateOsColorScheme(ColorScheme.DARK);
+        String dark = bodyBackground();
+
+        assertThat(dark).isNotEqualTo(light);
+        assertThat(channelSum(dark)).as("%s darker than %s", dark, light).isLessThan(channelSum(light));
+    }
+
+    @Test
+    void aKeyboardFocusedButtonShowsAFocusRing() {
+        page.navigate(baseUrl + "/");
+        Locator firstRun = page.locator(ScenarioHub.CARDS + " .scenario__run").first();
+
+        for (int presses = 0; presses < 10 && !isFocused(firstRun); presses++) {
+            page.keyboard().press("Tab");
+        }
+
+        assertThat(isFocused(firstRun))
+                .as("the first Run button takes keyboard focus")
+                .isTrue();
+        assertThat(firstRun.evaluate("button => getComputedStyle(button).outlineStyle"))
+                .isEqualTo("solid");
+        assertThat(firstRun.evaluate("button => getComputedStyle(button).outlineColor"))
+                .as("the light scheme's accent")
+                .isEqualTo("rgb(15, 118, 110)");
+    }
+
+    /** The distinct left edges of the cards, one per column. */
+    private List<?> cardColumns() {
+        return (List<?>) page.locator(ScenarioHub.CARDS)
+                .evaluateAll("cards => [...new Set(cards.map(card => card.getBoundingClientRect().left))]");
+    }
+
+    private String bodyBackground() {
+        return (String) page.evaluate("() => getComputedStyle(document.body).backgroundColor");
+    }
+
+    private static int channelSum(String rgb) {
+        return COLOUR_CHANNEL
+                .matcher(rgb)
+                .results()
+                .limit(3)
+                .mapToInt(match -> Integer.parseInt(match.group()))
+                .sum();
+    }
+
+    private static boolean isFocused(Locator element) {
+        return (Boolean) element.evaluate("element => element === document.activeElement");
     }
 
     private static String spanIdNamed(JsonNode span, String name) {

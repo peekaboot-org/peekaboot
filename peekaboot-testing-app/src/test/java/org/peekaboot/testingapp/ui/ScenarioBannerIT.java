@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Response;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
@@ -57,6 +58,26 @@ class ScenarioBannerIT extends SeededPersonTestBase {
 
         page.waitForURL(baseUrl + "/");
         assertThat(page.locator("#scenario-hub").count()).isEqualTo(1);
+    }
+
+    /** A screen reader reads the banner in DOM order, so no item may be shown ahead of one the DOM puts first. */
+    @Test
+    void theBannerReadsInTheOrderItIsShown() {
+        page.navigate(baseUrl + "/orders/stats");
+        page.waitForSelector(VISIBLE_TRACE_LINK);
+
+        Object shownAhead = page.locator("#scenario-banner").evaluate("""
+                banner => {
+                    const shown = [...banner.children]
+                            .filter(item => !item.hidden)
+                            .map(item => ({name: item.id || item.className, box: item.getBoundingClientRect()}));
+                    const ahead = (a, b) => a.box.bottom <= b.box.top
+                            || (a.box.top < b.box.bottom && a.box.left < b.box.left);
+                    return shown.filter((item, i) => i > 0 && ahead(item, shown[i - 1]))
+                            .map(item => item.name);
+                }""");
+
+        assertThat(shownAhead).as("items shown ahead of their DOM predecessor").isEqualTo(List.of());
     }
 
     /**

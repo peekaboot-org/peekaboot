@@ -265,10 +265,12 @@ clock.
 accessible name, a target under 24px, a contrast pair), one assertion each, with the reasoning
 in the Javadoc. `AccessibilitySweepIT` runs axe-core (`com.deque.html.axe-core:playwright`,
 pinned in both builds) over the dashboard, the trace overlay and the toolbar's shadow root at
-WCAG 2.1 A and AA, and expects zero violations. The two do not replace each other: the sweep
-knows rules nobody here thought of, and says nothing about why a targeted assertion exists. The
-overlay is swept over the dashboard rather than over a sample-app page, and the toolbar is
-scoped to its own host: the consumer's markup is not Peekaboot's to answer for.
+WCAG 2.1 A and AA, and expects zero violations. It also sweeps the testing app's own scenario hub
+and page banner in light and dark, since those are the demo's markup rather than a consumer's.
+The two do not replace each other: the sweep knows rules nobody here thought of, and says nothing
+about why a targeted assertion exists. The overlay is swept over the dashboard rather than over
+a sample-app page, and the toolbar is scoped to its own host: the consumer's markup is not
+Peekaboot's to answer for.
 
 ## Backend to frontend contracts
 The frontend is plain ES modules, so a Java enum and its JS mirror drift silently.

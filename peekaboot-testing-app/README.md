@@ -27,7 +27,9 @@ A fourth compose service, go-httpbin, publishes the fixed port `127.0.0.1:18093`
 `/` is the scenario hub: every demo scenario as a card, grouped by theme, rendered from
 `ScenarioCatalogue`. Every page the app renders opens with a banner from the same catalogue: the
 scenario's title and description, a link back to the hub and a link to the page's own trace. The
-place-order and restock forms are on the orders page.
+place-order and restock forms are on the orders page. All pages share one inline stylesheet
+(`templates/fragments/styles.html`) with a palette of their own, so Peekaboot's toolbar stands out
+against it; light or dark follows the OS.
 `peekaboot.unmasking.enabled` is on, so the Environment and Config tabs offer "Show secrets".
 `src/main/resources/peekaboot-insights.yml` switches on the six opt-in Insights panels and adds
 an "Orders placed" panel and Overview tile over the `testingapp.orders.placed` counter.
