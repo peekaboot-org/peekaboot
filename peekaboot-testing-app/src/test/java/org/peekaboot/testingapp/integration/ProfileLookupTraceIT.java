@@ -22,12 +22,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.junit.jupiter.Container;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -37,18 +32,7 @@ import tools.jackson.databind.JsonNode;
  */
 @StartsContainers
 @TestingAppTest
-class ProfileLookupTraceIT {
-
-    @Container
-    static final GenericContainer<?> HTTPBIN = new GenericContainer<>(TestImages.HTTPBIN)
-            .withExposedPorts(8080)
-            .waitingFor(Wait.forHttp("/status/200").forPort(8080));
-
-    @DynamicPropertySource
-    static void profileServiceOnHttpbin(DynamicPropertyRegistry registry) {
-        registry.add(
-                "app.profile-service.url", () -> "http://" + HTTPBIN.getHost() + ":" + HTTPBIN.getMappedPort(8080));
-    }
+class ProfileLookupTraceIT implements ProfileServiceSidecar {
 
     @LocalServerPort
     private int port;

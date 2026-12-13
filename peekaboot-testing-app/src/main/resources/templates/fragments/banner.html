@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Scenario banner</title>
+</head>
+<body>
+    <aside th:fragment="banner" th:if="${scenario != null}" id="scenario-banner" aria-label="About this page"
+           th:attr="data-dashboard=@{/peekaboot/ui/dashboard/index.html},data-api=@{/peekaboot/api/},data-focus=${scenario.focus().rules()},data-tab=${scenario.focus().tab()}">
+        <a class="banner__hub" th:href="@{/}">All scenarios</a>
+        <p class="banner__title" th:text="${scenario.title()}">Title</p>
+        <p class="banner__description" th:text="${scenario.description()}">Description</p>
+        <a id="banner-trace" hidden>This page's trace</a>
+        <a id="banner-via" hidden>The request that brought you here</a>
+    </aside>
+</body>
+</html>

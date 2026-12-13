@@ -7,7 +7,7 @@
     <style th:replace="~{fragments/styles :: pageStyles}"></style>
 </head>
 <body>
-    <nav th:replace="~{fragments/nav :: demoNav}"></nav>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
     <h1 th:text="|Edit ${person.firstName} ${person.lastName}|">Edit person</h1>
     <form id="person-edit-form" th:action="@{/persons/{id}(id=${person.id})}" th:method="put">
         <label for="firstName">First Name</label>
@@ -21,5 +21,6 @@
             <a class="button" th:href="@{/persons/{id}(id=${person.id})}">Cancel</a>
         </p>
     </form>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
 </body>
 </html>

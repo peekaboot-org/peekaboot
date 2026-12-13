@@ -18,13 +18,16 @@ through plain `JdbcClient` and Liquibase (pool `inventory-db`,
 `InventoryDataSourceConfiguration`). Compose cannot hand a service to a second DataSource, so
 MySQL publishes the fixed port `127.0.0.1:33307` and carries the `org.springframework.boot.ignore`
 label; `application.yml` points `app.datasource.inventory.url` at it. Docker needs to be
-running. `/` is the scenario hub: every demo scenario as a card, grouped by theme, rendered from `ScenarioCatalogue`. Flyway, Liquibase and a `@Scheduled` job give the Flyway, Liquibase and Scheduled
+running. Flyway, Liquibase and a `@Scheduled` job give the Flyway, Liquibase and Scheduled
 Tasks tabs real data to show.
 Product lookups are cached in Redis (`@Cacheable("products")`, 30 s TTL, unknown SKUs not
 cached, written synchronously), a third compose service on a random port that Boot wires up itself.
 A fourth compose service, go-httpbin, publishes the fixed port `127.0.0.1:18093` with the
 `org.springframework.boot.ignore` label, and `app.profile-service.url` points `ProfileClient` at it.
-Every page opens with a nav linking each scenario below, with forms for the writes.
+`/` is the scenario hub: every demo scenario as a card, grouped by theme, rendered from
+`ScenarioCatalogue`. Every page the app renders opens with a banner from the same catalogue: the
+scenario's title and description, a link back to the hub and a link to the page's own trace. The
+place-order and restock forms are on the orders page.
 `peekaboot.unmasking.enabled` is on, so the Environment and Config tabs offer "Show secrets".
 `src/main/resources/peekaboot-insights.yml` switches on the six opt-in Insights panels and adds
 an "Orders placed" panel and Overview tile over the `testingapp.orders.placed` counter.
@@ -48,7 +51,7 @@ looking at.
 | `GET /orders/stats` | Order counts per status from one query that waits 80 ms in `pg_sleep`, past the 50 ms `SLOW_QUERY` threshold. The test profile backs `pg_sleep` with an H2 alias (`H2Functions`, `h2-functions.sql`). |
 | `GET /orders/enrich` | Hands `EnrichmentService.enrich` to a task executor and answers at once, so the trace shows an `async task` span that outlives the request. `?fail=true` makes the task throw. Its `async task` span fails and the trace lands in Errors, while `SimpleAsyncUncaughtExceptionHandler` still logs the exception at ERROR. `?notify=true` has the task hand `CustomerNotifier.notifyEnriched` to a task of its own, which runs longer than the task that dispatched it. The Traces tab lists one Async Task row whose duration reaches the nested task's end. |
 | `GET /people` | A forward to `/persons`, so the trace holds a nested dispatch. |
-| `POST /orders` | The nav's order forms. The same `OrderService.placeOrder` as `POST /api/orders`, form-encoded, then a redirect to `/orders?via=<traceId>`, where `via` names this POST's own trace. An unknown SKU answers 400 and too large a quantity 409, both on Peekaboot's error page. Every placed order counts on `testingapp.orders.placed`. |
+| `POST /orders` | The orders page's place-order form. The same `OrderService.placeOrder` as `POST /api/orders`, form-encoded, then a redirect to `/orders?via=<traceId>`, where `via` names this POST's own trace. An unknown SKU answers 400 and too large a quantity 409, both on Peekaboot's error page. Every placed order counts on `testingapp.orders.placed`. |
 | `POST /inventory/restock` | Redirects to `/orders?via=<traceId>`, naming its own trace. Resets all seven `stock` rows to their seeded quantities in one `JdbcTemplate.batchUpdate`, so the Queries tab shows one statement with seven parameter sets. |
 | `POST /api/inventory/restock` | The same restock without a redirect: answers 204, so a script reads this request's own trace from its `Server-Timing` header. |
 | `GET /orders/import` | Imports a partner feed that fails the same two ways every time and answers 200 regardless. A row without a quantity is skipped and logged at `WARN` with the parse failure as its cause; the read then breaks off and the feed fails to close, so the `ERROR` it logs carries a suppressed exception with a cause of its own. One trace with two stack traces, for the Logs tab's folding to prove itself against. |

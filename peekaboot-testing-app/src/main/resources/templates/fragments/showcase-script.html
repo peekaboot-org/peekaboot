@@ -114,20 +114,39 @@
         traceIdFromTraceparent, traceIdFromServerTiming, traceIdFromNavigation, focusSpanId, traceLink, awaitTrace
     };
 
-    const hub = document.getElementById('scenario-hub');
-    if (!hub) return;
-    const dashboardUrl = hub.dataset.dashboard;
-    const apiBase = hub.dataset.api;
-
-    function showTrace(card, traceId, trace) {
-        const spanId = trace ? focusSpanId(trace, card.dataset.focus) : null;
-        const href = traceLink(dashboardUrl, traceId, spanId, card.dataset.tab);
-        const link = card.querySelector('.scenario__trace');
+    function linkTrace(link, dashboardUrl, traceId, trace, {focus, tab}) {
+        const spanId = trace ? focusSpanId(trace, focus) : null;
+        const href = traceLink(dashboardUrl, traceId, spanId, tab);
         if (href) {
             link.setAttribute('href', href);
             link.hidden = false;
         }
     }
+
+    async function showBanner(banner) {
+        const {dashboard, api} = banner.dataset;
+        const viaHref = traceLink(dashboard, new URLSearchParams(location.search).get('via'), null, 'spans');
+        if (viaHref) {
+            const viaLink = banner.querySelector('#banner-via');
+            viaLink.setAttribute('href', viaHref);
+            viaLink.hidden = false;
+        }
+        const traceId = traceIdFromNavigation();
+        if (!traceId) return;
+        const trace = await awaitTrace(api, traceId, banner.dataset.focus);
+        linkTrace(banner.querySelector('#banner-trace'), dashboard, traceId, trace, banner.dataset);
+    }
+
+    const banner = document.getElementById('scenario-banner');
+    if (banner) showBanner(banner);
+
+    const hub = document.getElementById('scenario-hub');
+    if (!hub) return;
+    const dashboardUrl = hub.dataset.dashboard;
+    const apiBase = hub.dataset.api;
+
+    const showTrace = (card, traceId, trace) =>
+        linkTrace(card.querySelector('.scenario__trace'), dashboardUrl, traceId, trace, card.dataset);
 
     async function run(card) {
         const button = card.querySelector('.scenario__run');
