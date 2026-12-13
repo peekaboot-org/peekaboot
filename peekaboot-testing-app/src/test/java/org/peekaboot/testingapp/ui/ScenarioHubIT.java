@@ -6,6 +6,8 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.Route;
 import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.testingapp.integration.ScheduledJobs;
 import org.peekaboot.testingapp.order.OrderReconciler;
@@ -150,6 +152,42 @@ class ScenarioHubIT extends PlaywrightTestBase {
 
         assertThat(ScenarioHub.awaitOutcome(page, "failing-job", "No run yet"))
                 .isEqualTo("No run yet. It runs every 5 minutes.");
+    }
+
+    @Test
+    void aListedTraceWithAMalformedIdCountsAsNoRun() {
+        List<String> traceReads = new CopyOnWriteArrayList<>();
+        page.onRequest(request -> {
+            if (request.url().contains("/api/traces/")) {
+                traceReads.add(request.url());
+            }
+        });
+        page.route(
+                "**/peekaboot/api/traces?*",
+                route -> route.fulfill(new Route.FulfillOptions()
+                        .setContentType("application/json")
+                        .setBody("{\"traces\":[{\"summary\":{\"traceId\":\"../../x\"}}]}")));
+        page.navigate(baseUrl + "/");
+
+        page.click(ScenarioHub.card("failing-job") + " .scenario__latest");
+
+        assertThat(ScenarioHub.awaitOutcome(page, "failing-job", "No run yet"))
+                .isEqualTo("No run yet. It runs every 5 minutes.");
+        assertThat(traceReads).isEmpty();
+        assertThat(page.isHidden(ScenarioHub.card("failing-job") + " .scenario__trace"))
+                .isTrue();
+    }
+
+    @Test
+    void aFailedListingSaysSoInsteadOfNoRun() {
+        page.route("**/peekaboot/api/traces?*", route -> route.fulfill(new Route.FulfillOptions().setStatus(500)));
+        page.navigate(baseUrl + "/");
+
+        page.click(ScenarioHub.card("failing-job") + " .scenario__latest");
+
+        assertThat(ScenarioHub.awaitOutcome(page, "failing-job", "The request failed"))
+                .doesNotContain("No run yet");
+        page.waitForSelector(ScenarioHub.card("failing-job") + " .scenario__latest:not([disabled])");
     }
 
     @Test
