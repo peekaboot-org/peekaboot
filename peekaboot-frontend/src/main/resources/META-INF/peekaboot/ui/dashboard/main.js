@@ -13,7 +13,7 @@ import {el} from '../shared/dom.js';
 import {bindTheme, applyTheme, storeTheme} from '../shared/theme.js';
 import {readSetting, writeSetting, readLocaleSetting, LOCALE_STORAGE_KEY} from '../shared/storage.js';
 import {formatDateTimeWith} from '../shared/format.js';
-import {parseAppHash, buildAppHash, pushAppHash, replaceAppHash} from '../shared/url-state.js';
+import {isRouteId, parseAppHash, buildAppHash, pushAppHash, replaceAppHash} from '../shared/url-state.js';
 import {openTraceDetail, closeTraceDetail, shownTraceTarget} from '../trace-detail/trace-detail.js';
 import * as overview from './tabs/overview.js';
 import * as insights from './tabs/insights.js';
@@ -115,7 +115,7 @@ function buildTraceUrlState(traceId, subview = null, params = {}) {
 
 function expandTraceById(traceId, subview = null, params = {}) {
     // Only something shaped like a trace id reaches the API path; a hand-edited hash must not.
-    if (!traceId || !/^[a-zA-Z0-9_-]+$/.test(traceId)) {
+    if (!isRouteId(traceId)) {
         console.warn('Invalid trace ID:', traceId);
         return;
     }

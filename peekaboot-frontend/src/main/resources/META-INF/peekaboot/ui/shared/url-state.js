@@ -4,6 +4,7 @@
  *
  * Format: `#<tab>[/<detail>[/<subview>]][?<query>]`, e.g.
  *   `#traces/abc123/logs?span=c257a660&level=WARN&q=timeout`
+ *   `#traces/abc123/spans?root=c257a660&span=9d1e4b72`
  *   `#traces?bucket=errors&type=HTTP_REQUEST,SCHEDULED_JOB`
  *   `#loggers?q=peekaboot&configured=1`
  *
@@ -15,6 +16,11 @@
  * write in the app is expected to go through pushAppHash/replaceAppHash; nothing should
  * assign location.hash directly.
  */
+
+/** Whether `value` is shaped like a trace or span id, the only thing a hand-edited hash may put in an API path or a selector. */
+export function isRouteId(value) {
+    return typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value);
+}
 
 /** Parses a `#...` hash (or any equivalent string) into routing state. */
 export function parseAppHash(hash = window.location.hash) {
