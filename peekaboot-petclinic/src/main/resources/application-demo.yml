@@ -43,6 +43,8 @@ peekaboot:
     enabled: true
   error-page:
     enabled: true
+    # PetClinic's own error.html would hide the stack trace the demo is there to show.
+    override: true
   unmasking:
     enabled: false
   storage:
