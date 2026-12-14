@@ -204,6 +204,7 @@ class TraceControllerTest {
                 .andExpect(jsonPath("$.window.traceCount").value(1))
                 .andExpect(jsonPath("$.routes[0].route").value("/r"))
                 .andExpect(jsonPath("$.routes[0].latestErrorTraceId").value(Matchers.nullValue()))
-                .andExpect(jsonPath("$.routes[0].issueCounts.CLIENT_ERROR").value(0));
+                .andExpect(jsonPath("$.routes[0].issueCounts.CLIENT_ERROR").value(0))
+                .andExpect(jsonPath("$.routes[0].issueCounts.VALIDATION_FAILED").value(0));
     }
 }

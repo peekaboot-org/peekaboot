@@ -23,12 +23,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.peekaboot.fixtures.ValidationFixtureController;
 import org.peekaboot.testingapp.repository.OrderLineRepository;
 import org.peekaboot.testingapp.repository.OrderRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
@@ -313,6 +317,21 @@ class OpenApiContractIT extends TestingAppITBase {
             contract.assertMatches("/peekaboot/api/routes", contract.fetch("/peekaboot/api/routes"));
             contract.assertMatches("/peekaboot/api/errors", contract.fetch("/peekaboot/api/errors?route=/boom"));
         });
+    }
+
+    /** A validation failure brings the info severity, the errors unit and its own issue type into a trace and the routes. */
+    @Test
+    void aValidationFailureAnswersWhatTheDocumentDescribes() {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("nickname", "pk-rejected-42");
+        form.add("city", "");
+        ResponseEntity<String> response = api.postForm(ValidationFixtureController.PATH, form);
+        String traceId = TraceApiClient.traceIdOf(response.getHeaders());
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
+        assertThat(SpanTree.issuesOfType(trace, "VALIDATION_FAILED")).isNotEmpty();
+
+        contract.assertMatches("/peekaboot/api/traces/{traceId}", contract.fetch("/peekaboot/api/traces/" + traceId));
+        contract.assertMatches("/peekaboot/api/routes", contract.fetch("/peekaboot/api/routes"));
     }
 
     /** Above level 0 a full window carries each series' statistics in {@code stats}. */

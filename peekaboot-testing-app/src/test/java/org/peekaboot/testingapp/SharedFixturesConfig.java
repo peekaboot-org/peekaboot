@@ -10,6 +10,7 @@ import org.peekaboot.fixtures.OutcomeFixtureController;
 import org.peekaboot.fixtures.QueryFixtureController;
 import org.peekaboot.fixtures.RequestEchoController;
 import org.peekaboot.fixtures.RequestThreadObservations;
+import org.peekaboot.fixtures.ValidationFixtureController;
 import org.peekaboot.fixtures.VisitorMarkupController;
 import org.peekaboot.testingapp.integration.NestedConfigPropertiesFixture;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -74,6 +75,11 @@ public class SharedFixturesConfig {
     @Bean
     RequestThreadObservations requestThreadObservations() {
         return new RequestThreadObservations();
+    }
+
+    @Bean
+    ValidationFixtureController validationFixtureController() {
+        return new ValidationFixtureController();
     }
 
     @Bean

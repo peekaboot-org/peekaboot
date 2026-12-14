@@ -20,12 +20,22 @@
   Their public constructors gained it as the last argument, with no overload. An application
   that creates either itself must change its call and pass the `peekabootFailedRequestThrowables`
   bean, so the filter and the appender share it.
+- **The API has a new issue type, severity and unit.** Issues can be of type
+  `VALIDATION_FAILED`, with severity `info` and unit `errors`, and each row of `/api/routes` has a
+  `VALIDATION_FAILED` key in `issueCounts`. A client that rejects unknown enum values or keys must
+  accept them. The handler span's `peekaboot.validation.*` tags reach the application's own
+  OpenTelemetry exporters.
 
 ### New
 
 - **A dashboard link can open a trace on one span.** `#traces/<traceId>/spans?span=<spanId>`
   opens the trace on its Spans tab, expands the rows above that span, scrolls to it and
   highlights it. It combines with `root`. A span the trace does not hold opens the trace as before.
+- **A form that fails validation shows on its trace.** A Spring MVC handler that renders a form
+  again with its binding or validation errors, without an exception, gets a `VALIDATION_FAILED`
+  issue of severity `info` on its handler span. The span's `peekaboot.validation.*` tags name the
+  objects, the error count, the fields and the error codes, never the rejected values or messages.
+  The trace's outcome and buckets stay as they were.
 
 ### Fixed
 

@@ -10,8 +10,10 @@ import org.peekaboot.backend.domain.trace.SpanIssue;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.TraceIssue;
 import org.peekaboot.backend.domain.trace.TraceTree;
+import org.peekaboot.backend.text.CountFormat;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.tags.HttpSpanTags;
+import org.peekaboot.backend.tracing.tags.ValidationTags;
 
 public class IssueDetector {
 
@@ -55,6 +57,10 @@ public class IssueDetector {
                             + " ms slow-query threshold."));
         }
         issues.addAll(RepeatedQueries.under(span, properties.getRepeatedQueryThreshold()));
+        OptionalInt validationErrors = ValidationTags.errorCount(span.tags());
+        if (validationErrors.isPresent() && span.tags().containsKey(ValidationTags.OBJECTS)) {
+            issues.add(validationIssue(span, validationErrors.getAsInt()));
+        }
 
         List<SpanNode> processedChildren =
                 span.children().stream().map(this::processSpan).toList();
@@ -82,6 +88,19 @@ public class IssueDetector {
                 IssueUnit.STATUS,
                 "The request was answered with status " + status + "."));
         return root.withIssues(issues, root.children());
+    }
+
+    /** A form answered with its errors is the visitor's mistake handled, never a failure, so it is info. */
+    private static SpanIssue validationIssue(SpanNode span, int errorCount) {
+        String objects = span.tags().get(ValidationTags.OBJECTS).replace(",", ", ");
+        return new SpanIssue(
+                IssueType.VALIDATION_FAILED,
+                IssueSeverity.INFO,
+                span.spanId(),
+                errorCount,
+                1,
+                IssueUnit.ERRORS,
+                "Validation found " + CountFormat.of(errorCount, "error") + " in " + objects + ".");
     }
 
     private static SpanIssue selfTimeIssue(

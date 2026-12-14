@@ -121,9 +121,9 @@ trace `ERROR` without its reason. `TraceSummary.buckets` names the Errors and Sl
 ### Issue
 `SpanNode.issues` holds `TraceIssue`s. Each is a `SpanIssue(type, severity, spanId, value,
 threshold, unit, message)` or a `RepeatedQueryIssue`, which adds `statement`, `count`, `totalMs`
-and `spanIds`. `IssueType`'s constants are `SLOW`, `VERY_SLOW`, `SLOW_QUERY`, `REPEATED_QUERY`
-and `CLIENT_ERROR`; `IssueSeverity` has two, and it and `IssueUnit` serialise lowercase through
-`@JsonValue`. The UI colours a span's duration by `severity` alone (`severity.js`'s
+and `spanIds`. `IssueType`'s constants are `SLOW`, `VERY_SLOW`, `SLOW_QUERY`, `REPEATED_QUERY`,
+`CLIENT_ERROR` and `VALIDATION_FAILED`; `IssueSeverity` has three, `info` mildest, and it and
+`IssueUnit` serialise lowercase through `@JsonValue`. The UI colours a span's duration by `severity` alone (`severity.js`'s
 `issueSeverity`), never by `type`, and only for issues with `unit: ms`.
 
 Detection is `IssueDetector`, called from `TraceRows`. `TraceTreeMapper` leaves
@@ -184,8 +184,8 @@ Each row is a place a grep for the UI's word will not find the code, or the reve
 | `TraceOutcome.ERROR` | **ERROR** badge | Rendered instead of SLOW, never beside it. |
 | `TraceSummary.counts.droppedSpans` above zero | **TRUNCATED** badge | The per-trace span cap dropped a real span. |
 | `HttpRequest.Controller.className` | `class` on the wire | Renamed by `@JsonProperty("class")`. |
-| `IssueSeverity.WARNING`, `.ERROR` | `warning`, `error` | Lowercased by `@JsonValue`. |
-| `IssueUnit.MS`, `.QUERIES`, `.STATUS` | `ms`, `queries`, `status` | Lowercased by `@JsonValue`. |
+| `IssueSeverity.INFO`, `.WARNING`, `.ERROR` | `info`, `warning`, `error` | Lowercased by `@JsonValue`. |
+| `IssueUnit.MS`, `.QUERIES`, `.STATUS`, `.ERRORS` | `ms`, `queries`, `status`, `errors` | Lowercased by `@JsonValue`. |
 | `RootActionType` constant names | Title-case labels and icons | Held only in `shared/root-actions.js`. |
 | tab module id `scheduled-tasks` | payload key `scheduledTasks` | Two spellings of the same tab, one in the hash, one in `ActuatorInsightsResponse`. |
 

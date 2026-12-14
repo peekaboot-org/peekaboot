@@ -38,6 +38,7 @@ export function querySeverity(ms, features) {
 
 /** Every IssueSeverity word the backend sends with an issue, in the enum's order: the suffix it colours a duration with, and the badge tier (components.css) it takes where it has no duration to colour. */
 const ISSUE_SEVERITY_STYLES = Object.freeze({
+    info: Object.freeze({duration: '', badge: 'info'}),
     warning: Object.freeze({duration: 'slow', badge: 'warn'}),
     error: Object.freeze({duration: 'very-slow', badge: 'error'})
 });

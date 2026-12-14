@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.domain.api.IssueSeverity;
 import org.peekaboot.backend.insights.config.PanelConfigLoader;
 import org.peekaboot.backend.insights.config.PanelsFile;
 import org.springframework.core.io.ClassPathResource;
@@ -21,5 +22,13 @@ class ProblemRuleTest {
 
         assertThat(ProblemRule.values())
                 .allSatisfy(rule -> assertThat(ids).as(rule.name()).containsAll(rule.series()));
+    }
+
+    /** Info marks a trace issue only; an insights problem stays a warning or an error, the two its readers know. */
+    @Test
+    void everyRuleIsAWarningOrAnError() {
+        assertThat(ProblemRule.values())
+                .extracting(ProblemRule::severity)
+                .containsOnly(IssueSeverity.WARNING, IssueSeverity.ERROR);
     }
 }

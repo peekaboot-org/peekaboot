@@ -107,10 +107,7 @@ class TraceSummaryIT extends TestingAppITBase {
         traces.awaitTraceInBucket("errors", traceId);
     }
 
-    /**
-     * A 4xx is the caller's mistake. The store classifies a trace a moment after its root is
-     * stored, so a race can let this check pass early but never fail it.
-     */
+    /** A 4xx is the caller's mistake. The store files a trace as it stores the span, so the root's verdict is listed once it is exported. */
     @Test
     void aClientErrorStaysOutOfErrors() {
         String traceId = traces.get(OutcomeFixtureController.statusPath(404));

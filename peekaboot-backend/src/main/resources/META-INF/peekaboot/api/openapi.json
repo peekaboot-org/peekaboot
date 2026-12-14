@@ -826,7 +826,7 @@
         "additionalProperties": false,
         "required": ["type", "severity", "spanId", "value", "threshold", "unit", "message"],
         "properties": {
-          "type": {"type": "string", "enum": ["SLOW", "VERY_SLOW", "SLOW_QUERY", "CLIENT_ERROR"]},
+          "type": {"type": "string", "enum": ["SLOW", "VERY_SLOW", "SLOW_QUERY", "CLIENT_ERROR", "VALIDATION_FAILED"]},
           "severity": {"$ref": "#/components/schemas/IssueSeverity"},
           "spanId": {"type": "string"},
           "value": {"type": "integer", "format": "int64"},
@@ -857,8 +857,8 @@
           "spanIds": {"type": "array", "items": {"type": "string"}}
         }
       },
-      "IssueSeverity": {"type": "string", "enum": ["warning", "error"]},
-      "IssueUnit": {"type": "string", "enum": ["ms", "queries", "status"]},
+      "IssueSeverity": {"type": "string", "enum": ["info", "warning", "error"]},
+      "IssueUnit": {"type": "string", "enum": ["ms", "queries", "status", "errors"]},
       "TraceDetail": {
         "type": "object",
         "description": "A trace's spans, logs, queries and HTTP exchange.",
@@ -1103,13 +1103,14 @@
         "type": "object",
         "description": "Per issue type, how many requests carry at least one.",
         "additionalProperties": false,
-        "required": ["SLOW", "VERY_SLOW", "SLOW_QUERY", "REPEATED_QUERY", "CLIENT_ERROR"],
+        "required": ["SLOW", "VERY_SLOW", "SLOW_QUERY", "REPEATED_QUERY", "CLIENT_ERROR", "VALIDATION_FAILED"],
         "properties": {
           "SLOW": {"type": "integer", "format": "int32"},
           "VERY_SLOW": {"type": "integer", "format": "int32"},
           "SLOW_QUERY": {"type": "integer", "format": "int32"},
           "REPEATED_QUERY": {"type": "integer", "format": "int32"},
-          "CLIENT_ERROR": {"type": "integer", "format": "int32"}
+          "CLIENT_ERROR": {"type": "integer", "format": "int32"},
+          "VALIDATION_FAILED": {"type": "integer", "format": "int32"}
         }
       },
       "LogSearchResponse": {
@@ -1300,7 +1301,7 @@
               "ERROR_LOGS", "SLOW_HTTP"
             ]
           },
-          "severity": {"$ref": "#/components/schemas/IssueSeverity"},
+          "severity": {"$ref": "#/components/schemas/IssueSeverity", "description": "`warning` or `error`. An insights problem is never `info`."},
           "series": {"type": "array", "items": {"type": "string"}, "minItems": 1},
           "value": {"type": "number"},
           "threshold": {"type": "number"},

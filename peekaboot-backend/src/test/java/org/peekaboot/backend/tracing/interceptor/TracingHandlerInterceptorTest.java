@@ -3,6 +3,8 @@ package org.peekaboot.backend.tracing.interceptor;
 import static io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.common.KeyValue;
+import io.micrometer.common.KeyValues;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.tck.TestObservationRegistry;
@@ -12,8 +14,10 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.tracing.tags.ValidationTags;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
@@ -32,6 +36,9 @@ class TracingHandlerInterceptorTest {
      */
     private final List<String> stoppedObservations = new ArrayList<>();
 
+    /** The handler span's high-cardinality tags as they stood when it stopped, the last moment a tag still reaches the span. */
+    private final List<KeyValues> handlerTagsAtStop = new ArrayList<>();
+
     @BeforeEach
     void setUp() {
         observationRegistry = TestObservationRegistry.create();
@@ -44,6 +51,9 @@ class TracingHandlerInterceptorTest {
             @Override
             public void onStop(Observation.Context context) {
                 stoppedObservations.add(context.getName());
+                if ("spring.handler".equals(context.getName())) {
+                    handlerTagsAtStop.add(context.getHighCardinalityKeyValues());
+                }
             }
         });
         interceptor = new TracingHandlerInterceptor(observationRegistry);
@@ -302,6 +312,88 @@ class TracingHandlerInterceptorTest {
                 .isNull();
     }
 
+    /** A form the handler answered without throwing: the span names what failed, never what the visitor typed. */
+    @Test
+    void postHandleTagsTheHandlerWithItsFailedBindings() {
+        Object handler = new Object();
+        BeanPropertyBindingResult bindings =
+                new BeanPropertyBindingResult(new FixtureForm("pk-rejected-42", ""), "fixtureForm");
+        bindings.rejectValue("nickname", "Size", "too long");
+        bindings.rejectValue("city", "NotBlank", "must not be blank");
+        ModelAndView modelAndView = new ModelAndView("form", bindings.getModel());
+
+        interceptor.preHandle(request, response, handler);
+        interceptor.postHandle(request, response, handler, modelAndView);
+
+        assertThat(handlerTagsAtStop).singleElement().satisfies(tags -> {
+            assertThat(tags)
+                    .contains(
+                            KeyValue.of(ValidationTags.OBJECTS, "fixtureForm"),
+                            KeyValue.of(ValidationTags.ERROR_COUNT, "2"),
+                            KeyValue.of(ValidationTags.FIELDS, "city,nickname"),
+                            KeyValue.of(ValidationTags.CODES, "NotBlank,Size"));
+            assertThat(tags)
+                    .extracting(KeyValue::getValue)
+                    .noneMatch(value -> value.contains("pk-rejected-42") || value.contains("too long"));
+        });
+    }
+
+    /** Every failed binding on the handler goes into one set of tags, a global error adding a code but no field. */
+    @Test
+    void postHandleTagsEveryFailedBindingOnTheHandlerOnce() {
+        Object handler = new Object();
+        BeanPropertyBindingResult owner = new BeanPropertyBindingResult(new FixtureForm("pk-rejected-42", ""), "owner");
+        owner.rejectValue("nickname", "Size", "too long");
+        owner.rejectValue("city", "NotBlank", "must not be blank");
+        BeanPropertyBindingResult address = new BeanPropertyBindingResult(new FixtureForm("ok", "Berlin"), "address");
+        address.reject("Mismatch", "does not match");
+        ModelAndView modelAndView = new ModelAndView("form");
+        modelAndView.addAllObjects(owner.getModel());
+        modelAndView.addAllObjects(address.getModel());
+
+        interceptor.preHandle(request, response, handler);
+        interceptor.postHandle(request, response, handler, modelAndView);
+
+        assertThat(handlerTagsAtStop)
+                .singleElement()
+                .satisfies(tags -> assertThat(tags)
+                        .contains(
+                                KeyValue.of(ValidationTags.OBJECTS, "address,owner"),
+                                KeyValue.of(ValidationTags.ERROR_COUNT, "3"),
+                                KeyValue.of(ValidationTags.FIELDS, "city,nickname"),
+                                KeyValue.of(ValidationTags.CODES, "Mismatch,NotBlank,Size")));
+    }
+
+    @Test
+    void postHandleAddsNoValidationTagsWithoutErrors() {
+        Object handler = new Object();
+        BeanPropertyBindingResult bindings =
+                new BeanPropertyBindingResult(new FixtureForm("ok", "Berlin"), "fixtureForm");
+
+        interceptor.preHandle(request, response, handler);
+        interceptor.postHandle(request, response, handler, new ModelAndView("form", bindings.getModel()));
+
+        assertThat(handlerTagsAtStop)
+                .singleElement()
+                .satisfies(tags -> assertThat(tags)
+                        .extracting(KeyValue::getKey)
+                        .noneMatch(key -> key.startsWith("peekaboot.validation.")));
+    }
+
+    @Test
+    void postHandleAddsNoValidationTagsWithoutAModel() {
+        Object handler = new Object();
+
+        interceptor.preHandle(request, response, handler);
+        interceptor.postHandle(request, response, handler, null);
+
+        assertThat(handlerTagsAtStop)
+                .singleElement()
+                .satisfies(tags -> assertThat(tags)
+                        .extracting(KeyValue::getKey)
+                        .noneMatch(key -> key.startsWith("peekaboot.validation.")));
+    }
+
     @Test
     void afterConcurrentHandlingStartedStopsHandlerObservation() {
         request.setRequestURI("/api/async");
@@ -380,5 +472,24 @@ class TracingHandlerInterceptorTest {
 
     static class TestController {
         public void getUsers() {}
+    }
+
+    /** A bean with the two properties the fixture rejects; BeanPropertyBindingResult reads the rejected values off it. */
+    public static class FixtureForm {
+        private final String nickname;
+        private final String city;
+
+        FixtureForm(String nickname, String city) {
+            this.nickname = nickname;
+            this.city = city;
+        }
+
+        public String getNickname() {
+            return nickname;
+        }
+
+        public String getCity() {
+            return city;
+        }
     }
 }
