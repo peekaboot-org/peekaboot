@@ -40,7 +40,17 @@ public final class LogCapture implements AutoCloseable {
      *              events); the logger's original level is restored on {@link #close()}.
      */
     public static LogCapture attach(Class<?> loggerClass, Level level) {
-        Logger logger = (Logger) LoggerFactory.getLogger(loggerClass);
+        return attach(loggerClass.getName(), level);
+    }
+
+    /**
+     * Attaches a capturing appender to the named logger, for a package or a library's logger that has no
+     * class to name. Events of the loggers beneath it reach the appender too, unless they stop there.
+     *
+     * @param level as for {@link #attach(Class, Level)}
+     */
+    public static LogCapture attach(String loggerName, Level level) {
+        Logger logger = (Logger) LoggerFactory.getLogger(loggerName);
         boolean previousAdditive = logger.isAdditive();
         Level previousLevel = logger.getLevel();
         if (level != null) {

@@ -132,6 +132,38 @@ class LogCaptureTest {
         assertThat(logger.getLevel()).isNull();
     }
 
+    /** A library's logger has no class to name; the package's capture takes what the classes beneath it log. */
+    @Test
+    void capturesWhatTheClassesUnderANamedLoggerLogAtTheRaisedLevel() {
+        Logger packageLogger = (Logger) LoggerFactory.getLogger(Emitter.class.getPackageName());
+        packageLogger.setLevel(Level.ERROR);
+        try (LogCapture capture = LogCapture.attach(Emitter.class.getPackageName(), Level.DEBUG)) {
+            LoggerFactory.getLogger(Emitter.class).debug("from a class beneath");
+
+            assertThat(capture.events())
+                    .extracting(ILoggingEvent::getFormattedMessage)
+                    .containsExactly("from a class beneath");
+            assertThat(packageLogger.isAdditive()).isFalse();
+        } finally {
+            packageLogger.setLevel(null);
+        }
+
+        assertThat(packageLogger.isAdditive()).isTrue();
+    }
+
+    @Test
+    void restoresTheLevelOfANamedLoggerOnClose() {
+        Logger packageLogger = (Logger) LoggerFactory.getLogger(Emitter.class.getPackageName());
+        packageLogger.setLevel(Level.WARN);
+        try {
+            LogCapture.attach(Emitter.class.getPackageName(), Level.DEBUG).close();
+
+            assertThat(packageLogger.getLevel()).isEqualTo(Level.WARN);
+        } finally {
+            packageLogger.setLevel(null);
+        }
+    }
+
     private static void awaitQuietly(CountDownLatch latch) {
         try {
             assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
