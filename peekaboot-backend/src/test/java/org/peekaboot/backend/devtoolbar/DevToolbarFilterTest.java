@@ -38,10 +38,13 @@ import org.peekaboot.backend.testsupport.CurrentSpans;
 import org.peekaboot.backend.testsupport.FailingWriteResponse;
 import org.peekaboot.backend.testsupport.Requests;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.peekaboot.backend.tracing.tags.StaticResourceMarker;
 import org.peekaboot.testsupport.LogCapture;
+import org.springframework.http.server.observation.ServerRequestObservationContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 
 @ExtendWith(MockitoExtension.class)
 class DevToolbarFilterTest {
@@ -520,6 +523,29 @@ class DevToolbarFilterTest {
         assertThat(result).contains("<script src=\"/peekaboot/ui/toolbar/toolbar.js\" type=\"module\"></script>");
     }
 
+    /** Its own request leaves no trace, so the bar idles like Swagger UI's rather than naming one. */
+    @Test
+    void injectsIdleModeToolbarForAStaticPageThatLeavesNoTrace() throws Exception {
+        request = get("/fixtures/static-page.html");
+        chainServesAStaticPage(HttpServletResponse.SC_OK);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getContentAsString()).contains("\"idle\":true");
+    }
+
+    @Test
+    void aStaticPageAnsweredWithAnErrorStatusReportsItsTrace() throws Exception {
+        request = get("/fixtures/static-page.html");
+        chainServesAStaticPage(HttpServletResponse.SC_NOT_FOUND);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getContentAsString())
+                .contains("<!-- Peekaboot Dev Toolbar -->")
+                .doesNotContain("\"idle\":true");
+    }
+
     /**
      * springdoc serves the UI under the configured path's directory plus {@code /swagger-ui}
      * (a customised {@code springdoc.swagger-ui.path=/admin/docs.html} moves the whole UI to
@@ -696,6 +722,23 @@ class DevToolbarFilterTest {
     private static final class ClientAbortException extends IOException {}
 
     private static final class EofException extends IOException {}
+
+    /** The chain as Spring's resource handler runs under {@link ServerHttpObservationFilter}: marked, then answered. */
+    private void chainServesAStaticPage(int status) throws Exception {
+        request.setAttribute(
+                ServerHttpObservationFilter.CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE,
+                new ServerRequestObservationContext(request, response));
+        doAnswer(invocation -> {
+                    HttpServletResponse target = invocation.getArgument(1);
+                    StaticResourceMarker.mark(request);
+                    target.setStatus(status);
+                    target.setContentType("text/html");
+                    target.getWriter().write("<html><body><h1>Static</h1></body></html>");
+                    return null;
+                })
+                .when(chain)
+                .doFilter(eq(request), any());
+    }
 
     /** {@code chainWrites("text/html", content)} — the common case for the tests above. */
     private void chainWritesHtml(String content) throws Exception {

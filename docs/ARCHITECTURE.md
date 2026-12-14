@@ -491,7 +491,7 @@ org.peekaboot.backend/
 
 | Filter | Order | Registered when | Purpose |
 |--------|-------|-----------------|---------|
-| `RequestCaptureFilter` | `HIGHEST_PRECEDENCE + 100` | a `Tracer` **and** a `TraceStore` bean exist | Captures request/response metadata for traces, and sets the `Server-Timing` header |
+| `RequestCaptureFilter` | `HIGHEST_PRECEDENCE + 100` | a `Tracer` **and** a `TraceStore` bean exist | Captures request/response metadata for traces, and names the trace in a `Server-Timing` entry once the response commits |
 | `DevToolbarFilter` | `LOWEST_PRECEDENCE` | a `Tracer` bean exists | Renders the toolbar (markup, inlined styles, data) into HTML responses via `ToolbarShell`, and loads the script that enhances it. Registered for `REQUEST` and `ERROR`: the `REQUEST` dispatch stashes the failing request's method, URI and trace id on a request attribute, and the `ERROR` dispatch reads it back so the error page's bar reports the request that failed, not the `/error` dispatch that renders it. Skips a request the access rule refuses (`DashboardAccess.permitsDebugDetail`), on both dispatches, so a loopback-only local run puts no bar on a page it serves to another machine. A `206` response is passed through as written |
 | `DashboardAuthenticationFilter` | `0` | `peekaboot.enabled` **and** `peekaboot.security.enabled` | Admits a `/peekaboot/**` request only with Peekaboot's credentials, whatever else authenticated it; browsers sign in only at `/peekaboot/` (see *Guard sign-in path*) |
 
@@ -613,16 +613,20 @@ pairs, an upload is bytes. Sizing needs a cap and a truncation marker the Reques
 
 ### Server-Timing Header
 
-`RequestCaptureFilter` sets a `Server-Timing` response header
-carrying the current trace context in W3C `traceparent` form, before invoking the filter
-chain:
+`RequestCaptureFilter` passes the chain a `TraceNamingResponse`, which adds a `Server-Timing`
+entry carrying the server span's context in W3C `traceparent` form:
 
 ```
 Server-Timing: trace;desc="00-<traceId>-<spanId>-<traceFlags>"
 ```
 
-Setting it before the chain runs ensures the header is present even when downstream
-handling commits the response early. The toolbar's own idle-mode script, used on pages like
+The entry is added once, when the response commits: when the body is first opened, on
+`flushBuffer`, `sendError` or any `sendRedirect`, or by the filter itself after the chain for a
+response nothing committed. By then the status is known, so a static resource that loads, whose
+trace the exporter drops (see *OpenTelemetry Bridge*), gets no entry the toolbar would wait on.
+It is added with `addHeader`, so it joins any `Server-Timing` value the application set. An async
+writer that calls the raw request's `startAsync()` bypasses the wrapper and gets no entry; Spring
+MVC always passes the wrappers. The toolbar's own idle-mode script, used on pages like
 Swagger UI that have no request of their own to report, reads this header off `fetch()`
 responses to pick up a trace id for a call it didn't otherwise see. The page gets back the promise
 its own `fetch` returned; the bar reads the response on a separate branch and logs what it cannot
@@ -1666,6 +1670,14 @@ prefixes the filters and the interceptor use. Only SERVER spans are judged: the 
 describe inbound requests, so an outbound call whose remote path happens to start with one (a
 health check against another service, say) stays in its trace.
 
+The exporter also skips the SERVER span of a static resource that loaded.
+`TracingHandlerInterceptor` marks the server observation with `peekaboot.static-resource` when
+Spring's resource handler serves a REQUEST dispatch, and `StaticResourceMarker` holds the one rule
+every reader applies: a marked span below 400 that did not fail leaves no trace.
+`RequestCaptureFilter` and `DevToolbarFilter` read the same rule off the request while it is
+served. Only Peekaboot's copy loses the marker; the application's own exporters receive the span
+with it.
+
 A child of such a request carries no path tag and is stored before the request's own span
 arrives, so skipping that span has to undo it. A skipped span without a parent publishes a
 `TraceDiscardedEvent`, which `TraceStoreEventListener` turns into `TraceStore.discard`: the trace
@@ -2091,6 +2103,7 @@ A server root without any HTTP tag names no request, so no row counts it.
 Every row keeps the route tag as recorded. Under Boot's default static-resource mapping
 (`spring.web.resources.add-mappings`), the static-resource handler maps `/**`, so a GET no
 controller matched lands in the `GET /**` row, and an unmapped POST lands in `POST /**` with a 404.
+A static asset that loads leaves no trace, so such a row counts the misses and failures alone.
 The `route: null` row holds the requests recorded without a route tag, or with only a placeholder
 such as `NOT_FOUND`.
 

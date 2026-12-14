@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.peekaboot.backend.config.PeekabootPaths;
+import org.peekaboot.backend.tracing.tags.StaticResourceMarker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.util.DisconnectedClientHelper;
@@ -233,6 +234,10 @@ public class DevToolbarFilter implements Filter {
             return;
         }
 
+        // a page that leaves no trace has none to name, Swagger UI's own among them
+        boolean idle =
+                isSwaggerUi(request) || StaticResourceMarker.leavesNoTrace(request, wrappedResponse.getStatus(), false);
+
         if (!wrappedResponse.isHtml()) {
             log.trace("Skipping toolbar injection - not HTML: {}", wrappedResponse.getContentType());
             wrappedResponse.copyBodyToResponse();
@@ -254,7 +259,7 @@ public class DevToolbarFilter implements Filter {
 
         String toolbarHtml;
         try {
-            toolbarHtml = toolbarHtml(request, wrappedResponse, original);
+            toolbarHtml = toolbarHtml(request, wrappedResponse, original, idle);
         } catch (Exception e) {
             log.warn("Failed to generate toolbar HTML", e);
             wrappedResponse.copyBodyToResponse();
@@ -283,11 +288,14 @@ public class DevToolbarFilter implements Filter {
         return -1;
     }
 
-    /** Swagger UI has no request of its own to report, so its bar idles until one of its calls returns a trace. */
+    /** An idle bar has no request of its own to report, so it waits until one of the page's calls returns a trace. */
     private String toolbarHtml(
-            HttpServletRequest request, ContentBufferingResponseWrapper response, OriginalRequest original) {
+            HttpServletRequest request,
+            ContentBufferingResponseWrapper response,
+            OriginalRequest original,
+            boolean idle) {
         String basePath = paths.basePath(request);
-        String json = isSwaggerUi(request)
+        String json = idle
                 ? toolbarDataProvider.getIdleModeJson(basePath, swaggerUisOwnPathPrefixes(request))
                 : toolbarDataProvider.getToolbarSummaryJson(
                         basePath, original.method(), original.uri(), response.getStatus(), original.traceId());

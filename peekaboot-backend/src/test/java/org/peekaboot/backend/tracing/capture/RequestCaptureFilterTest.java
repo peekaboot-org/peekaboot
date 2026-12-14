@@ -24,12 +24,15 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
@@ -48,11 +51,14 @@ import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.testsupport.CurrentSpans;
 import org.peekaboot.backend.tracing.event.RequestCompletedEvent;
+import org.peekaboot.backend.tracing.tags.StaticResourceMarker;
 import org.peekaboot.testsupport.LogCapture;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.server.observation.ServerRequestObservationContext;
 import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 
@@ -187,6 +193,47 @@ class RequestCaptureFilterTest {
         assertThatThrownBy(() -> filter.doFilter(request, response, chain)).isInstanceOf(ServletException.class);
 
         assertThat(publishedEvent().status()).isEqualTo(200);
+    }
+
+    /** Its trace is dropped, and a capture left behind would keep one that continued a caller's trace. */
+    @ParameterizedTest
+    @ValueSource(ints = {200, 304})
+    void aStaticResourceAnsweredBelow400IsNotCaptured(int status) throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        serveAStaticResource(status);
+
+        filter.doFilter(request, response, chain);
+
+        verifyNoInteractions(eventPublisher);
+    }
+
+    /** Its span fails though the flushed status is below 400, so the trace stays and keeps its request. */
+    @Test
+    void aStaticResourceThatFailsAfterCommittingIsCaptured() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        markAsStaticResource();
+        doAnswer(invocation -> {
+                    StaticResourceMarker.mark(request);
+                    response.setStatus(200);
+                    response.flushBuffer();
+                    throw new ServletException("write failed");
+                })
+                .when(chain)
+                .doFilter(any(), any());
+
+        assertThatThrownBy(() -> filter.doFilter(request, response, chain)).isInstanceOf(ServletException.class);
+
+        assertThat(publishedEvent().status()).isEqualTo(200);
+    }
+
+    @Test
+    void aMissingStaticResourceIsCaptured() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        serveAStaticResource(404);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(publishedEvent().status()).isEqualTo(404);
     }
 
     @Test
@@ -831,6 +878,94 @@ class RequestCaptureFilterTest {
         assertThat(response.getHeader("Server-Timing")).isEqualTo("trace;desc=\"00-abc123-def456-00\"");
     }
 
+    /** The idle toolbar adopts any trace a fetched response names, and this one is dropped. */
+    @ParameterizedTest
+    @ValueSource(ints = {200, 304})
+    void aStaticResourceThatLoadsNamesNoTrace(int status) throws Exception {
+        CurrentSpans.stub(tracer, "abc123", "def456", true);
+        serveAStaticResource(status);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.containsHeader("Server-Timing")).isFalse();
+    }
+
+    @Test
+    void aStaticResourceWhoseBodyCommitsTheResponseNamesNoTrace() throws Exception {
+        CurrentSpans.stub(tracer, "abc123", "def456", true);
+        chainWritesABody(HttpServletResponse.SC_OK, true);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.isCommitted()).isTrue();
+        assertThat(response.containsHeader("Server-Timing")).isFalse();
+    }
+
+    /** A missing asset's 404 goes through sendError, which commits before the status reaches the response. */
+    @Test
+    void aMissingStaticResourceNamesItsTrace() throws Exception {
+        CurrentSpans.stub(tracer, "abc123", "def456", true);
+        response = new ContainerLikeResponse();
+        markAsStaticResource();
+        doAnswer(invocation -> {
+                    StaticResourceMarker.mark(request);
+                    invocation.<HttpServletResponse>getArgument(1).sendError(HttpServletResponse.SC_NOT_FOUND);
+                    return null;
+                })
+                .when(chain)
+                .doFilter(any(), any());
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getHeader("Server-Timing")).isEqualTo("trace;desc=\"00-abc123-def456-01\"");
+    }
+
+    /** The header goes on at the commit now, so a body that commits early must still carry it. */
+    @Test
+    void aResponseWhoseBodyCommitsItStillNamesItsTrace() throws Exception {
+        CurrentSpans.stub(tracer, "abc123", "def456", true);
+        response = new ContainerLikeResponse();
+        chainWritesABody(HttpServletResponse.SC_OK, false);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.isCommitted()).isTrue();
+        assertThat(response.getHeader("Server-Timing")).isEqualTo("trace;desc=\"00-abc123-def456-01\"");
+    }
+
+    /** The trace entry now goes on after the application's code ran, so it must join the header, not replace it. */
+    @Test
+    void theApplicationsOwnServerTimingEntryStays() throws Exception {
+        CurrentSpans.stub(tracer, "abc123", "def456", true);
+        doAnswer(invocation -> {
+                    invocation.<HttpServletResponse>getArgument(1).addHeader("Server-Timing", "db;dur=12");
+                    return null;
+                })
+                .when(chain)
+                .doFilter(any(), any());
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getHeaders("Server-Timing"))
+                .containsExactly("db;dur=12", "trace;desc=\"00-abc123-def456-01\"");
+    }
+
+    @Test
+    void aRedirectStillNamesItsTrace() throws Exception {
+        CurrentSpans.stub(tracer, "abc123", "def456", true);
+        response = new ContainerLikeResponse();
+        doAnswer(invocation -> {
+                    invocation.<HttpServletResponse>getArgument(1).sendRedirect("/elsewhere");
+                    return null;
+                })
+                .when(chain)
+                .doFilter(any(), any());
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getHeader("Server-Timing")).isEqualTo("trace;desc=\"00-abc123-def456-01\"");
+    }
+
     @Test
     void doesNotSetServerTimingHeaderWhenNoSpan() throws Exception {
         when(tracer.currentSpan()).thenReturn(null);
@@ -1002,6 +1137,61 @@ class RequestCaptureFilterTest {
 
         assertThat(requestGivenToTheChain().getRequest()).isSameAs(request);
         verifyNoInteractions(eventPublisher);
+    }
+
+    /** The chain as Spring's resource handler runs under {@link ServerHttpObservationFilter}: marked, then answered. */
+    private void serveAStaticResource(int status) throws Exception {
+        markAsStaticResource();
+        doAnswer(invocation -> {
+                    StaticResourceMarker.mark(request);
+                    response.setStatus(status);
+                    return null;
+                })
+                .when(chain)
+                .doFilter(any(), any());
+    }
+
+    /** Drops a header written once the response is committed, as the container does; the mock would keep it. */
+    private static final class ContainerLikeResponse extends MockHttpServletResponse {
+        @Override
+        public void setHeader(String name, @Nullable String value) {
+            if (!isCommitted()) {
+                super.setHeader(name, value);
+            }
+        }
+
+        @Override
+        public void addHeader(String name, @Nullable String value) {
+            if (!isCommitted()) {
+                super.addHeader(name, value);
+            }
+        }
+    }
+
+    /** Puts the server observation where {@link ServerHttpObservationFilter} leaves it, for the chain to mark. */
+    private void markAsStaticResource() {
+        request.setAttribute(
+                ServerHttpObservationFilter.CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE,
+                new ServerRequestObservationContext(request, response));
+    }
+
+    /** The chain writes and flushes a body through the response it is given, which commits it. */
+    private void chainWritesABody(int status, boolean asStaticResource) throws Exception {
+        if (asStaticResource) {
+            markAsStaticResource();
+        }
+        doAnswer(invocation -> {
+                    HttpServletResponse target = invocation.getArgument(1);
+                    if (asStaticResource) {
+                        StaticResourceMarker.mark(request);
+                    }
+                    target.setStatus(status);
+                    target.getOutputStream().write("body{}".getBytes(StandardCharsets.UTF_8));
+                    target.flushBuffer();
+                    return null;
+                })
+                .when(chain)
+                .doFilter(any(), any());
     }
 
     /** Lenient: an excluded path never asks the tracer, which strict stubs report as an unused stub. */

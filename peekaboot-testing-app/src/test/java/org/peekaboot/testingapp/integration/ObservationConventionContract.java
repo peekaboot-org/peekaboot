@@ -20,9 +20,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.domain.trace.RootActionType;
+import org.peekaboot.backend.tracing.tags.StaticResourceMarker;
 import org.peekaboot.fixtures.HeldRequestController;
 import org.peekaboot.fixtures.OutcomeFixtureController;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -56,6 +58,9 @@ abstract class ObservationConventionContract extends TestingAppITBase {
             "threads.live");
 
     private static final Duration HELD_REQUEST_TIMEOUT = Duration.ofSeconds(15);
+
+    /** Served by Boot's static resource handler from the test classpath, outside every excluded prefix. */
+    private static final String STATIC_ASSET = "/fixtures/static-asset.css";
 
     @Autowired
     protected MeterRegistry meterRegistry;
@@ -158,6 +163,42 @@ abstract class ObservationConventionContract extends TestingAppITBase {
         assertConventionIsActive();
 
         traces.assertLeavesNoTrace("/actuator/health");
+    }
+
+    @Test
+    void aSuccessfulStaticAssetLeavesNoTrace() {
+        assertConventionIsActive();
+
+        traces.assertLeavesNoTrace(STATIC_ASSET);
+    }
+
+    /** A browser revalidates its cached copy with a conditional GET, which the handler answers with 304. */
+    @Test
+    void aRevalidatedStaticAssetLeavesNoTrace() {
+        assertConventionIsActive();
+        long lastModified = api.headersOf(STATIC_ASSET).getLastModified();
+        assertThat(lastModified)
+                .as("the Last-Modified a browser revalidates with")
+                .isPositive();
+        HttpHeaders conditional = new HttpHeaders();
+        conditional.setIfModifiedSince(lastModified);
+
+        TraceApiClient.CallerTraceAnswer revalidation = traces.getContinuingACallersTrace(STATIC_ASSET, conditional);
+
+        assertThat(revalidation.status().value()).isEqualTo(304);
+        traces.assertLeftNoTrace(STATIC_ASSET, revalidation.callerTraceId());
+    }
+
+    @Test
+    void aMissingStaticAssetIsTracedWithItsPath() {
+        assertConventionIsActive();
+
+        JsonNode trace = traceAt("/fixtures/no-such-asset.css");
+
+        JsonNode request = trace.path("summary").path("request");
+        assertThat(request.path("statusCode").asInt()).isEqualTo(404);
+        assertThat(request.path("path").asString()).isEqualTo("/fixtures/no-such-asset.css");
+        assertThat(SpanTree.tagKeys(trace)).doesNotContain(StaticResourceMarker.TAG_KEY);
     }
 
     @Test

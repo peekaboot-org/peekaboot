@@ -463,11 +463,18 @@ function renderMainLine(trace, actionType, hasErrors, rootOperation, locale) {
             attrs: {role: 'img', 'aria-label': actionLabel}
         }),
         path,
+        renderRequestPath(trace.request),
         el('span', {className: 'pk-trace-item__duration', text: formatDurationMs(trace.durationMs, {locale})}),
         verdict,
         // the overlay header's wording, so the row and the detail agree
         trace.outcome === 'INTERRUPTED' ? interruptedBadge() : null,
         trace.counts.droppedSpans > 0 ? truncatedBadge() : null);
+}
+
+/** Every request a catch-all route such as `/**` matched shares that route, so the row names the path it asked for. */
+function renderRequestPath(request) {
+    if (!request?.route?.includes('**') || !request.path) return null;
+    return el('span', {className: 'pk-trace-item__request-path', text: request.path, title: request.path});
 }
 
 /** Plain "jump to Scheduled Tasks" link, deliberately unfiltered. A sibling of the open button, not a descendant, so its click never reaches that button's listener. */
