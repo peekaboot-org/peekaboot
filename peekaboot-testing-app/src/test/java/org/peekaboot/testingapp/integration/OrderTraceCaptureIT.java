@@ -2,6 +2,8 @@ package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -326,6 +328,35 @@ class OrderTraceCaptureIT extends TestingAppITBase {
                 .hasSize(1);
     }
 
+    /** The time between taking the connection and committing is the handler's, so the connection keeps only its edges. */
+    @Test
+    void theOrdersConnectionOwnsOnlyItsWaitAndItsCommit() {
+        ResponseEntity<String> response = OrderFixtures.placeOrder(api, "WIDGET-2", 1);
+
+        JsonNode trace =
+                traces.awaitTrace(TraceApiClient.traceIdOf(response.getHeaders()), TraceApiClient.ROOT_SPAN_EXPORTED);
+
+        JsonNode connection = SpanTree.spansNamed(trace, "connection").stream()
+                .filter(span -> "orders-db"
+                        .equals(span.path("tags").path("jdbc.datasource.pool").asString("")))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no orders-db connection among " + SpanTree.names(trace)));
+        Instant start = Instant.parse(connection.path("startTime").asString());
+        long durationMs = connection.path("durationMs").asLong();
+        Instant acquired = eventTimes(connection, "acquired").getFirst();
+        Instant committed = eventTimes(connection, "commit").getLast();
+        // summed before the cut to milliseconds, as the self time is; the duration's own cut leaves the +1
+        long edgesMs = Duration.between(start, acquired)
+                .plus(Duration.between(committed, start.plusMillis(durationMs)))
+                .toMillis();
+        long selfMs = connection.path("selfMs").asLong();
+
+        assertThat(selfMs)
+                .as("the connection's self time is its pool wait plus its commit tail")
+                .isLessThanOrEqualTo(edgesMs + 1)
+                .isLessThan(durationMs);
+    }
+
     /**
      * Calls {@link OrderReconciler#reconcileOrders()} directly rather than going through
      * Spring's scheduler, so this method's own {@code @Observed} span (named
@@ -388,5 +419,16 @@ class OrderTraceCaptureIT extends TestingAppITBase {
 
         assertThat(traces.listedTraceIds("rootActionType=SCHEDULED_JOB&rootOperation=" + target))
                 .contains(traceId);
+    }
+
+    private static List<Instant> eventTimes(JsonNode span, String name) {
+        List<Instant> times = new ArrayList<>();
+        for (JsonNode event : span.path("events")) {
+            if (name.equals(event.path("name").asString(""))) {
+                times.add(Instant.parse(event.path("timestamp").asString()));
+            }
+        }
+        assertThat(times).as("%s events on the connection", name).isNotEmpty();
+        return times;
     }
 }

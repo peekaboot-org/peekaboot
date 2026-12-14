@@ -39,7 +39,8 @@ public class PeekabootTracingProperties {
 
     /**
      * A span's self time, its duration minus what its child spans cover, at or above which it gets the SLOW
-     * issue. A bare number is milliseconds.
+     * issue. A JDBC connection child covers only its pool wait and its commit or rollback, which are that
+     * connection's own self time. A bare number is milliseconds.
      */
     @DurationUnit(ChronoUnit.MILLIS)
     private Duration slowSpanThreshold = Duration.ofMillis(100);
