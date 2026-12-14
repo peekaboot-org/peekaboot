@@ -13,6 +13,10 @@ spring:
     password: ""
 
 server:
+  servlet:
+    session:
+      # Tomcat otherwise rewrites the first redirect to ;jsessionid=..., and Peekaboot publishes that path.
+      tracking-modes: cookie
   request:
     header:
       forwarded:
