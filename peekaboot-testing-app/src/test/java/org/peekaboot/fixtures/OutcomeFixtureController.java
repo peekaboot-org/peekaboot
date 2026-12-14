@@ -22,6 +22,8 @@ public class OutcomeFixtureController {
 
     public static final String LOGGED_THEN_THROWN_MESSAGE = "fixture logged one exception and threw another";
 
+    public static final String THROWN_PATH = "/fixtures/thrown";
+
     private static final Logger log = LoggerFactory.getLogger(OutcomeFixtureController.class);
 
     public static String statusPath(int status) {
@@ -50,5 +52,11 @@ public class OutcomeFixtureController {
     public String loggedThenThrown() {
         log.error(LOGGED_THEN_THROWN_MESSAGE, new IllegalArgumentException("fixture cause"));
         throw new IllegalStateException("fixture failure");
+    }
+
+    /** Logs nothing itself, so the only ERROR line on its trace is the one the container writes. */
+    @GetMapping(value = THROWN_PATH, produces = MediaType.TEXT_PLAIN_VALUE)
+    public String thrown() {
+        throw new IllegalStateException("fixture thrown without a log");
     }
 }

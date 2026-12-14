@@ -7,7 +7,8 @@ import java.util.regex.Pattern;
 
 /**
  * An appender filter that keeps one deliberately logged line off an appender. It denies an event
- * only when the logger name equals {@code logger} and the whole formatted message matches the
+ * only when it comes from {@code logger} or one of its descendants, the way a Logback logger
+ * setting applies, and the whole formatted message matches the
  * {@code message} regex; every other event stays {@code NEUTRAL}, so the same logger failing in
  * an unexpected way still prints. Being an appender filter, it leaves other appenders (the
  * Peekaboot one under test, on the root logger) receiving the event, which {@link LogCapture}
@@ -42,7 +43,8 @@ public final class IntentionalLogFilter extends Filter<ILoggingEvent> {
             return FilterReply.NEUTRAL;
         }
         String formatted = event.getFormattedMessage();
-        boolean intentional = event.getLoggerName().equals(logger)
+        String source = event.getLoggerName();
+        boolean intentional = (source.equals(logger) || source.startsWith(logger + "."))
                 && formatted != null
                 && message.matcher(formatted).matches();
         return intentional ? FilterReply.DENY : FilterReply.NEUTRAL;

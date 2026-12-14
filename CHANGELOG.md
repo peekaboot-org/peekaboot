@@ -11,6 +11,15 @@
   that held it. The time inside the transaction now counts for that span. `selfMs`,
   `summary.hotspots` and SLOW/VERY_SLOW move from `connection` spans to the code that ran the
   transaction. The Slow bucket is unchanged.
+- **A synchronous request that fails with an exception shows the server's own ERROR line.** The
+  line `Servlet.service() for servlet [...] threw exception` was kept as an untraced log. It now
+  belongs to the failed request's trace, so `counts.logs.errorCount` and the `ERROR_LOG` reason
+  appear on those traces and the untraced log count drops. The trace's `cause` and the Errors
+  bucket are unchanged, and `/api/errors` still counts each failure once.
+- **`RequestCaptureFilter` and `PeekabootLogbackAppender` take a `FailedRequestThrowables`.**
+  Their public constructors gained it as the last argument, with no overload. An application
+  that creates either itself must change its call and pass the `peekabootFailedRequestThrowables`
+  bean, so the filter and the appender share it.
 
 ### New
 

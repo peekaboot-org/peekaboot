@@ -57,6 +57,11 @@
             <logger>org.peekaboot.backend.errorpage.PeekabootErrorExceptionResolver</logger>
             <message>Request processing failed: java\.lang\.IllegalStateException: order reconciliation gateway is unreachable</message>
         </filter>
+        <!-- Hides Tomcat's line for every request that ends in an unhandled exception, under its per-instance logger names; Peekaboot still links each to its trace, and ObservationConventionContract asserts one. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.apache.catalina.core.ContainerBase</logger>
+            <message>Servlet\.service\(\) for servlet \[dispatcherServlet\] in context with path \[\] threw exception .*</message>
+        </filter>
         <!-- insights-test-panels.yml's absent-subsystem panel names a meter this app lacks, on purpose; InsightsServiceTest asserts the warning. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
             <logger>org.peekaboot.backend.insights.SeriesSampler</logger>
@@ -77,20 +82,6 @@
             <charset>${CONSOLE_LOG_CHARSET}</charset>
         </encoder>
     </appender>
-
-    <!-- OrderController's deliberately failing /boom endpoint (populating Peekaboot's Errors
-         bucket in OrderTraceCaptureIT) escapes as an unhandled exception, which
-         embedded Tomcat logs as a full stack trace. Spring Boot numbers each embedded Tomcat
-         per JVM (Tomcat, Tomcat-1, ...), so an instance-specific logger name only matches an
-         isolated run; Logback has no wildcard matching, and the numbered segment sits directly
-         under ContainerBase, so that ancestor is the narrowest static name that works across
-         runs. This silences ALL of ContainerBase's logging, not just per-request stack traces -
-         also cluster, realm, child and threaded start/stop failures, and background-process
-         errors, none of which any assertion here would catch. Accepted because this application
-         configures no clustering and no custom realm, so those paths never fire, and because the
-         application's own error logging is unaffected - a real application failure still prints
-         and is still asserted. -->
-    <logger name="org.apache.catalina.core.ContainerBase" level="OFF"/>
 
     <!-- Playwright teardown (PlaywrightTestBase.closePage's about:blank navigation and
          context close) aborts in-flight JSON responses, and Spring's resolver WARNs

@@ -6,6 +6,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.peekaboot.backend.tracing.capture.FailedRequestThrowables;
 import org.peekaboot.backend.tracing.capture.MdcKeys;
 import org.peekaboot.backend.tracing.capture.PeekabootLogbackAppender;
 import org.slf4j.LoggerFactory;
@@ -30,14 +31,19 @@ class LogbackAppenderRegistrar implements ApplicationListener<ContextClosedEvent
     private final ApplicationContext applicationContext;
     private final ApplicationEventPublisher capture;
     private final MdcKeys mdcKeys;
+    private final FailedRequestThrowables failures;
     private PeekabootLogbackAppender appender;
 
     /** @param capture what the appender publishes to; the context would hand each line to the application's listeners */
     LogbackAppenderRegistrar(
-            ApplicationContext applicationContext, ApplicationEventPublisher capture, MdcKeys mdcKeys) {
+            ApplicationContext applicationContext,
+            ApplicationEventPublisher capture,
+            MdcKeys mdcKeys,
+            FailedRequestThrowables failures) {
         this.applicationContext = applicationContext;
         this.capture = capture;
         this.mdcKeys = mdcKeys;
+        this.failures = failures;
     }
 
     @PostConstruct
@@ -46,7 +52,7 @@ class LogbackAppenderRegistrar implements ApplicationListener<ContextClosedEvent
             return;
         }
 
-        appender = new PeekabootLogbackAppender(capture, mdcKeys);
+        appender = new PeekabootLogbackAppender(capture, mdcKeys, failures);
         appender.setContext(loggerContext);
         appender.start();
 

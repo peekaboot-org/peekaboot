@@ -45,6 +45,13 @@ class TraceApiClient {
     static final Predicate<JsonNode> COMPLETE =
             trace -> trace.path("summary").path("complete").asBoolean(false);
 
+    /** The trace carries the ERROR line the container writes for a request that ended in an exception. */
+    static final Predicate<JsonNode> CONTAINER_ERROR_LOGGED = trace -> trace.path("data")
+            .path("logs")
+            .valueStream()
+            .anyMatch(log -> "ERROR".equals(log.path("level").asString(""))
+                    && log.path("message").asString("").startsWith("Servlet.service()"));
+
     private final PeekabootApi api;
 
     TraceApiClient(int port) {

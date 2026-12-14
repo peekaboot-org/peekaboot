@@ -12,8 +12,8 @@ import org.peekaboot.fixtures.OutcomeFixtureController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The error digest over real HTTP. The digest fixture's route is this class's alone, so its entry
- * counts only this class's requests; each test compares against the count it read first.
+ * The error digest over real HTTP. The digest fixture's routes are this class's alone, so their
+ * entries count only this class's requests; each test compares against the count it read first.
  */
 class ErrorDigestIT extends TestingAppITBase {
 
@@ -21,7 +21,11 @@ class ErrorDigestIT extends TestingAppITBase {
 
     /** The fixture's entry, or a missing node before its first failure. */
     private JsonNode fixtureEntry() {
-        return api.getJson("/peekaboot/api/errors?route={route}", ROUTE)
+        return entryOf(ROUTE);
+    }
+
+    private JsonNode entryOf(String route) {
+        return api.getJson("/peekaboot/api/errors?route={route}", route)
                 .path("errors")
                 .path(0);
     }
@@ -33,8 +37,12 @@ class ErrorDigestIT extends TestingAppITBase {
 
     /** The digest records a trace once its root is in the store, so the entry is awaited, never the trace alone. */
     private JsonNode awaitFixtureEntryCounting(int count) {
+        return awaitEntryCounting(ROUTE, count);
+    }
+
+    private JsonNode awaitEntryCounting(String route, int count) {
         return await().atMost(Duration.ofSeconds(15))
-                .until(this::fixtureEntry, entry -> entry.path("count").asInt() == count);
+                .until(() -> entryOf(route), entry -> entry.path("count").asInt() == count);
     }
 
     @Test
@@ -76,6 +84,28 @@ class ErrorDigestIT extends TestingAppITBase {
 
         assertThat(atLastSeen.path("errors")).hasSize(1);
         assertThat(afterIt.path("errors")).isEmpty();
+    }
+
+    /** The span's exception and the container's ERROR line for it are one failure, named by the span's exception. */
+    @Test
+    void aFailureWhoseServerLineJoinsItsTraceIsStillOneEntry() {
+        String route = DigestFixtureController.WRAPPED_PATH;
+        int before = entryOf(route).path("count").asInt(0);
+        String traceId = traces.get(route + "?tag=" + UUID.randomUUID());
+
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.CONTAINER_ERROR_LOGGED);
+        JsonNode entry = awaitEntryCounting(route, before + 1);
+
+        assertThat(trace.path("data").path("logs").valueStream())
+                .filteredOn(log -> log.path("message").asString("").startsWith("Servlet.service()"))
+                .singleElement()
+                .satisfies(log -> assertThat(log.path("stackTrace").asString())
+                        .as("the container logs the wrapped failure, a type the span does not name")
+                        .startsWith("java.lang.IllegalStateException: "));
+        assertThat(entry.path("type").asString()).isEqualTo("jakarta.servlet.ServletException");
+        assertThat(entryOf(route).path("count").asInt())
+                .as("re-read once the ERROR line is on the trace")
+                .isEqualTo(before + 1);
     }
 
     /** A 5xx without an exception names no class and no frame; the fields are null, never absent. */

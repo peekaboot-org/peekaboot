@@ -30,6 +30,7 @@ class PeekabootLogbackAppenderTest {
     private Logger logger;
     private PeekabootLogbackAppender appender;
     private List<LogCapturedEvent> captured;
+    private final FailedRequestThrowables failures = new FailedRequestThrowables();
     private final List<PeekabootLogbackAppender> createdAppenders = new ArrayList<>();
 
     @BeforeEach
@@ -98,7 +99,8 @@ class PeekabootLogbackAppenderTest {
                         captured.add(logEvent);
                     }
                 },
-                keys);
+                keys,
+                failures);
         created.setContext(loggerContext);
         created.start();
         createdAppenders.add(created);
@@ -172,6 +174,50 @@ class PeekabootLogbackAppenderTest {
                 .containsExactly("no MDC at all", "blank traceId", "span id alone");
         assertThat(captured).extracting(LogCapturedEvent::traceId).containsOnlyNulls();
         assertThat(captured).extracting(LogCapturedEvent::spanId).containsOnlyNulls();
+    }
+
+    /** Tomcat logs a failed request's exception after every filter returned, with nothing left in the MDC. */
+    @Test
+    @DisplayName("an untraced line carrying a recorded throwable joins that trace")
+    void anUntracedLineCarryingARecordedThrowableJoinsThatTrace() {
+        IllegalStateException failure = new IllegalStateException("gateway unreachable");
+        failures.record(failure, TRACE_ID, SPAN_ID);
+
+        logger.error("Servlet.service() threw exception", failure);
+
+        assertThat(captured).singleElement().satisfies(event -> {
+            assertThat(event.traceId()).isEqualTo(TRACE_ID);
+            assertThat(event.spanId()).isEqualTo(SPAN_ID);
+        });
+    }
+
+    @Test
+    @DisplayName("an untraced line with an unrecorded throwable stays untraced")
+    void anUntracedLineWithAnUnrecordedThrowableStaysUntraced() {
+        failures.record(new IllegalStateException("gateway unreachable"), TRACE_ID, SPAN_ID);
+
+        logger.error("another failure", new IllegalStateException("gateway unreachable"));
+
+        assertThat(captured).singleElement().satisfies(event -> {
+            assertThat(event.traceId()).isNull();
+            assertThat(event.spanId()).isNull();
+        });
+    }
+
+    @Test
+    @DisplayName("a traced event keeps its own trace even with a recorded throwable")
+    void aTracedEventKeepsItsOwnTraceEvenWithARecordedThrowable() {
+        IllegalStateException failure = new IllegalStateException("gateway unreachable");
+        failures.record(failure, TRACE_ID, SPAN_ID);
+        MDC.put("traceId", "0123456789abcdef0123456789abcdef");
+        MDC.put("spanId", "0123456789abcdef");
+
+        logger.error("logged inside another request", failure);
+
+        assertThat(captured).singleElement().satisfies(event -> {
+            assertThat(event.traceId()).isEqualTo("0123456789abcdef0123456789abcdef");
+            assertThat(event.spanId()).isEqualTo("0123456789abcdef");
+        });
     }
 
     @Test

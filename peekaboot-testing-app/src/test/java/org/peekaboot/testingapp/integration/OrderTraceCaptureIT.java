@@ -254,10 +254,7 @@ class OrderTraceCaptureIT extends TestingAppITBase {
                 .isEqualTo("ERROR");
     }
 
-    /**
-     * Tomcat logs /boom's stack trace after the span ended, with no trace id in the MDC, so the
-     * trace's only copy of it is the exception its spans recorded.
-     */
+    /** The spans record the exception itself, with its stack trace, whatever the trace's logs hold. */
     @Test
     void aFailingRequestsSpanCarriesTheExceptionWithItsStackTrace() {
         JsonNode trace = traces.awaitTrace(traces.get("/boom"), TraceApiClient.ROOT_SPAN_EXPORTED);
