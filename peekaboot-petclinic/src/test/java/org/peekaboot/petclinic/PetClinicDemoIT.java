@@ -20,7 +20,13 @@ import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.errorpage.PeekabootErrorExceptionResolver;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -215,6 +221,30 @@ class PetClinicDemoIT {
 		assertThat(application.path("git").path("commit").path("id").asString())
 			.isNotEmpty()
 			.satisfies(id -> assertThat(petClinicCommit()).startsWith(id));
+	}
+
+	@Test
+	void theErrorPageIsPeekabootsNotPetClinics() {
+		// Not additive, so the failure /oups logs on purpose is asserted here and kept off the console.
+		Logger resolverLog = (Logger) LoggerFactory.getLogger(PeekabootErrorExceptionResolver.class);
+		ListAppender<ILoggingEvent> logged = new ListAppender<>();
+		logged.start();
+		resolverLog.addAppender(logged);
+		resolverLog.setAdditive(false);
+		HttpResponse<String> crash;
+		try {
+			crash = send(request("/oups").header("Accept", "text/html"));
+		}
+		finally {
+			resolverLog.setAdditive(true);
+			resolverLog.detachAppender(logged);
+		}
+
+		assertThat(crash.statusCode()).isEqualTo(500);
+		assertThat(crash.body()).contains("class=\"pk-error\"").doesNotContain("Something happened");
+		assertThat(logged.list).singleElement()
+			.satisfies(event -> assertThat(event.getFormattedMessage()).startsWith("Request processing failed")
+				.contains("Expected: controller used to showcase"));
 	}
 
 	// Spans reach the store as they finish, children first, so the root request names the trace only once it is in.
