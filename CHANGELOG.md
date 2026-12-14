@@ -1,10 +1,23 @@
 ## 1.7.0
 
+### Upgrading from 1.6.0
+
+- **`ToolbarDataProvider` takes a `MaskingEngine`.** Its public constructor gained it as the
+  second argument, with no overload. An application that creates it itself must change its call
+  and pass the `peekabootMaskingEngine` bean, so the toolbar masks the path like every other
+  surface.
+
 ### New
 
 - **A dashboard link can open a trace on one span.** `#traces/<traceId>/spans?span=<spanId>`
   opens the trace on its Spans tab, expands the rows above that span, scrolls to it and
   highlights it. It combines with `root`. A span the trace does not hold opens the trace as before.
+
+### Fixed
+
+- **A session id in a URL is masked.** A session id Tomcat writes into a URL (`;jsessionid=...`,
+  or `;<name>=...` under a configured session cookie name) now shows as `******` in paths,
+  headers, tags and the dev toolbar.
 
 ## 1.6.0 - 2026-12-08
 

@@ -5,6 +5,7 @@ import jakarta.servlet.DispatcherType;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.devtoolbar.DevToolbarFilter;
 import org.peekaboot.backend.devtoolbar.ToolbarDataProvider;
+import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.security.DashboardAccess;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.slf4j.Logger;
@@ -20,6 +21,7 @@ import org.springframework.boot.tomcat.TomcatContextCustomizer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 
@@ -37,14 +39,16 @@ import org.springframework.core.env.Environment;
 @ConditionalOnPeekabootServlet
 @ConditionalOnBooleanProperty(PeekabootPropertyKeys.DEV_TOOLBAR_ENABLED)
 @EnableConfigurationProperties(PeekabootTracingProperties.class)
+@Import(MaskingConfiguration.class)
 public class DevToolbarAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(DevToolbarAutoConfiguration.class);
 
     @Bean
     @ConditionalOnMissingBean
-    public ToolbarDataProvider peekabootToolbarDataProvider(PeekabootTracingProperties tracingProperties) {
-        return new ToolbarDataProvider(tracingProperties);
+    public ToolbarDataProvider peekabootToolbarDataProvider(
+            PeekabootTracingProperties tracingProperties, MaskingEngine maskingEngine) {
+        return new ToolbarDataProvider(tracingProperties, maskingEngine);
     }
 
     // the missing-bean check matches the deduced generic FilterRegistrationBean<DevToolbarFilter>,

@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Decides whether a value is sensitive and what its masked form looks like.
@@ -32,7 +33,8 @@ import java.util.regex.Pattern;
  * first and falls back to the value rules only when the key itself isn't sensitive.
  *
  * <p>Pure logic: no Spring wiring, no I/O, no state beyond the compiled rules in
- * {@link MaskingRules}.
+ * {@link MaskingRules} and, when the application renames its session cookie, one more value
+ * rule for that name as a path parameter.
  */
 public final class MaskingEngine {
 
@@ -58,6 +60,26 @@ public final class MaskingEngine {
     private static final List<List<String>> WHOLE_KEY_NAME_TOKEN_RULES = MaskingRules.WHOLE_KEY_NAME_RULES.stream()
             .map(rule -> tokenize(rule, true))
             .toList();
+
+    private final List<MaskingRules.ValuePattern> valuePatterns;
+
+    public MaskingEngine() {
+        this(null);
+    }
+
+    /**
+     * @param sessionCookieName the name the servlet container gives the session id in a URL path
+     *     parameter ({@code ;name=id}) besides {@code jsessionid}, or null for the default
+     */
+    public MaskingEngine(@Nullable String sessionCookieName) {
+        if (sessionCookieName == null) {
+            valuePatterns = MaskingRules.VALUE_PATTERNS;
+        } else {
+            List<MaskingRules.ValuePattern> patterns = new ArrayList<>(MaskingRules.VALUE_PATTERNS);
+            patterns.add(MaskingRules.sessionIdPathParameter(sessionCookieName));
+            valuePatterns = List.copyOf(patterns);
+        }
+    }
 
     /**
      * True if {@code key} names something structurally sensitive. Matched
@@ -322,9 +344,9 @@ public final class MaskingEngine {
      * Every [start, end) span of {@code value} some value rule wants masked. Spans of
      * different rules may overlap; {@link #merged(List)} folds them.
      */
-    private static List<int[]> sensitiveSpans(String value, boolean propertyValue) {
+    private List<int[]> sensitiveSpans(String value, boolean propertyValue) {
         List<int[]> spans = new ArrayList<>();
-        for (MaskingRules.ValuePattern rule : MaskingRules.VALUE_PATTERNS) {
+        for (MaskingRules.ValuePattern rule : valuePatterns) {
             Matcher matcher = rule.pattern().matcher(value);
             while (matcher.find()) {
                 if (rule.keyGroup() > 0

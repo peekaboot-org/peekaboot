@@ -65,6 +65,13 @@ class DevToolbarAutoConfigurationIT {
         assertThat(data.path("traceId").asString()).matches("[a-f0-9]{32}");
     }
 
+    @Test
+    void toolbarMasksTheSessionIdTheContainerPutsInTheUrl() {
+        String response = server.html("/test;jsessionid=abc123");
+
+        assertThat(LocalServer.toolbarData(response).path("path").asString()).isEqualTo("/test;jsessionid=******");
+    }
+
     /**
      * A {@code forward:} view writes the page during the outer dispatch's view rendering, so
      * the toolbar's write lands after the forward returned. See TomcatForwardResponseCustomizer.

@@ -13,6 +13,54 @@ class MaskingEngineTest {
     private final MaskingEngine engine = new MaskingEngine();
 
     @Nested
+    class SessionIdsInUrls {
+
+        @Test
+        void aSessionIdPathParameterIsMasked() {
+            assertThat(new MaskingEngine().maskValue("/owners/11;jsessionid=9CFD71EF"))
+                    .isEqualTo("/owners/11;jsessionid=******");
+            assertThat(new MaskingEngine().maskValue("/owners/11;JSESSIONID=9CFD71EF"))
+                    .isEqualTo("/owners/11;JSESSIONID=******");
+        }
+
+        @Test
+        void aSessionIdFollowedByAQueryShowsNeither() {
+            assertThat(new MaskingEngine().maskValue("/a;jsessionid=9CFD71EF?q=1"))
+                    .doesNotContain("9CFD71EF");
+        }
+
+        @Test
+        void jsessionidIsASensitiveKey() {
+            assertThat(new MaskingEngine().isSensitiveKey("jsessionid")).isTrue();
+        }
+
+        @Test
+        void theConfiguredSessionCookieNameIsMaskedAsAPathParameter() {
+            MaskingEngine engine = new MaskingEngine("PKSESSION");
+            assertThat(engine.maskValue("/test;PKSESSION=abc123")).isEqualTo("/test;PKSESSION=******");
+            assertThat(engine.maskValue("/test;pksession=abc123")).isEqualTo("/test;pksession=******");
+            assertThat(engine.maskValue("/test;jsessionid=abc123")).isEqualTo("/test;jsessionid=******");
+        }
+
+        @Test
+        void aCookieNameIsMatchedLiterallyNotAsARegex() {
+            MaskingEngine engine = new MaskingEngine("my.session");
+            assertThat(engine.maskValue("/a;myXsession=abc")).isEqualTo("/a;myXsession=abc");
+            assertThat(engine.maskValue("/a;MY.SESSION=abc")).isEqualTo("/a;MY.SESSION=******");
+        }
+
+        @Test
+        void theCookieNameMasksOnlyItsOwnParameter() {
+            assertThat(new MaskingEngine("PKSESSION").maskValue("/a;lang=de")).isEqualTo("/a;lang=de");
+        }
+
+        @Test
+        void withoutACookieNameOnlyJsessionidIsMasked() {
+            assertThat(new MaskingEngine(null).maskValue("/a;PKSESSION=abc")).isEqualTo("/a;PKSESSION=abc");
+        }
+    }
+
+    @Nested
     class KeyNameRulesPositive {
 
         // One realistic property/header-shaped key per key-name rule, each embedding the

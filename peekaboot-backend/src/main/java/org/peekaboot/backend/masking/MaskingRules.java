@@ -70,6 +70,7 @@ final class MaskingRules {
             "authorization",
             "auth",
             "session-id",
+            "jsessionid",
             "salt",
             "signature",
             // Azure SAS's abbreviated signature parameter (?sig=). Matched as an exact
@@ -262,6 +263,14 @@ final class MaskingRules {
                     Pattern.compile("(?<=\\s|^)([\\w.-]+)=\"(.*?(?:(?<!\\\\)(?:\\\\\\\\)*(?=\")|\\z))")));
 
     private MaskingRules() {}
+
+    /** The servlet container writes the session id into a URL as {@code ;name=id}, whatever the cookie is called. */
+    static ValuePattern sessionIdPathParameter(String sessionCookieName) {
+        return new ValuePattern(
+                "Session id in a path parameter",
+                1,
+                Pattern.compile("(?i);\\s*+" + Pattern.quote(sessionCookieName) + "=([^;\\s]+)"));
+    }
 
     /**
      * One value-shape rule. When {@code maskGroup} is 0 the whole match is masked;

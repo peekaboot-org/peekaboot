@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.devtoolbar.DevToolbarFilter;
 import org.peekaboot.backend.devtoolbar.ToolbarDataProvider;
+import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.security.DashboardAccess;
 import org.peekaboot.backend.security.LoopbackOnlyAccess;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
@@ -265,7 +266,7 @@ class DevToolbarAutoConfigurationTest {
     static class UserSameNamedBeansConfig {
 
         static final ToolbarDataProvider TOOLBAR_DATA_PROVIDER =
-                new ToolbarDataProvider(new PeekabootTracingProperties());
+                new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine());
         static final FilterRegistrationBean<DevToolbarFilter> FILTER_REGISTRATION = new FilterRegistrationBean<>();
 
         @Bean
