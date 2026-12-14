@@ -6,7 +6,8 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public enum IssueUnit {
     MS("ms"),
     QUERIES("queries"),
-    STATUS("status");
+    STATUS("status"),
+    ERRORS("errors");
 
     private final String wireName;
 

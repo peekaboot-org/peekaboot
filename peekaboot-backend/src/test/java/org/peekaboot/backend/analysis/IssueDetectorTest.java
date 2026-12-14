@@ -27,6 +27,7 @@ import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.domain.trace.TraceIssue;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.peekaboot.backend.tracing.tags.ValidationTags;
 import org.springframework.boot.diagnostics.FailureAnalyzedException;
 
 class IssueDetectorTest {
@@ -454,6 +455,38 @@ class IssueDetectorTest {
                                 80,
                                 50,
                                 IssueUnit.MS,
-                                "This query took 80 ms, at or above the 50 ms slow-query threshold.")));
+                                "This query took 80 ms, at or above the 50 ms slow-query threshold.")),
+                Arguments.of(
+                        Named.of(
+                                "a span with validation errors",
+                                node("h")
+                                        .tags(Map.of(
+                                                ValidationTags.ERROR_COUNT, "2",
+                                                ValidationTags.OBJECTS, "fixtureForm"))
+                                        .build()),
+                        new SpanIssue(
+                                IssueType.VALIDATION_FAILED,
+                                IssueSeverity.INFO,
+                                "h",
+                                2,
+                                1,
+                                IssueUnit.ERRORS,
+                                "Validation found 2 errors in fixtureForm.")),
+                Arguments.of(
+                        Named.of(
+                                "a span with one validation error over two objects",
+                                node("h")
+                                        .tags(Map.of(
+                                                ValidationTags.ERROR_COUNT, "1",
+                                                ValidationTags.OBJECTS, "address,owner"))
+                                        .build()),
+                        new SpanIssue(
+                                IssueType.VALIDATION_FAILED,
+                                IssueSeverity.INFO,
+                                "h",
+                                1,
+                                1,
+                                IssueUnit.ERRORS,
+                                "Validation found 1 error in address, owner.")));
     }
 }

@@ -1605,6 +1605,30 @@ class SpansTabIT extends TraceOverlayTestBase {
                         List.of("slow", "repeated", "invented", "repeated again", "invented worse", "invented again")));
     }
 
+    /** A validation failure is the visitor's mistake handled, so its badge takes the calm info tier, below a warning beside it. */
+    @Test
+    void aValidationFailureBadgeIsCalm() {
+        String twoIssues = trace(span("a")
+                        .issues(
+                                issue(IssueType.VALIDATION_FAILED, IssueSeverity.INFO, IssueUnit.ERRORS, "invalid"),
+                                repeatedQuery("repeated")))
+                .json();
+
+        Object badges = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                return [...container.querySelectorAll('.pk-gantt-name .pk-badge')]
+                    .map(badge => badge.textContent + '|' + badge.className + '|' + badge.title);
+            })()
+            """, twoIssues);
+
+        assertThat(badges)
+                .isEqualTo(List.of(
+                        "VALIDATION FAILED|pk-badge pk-badge--info|invalid",
+                        "REPEATED QUERY|pk-badge pk-badge--warn|repeated"));
+    }
+
     private String storeATraceWithASpanEvent() {
         String traceId = TestSpans.newTraceId();
         traceStore.addSpan(TraceShapes.httpRoot(traceId, "/events-fixture")

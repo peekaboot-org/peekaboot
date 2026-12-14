@@ -6,9 +6,17 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import org.peekaboot.backend.tracing.tags.ValidationTags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.AsyncHandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
@@ -101,6 +109,9 @@ public class TracingHandlerInterceptor implements AsyncHandlerInterceptor {
         if (dispatch == null) {
             return;
         }
+        if (dispatch.handlerObservation != null && modelAndView != null) {
+            tagFailedBindings(dispatch.handlerObservation, modelAndView);
+        }
         stopHandlerObservation(dispatch, null);
 
         String viewName = viewName(modelAndView);
@@ -144,6 +155,40 @@ public class TracingHandlerInterceptor implements AsyncHandlerInterceptor {
 
         // an exception in the handler skips postHandle
         stopHandlerObservation(dispatch, ex != null ? ex : dispatch.resolvedFailure);
+    }
+
+    /** Never the rejected value or the message, which can hold what the visitor typed; sorted, as validators report in no stable order. */
+    private static void tagFailedBindings(Observation handlerObservation, ModelAndView modelAndView) {
+        List<BindingResult> failed = new ArrayList<>();
+        for (Object value : modelAndView.getModel().values()) {
+            if (value instanceof BindingResult result && result.hasErrors()) {
+                failed.add(result);
+            }
+        }
+        if (failed.isEmpty()) {
+            return;
+        }
+        Set<String> objects = new TreeSet<>();
+        Set<String> fields = new TreeSet<>();
+        Set<String> codes = new TreeSet<>();
+        int errorCount = 0;
+        for (BindingResult result : failed) {
+            objects.add(result.getObjectName());
+            errorCount += result.getErrorCount();
+            for (ObjectError error : result.getAllErrors()) {
+                if (error instanceof FieldError fieldError) {
+                    fields.add(fieldError.getField());
+                }
+                if (error.getCode() != null) {
+                    codes.add(error.getCode());
+                }
+            }
+        }
+        handlerObservation
+                .highCardinalityKeyValue(ValidationTags.OBJECTS, String.join(",", objects))
+                .highCardinalityKeyValue(ValidationTags.ERROR_COUNT, String.valueOf(errorCount))
+                .highCardinalityKeyValue(ValidationTags.FIELDS, String.join(",", fields))
+                .highCardinalityKeyValue(ValidationTags.CODES, String.join(",", codes));
     }
 
     private static void stopHandlerObservation(DispatchObservations dispatch, Throwable ex) {

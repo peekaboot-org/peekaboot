@@ -31,6 +31,7 @@ import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
 import org.peekaboot.backend.tracing.store.TraceStore;
+import org.peekaboot.backend.tracing.tags.ValidationTags;
 
 /** {@code GET /api/routes} over a real store. Each test pins what a route's row counts, and over which traces. */
 class TraceRoutesTest {
@@ -204,6 +205,23 @@ class TraceRoutesTest {
         assertThat(issues.get(IssueType.VERY_SLOW)).isEqualTo(1);
         assertThat(issues.get(IssueType.SLOW)).isEqualTo(1);
         assertThat(issues.get(IssueType.REPEATED_QUERY)).isZero();
+    }
+
+    /** A form the handler answered with its validation errors counts on its route, below the request's root. */
+    @Test
+    void countsARequestWhoseHandlerFoundValidationErrors() {
+        store.addSpan(span("handler-invalid")
+                .in("invalid")
+                .parent("root-invalid")
+                .at(1, 5)
+                .tag(ValidationTags.OBJECTS, "fixtureForm")
+                .tag(ValidationTags.ERROR_COUNT, "2")
+                .build());
+        store.addSpan(request("invalid", "POST", "/form", 200, 0, 10).build());
+        add("valid", "POST", "/form", 200, 10);
+
+        assertThat(routeOf("POST", "/form").issueCounts().get(IssueType.VALIDATION_FAILED))
+                .isEqualTo(1);
     }
 
     /**

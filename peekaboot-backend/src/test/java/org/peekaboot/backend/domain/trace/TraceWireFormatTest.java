@@ -41,6 +41,14 @@ class TraceWireFormatTest {
     }
 
     @Test
+    void infoSeverityAndErrorsUnitSerialiseAsTheirWords() {
+        String json = PeekabootJson.MAPPER.writeValueAsString(new SpanIssue(
+                IssueType.VALIDATION_FAILED, IssueSeverity.INFO, "s1", 2, 1, IssueUnit.ERRORS, "Invalid."));
+
+        assertThat(json).contains("\"severity\":\"info\"").contains("\"unit\":\"errors\"");
+    }
+
+    @Test
     void rowCountSerialisesAsANumber() {
         String json =
                 PeekabootJson.MAPPER.writeValueAsString(node("s1").rowCount(3L).build());

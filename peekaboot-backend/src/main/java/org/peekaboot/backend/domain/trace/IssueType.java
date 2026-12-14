@@ -5,5 +5,6 @@ public enum IssueType {
     VERY_SLOW,
     SLOW_QUERY,
     REPEATED_QUERY,
-    CLIENT_ERROR
+    CLIENT_ERROR,
+    VALIDATION_FAILED
 }

@@ -36,6 +36,7 @@ import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
 import org.peekaboot.backend.tracing.store.TraceBucket;
 import org.peekaboot.backend.tracing.store.TraceDataBundle;
+import org.peekaboot.backend.tracing.tags.ValidationTags;
 
 class TraceResourcesTest {
 
@@ -112,12 +113,20 @@ class TraceResourcesTest {
                 .tag("http.url", "/reset;token=abc123")
                 .order(9)
                 .build());
+        store.addSpan(span("form")
+                .in("t1")
+                .parent("root")
+                .at(1_100, 50)
+                .tag(ValidationTags.OBJECTS, "orderForm")
+                .tag(ValidationTags.ERROR_COUNT, "1")
+                .order(10)
+                .build());
         store.addSpan(span("root")
                 .in("t1")
                 .kind(Span.Kind.SERVER)
                 .at(0, 1_200)
                 .tag("status", "404")
-                .order(10)
+                .order(11)
                 .build());
     }
 

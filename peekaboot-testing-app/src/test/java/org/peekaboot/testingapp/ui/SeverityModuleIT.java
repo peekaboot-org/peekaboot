@@ -82,8 +82,8 @@ class SeverityModuleIT extends PlaywrightTestBase {
     /** An issue with no duration to colour shows as a badge in its severity's tier; an unknown word stays muted. */
     @Test
     void issueBadgeVariantFollowsTheSeverityWord() {
-        assertThat(evalModule("severity.js", "['warning', 'error', 'unheard-of'].map(m.issueBadgeVariant)"))
-                .isEqualTo(List.of("warn", "error", "muted"));
+        assertThat(evalModule("severity.js", "['info', 'warning', 'error', 'unheard-of'].map(m.issueBadgeVariant)"))
+                .isEqualTo(List.of("info", "warn", "error", "muted"));
     }
 
     @Test
