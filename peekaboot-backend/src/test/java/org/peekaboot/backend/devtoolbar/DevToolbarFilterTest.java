@@ -33,6 +33,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.peekaboot.backend.config.PeekabootPaths;
+import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.testsupport.CurrentSpans;
 import org.peekaboot.backend.testsupport.FailingWriteResponse;
 import org.peekaboot.backend.testsupport.Requests;
@@ -45,7 +46,8 @@ import org.springframework.web.context.request.async.AsyncRequestNotUsableExcept
 @ExtendWith(MockitoExtension.class)
 class DevToolbarFilterTest {
 
-    ToolbarDataProvider toolbarDataProvider = new ToolbarDataProvider(new PeekabootTracingProperties());
+    ToolbarDataProvider toolbarDataProvider =
+            new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine());
 
     @Mock
     Tracer tracer;

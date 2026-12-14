@@ -22,7 +22,7 @@ class ToolbarDataProviderTest {
     @BeforeEach
     void setUp() {
         tracingProperties = new PeekabootTracingProperties();
-        provider = new ToolbarDataProvider(tracingProperties);
+        provider = new ToolbarDataProvider(tracingProperties, new MaskingEngine());
     }
 
     @Test
@@ -35,6 +35,15 @@ class ToolbarDataProviderTest {
         assertThat(parsed.path("path").asString()).isEqualTo("/api/data");
         assertThat(parsed.path("status").asInt()).isEqualTo(201);
         assertThat(parsed.path("traceId").asString()).isEqualTo("trace123");
+    }
+
+    @Test
+    void theBarsPathIsMasked() {
+        String json =
+                provider.getToolbarSummaryJson("/peekaboot", "GET", "/owners/11;jsessionid=9CFD71EF", 200, "trace123");
+
+        assertThat(PeekabootJson.MAPPER.readTree(json).path("path").asString())
+                .isEqualTo("/owners/11;jsessionid=******");
     }
 
     /** A request served outside any span (tracing off, an excluded path) still gets a bar; the key is there, null. */

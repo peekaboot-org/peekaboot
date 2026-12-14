@@ -27,9 +27,11 @@ public class ToolbarDataProvider {
             PeekabootJson.MAPPER.writer().with(new ScriptSafeEscapes()).with(JsonWriteFeature.ESCAPE_NON_ASCII);
 
     private final PeekabootTracingProperties tracingProperties;
+    private final MaskingEngine maskingEngine;
 
-    public ToolbarDataProvider(PeekabootTracingProperties tracingProperties) {
+    public ToolbarDataProvider(PeekabootTracingProperties tracingProperties, MaskingEngine maskingEngine) {
         this.tracingProperties = tracingProperties;
+        this.maskingEngine = maskingEngine;
     }
 
     /**
@@ -57,7 +59,8 @@ public class ToolbarDataProvider {
      *     prefix behind the request's context path
      */
     public String getToolbarSummaryJson(String basePath, String method, String path, int status, String traceId) {
-        return WRITER.writeValueAsString(new ToolbarSummary(method, path, status, traceId, basePath, features()));
+        return WRITER.writeValueAsString(
+                new ToolbarSummary(method, maskingEngine.maskValue(path), status, traceId, basePath, features()));
     }
 
     /**

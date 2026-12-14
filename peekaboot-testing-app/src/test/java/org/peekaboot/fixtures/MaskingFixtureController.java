@@ -1,5 +1,8 @@
 package org.peekaboot.fixtures;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +16,21 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class MaskingFixtureController {
+
+    private static final Logger log = LoggerFactory.getLogger(MaskingFixtureController.class);
+
+    /** Logs the URI as the container received it, a session id path parameter included. */
+    @GetMapping("/masking-test/session-echo")
+    String sessionEcho(HttpServletRequest request) {
+        log.info("served {}", request.getRequestURI());
+        return "ok";
+    }
+
+    /** Fails with the URI as the container received it in the message, so the error digest holds it. */
+    @GetMapping("/masking-test/session-failure")
+    String sessionFailure(HttpServletRequest request) {
+        throw new IllegalStateException("failed " + request.getRequestURI());
+    }
 
     @GetMapping("/masking-test/search")
     String search(

@@ -3,6 +3,7 @@ package org.peekaboot.backend.devtoolbar;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 
 /**
@@ -170,7 +171,7 @@ class ToolbarShellTest {
     /** The filter encodes the fragment with the page's charset, and a character that charset lacks arrives as "?". */
     @Test
     void theFragmentIsAsciiWhateverItCarries() {
-        String blob = new ToolbarDataProvider(new PeekabootTracingProperties())
+        String blob = new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine())
                 .getToolbarSummaryJson(BASE_PATH, "GET", "/café", 200, null);
 
         assertThat(shell.render(BASE_PATH, blob)).matches("\\p{ASCII}*");

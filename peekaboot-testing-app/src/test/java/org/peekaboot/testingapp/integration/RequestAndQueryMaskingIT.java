@@ -1,8 +1,10 @@
 package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import io.micrometer.tracing.Span;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.store.TraceStore;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
@@ -88,6 +90,71 @@ class RequestAndQueryMaskingIT extends TestingAppITBase {
                         .asString())
                 .isEqualTo("/persons/******");
         assertThat(trace.toString()).doesNotContain(token);
+    }
+
+    /** Tomcat strips the parameter before routing, so {@code /persons} answers 200 while the raw URI keeps the id. */
+    @Test
+    void aSessionIdInThePathComesBackMaskedFromTheTraceApi() {
+        String traceId = traces.get("/persons;jsessionid=PKSESSIONID42");
+
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
+
+        assertThat(trace.path("summary").path("request").path("path").asString())
+                .contains(";jsessionid=******");
+        assertThat(trace.path("data")
+                        .path("httpExchange")
+                        .path("request")
+                        .path("path")
+                        .asString())
+                .contains(";jsessionid=******");
+        assertThat(SpanTree.tagValues(trace, "http.url"))
+                .isNotEmpty()
+                .allSatisfy(url -> assertThat(url).contains(";jsessionid=******"));
+        assertThat(trace.toString()).doesNotContain("PKSESSIONID42");
+    }
+
+    @Test
+    void aSessionIdInThePathComesBackMaskedFromTheTraceListing() {
+        String traceId = traces.getAndAwaitComplete("/persons;jsessionid=PKSESSIONID43");
+
+        JsonNode row = traces.listedTraces("bucket=all").stream()
+                .filter(trace -> traceId.equals(TraceApiClient.traceId(trace)))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(row.toString()).contains(";jsessionid=******").doesNotContain("PKSESSIONID43");
+    }
+
+    @Test
+    void aSessionIdInALoggedUriComesBackMaskedFromTheLogsApiAndTheTrace() {
+        String traceId = traces.getAndAwaitComplete("/masking-test/session-echo;jsessionid=PKSESSIONID44");
+
+        JsonNode logs = api.getJson("/peekaboot/api/logs?traceId={traceId}", traceId);
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.COMPLETE);
+
+        assertThat(logs.path("logs")).isNotEmpty();
+        assertThat(logs.toString())
+                .contains("served /masking-test/session-echo;jsessionid=******")
+                .doesNotContain("PKSESSIONID44");
+        assertThat(trace.toString())
+                .contains("served /masking-test/session-echo;jsessionid=******")
+                .doesNotContain("PKSESSIONID44");
+    }
+
+    @Test
+    void aSessionIdInAFailureMessageComesBackMaskedFromTheErrorDigest() {
+        String traceId = traces.getAndAwaitComplete("/masking-test/session-failure;jsessionid=PKSESSIONID45");
+
+        JsonNode errors = await().atMost(Duration.ofSeconds(15))
+                .until(
+                        () -> api.getJson("/peekaboot/api/errors?route={route}", "/masking-test/session-failure"),
+                        digest -> !digest.path("errors").isEmpty());
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.COMPLETE);
+
+        assertThat(errors.toString())
+                .contains("failed /masking-test/session-failure;jsessionid=******")
+                .doesNotContain("PKSESSIONID45");
+        assertThat(trace.toString()).doesNotContain("PKSESSIONID45");
     }
 
     /**
