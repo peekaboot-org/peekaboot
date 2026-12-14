@@ -71,6 +71,7 @@ class RequestCaptureFilterTest {
     MockHttpServletRequest request;
     MockHttpServletResponse response;
     RequestCaptureFilter filter;
+    FailedRequestThrowables failures = new FailedRequestThrowables();
 
     @BeforeEach
     void setUp() {
@@ -81,7 +82,7 @@ class RequestCaptureFilterTest {
 
     private RequestCaptureFilter filterMasking(List<String> maskedRequestHeaders) {
         return new RequestCaptureFilter(
-                tracer, eventPublisher, new MaskingEngine(), PeekabootPaths.defaults(), maskedRequestHeaders);
+                tracer, eventPublisher, new MaskingEngine(), PeekabootPaths.defaults(), maskedRequestHeaders, failures);
     }
 
     @ParameterizedTest
@@ -156,6 +157,18 @@ class RequestCaptureFilterTest {
         assertThatThrownBy(() -> filter.doFilter(request, response, chain)).isInstanceOf(ServletException.class);
 
         assertThat(publishedEvent().status()).isEqualTo(500);
+    }
+
+    /** The container logs the failure once every filter has returned and the span is no longer current. */
+    @Test
+    void aFailingChainRecordsItsFailureAgainstTheServerSpan() throws Exception {
+        CurrentSpans.stub(tracer, "trace1", "span1", true);
+        ServletException thrown = new ServletException("handler failed");
+        doThrow(thrown).when(chain).doFilter(any(), any());
+
+        assertThatThrownBy(() -> filter.doFilter(request, response, chain)).isSameAs(thrown);
+
+        assertThat(failures.find(thrown)).isEqualTo(new FailedRequestThrowables.SpanRef("trace1", "span1"));
     }
 
     /**

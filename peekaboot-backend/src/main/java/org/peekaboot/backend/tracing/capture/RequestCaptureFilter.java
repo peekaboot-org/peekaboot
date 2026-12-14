@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collection;
+import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.slf4j.Logger;
@@ -36,17 +37,20 @@ public class RequestCaptureFilter implements Filter {
     private final Tracer tracer;
     private final ApplicationEventPublisher eventPublisher;
     private final PeekabootPaths paths;
+    private final FailedRequestThrowables failures;
 
     public RequestCaptureFilter(
             Tracer tracer,
             ApplicationEventPublisher eventPublisher,
             MaskingEngine maskingEngine,
             PeekabootPaths paths,
-            Collection<String> maskedRequestHeaders) {
+            Collection<String> maskedRequestHeaders,
+            FailedRequestThrowables failures) {
         this.tracer = tracer;
         this.eventPublisher = eventPublisher;
         this.requestDetails = new RequestDetails(maskingEngine, maskedRequestHeaders);
         this.paths = paths;
+        this.failures = failures;
     }
 
     @Override
@@ -76,12 +80,21 @@ public class RequestCaptureFilter implements Filter {
             return;
         }
 
-        filterAndCapture(new ParameterReads(httpRequest), httpResponse, chain, traceId);
+        filterAndCapture(
+                new ParameterReads(httpRequest),
+                httpResponse,
+                chain,
+                traceId,
+                currentSpan.context().spanId());
     }
 
     /** The chain runs on the wrapper, so the capture knows afterwards whether parameters were read. */
     private void filterAndCapture(
-            ParameterReads request, HttpServletResponse response, FilterChain chain, String traceId)
+            ParameterReads request,
+            HttpServletResponse response,
+            FilterChain chain,
+            String traceId,
+            @Nullable String spanId)
             throws IOException, ServletException {
         int statusOnFailure = 0;
         try {
@@ -95,6 +108,8 @@ public class RequestCaptureFilter implements Filter {
             // the same number.
             statusOnFailure =
                     response.isCommitted() ? response.getStatus() : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+            // the container logs this failure once every filter has returned, outside the span
+            failures.record(failure, traceId, spanId);
             throw failure;
         } finally {
             captureNowOrOnCompletion(request, response, traceId, statusOnFailure);

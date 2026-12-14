@@ -2,6 +2,7 @@ package org.peekaboot.backend.tracing.capture;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
+import ch.qos.logback.classic.spi.ThrowableProxy;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.UnsynchronizedAppenderBase;
 import java.time.Instant;
@@ -10,6 +11,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.security.SecurityPostureListener;
 import org.peekaboot.backend.stacktrace.CapturedStackTraces;
+import org.peekaboot.backend.tracing.capture.FailedRequestThrowables.SpanRef;
 import org.peekaboot.backend.tracing.event.CapturedText;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
 import org.springframework.context.ApplicationEventPublisher;
@@ -27,16 +29,20 @@ import org.springframework.context.ApplicationEventPublisher;
  * {@code peekaboot.tracing.max-logs-per-trace}, and a line's message by
  * {@link CapturedText#MAX_LENGTH}. A line written outside any trace is captured too,
  * without a trace id, and the store keeps the newest {@code peekaboot.tracing.max-untraced-logs} of
- * them.
+ * them. The line the container logs for a request that failed with an exception carries no
+ * trace id of its own; it joins the trace of the request that failed with that exception.
  */
 public class PeekabootLogbackAppender extends UnsynchronizedAppenderBase<ILoggingEvent> {
 
     private final ApplicationEventPublisher eventPublisher;
     private final MdcKeys mdcKeys;
+    private final FailedRequestThrowables failures;
 
-    public PeekabootLogbackAppender(ApplicationEventPublisher eventPublisher, MdcKeys mdcKeys) {
+    public PeekabootLogbackAppender(
+            ApplicationEventPublisher eventPublisher, MdcKeys mdcKeys, FailedRequestThrowables failures) {
         this.eventPublisher = eventPublisher;
         this.mdcKeys = mdcKeys;
+        this.failures = failures;
         setName("peekaboot");
     }
 
@@ -48,11 +54,18 @@ public class PeekabootLogbackAppender extends UnsynchronizedAppenderBase<ILoggin
         Map<String, String> mdc = Objects.requireNonNullElse(event.getMDCPropertyMap(), Map.of());
         String traceId = present(mdc.get(mdcKeys.traceId()));
         String spanId = traceId != null ? mdc.get(mdcKeys.spanId()) : null;
+        IThrowableProxy throwable = event.getThrowableProxy();
+        if (traceId == null && throwable instanceof ThrowableProxy proxy) {
+            SpanRef failedRequest = failures.find(proxy.getThrowable());
+            if (failedRequest != null) {
+                traceId = failedRequest.traceId();
+                spanId = failedRequest.spanId();
+            }
+        }
         Instant timestamp = Instant.ofEpochMilli(event.getTimeStamp());
         String level = event.getLevel().toString();
         // Logback formats a null pattern as a null message; every captured line carries one.
         String message = CapturedText.cap(Objects.requireNonNullElse(event.getFormattedMessage(), ""));
-        IThrowableProxy throwable = event.getThrowableProxy();
         String stackTrace =
                 throwable == null ? null : CapturedStackTraces.capLines(ThrowableProxyUtil.asString(throwable));
 

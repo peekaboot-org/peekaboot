@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.fixtures.HeldRequestController;
@@ -166,14 +167,28 @@ abstract class ObservationConventionContract extends TestingAppITBase {
 
         JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
 
-        assertThat(trace.path("data")
-                        .path("logs")
-                        .valueStream()
-                        .filter(log -> "ERROR".equals(log.path("level").asString(""))))
+        assertThat(errorLogs(trace))
                 .as("the fixture's ERROR line, captured against trace %s", traceId)
                 .singleElement()
                 .satisfies(log -> {
                     assertThat(log.path("message").asString()).isEqualTo(OutcomeFixtureController.ERROR_LOG_MESSAGE);
+                    assertThat(log.path("traceId").asString()).isEqualTo(traceId);
+                });
+    }
+
+    /** Tomcat logs the failure after every filter returned, with no trace in the MDC. */
+    @Test
+    void tomcatsErrorLineJoinsTheFailedRequestsTrace() {
+        assertConventionIsActive();
+        String traceId = traces.get(OutcomeFixtureController.THROWN_PATH);
+
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.CONTAINER_ERROR_LOGGED);
+
+        assertThat(errorLogs(trace))
+                .as("Tomcat's ERROR line, captured against trace %s", traceId)
+                .singleElement()
+                .satisfies(log -> {
+                    assertThat(log.path("message").asString()).startsWith("Servlet.service()");
                     assertThat(log.path("traceId").asString()).isEqualTo(traceId);
                 });
     }
@@ -256,6 +271,13 @@ abstract class ObservationConventionContract extends TestingAppITBase {
 
     private JsonNode traceAt(String path) {
         return traces.awaitTrace(traces.get(path), TraceApiClient.ROOT_SPAN_EXPORTED);
+    }
+
+    private static Stream<JsonNode> errorLogs(JsonNode trace) {
+        return trace.path("data")
+                .path("logs")
+                .valueStream()
+                .filter(log -> "ERROR".equals(log.path("level").asString("")));
     }
 
     private static void assertClientErrorOnTheRoot(JsonNode trace, int status) {

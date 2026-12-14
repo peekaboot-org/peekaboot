@@ -52,6 +52,22 @@ class IntentionalLogFilterTest {
         assertThat(decide(filter, "b.Other", "expected failure")).isEqualTo(FilterReply.NEUTRAL);
     }
 
+    /** Tomcat numbers its container loggers per instance, so only their ancestor can be named. */
+    @Test
+    void deniesAnEventFromADescendantOfTheLogger() {
+        IntentionalLogFilter filter = filter("a.Container", "expected failure");
+
+        assertThat(decide(filter, "a.Container.[Tomcat-1].[localhost]", "expected failure"))
+                .isEqualTo(FilterReply.DENY);
+    }
+
+    @Test
+    void staysNeutralForALoggerThatOnlySharesTheNamesPrefix() {
+        IntentionalLogFilter filter = filter("a.Container", "expected failure");
+
+        assertThat(decide(filter, "a.ContainerBase", "expected failure")).isEqualTo(FilterReply.NEUTRAL);
+    }
+
     @Test
     void matchesTheWholeFormattedMessage() {
         IntentionalLogFilter filter = filter("a.Emitter", "expected failure");
