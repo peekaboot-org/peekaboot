@@ -191,6 +191,21 @@ class PetClinicDemoIT {
 		assertThat(resets).singleElement().extracting(CronTask::getExpression).isEqualTo("0 0 0 1 1 *");
 	}
 
+	@Test
+	void aSubmittedFormNeverPutsTheSessionIdInAUrl() {
+		HttpResponse<String> created = send(request("/owners/new").header("Content-Type", "application/x-www-form-urlencoded")
+			.POST(HttpRequest.BodyPublishers.ofString(
+					"firstName=Ada&lastName=Walker&address=1+Road&city=Town&telephone=0123456789")));
+
+		assertThat(created.statusCode()).isEqualTo(302);
+		assertThat(created.headers().firstValue("Location")).hasValueSatisfying(location -> assertThat(location)
+			.startsWith("/owners/")
+			.doesNotContain(";jsessionid"));
+		JsonNode trace = awaitTrace(traceIdOf(created));
+		assertThat(trace.path("summary").path("request").path("path").asString()).isEqualTo("/owners/new");
+		assertThat(trace.toString()).doesNotContain("jsessionid");
+	}
+
 	// Spans reach the store as they finish, children first, so the root request names the trace only once it is in.
 	private JsonNode awaitTrace(String traceId) {
 		JsonNode[] trace = new JsonNode[1];

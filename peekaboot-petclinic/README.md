@@ -25,7 +25,7 @@ The app listens on port 8085. The Peekaboot dashboard is at `http://localhost:80
 
 ## Demo profile (`application-demo.yml`)
 
-The `demo` profile runs PetClinic as the anonymous public demo on a container host, with PostgreSQL as a sidecar and a proxy in front. Activate it with `postgres`, so upstream's profile comes first and `demo` wins on shared keys. Peekaboot's guard and unmasking are off, storage is off, and the trace store keeps 200 traces. Tomcat applies the proxy's `X-Forwarded-*` headers. Docker Compose is off. Actuator exposes `health` and `metrics` only, and readiness covers the database. The probes are left to the host, which sets them as environment variables. PetClinic's data resets to upstream's seed every hour (`petclinic.demo.reset-cron`).
+The `demo` profile runs PetClinic as the anonymous public demo on a container host, with PostgreSQL as a sidecar and a proxy in front. Activate it with `postgres`, so upstream's profile comes first and `demo` wins on shared keys. Peekaboot's guard and unmasking are off, storage is off, and the trace store keeps 200 traces. Tomcat applies the proxy's `X-Forwarded-*` headers, and sessions live in a cookie only, so no session id reaches a URL or a trace. Docker Compose is off. Actuator exposes `health` and `metrics` only, and readiness covers the database. The probes are left to the host, which sets them as environment variables. PetClinic's data resets to upstream's seed every hour (`petclinic.demo.reset-cron`).
 
 | Expects | What |
 | --- | --- |
