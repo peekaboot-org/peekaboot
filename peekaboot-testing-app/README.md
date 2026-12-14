@@ -28,12 +28,16 @@ Kafka (`apache/kafka-native`) and Mailpit carry the same label: Boot's compose s
 neither. Kafka publishes `127.0.0.1:19092` for `spring.kafka.bootstrap-servers`; Mailpit takes SMTP
 on `127.0.0.1:1029` for `app.messaging.mail-url` and shows what it received at
 <http://127.0.0.1:18025>.
+
 `/` is the scenario hub: every demo scenario as a card, grouped by theme, rendered from
-`ScenarioCatalogue`. Every page the app renders opens with a banner from the same catalogue: the
+`ScenarioCatalogue`. Place order comes first and links its trace at the Kafka consumer, past the
+response. The Messaging and mail cards are listed only where `app.messaging.enabled` is on, since
+their endpoints exist only there. Every page the app renders opens with a banner from the same catalogue: the
 scenario's title and description, a link back to the hub and a link to the page's own trace. The
 place-order and restock forms are on the orders page. All pages share one inline stylesheet
 (`templates/fragments/styles.html`) with a palette of their own, so Peekaboot's toolbar stands out
 against it; light or dark follows the OS.
+
 `peekaboot.unmasking.enabled` is on, so the Environment and Config tabs offer "Show secrets".
 `src/main/resources/peekaboot-insights.yml` switches on the six opt-in Insights panels and adds
 an "Orders placed" panel and Overview tile over the `testingapp.orders.placed` counter.
@@ -109,13 +113,15 @@ A span counts as a query when it is a CLIENT span with any `db.*` or `jdbc.query
 ### Demo profile (`application-demo.yml`)
 
 The `demo` profile runs the app as the anonymous public demo on a container host, with
-PostgreSQL, MySQL, Redis and go-httpbin as sidecars and a proxy in front. Peekaboot's guard
+PostgreSQL, MySQL, Redis, go-httpbin, Kafka and Mailpit as sidecars and a proxy in front. Peekaboot's guard
 and unmasking are off, storage is off, the trace store keeps 200 traces and the database at
 most 200 orders. Tomcat applies the proxy's `X-Forwarded-*` headers. Docker Compose is off.
 
 | Expects | What |
 | --- | --- |
 | `DEMO_POSTGRES_ADDRESS`, `DEMO_MYSQL_ADDRESS`, `DEMO_REDIS_ADDRESS`, `DEMO_HTTPBIN_ADDRESS` | Each sidecar's `host:port`. PostgreSQL serves database `sample_app_db` to user `sample_app_db_user`; MySQL serves database `inventory` to user `inventory`. |
+| `DEMO_KAFKA_ADDRESS` | The Kafka broker's `host:port`, which must also be the listener it advertises. The app creates its topics at start and gives up on them within seconds, so start it once the broker answers. |
+| `DEMO_MAIL_ADDRESS` | The SMTP server's `host:port` (Mailpit in the demo), where order confirmations go. |
 | `/run/secrets/spring.datasource.password`, `/run/secrets/app.datasource.inventory.password` | The two database passwords, one file each. Without them both passwords are empty and the connections fail. |
 | `/data/logs/` | Writable. The log goes to `peekaboot-testing-app.log` there, SQL statements included. It rolls every hour and at 10 MB, keeps the current and the previous hour, and is capped at 300 MB in all. |
 
@@ -132,15 +138,22 @@ while the broker is down.
 ## The automated UI suite (`src/test`)
 
 The Playwright tests and every test that boots a Spring context live here, all in `*IT`
-classes, so they run under failsafe at `verify`. `mvn test` runs two plain unit test classes
+classes, so they run under failsafe at `verify`. `mvn test` runs seven plain unit test classes
 here. `ColourVisionTest` checks the contrast arithmetic `ComponentPrimitiveIT` measures with.
 `ComposeImagesTest`: every image in `compose.yml` must carry a tag past its major version. The
-ITs read their images from that file (`integration/TestImages`).
+ITs read their images from that file (`integration/TestImages`). `ScenarioCatalogueTest` checks
+the hub's catalogue, `ConfirmationMailerTest` a mail send without a mail server, `PoisonGateTest`
+the poison message's gate, and `DemoProfileSecretsTest` and `DemoLogFileTest` the demo profile's
+passwords and log rolling.
 The ITs activate the `test` profile, which swaps PostgreSQL for in-memory H2 and disables
-Docker Compose, so the suite needs neither Docker nor network access, except in four classes.
+Docker Compose, so the suite needs neither Docker nor network access, except in seven classes.
+It also sets `app.messaging.enabled=false`, so no Kafka or mail bean exists and the hub leaves
+the messaging cards out.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
-need Docker, and `ProfileLookupTraceIT` starts go-httpbin the same way. `DemoProfileIT` runs the
-`demo` profile against all four engines. The test profile leaves
+need Docker, and `ProfileLookupTraceIT` and `ProfileBannerIT` start go-httpbin the same way.
+`MessagingIT` and `MessagingHubIT` switch messaging on against Kafka and Mailpit, which they
+share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six
+sidecars. The test profile leaves
 `app.profile-service.url` blank, so no other test makes an outbound profile call. The
 Playwright browser is described below. Under the test profiles the inventory is a second H2 in
 `MODE=MySQL`, migrated by the same Liquibase changelog.

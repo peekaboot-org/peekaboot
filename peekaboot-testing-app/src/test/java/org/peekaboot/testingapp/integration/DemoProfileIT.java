@@ -50,6 +50,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
@@ -66,7 +67,6 @@ import tools.jackson.databind.JsonNode;
         properties = {
             "spring.config.import=" + DemoProfileIT.CONFIG_IMPORT,
             "logging.file.name=" + DemoProfileIT.LOG_FILE,
-            DemoProfileIT.MESSAGING_OFF,
             // The container host sets both, as environment variables.
             "management.endpoint.health.probes.enabled=true",
             "management.endpoint.health.probes.add-additional-paths=true",
@@ -82,9 +82,6 @@ class DemoProfileIT {
             "optional:configtree:target/demo-profile-it/secrets/,classpath:servlet-security-exclusions.yml";
 
     static final String LOG_FILE = "target/demo-profile-it/peekaboot-testing-app.log";
-
-    // No Kafka or Mailpit container here yet; Task 12 adds both and drops this.
-    static final String MESSAGING_OFF = "app.messaging.enabled=false";
 
     private static final Path SECRETS = Path.of("target", "demo-profile-it", "secrets");
 
@@ -113,6 +110,12 @@ class DemoProfileIT {
 
     @Container
     static final GenericContainer<?> HTTPBIN = ProfileServiceSidecar.httpbin();
+
+    @Container
+    static final KafkaContainer KAFKA = MessagingContainers.kafka();
+
+    @Container
+    static final GenericContainer<?> MAILPIT = MessagingContainers.mailpit();
 
     static {
         writeSecret("spring.datasource.password", POSTGRES.getPassword());
@@ -161,6 +164,16 @@ class DemoProfileIT {
 
         assertThat(readiness.path("components").propertyNames())
                 .containsExactlyInAnyOrder("db", "redis", "readinessState");
+    }
+
+    @Test
+    void anOrderOnTheDemoIsMailedThroughItsSidecars() {
+        ResponseEntity<String> placed = api.postJson("/api/orders", new NewOrder(1L, "WIDGET-1", 1));
+        String subject = "Order "
+                + PeekabootApi.readJson(placed.getBody()).path("reference").asString() + " confirmed";
+
+        assertThat(Mailpit.messagesTo(MAILPIT, "customer-1@example.com", subject))
+                .contains(subject);
     }
 
     /** The container host drains a deployment until this metric counts no request in flight. */
@@ -494,7 +507,9 @@ class DemoProfileIT {
                 "DEMO_POSTGRES_ADDRESS", address(POSTGRES, 5432),
                 "DEMO_MYSQL_ADDRESS", address(MYSQL, 3306),
                 "DEMO_REDIS_ADDRESS", address(REDIS, 6379),
-                "DEMO_HTTPBIN_ADDRESS", address(HTTPBIN, 8080));
+                "DEMO_HTTPBIN_ADDRESS", address(HTTPBIN, 8080),
+                "DEMO_KAFKA_ADDRESS", KAFKA.getBootstrapServers(),
+                "DEMO_MAIL_ADDRESS", address(MAILPIT, MessagingContainers.SMTP_PORT));
     }
 
     /**
@@ -506,8 +521,7 @@ class DemoProfileIT {
                         Stream.of(
                                 "--server.port=0",
                                 "--spring.config.import=" + CONFIG_IMPORT,
-                                "--logging.file.name=" + LOG_FILE,
-                                "--" + MESSAGING_OFF),
+                                "--logging.file.name=" + LOG_FILE),
                         sidecarAddresses().entrySet().stream()
                                 .map(sidecar -> "--" + sidecar.getKey() + "=" + sidecar.getValue()))
                 .toArray(String[]::new);

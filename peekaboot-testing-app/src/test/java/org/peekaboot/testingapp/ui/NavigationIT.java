@@ -44,6 +44,10 @@ class NavigationIT extends SeededPersonTestBase {
             "failing-job -> latest SCHEDULED_JOB scheduler.fixedDelay",
             "job-logs-error -> latest SCHEDULED_JOB scheduler.fixedRate");
 
+    /** The cards the hub adds after the async ones where {@code app.messaging.enabled} is on. */
+    static final List<String> MESSAGING_CARDS =
+            List.of("partner-message -> POST /api/messages/partner", "poison-message -> POST /api/messages/poison");
+
     /** The scenarios that need no Flyway seed and log nothing by design. */
     private static final List<String> SEED_FREE_QUIET_SCENARIOS = List.of(
             "place-order",
@@ -69,7 +73,7 @@ class NavigationIT extends SeededPersonTestBase {
     void everyCardNamesItsScenariosTarget() {
         page.navigate(baseUrl + "/");
 
-        assertThat(cards()).containsExactlyElementsOf(CARDS);
+        assertThat(ScenarioHub.describeCards(page)).containsExactlyElementsOf(CARDS);
     }
 
     @Test
@@ -149,11 +153,6 @@ class NavigationIT extends SeededPersonTestBase {
                 .toList();
 
         assertThat(statuses).containsExactly(302, 302);
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<String> cards() {
-        return (List<String>) page.evaluate(ScenarioHub.DESCRIBE_CARDS);
     }
 
     @SuppressWarnings("unchecked")

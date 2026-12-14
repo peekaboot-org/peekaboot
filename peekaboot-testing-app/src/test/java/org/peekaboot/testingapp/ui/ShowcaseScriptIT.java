@@ -135,6 +135,43 @@ class ShowcaseScriptIT extends PlaywrightTestBase {
         assertThat(polls.get()).isEqualTo(3);
     }
 
+    /** Place order's consumer lands after its order.placed span, which a later rule would settle for. */
+    @Test
+    void awaitTraceWaitsForTheFirstRuleWhileALaterOneAlreadyFindsASpan() {
+        String traceId = "c".repeat(32);
+        AtomicInteger polls = new AtomicInteger();
+        page.route(
+                "**/peekaboot/api/traces/" + traceId,
+                route -> route.fulfill(new Route.FulfillOptions()
+                        .setContentType("application/json")
+                        .setBody(servedTrace(polls.incrementAndGet() >= 3))));
+
+        Object spanId = page.evaluate(
+                "async ([api, traceId, rules]) => showcase.focusSpanId("
+                        + "await showcase.awaitTrace(api, traceId, rules, {timeoutMs: 5000, intervalMs: 50}), rules)",
+                Arrays.asList(apiBase(), traceId, "async|name:order."));
+
+        assertThat(spanId).isEqualTo(INNER_ASYNC);
+        assertThat(polls.get()).isEqualTo(3);
+    }
+
+    @Test
+    void awaitTraceSettlesForALaterRuleOnceTimeIsUp() {
+        String traceId = "d".repeat(32);
+        page.route(
+                "**/peekaboot/api/traces/" + traceId,
+                route -> route.fulfill(new Route.FulfillOptions()
+                        .setContentType("application/json")
+                        .setBody(servedTrace(false))));
+
+        Object spanId = page.evaluate(
+                "async ([api, traceId, rules]) => showcase.focusSpanId("
+                        + "await showcase.awaitTrace(api, traceId, rules, {timeoutMs: 600, intervalMs: 100}), rules)",
+                Arrays.asList(apiBase(), traceId, "async|name:order."));
+
+        assertThat(spanId).isEqualTo(NAMED);
+    }
+
     @Test
     void awaitTraceStopsAtCompleteWhenTheTraceHasNoFocusRule() {
         String traceId = "b".repeat(32);

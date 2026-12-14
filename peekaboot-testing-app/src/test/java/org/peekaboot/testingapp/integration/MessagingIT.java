@@ -28,7 +28,6 @@ import org.peekaboot.testsupport.LogCapture;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
@@ -37,11 +36,6 @@ import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.JsonNode;
 
 /** The order pipeline past the request: a real broker carries the placed order, a real SMTP sink takes its mail. */
@@ -51,7 +45,7 @@ import tools.jackson.databind.JsonNode;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "app.messaging.enabled=true")
 @ActiveProfiles("test")
-class MessagingIT {
+class MessagingIT implements MessagingSidecars {
 
     private static final String CONFIRMATION_MAIL = "order.confirmation.mail";
 
@@ -62,18 +56,6 @@ class MessagingIT {
     private static final Duration PAUSE_TIMEOUT = Duration.ofSeconds(5);
 
     private static final String TURNED_AWAY = "turned away a partner order without a well-formed run key and SKU";
-
-    @Container
-    @ServiceConnection
-    static final KafkaContainer KAFKA = MessagingContainers.kafka();
-
-    @Container
-    static final GenericContainer<?> MAILPIT = MessagingContainers.mailpit();
-
-    @DynamicPropertySource
-    static void mailOnMailpit(DynamicPropertyRegistry registry) {
-        registry.add("app.messaging.mail-url", () -> MessagingContainers.mailUrl(MAILPIT));
-    }
 
     @LocalServerPort
     private int port;

@@ -5,12 +5,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import org.peekaboot.testingapp.messaging.OrderTopics;
 import org.peekaboot.testingapp.showcase.Scenario.Focus;
 import org.peekaboot.testingapp.showcase.Scenario.LatestRun;
 import org.peekaboot.testingapp.showcase.Scenario.Page;
 import org.peekaboot.testingapp.showcase.Scenario.Run;
 import org.peekaboot.testingapp.showcase.Scenario.TraceSource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.pattern.PathPatternParser;
@@ -21,17 +24,7 @@ public class ScenarioCatalogue {
 
     private static final String ORDER_JSON = "{\"customerId\":1,\"sku\":\"%s\",\"quantity\":%d}";
 
-    private static final List<Scenario> SCENARIOS = List.of(
-            new Scenario(
-                    "place-order",
-                    Theme.START,
-                    "Place an order",
-                    "Writes an order and its line in one transaction and fires three event listeners. Open the span tree to see the application's own order.placed span and the listener that runs after the commit.",
-                    List.of("Spans", "Transactions", "Events"),
-                    post("/api/orders", ORDER_JSON.formatted("WIDGET-1", 1), 201),
-                    null,
-                    focus("name:order.placed", "spans"),
-                    null),
+    private static final List<Scenario> AFTER_PLACE_ORDER = List.of(
             new Scenario(
                     "orders",
                     Theme.DATABASE,
@@ -143,6 +136,26 @@ public class ScenarioCatalogue {
                     focus("async", "spans"),
                     null),
             new Scenario(
+                    "partner-message",
+                    Theme.MESSAGING,
+                    "A message from a partner system",
+                    "A partner system without tracing sends an order to Kafka, so its consumer starts a trace of its own. The answer names that trace, which the Traces tab lists as Messaging.",
+                    List.of("Kafka", "Consumer trace"),
+                    post("/api/messages/partner", null, 200, TraceSource.RESPONSE_BODY),
+                    null,
+                    focus("kind:CONSUMER", "logs"),
+                    null),
+            new Scenario(
+                    "poison-message",
+                    Theme.MESSAGING,
+                    "A message nobody can process",
+                    "Publishes an order the consumer fails on, so it retries twice and then dead-letters it. All three attempts and the dead-letter publish sit in one failed trace, with the stack trace in Logs.",
+                    List.of("Kafka", "Errors", "Dead letter"),
+                    post("/api/messages/poison", null, 202),
+                    null,
+                    focus("name:" + OrderTopics.ORDERS_PLACED_DLT + "|cause|kind:CONSUMER", "logs"),
+                    null),
+            new Scenario(
                     "logged-error",
                     Theme.FAILURES,
                     "Logged error, page still 200",
@@ -247,25 +260,36 @@ public class ScenarioCatalogue {
                     new LatestRun("SCHEDULED_JOB", "scheduler.fixedRate", "every hour"),
                     focus("", "logs")));
 
+    private final List<Scenario> scenarios;
+
+    /** Without messaging its endpoints do not exist, so its scenarios are left out rather than shown dead. */
+    public ScenarioCatalogue(@Value("${app.messaging.enabled:false}") boolean messagingEnabled) {
+        this.scenarios = Stream.concat(
+                        Stream.of(placeOrder(messagingEnabled)),
+                        AFTER_PLACE_ORDER.stream()
+                                .filter(scenario -> messagingEnabled || scenario.theme() != Theme.MESSAGING))
+                .toList();
+    }
+
     public List<Scenario> all() {
-        return SCENARIOS;
+        return scenarios;
     }
 
     public Map<Theme, List<Scenario>> byTheme() {
-        return SCENARIOS.stream()
+        return scenarios.stream()
                 .collect(Collectors.groupingBy(
                         Scenario::theme, () -> new EnumMap<>(Theme.class), Collectors.toUnmodifiableList()));
     }
 
     public Optional<Scenario> byId(String id) {
-        return SCENARIOS.stream().filter(scenario -> scenario.id().equals(id)).findFirst();
+        return scenarios.stream().filter(scenario -> scenario.id().equals(id)).findFirst();
     }
 
     public Optional<Scenario> forPage(String path, Map<String, String[]> parameters) {
         PathContainer requestPath = PathContainer.parsePath(path);
         Scenario best = null;
         int bestSpecificity = -1;
-        for (Scenario scenario : SCENARIOS) {
+        for (Scenario scenario : scenarios) {
             Page page = scenario.page();
             if (page != null && page.query().size() > bestSpecificity && matches(page, requestPath, parameters)) {
                 best = scenario;
@@ -283,6 +307,32 @@ public class ScenarioCatalogue {
 
     private static boolean hasValue(String @Nullable [] values, String expected) {
         return values != null && List.of(values).contains(expected);
+    }
+
+    private static Scenario placeOrder(boolean messagingEnabled) {
+        // Without messaging no consumer comes, and waiting for one would hold the card for the hub's whole poll.
+        return messagingEnabled
+                ? placeOrder(
+                        "Writes an order in one transaction, fires three event listeners and publishes the order to Kafka. The link lands on the consumer that picks it up in the same trace and mails the confirmation.",
+                        List.of("Spans", "Transactions", "Events", "Kafka", "Mail"),
+                        "kind:CONSUMER|name:order.placed")
+                : placeOrder(
+                        "Writes an order in one transaction and fires three event listeners. The link lands on order.placed, the span of the listener the application observes itself.",
+                        List.of("Spans", "Transactions", "Events"),
+                        "name:order.placed");
+    }
+
+    private static Scenario placeOrder(String description, List<String> chips, String rules) {
+        return new Scenario(
+                "place-order",
+                Theme.START,
+                "Place an order",
+                description,
+                chips,
+                post("/api/orders", ORDER_JSON.formatted("WIDGET-1", 1), 201),
+                null,
+                focus(rules, "spans"),
+                null);
     }
 
     private static Scenario latest(
@@ -305,7 +355,11 @@ public class ScenarioCatalogue {
     }
 
     private static Run post(String path, @Nullable String jsonBody, int expectedStatus) {
-        return new Run("POST", path, jsonBody, expectedStatus, TraceSource.SERVER_TIMING);
+        return post(path, jsonBody, expectedStatus, TraceSource.SERVER_TIMING);
+    }
+
+    private static Run post(String path, @Nullable String jsonBody, int expectedStatus, TraceSource traceSource) {
+        return new Run("POST", path, jsonBody, expectedStatus, traceSource);
     }
 
     private static Page page(String href, String route, Map<String, String> query) {

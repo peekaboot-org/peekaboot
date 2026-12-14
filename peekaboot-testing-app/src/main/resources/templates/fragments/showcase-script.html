@@ -93,16 +93,16 @@
         }
     }
 
-    // Polls past `complete`: that only means the root arrived, and async and Kafka spans land after it.
+    // Polls past `complete`, which only means the root arrived, for the first rule's span: async and Kafka spans land later.
     async function awaitTrace(apiBase, traceId, rules, {timeoutMs = 10000, intervalMs = 250} = {}) {
         const deadline = Date.now() + timeoutMs;
-        const wantsFocus = (rules || '') !== '';
+        const [awaitedRule] = (rules || '').split('|');
         let last = null;
         for (;;) {
             const trace = await fetchJson(`${apiBase}traces/${traceId}`);
             if (trace) {
                 last = trace;
-                if (trace.summary.complete && (!wantsFocus || focusSpanId(trace, rules))) return trace;
+                if (trace.summary.complete && (awaitedRule === '' || focusSpanId(trace, awaitedRule))) return trace;
             }
             if (Date.now() + intervalMs > deadline) return last;
             await sleep(intervalMs);
@@ -171,17 +171,30 @@
             const status = response.status;
             const expected = status === Number(card.dataset.expectedStatus);
             const answer = expected ? `${status}, as expected · ${elapsed} ms` : `Unexpected ${status} · ${elapsed} ms`;
-            outcome.textContent = answer;
+            const detail = expected ? null : await problemDetail(response);
+            const settled = detail ? `${answer}. ${detail}` : answer;
+            outcome.textContent = settled;
             const traceId = card.dataset.traceSource === 'RESPONSE_BODY'
                 ? await traceIdFromBody(response)
                 : traceIdFromServerTiming(response.headers.get('Server-Timing'));
             if (!traceId) return;
             outcome.textContent = `${answer}. Waiting for its trace…`;
-            const trace = await awaitTrace(apiBase, traceId, card.dataset.focus);
-            outcome.textContent = answer;
+            // An unexpected answer never reaches the span the card promises, so only its own trace is awaited.
+            const trace = await awaitTrace(apiBase, traceId, expected ? card.dataset.focus : '');
+            outcome.textContent = settled;
             showTrace(card, traceId, trace);
         } finally {
             button.disabled = false;
+        }
+    }
+
+    // A clone, so the body is still unread for the trace id a RESPONSE_BODY card takes from it.
+    async function problemDetail(response) {
+        try {
+            const {detail} = await response.clone().json();
+            return typeof detail === 'string' && detail ? detail : null;
+        } catch {
+            return null;
         }
     }
 
