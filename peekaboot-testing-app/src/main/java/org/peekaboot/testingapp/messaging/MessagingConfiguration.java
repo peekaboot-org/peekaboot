@@ -1,14 +1,25 @@
 package org.peekaboot.testingapp.messaging;
 
+import java.time.Duration;
+import java.time.InstantSource;
 import java.util.Properties;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.common.config.TopicConfig;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.CommonErrorHandler;
+import org.springframework.kafka.listener.ConsumerRecordRecoverer;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
 import org.springframework.kafka.support.converter.StringJacksonJsonMessageConverter;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.util.backoff.FixedBackOff;
 
 /**
  * The order pipeline's topics, its message conversion and its mail sender. The sender is declared
@@ -18,6 +29,10 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 @ConditionalOnMessaging
 @EnableConfigurationProperties(MessagingProperties.class)
 class MessagingConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(MessagingConfiguration.class);
+
+    private static final long MEBIBYTE = 1024 * 1024;
 
     @Bean
     NewTopic ordersPlaced() {
@@ -45,6 +60,27 @@ class MessagingConfiguration {
     }
 
     @Bean
+    PoisonGate poisonGate() {
+
+        return new PoisonGate(InstantSource.system());
+    }
+
+    /** Three attempts 200 ms apart, short enough for the demo card's poll, then the record goes to its dead-letter topic. */
+    @Bean
+    CommonErrorHandler orderErrorHandler(KafkaTemplate<Object, Object> kafkaTemplate, PoisonGate poisonGate) {
+
+        DeadLetterPublishingRecoverer deadLetters = new DeadLetterPublishingRecoverer(kafkaTemplate);
+        // The container logs nothing at ERROR when it gives up on a record, so the dead-lettering says so itself.
+        ConsumerRecordRecoverer logAndDeadLetter = (record, failure) -> {
+            // Opened first, so whoever sees the dead-letter publish can already send the next poison.
+            poisonGate.deadLettered(record.key());
+            log.error("dead-lettering order message {}", record.key(), failure);
+            deadLetters.accept(record, failure);
+        };
+        return new DefaultErrorHandler(logAndDeadLetter, new FixedBackOff(200L, 2L));
+    }
+
+    @Bean
     JavaMailSenderImpl confirmationMailSender(MessagingProperties properties) {
 
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
@@ -62,6 +98,15 @@ class MessagingConfiguration {
 
     private static NewTopic singlePartition(String name) {
 
-        return TopicBuilder.name(name).partitions(1).replicas(1).build();
+        // Visitors write at will to a broker without a volume; small segments, since retention spares the active one.
+        return TopicBuilder.name(name)
+                .partitions(1)
+                .replicas(1)
+                .config(
+                        TopicConfig.RETENTION_MS_CONFIG,
+                        String.valueOf(Duration.ofHours(1).toMillis()))
+                .config(TopicConfig.RETENTION_BYTES_CONFIG, String.valueOf(50 * MEBIBYTE))
+                .config(TopicConfig.SEGMENT_BYTES_CONFIG, String.valueOf(MEBIBYTE))
+                .build();
     }
 }

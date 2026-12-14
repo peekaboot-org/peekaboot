@@ -38,6 +38,11 @@
             <logger>org.peekaboot.testingapp.messaging.OrderPublisher</logger>
             <message>could not publish order PK-[0-9a-f]+ to orders\.placed</message>
         </filter>
+        <!-- MessagingIT's poison message is dead-lettered with an ERROR; the test asserts the line on the request's trace. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.peekaboot.testingapp.messaging.MessagingConfiguration</logger>
+            <message>dead-lettering order message PK-POISON</message>
+        </filter>
         <!-- OutcomeFixtureController logs on purpose; TraceSummaryIT and TracesTabIT assert the lines on their traces. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
             <logger>org.peekaboot.fixtures.OutcomeFixtureController</logger>
