@@ -2,6 +2,7 @@ package org.peekaboot.backend.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.peekaboot.backend.testsupport.SpanNodes.node;
+import static org.peekaboot.backend.testsupport.Spans.jdbcConnection;
 import static org.peekaboot.backend.testsupport.Spans.span;
 import static org.peekaboot.backend.testsupport.Spans.withoutTagMap;
 
@@ -263,6 +264,13 @@ class DbSpansTest {
         assertThat(DbSpans.isConnection("query", Map.of("jdbc.datasource.name", "ds")))
                 .isFalse();
         assertThat(DbSpans.isConnection("connection", Map.of())).isFalse();
+    }
+
+    @Test
+    void anExportedConnectionSpanIsAConnection() {
+        assertThat(DbSpans.isConnection(jdbcConnection("c").build())).isTrue();
+        assertThat(DbSpans.isConnection(withoutTagMap(jdbcConnection("c").build())))
+                .isFalse();
     }
 
     private static org.peekaboot.backend.tracing.event.SpanData clientSpan(Map<String, String> tags) {

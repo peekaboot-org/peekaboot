@@ -900,7 +900,7 @@
           "selfMs": {
             "type": "integer",
             "format": "int64",
-            "description": "The duration less the time its children covered."
+            "description": "The duration less the time its children covered. A JDBC `connection` child covers only its wait for the pool and the time after its commit or rollback, which is that `connection` span's own self time."
           },
           "status": {"type": "string", "enum": ["OK", "ERROR"]},
           "children": {"type": "array", "items": {"$ref": "#/components/schemas/SpanNode"}},

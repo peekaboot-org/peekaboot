@@ -90,6 +90,10 @@ public final class DbSpans {
         return RESULT_SET_SPAN_NAME.equals(name) && tags.containsKey(ROW_COUNT_TAG);
     }
 
+    public static boolean isConnection(SpanData span) {
+        return isConnection(span.name(), span.tags());
+    }
+
     /** datasource-micrometer's connection observation, named by {@code JdbcObservationDocumentation.CONNECTION}. */
     static boolean isConnection(String name, Map<String, String> tags) {
         return "connection".equals(name) && tags != null && Tags.anyKeyStartsWith(tags, "jdbc.datasource.");

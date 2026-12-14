@@ -378,7 +378,7 @@ function durationCell(span, totalDuration, locale) {
 }
 
 /**
- * A span's duration, its share of the chart and, where its children covered part of it, its self
+ * A span's duration, its share of the chart and, where its self time is shorter, its self
  * time. SLOW and VERY_SLOW judge the self time, so the colour follows it.
  */
 export function durationText(span, totalDuration, {locale} = {}) {

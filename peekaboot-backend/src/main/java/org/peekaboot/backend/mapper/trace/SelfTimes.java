@@ -5,12 +5,23 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.tracing.event.SpanData;
 
-/** How long a span worked itself while no child span ran, the time its SLOW and VERY_SLOW issues judge. */
+/**
+ * How long a span worked itself, the time its SLOW and VERY_SLOW issues judge: its duration less what its
+ * children cover, where a JDBC connection covers only its pool wait and its commit or rollback tail.
+ */
 final class SelfTimes {
 
-    private record Interval(long fromNanos, long toNanos) {}
+    /** datasource-micrometer's {@code JdbcEvents} on a connection span. */
+    private static final Set<String> ACQUIRED = Set.of("acquired");
+
+    private static final Set<String> COMMIT_OR_ROLLBACK = Set.of("commit", "rollback");
+
+    private record Range(Instant from, Instant to) {}
 
     private SelfTimes() {}
 
@@ -25,26 +36,71 @@ final class SelfTimes {
             return 0L;
         }
         long totalNanos = Duration.between(start, end).toNanos();
-        List<Interval> covered = new ArrayList<>();
+        long selfNanos = DbSpans.isConnection(span)
+                ? unionNanos(start, totalNanos, connectionEdges(span))
+                : totalNanos - unionNanos(start, totalNanos, coverage(children));
+        return Duration.ofNanos(selfNanos).toMillis();
+    }
+
+    private static List<Range> coverage(List<SpanData> children) {
+        List<Range> ranges = new ArrayList<>();
         for (SpanData child : children) {
             if (child.startTime() == null || child.endTime() == null) {
                 continue;
             }
-            long from = Math.max(0L, Duration.between(start, child.startTime()).toNanos());
-            long to = Math.min(
-                    totalNanos, Duration.between(start, child.endTime()).toNanos());
-            covered.add(new Interval(from, to));
-        }
-        covered.sort(Comparator.comparingLong(Interval::fromNanos));
-        long coveredNanos = 0L;
-        long reach = 0L;
-        for (Interval interval : covered) {
-            long from = Math.max(interval.fromNanos(), reach);
-            if (interval.toNanos() > from) {
-                coveredNanos += interval.toNanos() - from;
-                reach = interval.toNanos();
+            if (DbSpans.isConnection(child)) {
+                // the transaction between the edges is the parent's own work
+                ranges.addAll(connectionEdges(child));
+            } else {
+                ranges.add(new Range(child.startTime(), child.endTime()));
             }
         }
-        return Duration.ofNanos(totalNanos - coveredNanos).toMillis();
+        return ranges;
+    }
+
+    /**
+     * The pool wait up to the first {@code acquired} event and the tail after the last {@code commit} or
+     * {@code rollback}, each clipped to the connection's window and absent without its event.
+     */
+    private static List<Range> connectionEdges(SpanData connection) {
+        Instant start = connection.startTime();
+        Instant end = connection.endTime();
+        List<Range> edges = new ArrayList<>();
+        eventTimes(connection, ACQUIRED)
+                .min(Comparator.naturalOrder())
+                .ifPresent(acquired -> edges.add(new Range(start, within(acquired, start, end))));
+        eventTimes(connection, COMMIT_OR_ROLLBACK)
+                .max(Comparator.naturalOrder())
+                .ifPresent(ended -> edges.add(new Range(within(ended, start, end), end)));
+        return edges;
+    }
+
+    private static Stream<Instant> eventTimes(SpanData span, Set<String> names) {
+        List<SpanData.Event> events = span.events() == null ? List.of() : span.events();
+        return events.stream().filter(event -> names.contains(event.name())).map(SpanData.Event::timestamp);
+    }
+
+    private static Instant within(Instant at, Instant from, Instant to) {
+        if (at.isBefore(from)) {
+            return from;
+        }
+        return at.isAfter(to) ? to : at;
+    }
+
+    /** The time the ranges cover inside the window, each clipped to it and overlaps counted once. */
+    private static long unionNanos(Instant start, long totalNanos, List<Range> ranges) {
+        List<Range> byStart =
+                ranges.stream().sorted(Comparator.comparing(Range::from)).toList();
+        long covered = 0L;
+        long reach = 0L;
+        for (Range range : byStart) {
+            long from = Math.max(reach, Duration.between(start, range.from()).toNanos());
+            long to = Math.min(totalNanos, Duration.between(start, range.to()).toNanos());
+            if (to > from) {
+                covered += to - from;
+                reach = to;
+            }
+        }
+        return covered;
     }
 }

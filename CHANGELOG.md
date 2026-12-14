@@ -6,6 +6,11 @@
   second argument, with no overload. An application that creates it itself must change its call
   and pass the `peekabootMaskingEngine` bean, so the toolbar masks the path like every other
   surface.
+- **A JDBC connection span's self time is its pool wait plus its commit or rollback.** A
+  `connection` span counted the whole time it was held as its own, and hid the work of the span
+  that held it. The time inside the transaction now counts for that span. `selfMs`,
+  `summary.hotspots` and SLOW/VERY_SLOW move from `connection` spans to the code that ran the
+  transaction. The Slow bucket is unchanged.
 
 ### New
 

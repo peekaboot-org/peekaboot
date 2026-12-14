@@ -6,13 +6,21 @@ import static org.peekaboot.backend.testsupport.Spans.jdbcConnection;
 import static org.peekaboot.backend.testsupport.Spans.span;
 
 import io.micrometer.tracing.Span;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.analysis.DbSpans;
+import org.peekaboot.backend.analysis.IssueDetector;
+import org.peekaboot.backend.domain.trace.IssueType;
 import org.peekaboot.backend.domain.trace.RootActionType;
+import org.peekaboot.backend.domain.trace.SpanNode;
+import org.peekaboot.backend.domain.trace.TraceIssue;
 import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.testsupport.TraceDatas;
+import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.peekaboot.backend.tracing.event.SpanData;
 
 /** The counts, the type and the request {@link TraceTreeMapper} reads off a trace for its summary. */
 class TraceTreeMapperTest extends TraceTreeMapperTestBase {
@@ -242,5 +250,52 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
         TraceTree result = map(mapper, TraceDatas.of("trace1", root));
 
         assertThat(result.request()).isEqualTo(new TraceSummary.Request("GET", "/persons/{id}", "/persons/7", 200));
+    }
+
+    /** A handler that holds a connection for its whole transaction is the slow span, not the connection it held. */
+    @Test
+    void aSlowTransactionIsTheHandlersTimeNotItsConnections() {
+        var root = span("root")
+                .named("http post /owners")
+                .kind(Span.Kind.SERVER)
+                .at(0, 150)
+                .build();
+        var handler = span("handler")
+                .parent("root")
+                .named("spring.handler")
+                .at(0, 141)
+                .build();
+        var connection = jdbcConnection("conn")
+                .parent("handler")
+                .at(3, 138)
+                .events(List.of(
+                        new SpanData.Event("acquired", Instant.EPOCH.plusMillis(7)),
+                        new SpanData.Event("commit", Instant.EPOCH.plusMillis(140))))
+                .build();
+        var insert = span("insert")
+                .parent("handler")
+                .named("query")
+                .kind(Span.Kind.CLIENT)
+                .at(100, 1)
+                .tag("jdbc.query[0]", "insert into owners values (?)")
+                .build();
+        PeekabootTracingProperties properties = new PeekabootTracingProperties();
+
+        TraceTree judged = new IssueDetector(properties)
+                .detectIssues(map(mapper, TraceDatas.of("trace1", root, handler, connection, insert)));
+        TraceSummary summary =
+                new TraceSummaries(properties).of(judged, new TraceFacts(false, List.of(), List.of(), 0, 0));
+
+        SpanNode judgedHandler = judged.rootSpan().children().getFirst();
+        SpanNode judgedConnection = judgedHandler.children().getFirst();
+        assertThat(judgedHandler.selfMs()).isEqualTo(135);
+        assertThat(judgedHandler.issues()).extracting(TraceIssue::type).containsExactly(IssueType.SLOW);
+        assertThat(judgedConnection.spanId()).isEqualTo("conn");
+        assertThat(judgedConnection.selfMs()).isEqualTo(5);
+        assertThat(judgedConnection.issues()).isEmpty();
+        assertThat(summary.hotspots())
+                .first()
+                .extracting(TraceSummary.Hotspot::spanId)
+                .isEqualTo("handler");
     }
 }
