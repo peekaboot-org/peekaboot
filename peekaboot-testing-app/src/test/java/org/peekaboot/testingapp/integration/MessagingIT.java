@@ -13,11 +13,15 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.Config;
+import org.apache.kafka.common.config.ConfigResource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.testingapp.TestingApp;
 import org.peekaboot.testingapp.messaging.MessagingProperties;
+import org.peekaboot.testingapp.messaging.OrderTopics;
 import org.peekaboot.testingapp.messaging.PartnerIntake;
 import org.peekaboot.testingapp.messaging.PartnerSystem;
 import org.peekaboot.testsupport.LogCapture;
@@ -28,6 +32,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -51,6 +56,10 @@ class MessagingIT {
     private static final String CONFIRMATION_MAIL = "order.confirmation.mail";
 
     private static final String PARTNER_MESSAGE = "/api/messages/partner";
+
+    private static final String POISON_MESSAGE = "/api/messages/poison";
+
+    private static final Duration PAUSE_TIMEOUT = Duration.ofSeconds(5);
 
     private static final String TURNED_AWAY = "turned away a partner order without a well-formed run key and SKU";
 
@@ -80,6 +89,9 @@ class MessagingIT {
 
     @Autowired
     private PartnerSystem partnerSystem;
+
+    @Autowired
+    private KafkaAdmin kafkaAdmin;
 
     private TraceApiClient traces;
 
@@ -200,6 +212,110 @@ class MessagingIT {
                             .extracting(ILoggingEvent::getFormattedMessage)
                             .containsExactly(TURNED_AWAY, TURNED_AWAY));
         }
+    }
+
+    /** The listener rereads its record three times, then the dead-letter publish ends the failure in the same trace. */
+    @Test
+    void aPoisonMessageIsRetriedThenDeadLetteredInOneFailedTrace() {
+        ResponseEntity<String> accepted = traces.api().postJson(POISON_MESSAGE, Map.of());
+
+        assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode trace = traces.awaitTrace(
+                TraceApiClient.traceIdOf(accepted.getHeaders()),
+                awaited -> failedConsumers(awaited).size() >= 3
+                        && !deadLetterProducers(awaited).isEmpty());
+
+        assertThat(failedConsumers(trace)).hasSize(3);
+        assertThat(deadLetterProducers(trace)).hasSize(1);
+        assertThat(trace.path("summary").path("buckets").valueStream().map(JsonNode::asString))
+                .contains("ERRORS");
+        assertThat(failedConsumers(trace))
+                .allSatisfy(consumer -> assertThat(
+                                consumer.path("exception").path("type").asString(""))
+                        .contains("UnknownOrderException"));
+        // The line is logged before the dead-letter publish, so it is on the trace once that span is.
+        assertThat(errorLogs(trace)).singleElement().satisfies(log -> {
+            assertThat(log.path("message").asString("")).isEqualTo("dead-lettering order message PK-POISON");
+            assertThat(log.path("stackTrace").asString("")).contains("UnknownOrderException");
+        });
+    }
+
+    /** Visitors share the one fulfilment consumer, so a poison waits until the consumer has given up on the last. */
+    @Test
+    void aPoisonMessageWhileTheLastIsStillRetriedIsTurnedAway() {
+        MessageListenerContainer fulfilment = listener("fulfilment");
+        String inFlight;
+        fulfilment.pause();
+        try {
+            await().atMost(PAUSE_TIMEOUT).until(fulfilment::isContainerPaused);
+            ResponseEntity<String> accepted = traces.api().postJson(POISON_MESSAGE, Map.of());
+            ResponseEntity<String> turnedAway = traces.api().postJson(POISON_MESSAGE, Map.of());
+
+            assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+            assertThat(turnedAway.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+            assertThat(PeekabootApi.readJson(turnedAway.getBody())
+                            .path("detail")
+                            .asString(""))
+                    .isEqualTo("A poison message is still being retried. Try again in a few seconds.");
+            inFlight = TraceApiClient.traceIdOf(accepted.getHeaders());
+        } finally {
+            fulfilment.resume();
+        }
+        awaitDeadLettered(inFlight);
+
+        ResponseEntity<String> next = traces.api().postJson(POISON_MESSAGE, Map.of());
+
+        assertThat(next.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        awaitDeadLettered(TraceApiClient.traceIdOf(next.getHeaders()));
+    }
+
+    /** The demo's broker keeps its log in the container's writable layer, so every topic bounds its own disk. */
+    @Test
+    void everyTopicKeepsAnHourAndFiftyMebibytesAtMost() throws Exception {
+        List<ConfigResource> topics =
+                List.of(OrderTopics.ORDERS_PLACED, OrderTopics.ORDERS_PLACED_DLT, OrderTopics.PARTNER_ORDERS).stream()
+                        .map(topic -> new ConfigResource(ConfigResource.Type.TOPIC, topic))
+                        .toList();
+
+        Map<ConfigResource, Config> configs;
+        try (Admin admin = Admin.create(kafkaAdmin.getConfigurationProperties())) {
+            configs = admin.describeConfigs(topics).all().get(10, TimeUnit.SECONDS);
+        }
+
+        assertThat(configs).hasSize(3).allSatisfy((topic, config) -> {
+            assertThat(config.get("retention.ms").value()).as(topic.name()).isEqualTo("3600000");
+            assertThat(config.get("retention.bytes").value()).as(topic.name()).isEqualTo("52428800");
+            assertThat(config.get("segment.bytes").value()).as(topic.name()).isEqualTo("1048576");
+        });
+    }
+
+    private void awaitDeadLettered(String traceId) {
+        traces.awaitTrace(traceId, trace -> !deadLetterProducers(trace).isEmpty());
+    }
+
+    private MessageListenerContainer listener(String id) {
+        return Objects.requireNonNull(listeners.getListenerContainer(id), "no " + id + " listener");
+    }
+
+    private static List<JsonNode> failedConsumers(JsonNode trace) {
+        return SpanTree.spansOfKind(trace, "CONSUMER").stream()
+                .filter(consumer -> "ERROR".equals(consumer.path("status").asString("")))
+                .toList();
+    }
+
+    private static List<JsonNode> errorLogs(JsonNode trace) {
+        return trace.path("data")
+                .path("logs")
+                .valueStream()
+                .filter(log -> "ERROR".equals(log.path("level").asString("")))
+                .toList();
+    }
+
+    private static List<JsonNode> deadLetterProducers(JsonNode trace) {
+        return SpanTree.spansOfKind(trace, "PRODUCER").stream()
+                .filter(producer -> OrderTopics.ORDERS_PLACED_DLT.equals(
+                        producer.path("tags").path("messaging.destination.name").asString("")))
+                .toList();
     }
 
     private void send(String address, String subject) {

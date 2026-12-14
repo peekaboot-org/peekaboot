@@ -7,9 +7,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.peekaboot.testingapp.messaging.ConditionalOnMessaging;
 import org.peekaboot.testingapp.messaging.MessagingProperties;
+import org.peekaboot.testingapp.messaging.OrderPublisher;
 import org.peekaboot.testingapp.messaging.PartnerIntake;
 import org.peekaboot.testingapp.messaging.PartnerSystem;
+import org.peekaboot.testingapp.messaging.PoisonGate;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,14 +24,23 @@ public class MessagingApi {
 
     private static final String PARTNER_ORDER = "{\"sku\":\"WIDGET-3\",\"quantity\":2}";
 
+    private final OrderPublisher orderPublisher;
     private final PartnerSystem partnerSystem;
     private final PartnerIntake partnerIntake;
+    private final PoisonGate poisonGate;
     private final long replyTimeoutMillis;
 
-    public MessagingApi(PartnerSystem partnerSystem, PartnerIntake partnerIntake, MessagingProperties properties) {
+    public MessagingApi(
+            OrderPublisher orderPublisher,
+            PartnerSystem partnerSystem,
+            PartnerIntake partnerIntake,
+            PoisonGate poisonGate,
+            MessagingProperties properties) {
 
+        this.orderPublisher = orderPublisher;
         this.partnerSystem = partnerSystem;
         this.partnerIntake = partnerIntake;
+        this.poisonGate = poisonGate;
         this.replyTimeoutMillis = properties.partnerReplyTimeout().toMillis();
     }
 
@@ -51,6 +64,23 @@ public class MessagingApi {
         } finally {
             partnerIntake.forget(runKey);
         }
+    }
+
+    /**
+     * Publishes an order the listener fails on, or answers 429 while the consumer still retries the last. It publishes
+     * on the request thread, so every attempt and the dead-letter publish continue this request's trace.
+     */
+    @PostMapping("/api/messages/poison")
+    public ResponseEntity<ProblemDetail> poisonMessage() {
+
+        if (!poisonGate.tryAdmit()) {
+            return ResponseEntity.of(ProblemDetail.forStatusAndDetail(
+                            HttpStatus.TOO_MANY_REQUESTS,
+                            "A poison message is still being retried. Try again in a few seconds."))
+                    .build();
+        }
+        orderPublisher.publish(PoisonGate.POISON);
+        return ResponseEntity.accepted().build();
     }
 
     public record PartnerReply(String traceId) {}
