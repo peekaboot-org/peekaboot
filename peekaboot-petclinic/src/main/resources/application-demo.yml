@@ -1,6 +1,8 @@
 # The public demo on a container host. The database's host:port arrives in DEMO_POSTGRES_ADDRESS;
 # its password in a secret file named after the property it sets.
 spring:
+  application:
+    name: petclinic
   config:
     import: optional:configtree:/run/secrets/
   docker:
