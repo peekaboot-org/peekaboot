@@ -5,6 +5,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.peekaboot.testingapp.order.OrderPlacedEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -14,6 +16,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 @ConditionalOnMessaging
 public class OrderPublisher {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderPublisher.class);
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final JsonMapper jsonMapper;
@@ -33,6 +37,7 @@ public class OrderPublisher {
         publish(OrderPlaced.of(event));
     }
 
+    /** Best effort: an unreachable broker is logged and the order stands. */
     public void publish(OrderPlaced message) {
 
         String json = jsonMapper.writeValueAsString(message);
@@ -43,9 +48,14 @@ public class OrderPublisher {
                     .get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted publishing order " + message.reference(), e);
-        } catch (ExecutionException | TimeoutException e) {
-            throw new IllegalStateException("could not publish order " + message.reference(), e);
+            logFailure(message, e);
+        } catch (ExecutionException | TimeoutException | RuntimeException e) {
+            logFailure(message, e);
         }
+    }
+
+    private static void logFailure(OrderPlaced message, Exception cause) {
+
+        log.error("could not publish order {} to {}", message.reference(), OrderTopics.ORDERS_PLACED, cause);
     }
 }

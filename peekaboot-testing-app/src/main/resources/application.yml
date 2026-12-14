@@ -51,8 +51,12 @@ spring:
       # The consumer span, continuing the trace the record's headers carry.
       observation-enabled: true
     admin:
-      # Topic creation at startup gives up this soon on an absent broker, rather than after 30 s.
-      operation-timeout: 5s
+      properties:
+        # The producer's cluster-id lookup closes its admin client, which waits out the API timeout, 60 s by default.
+        default.api.timeout.ms: 2000
+        # Both also cap topic creation at startup: a broker slower than this leaves the app up, without its topics.
+        # Kafka refuses an API timeout below the request timeout.
+        request.timeout.ms: 2000
 
   task:
     # This application's choice, never Peekaboot's: @Async work then stays inside the request that started it.
