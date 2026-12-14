@@ -36,6 +36,7 @@ import org.peekaboot.backend.tracing.event.SpanDataEvent;
 import org.peekaboot.backend.tracing.event.TraceDiscardedEvent;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
+import org.peekaboot.backend.tracing.tags.StaticResourceMarker;
 import org.peekaboot.testsupport.LogCapture;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -45,6 +46,9 @@ class OtelSpanExporterTest {
     private static final AttributeKey<String> HTTP_URL_KEY = AttributeKey.stringKey("http.url");
     private static final AttributeKey<String> HTTP_TARGET_KEY = AttributeKey.stringKey("http.target");
     private static final AttributeKey<String> URL_PATH_KEY = AttributeKey.stringKey("url.path");
+    private static final AttributeKey<String> STATUS_KEY = AttributeKey.stringKey("status");
+    private static final AttributeKey<String> STATIC_RESOURCE_KEY =
+            AttributeKey.stringKey(StaticResourceMarker.TAG_KEY);
     private static final long START_NANOS =
             Instant.parse("2026-01-01T00:00:00Z").getEpochSecond() * 1_000_000_000L;
 
@@ -273,6 +277,90 @@ class OtelSpanExporterTest {
 
         assertThat(publishedEvents).isEmpty();
         assertThat(publishedDiscards).isEmpty();
+    }
+
+    /** Its handler span ends first and is stored, so the request's own span takes the trace along. */
+    @Test
+    void aMarkedServerSpanBelow400IsDroppedWithItsTrace() {
+        String traceId = "0123456789abcdef0123456789abcdef";
+        String rootSpanId = "0000000000000001";
+        SpanData handler = testSpanBuilder(traceId, "0000000000000002", "ResourceHttpRequestHandler", SpanKind.INTERNAL)
+                .setParentSpanContext(
+                        SpanContext.create(traceId, rootSpanId, TraceFlags.getSampled(), TraceState.getDefault()))
+                .build();
+
+        exporter.export(List.of(handler));
+        exporter.export(List.of(staticAsset(traceId, rootSpanId, "200")));
+
+        assertThat(publishedEvents)
+                .extracting(event -> event.spanData().spanId())
+                .containsExactly("0000000000000002");
+        assertThat(publishedDiscards).containsExactly(new TraceDiscardedEvent(traceId, null));
+        assertThat(storage.getTrace(traceId)).isEmpty();
+    }
+
+    @Test
+    void aNotModifiedStaticAssetIsDropped() {
+        String traceId = "0123456789abcdef0123456789abcdef";
+
+        exporter.export(List.of(staticAsset(traceId, "0000000000000001", "304")));
+
+        assertThat(publishedEvents).isEmpty();
+        assertThat(publishedDiscards).containsExactly(new TraceDiscardedEvent(traceId, null));
+    }
+
+    @Test
+    void aMarkedServerSpanAt404IsKeptWithoutTheMarker() {
+        String traceId = "0123456789abcdef0123456789abcdef";
+
+        exporter.export(List.of(staticAsset(traceId, "0000000000000001", "404")));
+
+        assertThat(publishedDiscards).isEmpty();
+        assertThat(storedSpan(traceId).tags())
+                .containsEntry("status", "404")
+                .doesNotContainKey(StaticResourceMarker.TAG_KEY);
+    }
+
+    /** A failure after a committed 200 leaves the status below 400; the container logs it after the span ends. */
+    @Test
+    void aMarkedServerSpanThatFailedBelow400IsKept() {
+        String traceId = "0123456789abcdef0123456789abcdef";
+        SpanData failed = testSpanBuilder(traceId, "0000000000000001", "GET /**", SpanKind.SERVER)
+                .setStatus(StatusData.error())
+                .setAttributes(Attributes.of(
+                        URL_PATH_KEY, "/fixtures/static-asset.css", STATUS_KEY, "200", STATIC_RESOURCE_KEY, "true"))
+                .build();
+
+        exporter.export(List.of(failed));
+
+        assertThat(publishedDiscards).isEmpty();
+        assertThat(storedSpan(traceId).tags()).doesNotContainKey(StaticResourceMarker.TAG_KEY);
+    }
+
+    @Test
+    void aMarkedServerSpanWithoutAStatusIsKept() {
+        String traceId = "0123456789abcdef0123456789abcdef";
+        SpanData span = testSpanBuilder(traceId, "0000000000000001", "GET /**", SpanKind.SERVER)
+                .setAttributes(Attributes.of(URL_PATH_KEY, "/fixtures/static-asset.css", STATIC_RESOURCE_KEY, "true"))
+                .build();
+
+        exporter.export(List.of(span));
+
+        assertThat(publishedDiscards).isEmpty();
+        assertThat(storedSpan(traceId).tags()).doesNotContainKey(StaticResourceMarker.TAG_KEY);
+    }
+
+    @Test
+    void anUnmarkedServerSpanAt200IsKept() {
+        String traceId = "0123456789abcdef0123456789abcdef";
+        SpanData span = testSpanBuilder(traceId, "0000000000000001", "GET /persons", SpanKind.SERVER)
+                .setAttributes(Attributes.of(URL_PATH_KEY, "/persons", STATUS_KEY, "200"))
+                .build();
+
+        exporter.export(List.of(span));
+
+        assertThat(publishedDiscards).isEmpty();
+        assertThat(storedSpans(traceId)).hasSize(1);
     }
 
     /**
@@ -676,6 +764,14 @@ class OtelSpanExporterTest {
     private static TestSpanData.Builder healthCheck(String traceId, String spanId) {
         return testSpanBuilder(traceId, spanId, "GET /actuator/health", SpanKind.SERVER)
                 .setAttributes(Attributes.of(URL_PATH_KEY, "/actuator/health"));
+    }
+
+    /** The root server span of a request the static resource handler answered with {@code status}. */
+    private static SpanData staticAsset(String traceId, String spanId, String status) {
+        return testSpanBuilder(traceId, spanId, "GET /**", SpanKind.SERVER)
+                .setAttributes(Attributes.of(
+                        URL_PATH_KEY, "/fixtures/static-asset.css", STATUS_KEY, status, STATIC_RESOURCE_KEY, "true"))
+                .build();
     }
 
     /** A finished one-second span from {@code test-service}, started 2026-01-01T00:00:00Z; a test sets what it asserts on. */

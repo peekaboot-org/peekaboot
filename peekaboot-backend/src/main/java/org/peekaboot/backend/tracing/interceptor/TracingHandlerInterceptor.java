@@ -11,6 +11,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import org.peekaboot.backend.tracing.tags.StaticResourceMarker;
 import org.peekaboot.backend.tracing.tags.ValidationTags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,14 +22,17 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.AsyncHandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.View;
+import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 
 /**
  * Observes controller execution and view rendering as spans of their own, opening an
  * observation scope so spans created inside the handler (JDBC, HTTP clients, ...) nest
  * under the handler span instead of the HTTP server span.
  *
- * <p>Peekaboot's own endpoints and static resources are kept out by the context-relative
- * exclude patterns the interceptor is registered with, not by the interceptor itself.
+ * <p>Peekaboot's own endpoints and UI resources are kept out by the context-relative exclude
+ * patterns the interceptor is registered with, not by the interceptor itself. A request the
+ * application's static resource handler serves is marked on its server observation instead,
+ * as {@link StaticResourceMarker} describes: only its status, known later, decides.
  */
 public class TracingHandlerInterceptor implements AsyncHandlerInterceptor {
 
@@ -77,7 +81,8 @@ public class TracingHandlerInterceptor implements AsyncHandlerInterceptor {
     /**
      * Pushes this dispatch's frame - always, so {@link #afterCompletion} can pop exactly one
      * - and starts the handler observation, except on the ASYNC re-dispatch, which the
-     * initial dispatch already observed.
+     * initial dispatch already observed. A request the static resource handler serves on its
+     * REQUEST dispatch gets its marker here too.
      */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -86,6 +91,11 @@ public class TracingHandlerInterceptor implements AsyncHandlerInterceptor {
 
         if (request.getDispatcherType() == DispatcherType.ASYNC) {
             return true;
+        }
+
+        // a FORWARD or INCLUDE serves a file inside a controller's request, whose trace stays
+        if (handler instanceof ResourceHttpRequestHandler && request.getDispatcherType() == DispatcherType.REQUEST) {
+            StaticResourceMarker.mark(request);
         }
 
         String spanName = resolveHandlerName(handler);

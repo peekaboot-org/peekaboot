@@ -14,12 +14,18 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.peekaboot.backend.tracing.tags.StaticResourceMarker;
 import org.peekaboot.backend.tracing.tags.ValidationTags;
+import org.springframework.http.server.observation.ServerRequestObservationContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 import org.springframework.web.servlet.view.RedirectView;
 
 class TracingHandlerInterceptorTest {
@@ -293,6 +299,46 @@ class TracingHandlerInterceptorTest {
     }
 
     @Test
+    void preHandleMarksAResourceHandlerRequestOnTheServerObservation() {
+        ServerRequestObservationContext server = serverObservation();
+
+        interceptor.preHandle(request, response, new ResourceHttpRequestHandler());
+
+        assertThat(server.getHighCardinalityKeyValue(StaticResourceMarker.TAG_KEY))
+                .isEqualTo(KeyValue.of(StaticResourceMarker.TAG_KEY, "true"));
+        assertThat(observationRegistry)
+                .as("the handler span still starts; the export judges the request once its status is known")
+                .hasObservationWithNameEqualTo("spring.handler");
+    }
+
+    /** The server observation is the controller's, whose own work a static file it forwards to or includes must not drop. */
+    @ParameterizedTest
+    @EnumSource(
+            value = DispatcherType.class,
+            names = {"FORWARD", "INCLUDE"})
+    void preHandleLeavesAStaticFileANestedDispatchServesUnmarked(DispatcherType nested) {
+        ServerRequestObservationContext server = serverObservation();
+        request.setDispatcherType(nested);
+
+        interceptor.preHandle(request, response, new ResourceHttpRequestHandler());
+
+        assertThat(server.getHighCardinalityKeyValue(StaticResourceMarker.TAG_KEY))
+                .isNull();
+    }
+
+    @Test
+    void preHandleLeavesAControllerRequestUnmarked() throws NoSuchMethodException {
+        ServerRequestObservationContext server = serverObservation();
+        HandlerMethod handlerMethod =
+                new HandlerMethod(new TestController(), TestController.class.getMethod("getUsers"));
+
+        interceptor.preHandle(request, response, handlerMethod);
+
+        assertThat(server.getHighCardinalityKeyValue(StaticResourceMarker.TAG_KEY))
+                .isNull();
+    }
+
+    @Test
     void preHandleOpensScopeSoChildObservationsNestUnderHandler() {
         request.setRequestURI("/api/users");
         Object handler = new Object();
@@ -468,6 +514,13 @@ class TracingHandlerInterceptorTest {
 
         request.setDispatcherType(DispatcherType.REQUEST);
         interceptor.afterCompletion(request, response, outerHandler, null);
+    }
+
+    /** The server observation's context where {@link ServerHttpObservationFilter} leaves it for the request. */
+    private ServerRequestObservationContext serverObservation() {
+        ServerRequestObservationContext context = new ServerRequestObservationContext(request, response);
+        request.setAttribute(ServerHttpObservationFilter.CURRENT_OBSERVATION_CONTEXT_ATTRIBUTE, context);
+        return context;
     }
 
     static class TestController {

@@ -18,6 +18,8 @@ import java.util.function.Predicate;
 import org.awaitility.core.ConditionTimeoutException;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
 import tools.jackson.databind.JsonNode;
 
@@ -84,23 +86,35 @@ class TraceApiClient {
      * of the caller's, and returns that id: the one the request's spans are stored under.
      */
     String getContinuingACallersTrace(String path) {
+        return getContinuingACallersTrace(path, new HttpHeaders()).callerTraceId();
+    }
+
+    /** Like {@link #getContinuingACallersTrace(String)} with {@code headers} added, for a test that reads the status too. */
+    CallerTraceAnswer getContinuingACallersTrace(String path, HttpHeaders headers) {
         String callerTraceId = randomHex(16);
-        api.restClient()
+        ResponseEntity<Void> answer = api.restClient()
                 .get()
                 .uri(path)
+                .headers(sent -> sent.addAll(headers))
                 .header("traceparent", "00-" + callerTraceId + "-" + randomHex(8) + "-01")
                 .retrieve()
                 .toBodilessEntity();
-        return callerTraceId;
+        return new CallerTraceAnswer(callerTraceId, answer.getStatusCode());
     }
+
+    /** What a request that continued a caller's trace answered, and that caller's trace id. */
+    record CallerTraceAnswer(String callerTraceId, HttpStatusCode status) {}
 
     /**
      * Fails unless a request to {@code path} leaves no trace. It continues a caller's trace, so the id
      * its spans would be stored under is known up front, and its skipped server span takes them along.
      */
     void assertLeavesNoTrace(String path) {
-        String callerTraceId = getContinuingACallersTrace(path);
+        assertLeftNoTrace(path, getContinuingACallersTrace(path));
+    }
 
+    /** Fails unless the request to {@code path} that continued caller trace {@code callerTraceId} left no trace. */
+    void assertLeftNoTrace(String path, String callerTraceId) {
         // the request's spans ended before the marker began, so they are stored once the marker's root is
         awaitTrace(get("/persons"), ROOT_SPAN_EXPORTED);
         // awaited: the caller has its answer before the server span ends, so that span may follow the marker's root

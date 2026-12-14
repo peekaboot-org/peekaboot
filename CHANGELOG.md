@@ -25,6 +25,14 @@
   `VALIDATION_FAILED` key in `issueCounts`. A client that rejects unknown enum values or keys must
   accept them. The handler span's `peekaboot.validation.*` tags reach the application's own
   OpenTelemetry exporters.
+- **A static asset that loads leaves no trace.** A request Spring's static resource handler
+  answers below 400, a `304 Not Modified` included, is no longer recorded: no spans, no request,
+  no log lines and no `Server-Timing` header. Swagger UI's assets are among them. A missing
+  asset's 404, or any other failure, is still recorded, and so is a controller request that
+  forwards to a static file. `/api/routes` loses the successful requests of static-resource routes
+  such as `/**`. A static HTML page gets the dev toolbar's idle bar, as Swagger UI does, which
+  follows its `fetch` calls. The application's own OpenTelemetry exporters still receive the
+  server span of every static-resource request, tagged `peekaboot.static-resource`.
 
 ### New
 
@@ -36,9 +44,14 @@
   issue of severity `info` on its handler span. The span's `peekaboot.validation.*` tags name the
   objects, the error count, the fields and the error codes, never the rejected values or messages.
   The trace's outcome and buckets stay as they were.
+- **A trace row under a catch-all route shows the requested path.** Requests no controller
+  matched share a route such as `/**`, so their row on the Traces tab shows the path beside it.
 
 ### Fixed
 
+- **Peekaboot's `Server-Timing` entry joins the application's own.** A `Server-Timing` header
+  the application set could replace Peekaboot's trace entry, or be replaced by it. A response
+  now carries both.
 - **A session id in a URL is masked.** A session id Tomcat writes into a URL (`;jsessionid=...`,
   or `;<name>=...` under a configured session cookie name) now shows as `******` in paths,
   headers, tags and the dev toolbar.

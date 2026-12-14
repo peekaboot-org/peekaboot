@@ -882,6 +882,42 @@ class TracesTabIT extends PlaywrightTestBase {
         assertThat(overlay.text(".pk-overlay__meta .pk-badge--warn")).isEqualTo("TRUNCATED");
     }
 
+    /** Every request no controller matched shares the catch-all route, so only the path tells the rows apart. */
+    @Test
+    void aCatchAllRouteRowShowsTheRequestedPath() {
+        String traceId = TestSpans.newTraceId();
+        traceStore.addSpan(TraceShapes.httpRoot(traceId, "/no-such-page")
+                .tag("http.route", "/**")
+                .tag("http.response.status_code", "404")
+                .build());
+        probeTraceIds.add(traceId);
+
+        openDashboard();
+        dashboard.openTracesTab();
+        dashboard.awaitListedTrace(traceId);
+
+        assertThat(page.textContent(Dashboard.traceItem(traceId) + " .pk-trace-item__request-path"))
+                .isEqualTo("/no-such-page");
+    }
+
+    @Test
+    void aRoutedRowShowsNoSecondPath() {
+        String traceId = TestSpans.newTraceId();
+        traceStore.addSpan(TraceShapes.httpRoot(traceId, "/persons")
+                .tag("http.route", "/persons")
+                .tag("http.response.status_code", "200")
+                .build());
+        probeTraceIds.add(traceId);
+
+        openDashboard();
+        dashboard.openTracesTab();
+        dashboard.awaitListedTrace(traceId);
+
+        assertThat(page.locator(Dashboard.traceItem(traceId) + " .pk-trace-item__request-path")
+                        .count())
+                .isZero();
+    }
+
     /**
      * From a second up a duration is a decimal figure. The row writes it in the dashboard's
      * locale, a switch rewrites it, and the header of the overlay opened from the row agrees.

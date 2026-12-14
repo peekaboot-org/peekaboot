@@ -1,7 +1,6 @@
 package org.peekaboot.backend.tracing.capture;
 
 import io.micrometer.tracing.Span;
-import io.micrometer.tracing.TraceContext;
 import io.micrometer.tracing.Tracer;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
@@ -23,9 +22,10 @@ import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Filter that captures HTTP request/response details and publishes them as a {@code RequestCompletedEvent}.
- * This enables the Request tab in the trace detail view. It also sets the Server-Timing header
- * the toolbar's idle mode reads a trace id from. It never asks the container for parameters
- * the application did not read.
+ * This enables the Request tab in the trace detail view. It also names the trace in the
+ * Server-Timing header the toolbar's idle mode reads, through {@link TraceNamingResponse}. It
+ * never asks the container for parameters the application did not read, and captures nothing
+ * for a request that leaves no trace.
  */
 public class RequestCaptureFilter implements Filter {
 
@@ -71,7 +71,6 @@ public class RequestCaptureFilter implements Filter {
         // Resolved here, on the request thread, where the server span is current; an async
         // completion callback runs on a container thread that has no span.
         Span currentSpan = tracer.currentSpan();
-        setServerTimingHeader(httpResponse, currentSpan);
 
         String traceId = currentSpan == null ? null : currentSpan.context().traceId();
         if (traceId == null) {
@@ -82,7 +81,7 @@ public class RequestCaptureFilter implements Filter {
 
         filterAndCapture(
                 new ParameterReads(httpRequest),
-                httpResponse,
+                new TraceNamingResponse(httpRequest, httpResponse, currentSpan.context()),
                 chain,
                 traceId,
                 currentSpan.context().spanId());
@@ -91,7 +90,7 @@ public class RequestCaptureFilter implements Filter {
     /** The chain runs on the wrapper, so the capture knows afterwards whether parameters were read. */
     private void filterAndCapture(
             ParameterReads request,
-            HttpServletResponse response,
+            TraceNamingResponse response,
             FilterChain chain,
             String traceId,
             @Nullable String spanId)
@@ -118,24 +117,26 @@ public class RequestCaptureFilter implements Filter {
 
     /** Runs in a finally block: an exception from here would replace the handler's. */
     private void captureNowOrOnCompletion(
-            ParameterReads request, HttpServletResponse response, String traceId, int statusOnFailure) {
+            ParameterReads request, TraceNamingResponse response, String traceId, int statusOnFailure) {
         try {
+            boolean failed = statusOnFailure != 0;
+            int status = failed ? statusOnFailure : response.getStatus();
+            response.nameTrace(status, failed);
             if (request.isAsyncStarted()) {
                 // a DeferredResult/Callable/SseEmitter handler has only handed off: its status
                 // is not known until the async cycle completes
                 request.getAsyncContext().addListener(new CaptureOnCompletion(request, response, traceId));
             } else {
-                int status = statusOnFailure != 0 ? statusOnFailure : response.getStatus();
-                captureRequest(request, response, traceId, status);
+                captureRequest(request, response, traceId, status, failed);
             }
         } catch (RuntimeException e) {
             log.warn(CAPTURE_FAILED, e);
         }
     }
 
-    private void capture(ParameterReads request, HttpServletResponse response, String traceId, int status) {
+    private void capture(ParameterReads request, TraceNamingResponse response, String traceId, int status) {
         try {
-            captureRequest(request, response, traceId, status);
+            captureRequest(request, response, traceId, status, false);
         } catch (Exception e) {
             log.warn(CAPTURE_FAILED, e);
         }
@@ -145,10 +146,10 @@ public class RequestCaptureFilter implements Filter {
     private final class CaptureOnCompletion implements AsyncListener {
 
         private final ParameterReads request;
-        private final HttpServletResponse response;
+        private final TraceNamingResponse response;
         private final String traceId;
 
-        private CaptureOnCompletion(ParameterReads request, HttpServletResponse response, String traceId) {
+        private CaptureOnCompletion(ParameterReads request, TraceNamingResponse response, String traceId) {
             this.request = request;
             this.response = response;
             this.traceId = traceId;
@@ -176,21 +177,12 @@ public class RequestCaptureFilter implements Filter {
         }
     }
 
-    private static void setServerTimingHeader(HttpServletResponse response, Span currentSpan) {
-        if (currentSpan == null) {
+    private void captureRequest(
+            ParameterReads request, TraceNamingResponse response, String traceId, int status, boolean failed) {
+        if (response.leavesNoTrace(status, failed)) {
+            // a captured request would stop the store discarding a trace that continued a caller's
             return;
         }
-        TraceContext context = currentSpan.context();
-        String traceId = context.traceId();
-        String spanId = context.spanId();
-        if (traceId == null || spanId == null) {
-            return;
-        }
-        String traceFlags = Boolean.TRUE.equals(context.sampled()) ? "01" : "00";
-        response.setHeader("Server-Timing", "trace;desc=\"00-" + traceId + "-" + spanId + "-" + traceFlags + "\"");
-    }
-
-    private void captureRequest(ParameterReads request, HttpServletResponse response, String traceId, int status) {
         eventPublisher.publishEvent(requestDetails.event(request, response, traceId, status));
         log.trace("Published RequestCompletedEvent for trace {}", traceId);
     }

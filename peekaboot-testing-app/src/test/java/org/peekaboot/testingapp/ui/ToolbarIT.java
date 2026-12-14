@@ -325,6 +325,42 @@ class ToolbarIT extends PlaywrightTestBase {
         assertThat(toolbar.traceId()).isEqualTo(fetchedTraceId);
     }
 
+    /** A static page leaves no trace of its own, so its bar idles like Swagger UI's and follows the page's fetches. */
+    @Test
+    void aStaticPageGetsTheIdleBar() {
+        page.addInitScript("window.__pkOriginalFetch = window.fetch;");
+        page.navigate(baseUrl + "/fixtures/static-page.html");
+        page.waitForSelector("#peekaboot-toolbar-host[data-pk-ready='true']");
+
+        assertThat(page.evaluate("() => window.fetch === window.__pkOriginalFetch"))
+                .isEqualTo(false);
+
+        String fetchedTraceId = traceIdOf(page.waitForResponse(
+                response -> response.url().endsWith("/api/person/all"),
+                () -> page.evaluate("() => fetch('/api/person/all')")));
+
+        assertThat(toolbar.traceId()).isEqualTo(fetchedTraceId);
+    }
+
+    /**
+     * A static file the page fetches leaves no trace, so its answer names none and the idle bar
+     * stays untracked. The page's own static script makes the call once the bar wraps fetch.
+     */
+    @Test
+    void aStaticFileThePageFetchesLeavesTheIdleBarUntracked() {
+        page.addInitScript("window.__pkOriginalFetch = window.fetch;");
+        page.navigate(baseUrl + "/fixtures/fetching-page.html");
+        page.waitForSelector("#peekaboot-toolbar-host[data-pk-ready='true']");
+        assertThat(page.evaluate("() => window.fetch === window.__pkOriginalFetch"))
+                .as("the idle bar wraps fetch")
+                .isEqualTo(false);
+
+        assertThat(page.evaluate("() => window.fetchStaticAsset()")).isEqualTo(200);
+
+        assertThat(toolbar.evaluate("root => root.querySelector('#pk-trace').textContent.trim()"))
+                .isEqualTo("-");
+    }
+
     /**
      * The bar wraps the host page's fetch, so the host has to get back the very promise the
      * fetch below the bar returned. A promise derived from it would settle a tick later and
