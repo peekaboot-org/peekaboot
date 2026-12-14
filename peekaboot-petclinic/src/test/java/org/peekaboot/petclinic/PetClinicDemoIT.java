@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -206,6 +207,16 @@ class PetClinicDemoIT {
 		assertThat(trace.toString()).doesNotContain("jsessionid");
 	}
 
+	@Test
+	void overviewShowsTheBuildAndPetClinicsCommit() {
+		JsonNode application = getJson("/peekaboot/api/actuator/all/insights").path("application");
+
+		assertThat(application.path("build").path("name").asString()).isEqualTo("peekaboot-petclinic");
+		assertThat(application.path("git").path("commit").path("id").asString())
+			.isNotEmpty()
+			.satisfies(id -> assertThat(petClinicCommit()).startsWith(id));
+	}
+
 	// Spans reach the store as they finish, children first, so the root request names the trace only once it is in.
 	private JsonNode awaitTrace(String traceId) {
 		JsonNode[] trace = new JsonNode[1];
@@ -239,6 +250,22 @@ class PetClinicDemoIT {
 	private HttpResponse<String> send(HttpRequest.Builder request) {
 		try {
 			return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+		catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	private static String petClinicCommit() {
+		try {
+			Process git = new ProcessBuilder("git", "-C", "../spring-petclinic", "rev-parse", "HEAD").start();
+			String commit = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+			assertThat(git.waitFor()).as("git rev-parse HEAD in the submodule").isZero();
+			return commit;
 		}
 		catch (IOException ex) {
 			throw new UncheckedIOException(ex);
