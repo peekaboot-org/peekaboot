@@ -33,6 +33,11 @@
             <logger>org.peekaboot.testingapp.order.PartnerFeedImporter</logger>
             <message>partner feed import broke off</message>
         </filter>
+        <!-- MessagingWithoutSidecarsIT places an order with no broker; it asserts this line on the order's trace. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.peekaboot.testingapp.messaging.OrderPublisher</logger>
+            <message>could not publish order PK-[0-9a-f]+ to orders\.placed</message>
+        </filter>
         <!-- OutcomeFixtureController logs on purpose; TraceSummaryIT and TracesTabIT assert the lines on their traces. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
             <logger>org.peekaboot.fixtures.OutcomeFixtureController</logger>

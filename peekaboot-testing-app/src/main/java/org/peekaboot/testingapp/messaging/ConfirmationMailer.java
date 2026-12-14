@@ -1,14 +1,19 @@
 package org.peekaboot.testingapp.messaging;
 
 import io.micrometer.observation.annotation.Observed;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
-/** Mails a customer the confirmation of their order; {@code @Observed} because Boot gives a mail send no span. */
+/** Mails a customer the confirmation of their order, best effort; {@code @Observed} because Boot gives a mail send no span. */
 @Component
 @ConditionalOnMessaging
 public class ConfirmationMailer {
+
+    private static final Logger log = LoggerFactory.getLogger(ConfirmationMailer.class);
 
     private final JavaMailSender mailSender;
 
@@ -25,6 +30,10 @@ public class ConfirmationMailer {
         mail.setTo("customer-" + message.customerId() + "@example.com");
         mail.setSubject("Order " + message.reference() + " confirmed");
         mail.setText("We are packing " + message.quantity() + " x " + message.sku() + " for you.");
-        mailSender.send(mail);
+        try {
+            mailSender.send(mail);
+        } catch (MailException e) {
+            log.error("could not mail the confirmation of order {}", message.reference(), e);
+        }
     }
 }

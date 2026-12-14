@@ -120,6 +120,13 @@ most 200 orders. Tomcat applies the proxy's `X-Forwarded-*` headers. Docker Comp
 The health probes (`/livez`, `/readyz`) are left to the host to switch on; readiness covers
 both databases and Redis.
 
+Kafka and Mailpit are best effort. The app starts without either, and readiness leaves both out.
+With the broker down an order still succeeds: its publish fails, logged at `ERROR` on the
+order's trace. The first order after a restart then takes about 5 s, since the template first
+waits out its cluster-id lookup, later ones about 2 s. With the mail server down the consumer
+logs the failed mail at `ERROR` on the order's trace and moves on. The partner card answers 500
+while the broker is down.
+
 ## The automated UI suite (`src/test`)
 
 The Playwright tests and every test that boots a Spring context live here, all in `*IT`

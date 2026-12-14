@@ -3,10 +3,6 @@ package org.peekaboot.testingapp.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
-import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -121,11 +117,9 @@ class ProfileLookupTraceIT implements ProfileServiceSidecar {
     }
 
     @Test
-    void aProfileServiceRefusingConnectionsReadsAsUnreachable() throws IOException {
-        // bound and never listening: the port stays ours and every connection to it is refused
-        try (Socket held = new Socket()) {
-            held.bind(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 0));
-            ProfileClient refused = new ProfileClient(restClientBuilder, "http://127.0.0.1:" + held.getLocalPort());
+    void aProfileServiceRefusingConnectionsReadsAsUnreachable() {
+        try (RefusedPort refusedPort = RefusedPort.bind()) {
+            ProfileClient refused = new ProfileClient(restClientBuilder, "http://127.0.0.1:" + refusedPort.number());
 
             try (LogCapture logs = LogCapture.attach(ProfileClient.class)) {
                 assertThat(refused.lookup(withEmail.getId(), withEmail.getEmail(), ProfileCall.LOOKUP))
