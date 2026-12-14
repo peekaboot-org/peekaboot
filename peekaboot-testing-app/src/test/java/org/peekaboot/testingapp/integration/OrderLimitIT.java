@@ -56,6 +56,9 @@ class OrderLimitIT extends TestingAppITBase {
         ResponseEntity<String> response = api.postJson("/api/orders", new NewOrder(1L, WIDGET, 1));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(PeekabootApi.readJson(response.getBody()).path("detail").asString(""))
+                .as("the hub's card shows a refusal's detail")
+                .isEqualTo("The demo holds at most 3 orders and resets them every hour.");
         assertThat(orderRepository.count()).isEqualTo(3);
         assertThat(stockOfWidget()).as("a refused order reserves no stock").isEqualTo(stockBefore);
     }

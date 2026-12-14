@@ -7,7 +7,7 @@ import org.testcontainers.kafka.KafkaContainer;
 /** The broker and the mail sink every messaging test runs against, on the images compose.yml names. */
 public final class MessagingContainers {
 
-    private static final int SMTP_PORT = 1025;
+    static final int SMTP_PORT = 1025;
 
     static final int MAILPIT_API_PORT = 8025;
 

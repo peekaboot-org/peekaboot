@@ -3,10 +3,13 @@ package org.peekaboot.testingapp.controller;
 import jakarta.validation.Valid;
 import org.peekaboot.testingapp.order.NewOrder;
 import org.peekaboot.testingapp.order.OrderLimit;
+import org.peekaboot.testingapp.order.OrderLimitReachedException;
 import org.peekaboot.testingapp.order.OrderReport;
 import org.peekaboot.testingapp.order.OrderService;
 import org.peekaboot.testingapp.order.OrderSummary;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,5 +42,12 @@ public class OrderApi {
 
         orderLimit.checkRoomForAnotherOrder();
         return orderService.placeOrder(request);
+    }
+
+    /** The hub's card shows a refusal's detail, so the cap explains itself there as it does on the form's error page. */
+    @ExceptionHandler(OrderLimitReachedException.class)
+    ProblemDetail orderLimitReached(OrderLimitReachedException limitReached) {
+
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, limitReached.getMessage());
     }
 }

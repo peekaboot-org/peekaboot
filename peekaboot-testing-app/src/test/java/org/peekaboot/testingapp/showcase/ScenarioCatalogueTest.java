@@ -15,7 +15,7 @@ class ScenarioCatalogueTest {
     private static final Pattern FOCUS_RULE = Pattern.compile(
             "cause|hotspot|async|issue:[A-Z_]+|kind:(SERVER|CLIENT|PRODUCER|CONSUMER)|tag:\\S+|name:\\S+");
 
-    private final ScenarioCatalogue catalogue = new ScenarioCatalogue();
+    private final ScenarioCatalogue catalogue = new ScenarioCatalogue(true);
 
     @Test
     void placeOrderIsListedFirst() {
@@ -87,11 +87,50 @@ class ScenarioCatalogueTest {
     void byThemeKeepsEnumOrderAndLeavesEmptyThemesOut() {
         Map<Theme, List<Scenario>> byTheme = catalogue.byTheme();
 
-        assertThat(List.copyOf(byTheme.keySet())).isSorted().doesNotContain(Theme.MESSAGING);
+        assertThat(List.copyOf(byTheme.keySet())).isSorted().contains(Theme.MESSAGING);
         assertThat(byTheme.values())
                 .allSatisfy(scenarios -> assertThat(scenarios).isNotEmpty());
         assertThat(byTheme.values().stream().flatMap(List::stream).collect(Collectors.toSet()))
                 .isEqualTo(Set.copyOf(catalogue.all()));
+    }
+
+    /** Their endpoints exist only where {@code app.messaging.enabled} is on. */
+    @Test
+    void withoutMessagingTheMessagingScenariosAreLeftOut() {
+        ScenarioCatalogue withoutMessaging = new ScenarioCatalogue(false);
+
+        assertThat(withoutMessaging.byTheme()).doesNotContainKey(Theme.MESSAGING);
+        assertThat(withoutMessaging.all()).isNotEmpty().noneMatch(scenario -> scenario.theme() == Theme.MESSAGING);
+        assertThat(withoutMessaging.byId("partner-message")).isEmpty();
+    }
+
+    /** With messaging off no consumer comes, so the card must not wait for one. */
+    @Test
+    void placeOrderLooksForItsConsumerOnlyWithMessaging() {
+        assertThat(catalogue
+                        .byId("place-order")
+                        .map(scenario -> scenario.focus().rules()))
+                .hasValue("kind:CONSUMER|name:order.placed");
+        assertThat(new ScenarioCatalogue(false)
+                        .byId("place-order")
+                        .map(scenario -> scenario.focus().rules()))
+                .hasValue("name:order.placed");
+    }
+
+    /** With messaging off the order goes nowhere past its listeners, so the card must not promise Kafka or mail. */
+    @Test
+    void placeOrderNamesKafkaAndMailOnlyWithMessaging() {
+        Scenario withMessaging = catalogue.byId("place-order").orElseThrow();
+        Scenario withoutMessaging =
+                new ScenarioCatalogue(false).byId("place-order").orElseThrow();
+
+        assertThat(withMessaging.chips()).contains("Kafka", "Mail");
+        assertThat(withMessaging.description()).contains("Kafka", "mails");
+        assertThat(withoutMessaging.chips()).isNotEmpty().doesNotContain("Kafka", "Mail");
+        assertThat(withoutMessaging.description())
+                .doesNotContainIgnoringCase("kafka")
+                .doesNotContainIgnoringCase("mail")
+                .doesNotContainIgnoringCase("consumer");
     }
 
     @Test

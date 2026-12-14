@@ -13,7 +13,7 @@ final class ScenarioHub {
      * A page.evaluate function describing every card as "id -> METHOD path[ body]" or
      * "id -> latest type operation", with "page href" appended after " | " when it opens a page.
      */
-    static final String DESCRIBE_CARDS = """
+    private static final String DESCRIBE_CARDS = """
             () => [...document.querySelectorAll('%s')].map(card => {
                 const data = name => card.getAttribute('data-' + name);
                 const link = card.querySelector('.scenario__page');
@@ -31,6 +31,12 @@ final class ScenarioHub {
             """.formatted(CARDS);
 
     private ScenarioHub() {}
+
+    /** Every card on the hub {@code page} shows, in order, as {@link #DESCRIBE_CARDS} spells it. */
+    @SuppressWarnings("unchecked")
+    static List<String> describeCards(Page page) {
+        return (List<String>) page.evaluate(DESCRIBE_CARDS);
+    }
 
     static String card(String id) {
         return "#scenario-" + id;
