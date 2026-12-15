@@ -89,3 +89,16 @@
    still gets it. */
 .pk-toolbar__auth { opacity: 0; animation: pk-auth-reveal 0s linear 400ms forwards; }
 @keyframes pk-auth-reveal { to { opacity: 1; } }
+
+/* The overlay, one tap away, carries what the phone row hides: the controller, the trace id
+   and every stat after the trace duration. */
+@media (max-width: 480px) {
+    .pk-toolbar,
+    .pk-toolbar__open,
+    .pk-toolbar__side,
+    .pk-toolbar__metrics { flex-wrap: nowrap; }
+    .pk-toolbar__path { flex: 1 1 0; min-width: 0; max-width: none; }
+    .pk-toolbar__controller,
+    .pk-toolbar__trace,
+    .pk-toolbar__metrics > :not(:first-child) { display: none; }
+}
