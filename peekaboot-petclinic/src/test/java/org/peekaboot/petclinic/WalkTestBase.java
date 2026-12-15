@@ -3,6 +3,7 @@ package org.peekaboot.petclinic;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
+import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -116,11 +117,7 @@ abstract class WalkTestBase {
 				record(new Signal("console.error", message.text(), null, 0));
 			}
 		});
-		page.onPageError(error -> {
-			if (!isAbortedToolbarPoll(error)) {
-				record(new Signal("pageerror", error, null, 0));
-			}
-		});
+		page.onPageError(this::recordPageError);
 		page.onRequestFailed(request -> {
 			// Leaving a document aborts its in-flight requests, and the events can arrive after the next step began.
 			if (!isAbort(request.failure())) {
@@ -169,9 +166,15 @@ abstract class WalkTestBase {
 		assertThat(unexpected).as("browser signals on %s", document.url()).isEmpty();
 	}
 
+	void recordPageError(String error) {
+		if (!isAbortedToolbarPoll(error)) {
+			record(new Signal("pageerror", error, null, 0));
+		}
+	}
+
 	// Chromium says net::ERR_ABORTED and Firefox NS_BINDING_ABORTED.
 	private static boolean isAbort(String failure) {
-		return failure != null && (failure.contains("ABORTED") || failure.contains("cancelled"));
+		return failure != null && failure.contains("ABORTED");
 	}
 
 	// WebKit reported a toolbar poll cut off by the next navigation as this page error; no failed request was seen.
@@ -195,6 +198,11 @@ abstract class WalkTestBase {
 	protected static String traceIdOf(Response document) {
 		return PeekabootApi.traceIdOf(document.headerValue("server-timing"))
 			.orElseThrow(() -> new AssertionError("no Server-Timing trace id on " + document.url()));
+	}
+
+	protected static String traceIdOf(HttpResponse<String> answer) {
+		return PeekabootApi.traceIdOf(answer.headers().firstValue("server-timing").orElse(null))
+			.orElseThrow(() -> new AssertionError("no Server-Timing trace id on " + answer.uri()));
 	}
 
 	protected JsonNode assertVerdict(String traceId, String outcome, String... issueTypes) {
