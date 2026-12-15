@@ -6,10 +6,14 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Map;
 import org.peekaboot.testingapp.showcase.Scenario;
 import org.peekaboot.testingapp.showcase.Scenario.Focus;
+import org.peekaboot.testingapp.showcase.Scenario.LatestRun;
 import org.peekaboot.testingapp.showcase.Scenario.Run;
 import org.peekaboot.testingapp.showcase.Scenario.TraceSource;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Runs one catalogue scenario in the browser and checks that its card keeps what it promises against the trace. */
@@ -43,6 +47,12 @@ final class ScenarioWalk {
             }""";
 
     private static final String SPAN_LINK = "/spans?span=";
+
+    /** Pages that answer with Peekaboot's error page, which renders no banner by design (ScenarioBannerIT.theErrorPageCarriesNoBanner). */
+    private static final Map<String, Integer> ERROR_PAGES = Map.of("boom", 500);
+
+    /** The observation's name for a scheduled task, which the trace's root operation carries and the listing filter ignores. */
+    private static final String SCHEDULED_TASK_PREFIX = "task ";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -107,5 +117,68 @@ final class ScenarioWalk {
         assertThat(test.overlay.selectedTab())
                 .as("tab %s opens on", scenario.id())
                 .isEqualTo(spanLink ? "spans" : focus.tab());
+    }
+
+    /** Opens the scenario's page: it answers 200 and its banner names this scenario and links the page's own trace. */
+    void assertPageShowsItsBanner(Scenario scenario) {
+        Page page = test.page;
+        Response answer = page.navigate(test.baseUrl + scenario.page().href());
+
+        Integer errorStatus = ERROR_PAGES.get(scenario.id());
+        if (errorStatus != null) {
+            assertThat(answer.status()).as("status of %s", scenario.id()).isEqualTo(errorStatus);
+            page.waitForSelector(".pk-error");
+            assertThat(page.locator("#scenario-banner").count())
+                    .as("banners on the error page of %s", scenario.id())
+                    .isZero();
+            return;
+        }
+
+        assertThat(answer.status()).as("status of %s", scenario.id()).isEqualTo(200);
+        page.waitForSelector("#scenario-banner .banner__title");
+        assertThat(page.textContent("#scenario-banner .banner__title"))
+                .as("banner of %s", scenario.id())
+                .isEqualTo(scenario.title());
+        String traceId = test.toolbar.traceId();
+        page.waitForSelector("#banner-trace:not([hidden])");
+        assertThat(page.getAttribute("#banner-trace", "href"))
+                .as("trace link of the %s banner", scenario.id())
+                .contains("#traces/" + traceId + "/");
+    }
+
+    /**
+     * Clicks the card's latest-run link after the job fired at {@code firedAfter}: it links a run of the card's job
+     * at or after that moment, and the link lands on the scenario's focus. A job that throws returns no trace id, so
+     * its run is found by {@code firedAfter}; where {@code firedTraceId} is set, the link must be that trace.
+     */
+    void assertLatestRunLandsOnItsFocus(Scenario scenario, Instant firedAfter, String firedTraceId) {
+        LatestRun latestRun = scenario.latestRun();
+        test.awaitListedTrace(
+                "rootActionType=SCHEDULED_JOB&rootOperation=" + enc(latestRun.rootOperation()) + "&since=" + firedAfter
+                        + "&limit=50",
+                "summary => true");
+        Page page = test.page;
+        page.navigate(test.baseUrl + "/");
+
+        page.click(ScenarioHub.card(scenario.id()) + " .scenario__latest");
+        String href = ScenarioHub.awaitLink(page, scenario.id());
+        String traceId = ScenarioHub.traceIdOf(href);
+        if (firedTraceId != null) {
+            assertThat(traceId).as("trace the %s card links", scenario.id()).isEqualTo(firedTraceId);
+        }
+
+        JsonNode summary =
+                test.awaitTrace(traceId, "trace => trace.summary.rootOperation").path("summary");
+        assertThat(summary.path("rootOperation").asString())
+                .as("job of the %s run", scenario.id())
+                .isEqualTo(SCHEDULED_TASK_PREFIX + latestRun.rootOperation());
+        assertThat(summary.path("rootActionType").asString())
+                .as("action type of the %s run", scenario.id())
+                .isEqualTo(latestRun.rootActionType());
+        assertThat(Instant.parse(summary.path("startTime").asString()))
+                .as("start of the %s run", scenario.id())
+                .isAfterOrEqualTo(firedAfter);
+
+        assertFocus(scenario, href, traceId);
     }
 }
