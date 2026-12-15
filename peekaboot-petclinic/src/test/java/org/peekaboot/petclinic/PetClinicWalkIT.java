@@ -238,6 +238,190 @@ class PetClinicWalkIT extends WalkTestBase {
 		assertVerdict(traceIdOf(english), "OK");
 	}
 
+	@Test
+	void theNewOwnerFormOpens() {
+		Response form = visit("/owners/new");
+
+		assertPageWorks(form, 200);
+		assertVerdict(traceIdOf(form), "OK");
+	}
+
+	@Test
+	void anInvalidOwnerIsRefusedWithFourErrors() {
+		visit("/owners/new");
+		page.fill("#firstName", "Walk");
+		page.fill("#telephone", "12ab");
+		Response refused = clickThrough("button[type=submit]");
+
+		assertPageWorks(refused, 200);
+		assertThat(page.locator(".has-error").count()).isEqualTo(4);
+		assertValidationFailed(assertVerdict(traceIdOf(refused), "OK", "VALIDATION_FAILED"), 4);
+	}
+
+	@Test
+	void aValidOwnerIsCreated() {
+		// Leaves a 302 on the route first, so the lookup below has to tell this walk's from an older one.
+		String owner = "firstName=Walker&lastName=Testwalk&address=" + PeekabootApi.enc("1 Walk St.")
+				+ "&city=Madison&telephone=6085551234";
+		assertThat(api.postForm("/owners/new", owner).statusCode()).isEqualTo(302);
+		visit("/owners/new");
+		page.fill("#firstName", "Walker");
+		page.fill("#lastName", "Testwalk");
+		page.fill("#address", "1 Walk St.");
+		page.fill("#city", "Madison");
+		page.fill("#telephone", "6085551234");
+		Instant before = Instant.now();
+		Response created = clickThrough("button[type=submit]");
+
+		assertVerdict(awaitRedirectTraceId("http post /owners/new", before), "OK");
+		assertPageWorks(created, 200);
+		assertThat(page.url()).matches(".*/owners/\\d+");
+		assertThat(page.textContent("body")).contains("Walker Testwalk");
+		assertVerdict(traceIdOf(created), "OK");
+	}
+
+	@Test
+	void anOwnerIsEdited() {
+		int owner = newOwner();
+		Response form = visit("/owners/" + owner + "/edit");
+		assertPageWorks(form, 200);
+		assertVerdict(traceIdOf(form), "OK");
+		page.fill("#city", "Monona");
+		Instant before = Instant.now();
+		Response edited = clickThrough("button[type=submit]");
+
+		assertVerdict(awaitRedirectTraceId("http post /owners/{ownerId}/edit", before), "OK");
+		assertPageWorks(edited, 200);
+		assertThat(page.textContent("body")).contains("Monona");
+		assertVerdict(traceIdOf(edited), "OK");
+	}
+
+	@Test
+	void theNewPetFormOpens() {
+		int owner = newOwner();
+		Response form = visit("/owners/" + owner + "/pets/new");
+
+		assertPageWorks(form, 200);
+		assertVerdict(traceIdOf(form), "OK", "REPEATED_QUERY");
+	}
+
+	@Test
+	void aBlankPetIsRefusedWithTwoErrors() {
+		int owner = newOwner();
+		visit("/owners/" + owner + "/pets/new");
+		Response refused = clickThrough("button[type=submit]");
+
+		assertPageWorks(refused, 200);
+		assertValidationFailed(assertVerdict(traceIdOf(refused), "OK", "REPEATED_QUERY", "VALIDATION_FAILED"), 2);
+	}
+
+	@Test
+	void aValidPetIsAdded() {
+		int owner = newOwner();
+		visit("/owners/" + owner + "/pets/new");
+		page.fill("#name", "Rex");
+		page.fill("#birthDate", "2020-05-01");
+		page.selectOption("#type", "dog");
+		Instant before = Instant.now();
+		Response added = clickThrough("button[type=submit]");
+
+		assertVerdict(awaitRedirectTraceId("http post /owners/{ownerId}/pets/new", before), "OK");
+		assertPageWorks(added, 200);
+		assertThat(page.textContent("body")).contains("Rex");
+		assertVerdict(traceIdOf(added), "OK");
+	}
+
+	@Test
+	void aDuplicatePetNameIsRefused() {
+		int owner = newOwner();
+		newPet(owner, "Rex", "dog");
+		visit("/owners/" + owner + "/pets/new");
+		page.fill("#name", "Rex");
+		page.fill("#birthDate", "2021-05-01");
+		page.selectOption("#type", "cat");
+		Response refused = clickThrough("button[type=submit]");
+
+		assertPageWorks(refused, 200);
+		assertThat(page.textContent("body")).contains("is already in use");
+		assertValidationFailed(assertVerdict(traceIdOf(refused), "OK", "REPEATED_QUERY", "VALIDATION_FAILED"), 1);
+	}
+
+	@Test
+	void aPetIsRenamed() {
+		int owner = newOwner();
+		int pet = newPet(owner, "Rex", "dog");
+		Response form = visit("/owners/" + owner + "/pets/" + pet + "/edit");
+		assertPageWorks(form, 200);
+		assertVerdict(traceIdOf(form), "OK", "REPEATED_QUERY");
+		page.fill("#name", "Rexy");
+		Instant before = Instant.now();
+		Response renamed = clickThrough("button[type=submit]");
+
+		assertVerdict(awaitRedirectTraceId("http post /owners/{ownerId}/pets/{petId}/edit", before), "OK");
+		assertPageWorks(renamed, 200);
+		assertThat(page.textContent("body")).contains("Rexy");
+		assertVerdict(traceIdOf(renamed), "OK");
+	}
+
+	@Test
+	void theNewVisitFormOpens() {
+		int owner = newOwner();
+		int pet = newPet(owner, "Rex", "dog");
+		Response form = visit("/owners/" + owner + "/pets/" + pet + "/visits/new");
+
+		assertPageWorks(form, 200);
+		assertVerdict(traceIdOf(form), "OK");
+	}
+
+	// The form's date input carries a minimum, so the browser sends nothing; the server's side is covered over HTTP.
+	@Test
+	void theBrowserRefusesAVisitInThePast() {
+		int owner = newOwner();
+		int pet = newPet(owner, "Rex", "dog");
+		assertPageWorks(visit("/owners/" + owner + "/pets/" + pet + "/visits/new"), 200);
+		String formUrl = page.url();
+		page.fill("#date", "2020-01-01");
+		page.fill("#description", "walk check");
+		page.click("button[type=submit]");
+
+		assertThat(page.url()).isEqualTo(formUrl);
+		assertThat(page.evaluate("document.querySelector('#date').validity.rangeUnderflow")).isEqualTo(true);
+	}
+
+	@Test
+	void aVisitIsBooked() {
+		int owner = newOwner();
+		int pet = newPet(owner, "Rex", "dog");
+		visit("/owners/" + owner + "/pets/" + pet + "/visits/new");
+		page.fill("#description", "walk check-up");
+		Instant before = Instant.now();
+		Response booked = clickThrough("button[type=submit]");
+
+		assertVerdict(awaitRedirectTraceId("http post /owners/{ownerId}/pets/{petId}/visits/new", before), "OK");
+		assertPageWorks(booked, 200);
+		assertThat(page.textContent("body")).contains("walk check-up");
+		assertVerdict(traceIdOf(booked), "OK");
+	}
+
+	// Chromium turns a raised error into "<name>: <message>", so the bare WebKit text goes through the predicate.
+	@Test
+	void thePageCheckForgivesAnAbortedToolbarPollAlone() {
+		String pollUrl = baseUrl + "/peekaboot/api/traces/" + "0123456789abcdef".repeat(2);
+		String abort = "Fetch API cannot load %s due to access control checks.";
+
+		assertThat(isAbortedToolbarPoll(abort.formatted(pollUrl))).isTrue();
+		assertThat(isAbortedToolbarPoll(abort.formatted(baseUrl + "/peekaboot/api/traces"))).isFalse();
+		assertThat(isAbortedToolbarPoll(abort.formatted(baseUrl + "/owners/1"))).isFalse();
+		assertThat(isAbortedToolbarPoll("Fetch API cannot load " + pollUrl + " for another reason.")).isFalse();
+		assertThat(isAbortedToolbarPoll("TypeError: undefined is not a function")).isFalse();
+
+		Response welcome = visit("/");
+		raisePageError("Some other failure");
+		assertThatThrownBy(() -> assertPageWorks(welcome, 200)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("pageerror")
+			.hasMessageContaining("Some other failure");
+	}
+
 	private Response search(String lastName) {
 		visit("/owners/find");
 		page.fill("#lastName", lastName);
@@ -266,6 +450,21 @@ class PetClinicWalkIT extends WalkTestBase {
 		assertThat(trace.path("summary").path("reasons")).extracting(reason -> reason.path("kind").asString())
 			.contains("ERROR_LOG");
 		assertThat(trace.path("summary").path("cause").path("message").asString()).contains(causeText);
+	}
+
+	private void raisePageError(String message) {
+		AtomicBoolean delivered = new AtomicBoolean();
+		// Registered after WalkTestBase's listener, so the walk has seen the error by the time this one fires.
+		page.onPageError(error -> delivered.set(true));
+		page.evaluate("message => setTimeout(() => { throw new Error(message) }, 0)", message);
+		// Playwright delivers events only while the test thread is inside a call.
+		page.waitForCondition(delivered::get);
+	}
+
+	private static void assertValidationFailed(JsonNode trace, int errors) {
+		JsonNode validation = issue(trace, "VALIDATION_FAILED");
+		assertThat(validation.path("severity").asString()).isEqualTo("info");
+		assertThat(validation.path("value").asInt()).as("errors in %s", validation).isEqualTo(errors);
 	}
 
 	private int newOwner() {

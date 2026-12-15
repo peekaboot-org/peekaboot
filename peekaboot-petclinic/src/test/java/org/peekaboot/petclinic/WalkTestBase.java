@@ -169,13 +169,13 @@ abstract class WalkTestBase {
 		assertThat(unexpected).as("browser signals on %s", document.url()).isEmpty();
 	}
 
-	// Chromium says net::ERR_ABORTED, Firefox NS_BINDING_ABORTED, WebKit "cancelled".
+	// Chromium says net::ERR_ABORTED and Firefox NS_BINDING_ABORTED.
 	private static boolean isAbort(String failure) {
 		return failure != null && (failure.contains("ABORTED") || failure.contains("cancelled"));
 	}
 
-	// WebKit reports a toolbar poll cut off by the next navigation as a page error, never as a failed request.
-	private static boolean isAbortedToolbarPoll(String error) {
+	// WebKit reported a toolbar poll cut off by the next navigation as this page error; no failed request was seen.
+	static boolean isAbortedToolbarPoll(String error) {
 		return error.startsWith("Fetch API cannot load") && error.contains("due to access control checks")
 				&& TOOLBAR_POLL_URL.matcher(error).find();
 	}
