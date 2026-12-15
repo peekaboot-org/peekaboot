@@ -1,6 +1,8 @@
 package org.peekaboot.testingapp.controller;
 
 import jakarta.validation.Valid;
+import org.peekaboot.testingapp.inventory.InsufficientStockException;
+import org.peekaboot.testingapp.inventory.UnknownProductException;
 import org.peekaboot.testingapp.order.NewOrder;
 import org.peekaboot.testingapp.order.OrderLimit;
 import org.peekaboot.testingapp.order.OrderLimitReachedException;
@@ -9,6 +11,7 @@ import org.peekaboot.testingapp.order.OrderService;
 import org.peekaboot.testingapp.order.OrderSummary;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -49,5 +52,23 @@ public class OrderApi {
     ProblemDetail orderLimitReached(OrderLimitReachedException limitReached) {
 
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, limitReached.getMessage());
+    }
+
+    @ExceptionHandler(UnknownProductException.class)
+    ProblemDetail unknownProduct(UnknownProductException unknownProduct) {
+
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, unknownProduct.getMessage());
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    ProblemDetail insufficientStock(InsufficientStockException insufficientStock) {
+
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, insufficientStock.getMessage());
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail invalidOrder(MethodArgumentNotValidException invalid) {
+
+        return invalid.getBody();
     }
 }
