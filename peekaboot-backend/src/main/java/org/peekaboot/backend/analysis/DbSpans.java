@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.tags.DatabaseProductTag;
+import org.peekaboot.backend.tracing.tags.MaskedQueryTextTag;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
 import org.peekaboot.backend.tracing.tags.Tags;
 
@@ -34,11 +35,10 @@ public final class DbSpans {
     /** The name Hikari gives a pool nobody named. */
     private static final Pattern GENERATED_POOL_NAME = Pattern.compile("HikariPool-\\d+");
 
-    private static final Set<String> STATEMENT_TAGS = Set.of(
-            "db.query.text",
-            "db.statement",
-            QueryParameterTags.PARAMETERS_TAG,
-            QueryParameterTags.OMITTED_PARAMETER_SETS_TAG);
+    private static final Set<String> OPEN_TELEMETRY_STATEMENT_TAGS = Set.of("db.query.text", "db.statement");
+
+    private static final Set<String> PEEKABOOT_STATEMENT_TAGS = Set.of(
+            MaskedQueryTextTag.KEY, QueryParameterTags.PARAMETERS_TAG, QueryParameterTags.OMITTED_PARAMETER_SETS_TAG);
 
     /** How {@link #sql} joins the statements of a batch. */
     public static final String STATEMENT_SEPARATOR = ";\n";
@@ -64,7 +64,13 @@ public final class DbSpans {
 
     /** The tags {@link #sql} reads the statement from, and the parameter tags; served once as {@code SpanNode.statement}, not again as tags. */
     public static boolean isStatementTag(String key) {
-        return STATEMENT_TAGS.contains(key) || BATCH_STATEMENT_TAG.matcher(key).matches();
+        return PEEKABOOT_STATEMENT_TAGS.contains(key) || isInstrumentationStatementTag(key);
+    }
+
+    /** The tags an instrumentation records a statement's text under, as opposed to the ones Peekaboot adds. */
+    public static boolean isInstrumentationStatementTag(String key) {
+        return OPEN_TELEMETRY_STATEMENT_TAGS.contains(key)
+                || BATCH_STATEMENT_TAG.matcher(key).matches();
     }
 
     /** datasource-proxy's result-set span: the one that carries the row count of the query before it. */
@@ -106,14 +112,15 @@ public final class DbSpans {
     /**
      * The statement a query span carries, unmasked: {@code db.query.text} (the current
      * OpenTelemetry convention) ahead of {@code db.statement} (its superseded spelling), then
-     * datasource-proxy's {@code jdbc.query[N]} tags - a batch's statements joined in index
+     * Peekaboot's {@link MaskedQueryTextTag#KEY} for a statement the convention could not parse,
+     * then datasource-proxy's {@code jdbc.query[N]} tags - a batch's statements joined in index
      * order - then the span's own name when it looks like SQL. Null when the
      * instrumentation recorded no statement at all.
      */
     public static String sql(SpanData span) {
         Map<String, String> tags = span.tags();
         if (tags != null) {
-            String sql = Tags.first(tags, "db.query.text", "db.statement");
+            String sql = Tags.first(tags, "db.query.text", "db.statement", MaskedQueryTextTag.KEY);
             if (sql == null) {
                 sql = batchStatements(tags);
             }

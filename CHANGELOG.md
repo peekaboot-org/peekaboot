@@ -33,6 +33,17 @@
   such as `/**`. A static HTML page gets the dev toolbar's idle bar, as Swagger UI does, which
   follows its `fetch` calls. The application's own OpenTelemetry exporters still receive the
   server span of every static-resource request, tagged `peekaboot.static-resource`.
+- **A statement the JDBC instrumentation cannot parse shows its SQL, literals masked.** A plain
+  (non-prepared) statement the OpenTelemetry JDBC instrumentation cannot parse, such as
+  `TRUNCATE … RESTART IDENTITY`, showed no statement, and its span was named after the database.
+  It now shows its SQL with every string, number, hex and dollar-quoted literal replaced by `?`,
+  and its span is named after the statement's first keyword. Where a literal's end is unclear,
+  such as at a backslash inside a quoted string, the rest of the statement shows as one `?`, and a
+  statement over 16,000 characters ends in one `?` within that length. Either way the statement
+  never counts toward a REPEATED_QUERY issue. Its `statement` in the API is no longer `null`, and
+  the span carries the masked text as `peekaboot.db.query.text`, the keyword as
+  `db.operation.name` and, where the rest became one `?`, `peekaboot.db.query.masked-to-the-end`.
+  The application's own OpenTelemetry exporters send these on too.
 
 ### New
 
