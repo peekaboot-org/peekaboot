@@ -3,10 +3,14 @@ package org.peekaboot.backend.analysis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.peekaboot.backend.testsupport.SpanNodes.node;
 
+import io.micrometer.common.KeyValue;
 import io.micrometer.tracing.Span;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import net.ttddyy.dsproxy.QueryInfo;
+import net.ttddyy.observation.tracing.QueryContext;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.domain.api.IssueSeverity;
 import org.peekaboot.backend.domain.trace.IssueType;
@@ -14,6 +18,7 @@ import org.peekaboot.backend.domain.trace.IssueUnit;
 import org.peekaboot.backend.domain.trace.RepeatedQueryIssue;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SqlStatement;
+import org.peekaboot.backend.tracing.query.UnparsedQueryTextObservationFilter;
 
 class RepeatedQueriesTest {
 
@@ -136,5 +141,40 @@ class RepeatedQueriesTest {
 
         assertThat(RepeatedQueries.under(node("handler").children(commands).build(), 2))
                 .isEmpty();
+    }
+
+    /**
+     * Two different SQL Server statements read only up to their temp table, so both become {@code SELECT a FROM ?};
+     * the same masked text says nothing about the statements being the same.
+     */
+    @Test
+    void statementsMaskedToTheEndAreNeverRepeated() {
+        SpanNode parent = node("handler")
+                .children(List.of(
+                        unparsedQuery("q1", "SELECT a FROM #orders WHERE id = 1"),
+                        unparsedQuery("q2", "SELECT a FROM #customers WHERE id = 1")))
+                .build();
+
+        assertThat(parent.children())
+                .extracting(child -> child.statement().text())
+                .containsOnly("SELECT a FROM ?");
+        assertThat(RepeatedQueries.under(parent, 2)).isEmpty();
+    }
+
+    /** The query span as Peekaboot's own filter tags a statement the OpenTelemetry convention could not parse. */
+    private static SpanNode unparsedQuery(String spanId, String sql) {
+        QueryContext context = new QueryContext();
+        context.setUrl("jdbc:sqlserver://db.internal:1433;databaseName=orders");
+        context.setQueryInfoList(List.of(new QueryInfo(sql)));
+        new UnparsedQueryTextObservationFilter().map(context);
+        Map<String, String> tags =
+                context.getAllKeyValues().stream().collect(Collectors.toMap(KeyValue::getKey, KeyValue::getValue));
+        return node(spanId)
+                .named("SELECT")
+                .kind(Span.Kind.CLIENT)
+                .durationMs(1)
+                .tags(tags)
+                .statement(new SqlStatement(tags.get("peekaboot.db.query.text"), null, List.of(), 0))
+                .build();
     }
 }

@@ -123,6 +123,40 @@ class DbSpansTest {
                 .isNull();
     }
 
+    /** What an instrumentation recorded comes first: its text was parsed, Peekaboot's only masked. */
+    @Test
+    void sqlFallsBackToTheMaskedQueryText() {
+        assertThat(DbSpans.sql(span("s1")
+                        .named("MERGE")
+                        .tags(Map.of(
+                                "db.system.name", "other_sql", "peekaboot.db.query.text", "MERGE INTO t VALUES (?)"))
+                        .build()))
+                .isEqualTo("MERGE INTO t VALUES (?)");
+        assertThat(DbSpans.sql(span("s1")
+                        .tags(Map.of(
+                                "db.statement", "MERGE INTO t", "peekaboot.db.query.text", "MERGE INTO t VALUES (?)"))
+                        .build()))
+                .isEqualTo("MERGE INTO t");
+        assertThat(DbSpans.sql(span("s1")
+                        .tags(Map.of(
+                                "jdbc.query[0]", "MERGE INTO t", "peekaboot.db.query.text", "MERGE INTO t VALUES (?)"))
+                        .build()))
+                .isEqualTo("MERGE INTO t VALUES (?)");
+        assertThat(DbSpans.isStatementTag("peekaboot.db.query.text")).isTrue();
+    }
+
+    @Test
+    void onlyAnInstrumentationsOwnTagsRecordAStatement() {
+        assertThat(DbSpans.isInstrumentationStatementTag("db.query.text")).isTrue();
+        assertThat(DbSpans.isInstrumentationStatementTag("db.statement")).isTrue();
+        assertThat(DbSpans.isInstrumentationStatementTag("jdbc.query[3]")).isTrue();
+        assertThat(DbSpans.isInstrumentationStatementTag("peekaboot.db.query.text"))
+                .isFalse();
+        assertThat(DbSpans.isInstrumentationStatementTag("peekaboot.query.parameters"))
+                .isFalse();
+        assertThat(DbSpans.isInstrumentationStatementTag("jdbc.params[0]")).isFalse();
+    }
+
     /** The same priority as {@link DbSpans#sql}: the current OpenTelemetry name, its superseded spelling, then datasource-proxy's. */
     @Test
     void systemPrefersTheCurrentOpenTelemetryTagThenTheSupersededOneThenDatasourceProxyNames() {

@@ -7,6 +7,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceStore;
+import org.peekaboot.fixtures.PlainStatementFixtureController;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.ClassUtils;
 import tools.jackson.databind.JsonNode;
@@ -30,6 +31,8 @@ class JdbcObservationModeIT extends TestingAppITBase {
 
     private static final String PLAIN_STATEMENT_TAG = "jdbc.query[0]";
 
+    private static final String MASKED_STATEMENT_TAG = "peekaboot.db.query.text";
+
     @Autowired
     private TraceStore traceStore;
 
@@ -43,7 +46,7 @@ class JdbcObservationModeIT extends TestingAppITBase {
         JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
 
         JsonNode query = queriesOf(trace).getFirst();
-        Map<String, String> tags = storedTags(traceId, query);
+        Map<String, String> tags = storedSpan(traceId, query).tags();
         if (PLAIN) {
             assertThat(tags).containsKey(PLAIN_STATEMENT_TAG).doesNotContainKey(OPEN_TELEMETRY_STATEMENT_TAG);
         } else {
@@ -83,6 +86,31 @@ class JdbcObservationModeIT extends TestingAppITBase {
                         query -> assertThat(query.path("dbSystem").asString("")).isEqualTo("H2"));
     }
 
+    /**
+     * JSqlParser rejects H2's {@code MERGE ... KEY}, so the OpenTelemetry convention records no text; Peekaboot's
+     * masked text stands in. The plain convention records the statement itself, so Peekaboot adds nothing there.
+     */
+    @Test
+    void anUnparsedPlainStatementKeepsItsMaskedText() {
+        String traceId = traces.get(PlainStatementFixtureController.PATH);
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
+
+        JsonNode merge = queriesOf(trace).stream()
+                .filter(query ->
+                        query.path("statement").path("text").asString("").startsWith("MERGE"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no MERGE query in " + trace));
+        SpanData span = storedSpan(traceId, merge);
+        if (PLAIN) {
+            assertThat(span.tags()).containsKey(PLAIN_STATEMENT_TAG).doesNotContainKey(MASKED_STATEMENT_TAG);
+        } else {
+            assertThat(merge.path("statement").path("text").asString())
+                    .isEqualTo("MERGE INTO walk_gap_scratch KEY (id) VALUES (?, ?)");
+            assertThat(span.name()).isEqualTo("MERGE");
+            assertThat(trace.toString()).doesNotContain(PlainStatementFixtureController.SECRET);
+        }
+    }
+
     private static List<JsonNode> queriesOf(JsonNode trace) {
         List<JsonNode> queries =
                 trace.path("data").path("queries").valueStream().toList();
@@ -93,12 +121,11 @@ class JdbcObservationModeIT extends TestingAppITBase {
     }
 
     /** The trace API serves a query's statement tags as its statement, so the mode is read off the stored span. */
-    private Map<String, String> storedTags(String traceId, JsonNode query) {
+    private SpanData storedSpan(String traceId, JsonNode query) {
         String spanId = query.path("spanId").asString();
-        SpanData span = traceStore.getTrace(traceId).orElseThrow().snapshot().spans().stream()
+        return traceStore.getTrace(traceId).orElseThrow().snapshot().spans().stream()
                 .filter(stored -> stored.spanId().equals(spanId))
                 .findFirst()
                 .orElseThrow();
-        return span.tags() == null ? Map.of() : span.tags();
     }
 }

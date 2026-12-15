@@ -9,6 +9,7 @@ import org.peekaboot.backend.domain.trace.IssueType;
 import org.peekaboot.backend.domain.trace.IssueUnit;
 import org.peekaboot.backend.domain.trace.RepeatedQueryIssue;
 import org.peekaboot.backend.domain.trace.SpanNode;
+import org.peekaboot.backend.tracing.tags.MaskedQueryTextTag;
 
 /** Finds the N+1 shape, one span running the same statement again and again where one query would do. */
 final class RepeatedQueries {
@@ -22,7 +23,7 @@ final class RepeatedQueries {
      */
     static List<RepeatedQueryIssue> under(SpanNode parent, int threshold) {
         Map<String, List<SpanNode>> byStatement = parent.children().stream()
-                .filter(child -> child.statement() != null)
+                .filter(RepeatedQueries::hasAComparableStatement)
                 .collect(Collectors.groupingBy(
                         child -> SqlNormalizer.normalize(child.statement().text()),
                         LinkedHashMap::new,
@@ -31,6 +32,13 @@ final class RepeatedQueries {
                 .filter(entry -> entry.getValue().size() >= threshold)
                 .map(entry -> issue(parent, entry.getKey(), entry.getValue(), threshold))
                 .toList();
+    }
+
+    /** Text masked from some point to the end matches any statement that starts the same way. */
+    private static boolean hasAComparableStatement(SpanNode query) {
+        Map<String, String> tags = query.tags();
+        return query.statement() != null
+                && (tags == null || !"true".equals(tags.get(MaskedQueryTextTag.MASKED_TO_THE_END_KEY)));
     }
 
     private static RepeatedQueryIssue issue(SpanNode parent, String statement, List<SpanNode> queries, int threshold) {
