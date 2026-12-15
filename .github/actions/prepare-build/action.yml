@@ -1,7 +1,8 @@
 name: prepare-build
 description: >
   Everything the build workflows do between the checkout and their Maven build: JDK, the
-  Maven, Playwright and npm caches unless `cache` turns them off, the reactor's SNAPSHOTs,
+  Maven, Playwright and npm caches (and Gradle's, for a job that names one) unless `cache`
+  turns them off, the reactor's SNAPSHOTs,
   the browsers themselves. The checkout itself stays in the workflow, because a local action
   resolves from the runner's workspace and so cannot run before it. See BUILD.md, CI.
 
@@ -42,10 +43,23 @@ inputs:
     default: 'false'
   cache:
     description: >
-      'false' restores and saves no cache: not Maven's, not Playwright's, not npm's. The
-      release sets it, so what it signs and publishes is built from nothing an earlier run
-      left behind.
+      'false' restores and saves no cache: not Maven's, not Gradle's, not Playwright's, not
+      npm's. The release sets it, so what it signs and publishes is built from nothing an
+      earlier run left behind.
     default: 'true'
+  maven-cache:
+    description: >
+      Name of the Maven repository cache this job restores and saves. The boot-line jobs take
+      one each, because they resolve a Boot line the push build never downloads; see
+      `gradle-cache` for why a shared name would not hold it.
+    default: build
+  gradle-cache:
+    description: >
+      Name of the Gradle dependency cache this job restores and saves, such as `build` or
+      `boot-4.1`. Jobs that build different dependency sets take different names, because a
+      cache is saved only when its exact key is new and a shared one would keep the first
+      job's contents. Empty uses none, for the jobs that never run Gradle.
+    default: ''
 
 runs:
   using: composite
@@ -55,7 +69,6 @@ runs:
       with:
         java-version: 25
         distribution: 'temurin'
-        cache: ${{ inputs.cache == 'true' && 'maven' || '' }}
         server-id: ${{ inputs.server-id }}
         server-username-env-var: ${{ inputs.server-username-env-var }}
         server-password-env-var: ${{ inputs.server-password-env-var }}
@@ -64,6 +77,32 @@ runs:
         # setup-java fails on an origin whose server id it has not configured, rather than
         # letting the upload go out without credentials.
         mvn-server-repository-origins: ${{ inputs.server-origin != '' && format('{0}:{1}', inputs.server-id, inputs.server-origin) || '' }}
+
+    # A pom change restores the last cache instead of downloading everything; setup-java's own
+    # key has no restore-keys, and the cold parallel jobs drew Central's 429.
+    - name: Cache Maven repository
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper
+        key: maven-${{ runner.os }}-${{ inputs.maven-cache }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        # The second key seeds a cache with no entry yet, after a rename or an eviction, from the newest one.
+        restore-keys: |
+          maven-${{ runner.os }}-${{ inputs.maven-cache }}-
+          maven-${{ runner.os }}-
+
+    # Gradle had no cache at all, and its cold downloads drew the same 429.
+    - name: Cache Gradle dependencies
+      if: inputs.cache == 'true' && inputs.gradle-cache != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ runner.os }}-${{ inputs.gradle-cache }}-${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: gradle-${{ runner.os }}-${{ inputs.gradle-cache }}-
 
     # A browser build changes with the Playwright version and the host's OS release, so the
     # cache is keyed on those rather than on every pom. Each Ubuntu release gets its own WebKit
@@ -90,8 +129,8 @@ runs:
         restore-keys: playwright-${{ runner.os }}-${{ steps.os.outputs.release }}-${{ inputs.browsers }}-
 
     # The frontend lint gate's npm packages. The Node distribution itself needs no entry:
-    # frontend-maven-plugin caches the tarball as a Maven artifact, which setup-java's
-    # maven cache above already covers when `cache` is on. Keyed on the lockfile, the only
+    # frontend-maven-plugin caches the tarball as a Maven artifact, which the
+    # Maven cache above already covers when `cache` is on. Keyed on the lockfile, the only
     # input npm ci reads.
     - name: Cache npm packages
       if: inputs.cache == 'true'
