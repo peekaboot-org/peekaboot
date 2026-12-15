@@ -536,12 +536,13 @@ the run can read the publishing secret, which Dependabot's runs cannot.
 `secrets`. See [Snapshots](#snapshots).
 
 After the deploy it runs the release-notes tests, the tests of
-`.github/central/await-release.sh` (against the real repo1) and the tests of
-`.github/release/publish-refs.sh` (against fixture repositories, needing `git` only), and
-writes the pending notes into the run summary. If repo1 cannot be reached, the
-`await-release.sh` tests print a warning and pass, so an outage does not fail a run whose
-snapshot is already deployed. `REPO1_PROBE_URL` overrides the address they probe. See
-[Release notes](#release-notes) and [Recovering a release](#recovering-a-release).
+`.github/central/await-release.sh` (against the real repo1), the tests of
+`.github/release/publish-refs.sh` (against fixture repositories, needing `git` only) and the tests
+of `.github/nightly/run-if-changed.sh` (a fixture repository and a fake `gh`), and writes the
+pending notes into the run summary. If repo1 cannot be reached, the `await-release.sh` tests
+print a warning and pass, so an outage does not fail a run whose snapshot is already deployed.
+`REPO1_PROBE_URL` overrides the address they probe. See [Release notes](#release-notes) and
+[Recovering a release](#recovering-a-release).
 
 A `lint` job runs next to it on every push: actionlint over the workflows and shellcheck over
 every `*.sh` under `.github`. Both are downloaded at a pinned version and checked against its

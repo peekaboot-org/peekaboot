@@ -96,6 +96,9 @@ jobs:
       - name: release-scripts-tests
         run: .github/release/test/run.sh
 
+      - name: nightly-gate-tests
+        run: .github/nightly/test/run.sh
+
       # On a feature branch there is no draft release, so this summary is the only place
       # the pending notes are visible before the branch is merged.
       - name: unreleased-notes-preview
