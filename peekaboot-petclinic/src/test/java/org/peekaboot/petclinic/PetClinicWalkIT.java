@@ -3,7 +3,11 @@ package org.peekaboot.petclinic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.net.URI;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -27,6 +31,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -403,6 +408,130 @@ class PetClinicWalkIT extends WalkTestBase {
 		assertVerdict(traceIdOf(booked), "OK");
 	}
 
+	@Test
+	void theVetsAnswerAsJson() {
+		HttpResponse<String> vets = api.get("/vets", "Accept", "application/json");
+
+		assertThat(vets.statusCode()).isEqualTo(200);
+		assertThat(vets.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type)
+			.startsWith("application/json"));
+		assertThat(vets.body()).contains("\"vetList\"");
+		assertVerdict(traceIdOf(vets), "OK");
+	}
+
+	@Test
+	void theVetsAnswerAsXml() {
+		HttpResponse<String> vets = api.get("/vets", "Accept", "application/xml");
+
+		assertThat(vets.statusCode()).isEqualTo(200);
+		assertThat(vets.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type)
+			.startsWith("application/xml"));
+		assertThat(vets.body()).contains("<vets>");
+		assertVerdict(traceIdOf(vets), "OK");
+	}
+
+	@Test
+	void theVetsRefuseHtml() {
+		HttpResponse<String> vets;
+		List<ILoggingEvent> logged;
+		try (CapturedLog log = captureLog(DefaultHandlerExceptionResolver.class)) {
+			vets = api.get("/vets", "Accept", "text/html");
+			logged = log.events();
+		}
+
+		assertThat(vets.statusCode()).isEqualTo(406);
+		assertThat(logged).singleElement().satisfies(event -> {
+			assertThat(event.getLevel()).isEqualTo(Level.WARN);
+			assertThat(event.getFormattedMessage()).contains("No acceptable representation");
+		});
+		assertVerdict(traceIdOf(vets), "OK", "CLIENT_ERROR");
+	}
+
+	@Test
+	void theServerRefusesAVisitInThePast() {
+		int owner = newOwner();
+		int pet = newPet(owner, "Rex", "dog");
+		HttpResponse<String> refused = api.postForm("/owners/" + owner + "/pets/" + pet + "/visits/new",
+				"date=2020-01-01&description=walk+check");
+
+		assertThat(refused.statusCode()).isEqualTo(200);
+		assertValidationFailed(assertVerdict(traceIdOf(refused), "OK", "VALIDATION_FAILED"), 1);
+	}
+
+	// Gap 1: a ;jsessionid= path is masked everywhere it surfaces.
+	@Test
+	void aSessionIdInThePathIsMaskedWherePeekabootShowsIt() {
+		Instant since = Instant.now();
+		Response owner = visit("/owners/1;jsessionid=SECRETSESSION123");
+
+		assertPageWorks(owner, 200);
+		String traceId = traceIdOf(owner);
+		JsonNode trace = assertVerdict(traceId, "OK");
+		assertThat(trace.path("summary").path("request").path("path").asString())
+			.isEqualTo("/owners/1;jsessionid=******");
+		assertThat(trace.toString()).doesNotContain("SECRETSESSION123");
+		HttpResponse<String> listing = api.get("/peekaboot/api/traces?rootOperation="
+				+ PeekabootApi.enc("http get /owners/{ownerId}") + "&since=" + since);
+		assertThat(listing.body()).contains(traceId).doesNotContain("SECRETSESSION123");
+		assertThat(page.textContent("#peekaboot-toolbar-data")).contains(";jsessionid=******")
+			.doesNotContain("SECRETSESSION123");
+	}
+
+	// Gap 2: a connection's self time excludes its statements.
+	@Test
+	void aConnectionOwnsOnlyItsWaitAndItsCommit() {
+		HttpResponse<String> created = api.postForm("/owners/new",
+				"firstName=Walker&lastName=Testwalk&address=1+Walk+St.&city=Madison&telephone=6085551234");
+
+		assertThat(created.statusCode()).isEqualTo(302);
+		JsonNode trace = assertVerdict(traceIdOf(created), "OK");
+		List<JsonNode> connections = new ArrayList<>();
+		collectPooledConnections(trace.path("data").path("rootSpan"), connections);
+		assertThat(connections).as("pooled connection spans in %s", trace.path("data").path("rootSpan")).isNotEmpty();
+		connections.forEach(connection -> {
+			Instant start = Instant.parse(connection.path("startTime").asString());
+			Instant end = start.plusMillis(connection.path("durationMs").asLong());
+			Instant acquired = eventTime(connection, "acquired");
+			Instant release = eventTime(connection, "commit", "rollback");
+			long wait = Math.max(0, Duration.between(start, acquired).toMillis());
+			long tail = Math.max(0, Duration.between(release, end).toMillis());
+			// The span JSON has no endTime, so end can undershoot by 1 ms on top of the sum's own floor.
+			assertThat(connection.path("selfMs").asLong()).as("self time of %s", connection)
+				.isLessThanOrEqualTo(wait + tail + 2);
+		});
+	}
+
+	// Gap 5: successful static assets leave no trace while a static 404 does.
+	@Test
+	void staticAssetsLeaveNoTraceUnlessTheyFail() {
+		HttpResponse<String> css = api.get("/resources/css/petclinic.css");
+
+		assertThat(css.statusCode()).isEqualTo(200);
+		assertThat(PeekabootApi.traceIdOf(css.headers().firstValue("Server-Timing").orElse(null))).isEmpty();
+
+		HttpResponse<String> missing = api.get("/resources/images/nope.png");
+
+		assertThat(missing.statusCode()).isEqualTo(404);
+		JsonNode trace = assertVerdict(traceIdOf(missing), "OK", "CLIENT_ERROR");
+		assertThat(trace.path("summary").path("request").path("path").asString())
+			.isEqualTo("/resources/images/nope.png");
+
+		List<Response> assets = new ArrayList<>();
+		page.onResponse(response -> {
+			String path = URI.create(response.url()).getPath();
+			if (response.url().startsWith(baseUrl) && response.status() == 200
+					&& (path.startsWith("/resources/") || path.startsWith("/webjars/"))) {
+				assets.add(response);
+			}
+		});
+		assertPageWorks(visit("/"), 200);
+
+		assertThat(assets).as("static assets the welcome page loaded").isNotEmpty();
+		assets.forEach(asset -> assertThat(PeekabootApi.traceIdOf(asset.headerValue("server-timing")))
+			.as("trace of %s", asset.url())
+			.isEmpty());
+	}
+
 	// Chromium turns a raised error into "<name>: <message>", so the bare WebKit text goes through the predicate.
 	@Test
 	void thePageCheckForgivesAnAbortedToolbarPollAlone() {
@@ -412,8 +541,22 @@ class PetClinicWalkIT extends WalkTestBase {
 		assertThat(isAbortedToolbarPoll(abort.formatted(pollUrl))).isTrue();
 		assertThat(isAbortedToolbarPoll(abort.formatted(baseUrl + "/peekaboot/api/traces"))).isFalse();
 		assertThat(isAbortedToolbarPoll(abort.formatted(baseUrl + "/owners/1"))).isFalse();
+		assertThat(isAbortedToolbarPoll(abort.formatted(pollUrl.substring(0, pollUrl.length() - 1)))).isFalse();
+		assertThat(isAbortedToolbarPoll(abort.formatted(pollUrl.substring(0, pollUrl.length() - 1) + "z"))).isFalse();
+		assertThat(isAbortedToolbarPoll(abort.formatted(pollUrl + "0"))).isFalse();
 		assertThat(isAbortedToolbarPoll("Fetch API cannot load " + pollUrl + " for another reason.")).isFalse();
+		assertThat(isAbortedToolbarPoll("Failed. " + abort.formatted(pollUrl))).isFalse();
 		assertThat(isAbortedToolbarPoll("TypeError: undefined is not a function")).isFalse();
+
+		Response forgiven = visit("/");
+		recordPageError(abort.formatted(pollUrl));
+		assertPageWorks(forgiven, 200);
+
+		Response recorded = visit("/");
+		recordPageError("Fetch API cannot load " + pollUrl + " for another reason.");
+		assertThatThrownBy(() -> assertPageWorks(recorded, 200)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("pageerror")
+			.hasMessageContaining("for another reason");
 
 		Response welcome = visit("/");
 		raisePageError("Some other failure");
@@ -450,6 +593,25 @@ class PetClinicWalkIT extends WalkTestBase {
 		assertThat(trace.path("summary").path("reasons")).extracting(reason -> reason.path("kind").asString())
 			.contains("ERROR_LOG");
 		assertThat(trace.path("summary").path("cause").path("message").asString()).contains(causeText);
+	}
+
+	private static void collectPooledConnections(JsonNode span, List<JsonNode> found) {
+		if ("connection".equals(span.path("name").asString()) && span.path("tags").has("jdbc.datasource.pool")) {
+			found.add(span);
+		}
+		span.path("children").forEach(child -> collectPooledConnections(child, found));
+	}
+
+	private static Instant eventTime(JsonNode span, String... names) {
+		List<String> accepted = List.of(names);
+		List<JsonNode> events = new ArrayList<>();
+		span.path("events").forEach(event -> {
+			if (accepted.contains(event.path("name").asString())) {
+				events.add(event);
+			}
+		});
+		assertThat(events).as("%s events of %s", accepted, span).hasSize(1);
+		return Instant.parse(events.get(0).path("timestamp").asString());
 	}
 
 	private void raisePageError(String message) {
