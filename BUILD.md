@@ -651,10 +651,12 @@ testing app's `compose.yml` weekly. It also watches the PetClinic submodule week
 `peekaboot.version` of `peekaboot-petclinic/` daily. An image bump is not on the allow-list, so
 a person merges it. The container ITs start a bumped MySQL, Redis or go-httpbin image on its
 pull request. Nothing in the build starts the Postgres image; only the sample app and
-`ScreenshotCapture` do, through Docker Compose. Every ecosystem except the two PetClinic entries
-holds an update back for seven days after its release, security updates excepted
-([`dependabot.yml`](.github/dependabot.yml)). The wrapper's `maven` entry only offers
-Peekaboot's own releases, and a person reviews each submodule bump, so neither has a cooldown.
+`ScreenshotCapture` do, through Docker Compose. Every ecosystem holds an update back for seven
+days after its release, security updates excepted ([`dependabot.yml`](.github/dependabot.yml)).
+The PetClinic entries differ: the submodule bump has no cooldown because a person reviews it,
+and the wrapper's `maven` entry delays Playwright only, so Peekaboot's own releases arrive at
+once. A Playwright bump in either pom fails `PetClinicPlaywrightVersionTest` until the other
+pom carries the same version, so a person lands both on one branch.
 The submodule bump is not on the allow-list either, so a person merges
 it and runs `./mvnw --batch-mode -f peekaboot-petclinic/pom.xml verify`. A wrapper
 `peekaboot.version` bump is on it, and it auto-merges on `build-on-push` alone: `petclinic.yml`
@@ -678,7 +680,7 @@ compute it from the downloaded archive with `sha512sum` or `sha256sum`.
 | --- | --- | --- |
 | git-cliff | `version` and `sha512` in `.github/actions/install-git-cliff/action.yml` | `.github/release-notes/test/run.sh`, with the new git-cliff on `PATH` |
 | actionlint, shellcheck | `VERSION` and `SHA256` in the `lint` job of `build-on-push.yml` | that job's `actionlint` and `shellcheck` commands, with the new binaries |
-| PetClinic wrapper plugins | the plugin versions in `peekaboot-petclinic/pom.xml` (git-commit-id and the others). The wrapper's Dependabot entry offers `org.peekaboot:*` only | `./mvnw --batch-mode -f peekaboot-petclinic/pom.xml -Pcontainer-image verify` |
+| PetClinic wrapper plugins | the plugin versions in `peekaboot-petclinic/pom.xml` (git-commit-id and the others). The wrapper's Dependabot entry offers `org.peekaboot:*` and Playwright only | `./mvnw --batch-mode -f peekaboot-petclinic/pom.xml -Pcontainer-image verify` |
 | Node | `peekaboot.node.version` in `peekaboot-frontend/pom.xml`, which both builds read | `./mvnw -pl peekaboot-frontend -am verify` |
 
 ## Snapshots
