@@ -11,12 +11,19 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.peekaboot.testingapp.TestingApp;
 import org.peekaboot.testingapp.integration.MessagingSidecars;
 import org.peekaboot.testingapp.integration.ServerTiming;
 import org.peekaboot.testingapp.integration.StartsContainers;
 import org.peekaboot.testingapp.messaging.OrderTopics;
+import org.peekaboot.testingapp.showcase.Scenario;
+import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
+import org.peekaboot.testingapp.showcase.Theme;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
@@ -209,5 +216,18 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
                 .valueStream()
                 .map(JsonNode::asString)
                 .toList();
+    }
+
+    static Stream<Named<Scenario>> messagingScenarios() {
+        return new ScenarioCatalogue(true)
+                .all().stream()
+                        .filter(scenario -> scenario.theme() == Theme.MESSAGING)
+                        .map(scenario -> Named.of(scenario.id(), scenario));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("messagingScenarios")
+    void aMessagingRunLandsWhereItsCardPromises(Scenario scenario) {
+        new ScenarioWalk(this).assertRunLandsOnItsFocus(scenario);
     }
 }
