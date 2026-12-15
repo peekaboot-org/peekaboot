@@ -14,8 +14,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      actions: read
+      contents: read
+
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+
+    steps:
+      # Full history: at depth 1 the last tested commit is never in the checkout and the gate never skips.
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The gate test reads the paths from the run line below: keep the call on one line, one path per word, single quotes only where a path needs them.
+      - name: gate
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/nightly/run-if-changed.sh cross-browser.yml '^(chromium|firefox|webkit)$' . ':(exclude)peekaboot-petclinic' ':(exclude)spring-petclinic' ':(exclude)docs' ':(exclude,glob)*.md'
+
+  # Named after its engine, which is what the gate's job regex looks for in the Actions API.
   integration-tests:
     name: ${{ matrix.browser }}
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     # The push build needs 30; webkit and firefox run the UI suite slower than chromium does.
     timeout-minutes: 45

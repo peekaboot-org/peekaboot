@@ -243,6 +243,9 @@ build per Ubuntu release under the same directory name.
 `.github/workflows/cross-browser.yml` runs the suite nightly on all three engines and does
 install with `--with-deps`: GitHub-hosted Ubuntu runners have passwordless `sudo`, and
 WebKit does not start without those libraries.
+The nightly skips a night when nothing outside `peekaboot-petclinic/`, the `spring-petclinic`
+pin, `docs/` and top-level `*.md` changed since its last run that ran the engines; a manual
+dispatch always runs.
 
 ## Screenshot capture (`ScreenshotCapture`)
 

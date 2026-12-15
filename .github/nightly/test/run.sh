@@ -16,11 +16,26 @@ readonly GH_LOG="$WORK/gh.log"
 readonly OUTPUT="$WORK/output"
 readonly REPOSITORY="peekaboot-org/peekaboot"
 readonly USAGE="usage: run-if-changed.sh <workflow-file> <job-regex> <pathspec>..."
-readonly TESTING_APP=(. ':(exclude)peekaboot-petclinic' ':(exclude)spring-petclinic' ':(exclude)docs' ':(exclude,glob)*.md')
-# Read from the workflow, so the cases test the paths the nightly really passes.
-read -r -a PETCLINIC <<< "$(sed -n "s/^ *run: \.github\/nightly\/run-if-changed\.sh petclinic\.yml '\^walk-' //p" "$HERE/../../workflows/petclinic.yml")"
-readonly PETCLINIC
-[ "${#PETCLINIC[@]}" -gt 0 ] || { echo "no run-if-changed.sh call for petclinic.yml in the workflow" >&2; exit 1; }
+# Read from the workflows, so the cases test the job regex and paths the nightlies really pass.
+# xargs undoes the single quotes that pathspecs with parentheses need in a shell.
+gate_arguments() {
+    local workflow="$1" arguments
+    arguments="$(sed -n "s/^ *run: \.github\/nightly\/run-if-changed\.sh $workflow //p" "$HERE/../../workflows/$workflow")"
+    [ -n "$arguments" ] || { echo "no run-if-changed.sh call for $workflow in the workflow" >&2; exit 1; }
+    echo "$arguments"
+}
+# The job regex is the first argument, always single-quoted.
+workflow_job_regex() {
+    gate_arguments "$1" | sed -E "s/^'([^']*)'.*/\1/"
+}
+workflow_pathspecs() {
+    gate_arguments "$1" | sed -E "s/^'[^']*' //" | xargs -n1
+}
+PETCLINIC_JOBS="$(workflow_job_regex petclinic.yml)"
+TESTING_APP_JOBS="$(workflow_job_regex cross-browser.yml)"
+mapfile -t PETCLINIC < <(workflow_pathspecs petclinic.yml)
+mapfile -t TESTING_APP < <(workflow_pathspecs cross-browser.yml)
+readonly PETCLINIC_JOBS TESTING_APP_JOBS PETCLINIC TESTING_APP
 trap 'rm -rf "$WORK"' EXIT
 
 mkdir "$WORK/bin"
@@ -42,12 +57,13 @@ git -C "$REPO" config user.email "fixture@example.invalid"
 git -C "$REPO" config user.name "fixture"
 # Anyone with signing on by default would otherwise have every fixture commit try to sign.
 git -C "$REPO" config commit.gpgsign false
-mkdir -p "$REPO/docs" "$REPO/peekaboot-backend" "$REPO/peekaboot-petclinic"
+mkdir -p "$REPO/docs" "$REPO/peekaboot-backend" "$REPO/peekaboot-petclinic" "$REPO/peekaboot-testing-app"
 echo base > "$REPO/pom.xml"
 echo base > "$REPO/README.md"
 echo base > "$REPO/docs/a.md"
 echo base > "$REPO/peekaboot-backend/README.md"
 echo base > "$REPO/peekaboot-petclinic/pom.xml"
+echo base > "$REPO/peekaboot-testing-app/pom.xml"
 git -C "$REPO" add .
 git -C "$REPO" commit -q -m base
 BASE="$(git -C "$REPO" rev-parse HEAD)"
@@ -71,11 +87,12 @@ change() {
     git -C "$REPO" commit -q -m "change $1"
 }
 
+# The job names are the real ones. Each gate job succeeds even on a night it skips the tests, so
+# it must never count. The last argument defaults to the walk's conclusion.
 serve_run() {
-    local id="$1" sha="$2" conclusion="$3"
+    local id="$1" sha="$2" walk_conclusion="$3" cross_browser_conclusion="${4:-$3}"
     jq -n --arg id "$id" --arg sha "$sha" '{id: ($id | tonumber), head_sha: $sha}' >> "$FAKE_GH/runs.ndjson"
-    # The gate job succeeds even on a night it skips the tests, so it must never count.
-    jq -n --arg c "$conclusion" '{jobs: [{name: "gate", conclusion: "success"}, {name: "walk-chromium", conclusion: $c}]}' > "$FAKE_GH/jobs-$id.json"
+    jq -n --arg w "$walk_conclusion" --arg c "$cross_browser_conclusion" '{jobs: [{name: "changes", conclusion: "success"}, {name: "nightly-changes", conclusion: "success"}, {name: "walk-chromium", conclusion: $w}, {name: "chromium", conclusion: $c}]}' > "$FAKE_GH/jobs-$id.json"
 }
 
 publish_runs() {
@@ -110,26 +127,26 @@ run_gate() {
 }
 
 start_case "a dispatch always runs"
-run_gate workflow_dispatch petclinic.yml '^walk-' "${PETCLINIC[@]}"
+run_gate workflow_dispatch petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
 expect "workflow_dispatch run: the tests always run" "run=true"
 [ ! -s "$GH_LOG" ] || { echo "a dispatch called gh:" >&2; cat "$GH_LOG" >&2; exit 1; }
 
 start_case "a night without a successful scheduled run runs"
 serve_no_runs
-run_gate schedule petclinic.yml '^walk-' "${PETCLINIC[@]}"
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
 expect "no successful scheduled run of petclinic.yml on dev ran its tests: the tests run" "run=true"
 
 start_case "a change under docs skips the testing app"
 serve_one_green_run_on_base
 change docs/a.md
-run_gate schedule cross-browser.yml '^walk-' "${TESTING_APP[@]}"
+run_gate schedule cross-browser.yml "$TESTING_APP_JOBS" "${TESTING_APP[@]}"
 expect "nothing watched changed since $BASE: the tests are skipped" "run=false"
 
 start_case "changes in the PetClinic pom and a module run PetClinic"
 serve_one_green_run_on_base
 change peekaboot-petclinic/pom.xml
 change peekaboot-backend/README.md
-run_gate schedule petclinic.yml '^walk-' "${PETCLINIC[@]}"
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
 expect "changed since $BASE:
   peekaboot-backend/README.md
   peekaboot-petclinic/pom.xml
@@ -138,16 +155,48 @@ the tests run" "run=true"
 start_case "a top-level README skips the testing app"
 serve_one_green_run_on_base
 change README.md
-run_gate schedule cross-browser.yml '^walk-' "${TESTING_APP[@]}"
+run_gate schedule cross-browser.yml "$TESTING_APP_JOBS" "${TESTING_APP[@]}"
 expect "nothing watched changed since $BASE: the tests are skipped" "run=false"
 
 start_case "a module README runs the testing app"
 serve_one_green_run_on_base
 change peekaboot-backend/README.md
-run_gate schedule cross-browser.yml '^walk-' "${TESTING_APP[@]}"
+run_gate schedule cross-browser.yml "$TESTING_APP_JOBS" "${TESTING_APP[@]}"
 expect "changed since $BASE:
   peekaboot-backend/README.md
 the tests run" "run=true"
+
+start_case "a change under the testing app skips PetClinic"
+serve_one_green_run_on_base
+change peekaboot-testing-app/pom.xml
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
+expect "nothing watched changed since $BASE: the tests are skipped" "run=false"
+
+start_case "a change under docs skips PetClinic"
+serve_one_green_run_on_base
+change docs/a.md
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
+expect "nothing watched changed since $BASE: the tests are skipped" "run=false"
+
+start_case "a change to the root pom runs PetClinic"
+serve_one_green_run_on_base
+change pom.xml
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
+expect "changed since $BASE:
+  pom.xml
+the tests run" "run=true"
+
+start_case "only the cross-browser jobs ran, so the walk has no base"
+serve_run 1 "$BASE" skipped success
+publish_runs
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
+expect "no successful scheduled run of petclinic.yml on dev ran its tests: the tests run" "run=true"
+
+start_case "only the walk jobs ran, so the testing app has no base"
+serve_run 1 "$BASE" success skipped
+publish_runs
+run_gate schedule cross-browser.yml "$TESTING_APP_JOBS" "${TESTING_APP[@]}"
+expect "no successful scheduled run of cross-browser.yml on dev ran its tests: the tests run" "run=true"
 
 start_case "a run that skipped its tests is passed over"
 change peekaboot-petclinic/pom.xml
@@ -155,7 +204,7 @@ HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)"
 serve_run 2 "$HEAD_SHA" skipped
 serve_run 1 "$BASE" success
 publish_runs
-run_gate schedule petclinic.yml '^walk-' "${PETCLINIC[@]}"
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
 expect "changed since $BASE:
   peekaboot-petclinic/pom.xml
 the tests run" "run=true"
@@ -167,7 +216,7 @@ change peekaboot-petclinic/pom.xml
 serve_run 2 "$NEWER" success
 serve_run 1 "$BASE" success
 publish_runs
-run_gate schedule petclinic.yml '^walk-' "${PETCLINIC[@]}"
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
 expect "changed since $NEWER:
   peekaboot-petclinic/pom.xml
 the tests run" "run=true"
@@ -176,16 +225,16 @@ start_case "a base outside the checkout runs"
 MISSING="$(printf '2%.0s' {1..40})"
 serve_run 1 "$MISSING" success
 publish_runs
-run_gate schedule petclinic.yml '^walk-' "${PETCLINIC[@]}"
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
 expect "$MISSING is not in this checkout: the tests run" "run=true"
 
 start_case "the runs query names the workflow, branch, event and status"
 serve_no_runs
-run_gate schedule petclinic.yml '^walk-' "${PETCLINIC[@]}"
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
 diff -u <(echo "api repos/$REPOSITORY/actions/workflows/petclinic.yml/runs?branch=dev&event=schedule&status=success&per_page=30") "$GH_LOG"
 
 start_case "a call without a pathspec prints the usage"
-if gate schedule petclinic.yml '^walk-' > "$WORK/stdout" 2> "$WORK/stderr"; then
+if gate schedule petclinic.yml "$PETCLINIC_JOBS" > "$WORK/stdout" 2> "$WORK/stderr"; then
     echo "run-if-changed.sh passed without a pathspec" >&2
     exit 1
 fi
