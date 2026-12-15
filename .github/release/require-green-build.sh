@@ -9,11 +9,11 @@
 #
 # Needs `gh` and `jq`, and GH_TOKEN with `actions: read` outside a checkout of the repository.
 #
-# Usage: require-green-build.sh <sha>
+# Usage: require-green-build.sh <sha> [<advice for a missing or unfinished build>]
 set -euo pipefail
 
-readonly SHA="${1:?usage: require-green-build.sh <sha>}"
-readonly WAIT="wait for the build to finish or dispatch build-on-push on dev, then release again"
+readonly SHA="${1:?usage: require-green-build.sh <sha> [<advice for a missing or unfinished build>]}"
+readonly WAIT="${2:-wait for the build to finish or dispatch build-on-push on dev, then release again}"
 
 runs="$(gh run list --workflow build-on-push.yml --commit "$SHA" --limit 20 --json status,conclusion,url)"
 newest="$(jq -c '.[0] // empty' <<< "$runs")"

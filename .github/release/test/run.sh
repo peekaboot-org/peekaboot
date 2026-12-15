@@ -295,7 +295,7 @@ GH
 chmod +x "$WORK/bin/gh"
 
 green_build() {
-    RUNS="$WORK/runs.json" PATH="$WORK/bin:$PATH" "$GREEN_BUILD" "$SHA"
+    RUNS="$WORK/runs.json" PATH="$WORK/bin:$PATH" "$GREEN_BUILD" "$SHA" "$@"
 }
 
 expect_green_build_refused() {
@@ -327,3 +327,11 @@ expect_green_build_refused "::error::the build-on-push run for $SHA ended failur
 echo "checking the newest run decides"
 echo '[{"status":"completed","conclusion":"failure","url":"new"},{"status":"completed","conclusion":"success","url":"old"}]' > "$WORK/runs.json"
 expect_green_build_refused "::error::the build-on-push run for $SHA ended failure (new); fix dev and wait for a green build"
+
+echo "checking the advice for an unfinished build can be replaced"
+echo '[{"status":"in_progress","conclusion":"","url":"u"}]' > "$WORK/runs.json"
+if green_build "wait for tonight's build" > "$WORK/out" 2> "$WORK/err"; then
+    echo "require-green-build.sh passed where it has to refuse" >&2
+    exit 1
+fi
+diff -u <(echo "::error::the build-on-push run for $SHA has not finished (u); wait for tonight's build") "$WORK/err"
