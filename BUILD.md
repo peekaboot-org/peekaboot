@@ -597,6 +597,14 @@ a red engine does not cancel the other two. `-Dpeekaboot.it.browser=<engine>` se
 `prepare-build` installs that one engine with `--with-deps`, which WebKit on Linux needs for
 its ~60 system libraries. Firefox and WebKit hold back the `chromium-only` tests.
 
+The `changes` job gates the run with `.github/nightly/run-if-changed.sh`: the engines run only
+when something outside `peekaboot-petclinic/`, the `spring-petclinic` pin, `docs/` and top-level
+`*.md` changed since the last scheduled run that ran them. A skipped run ends green, and a
+`workflow_dispatch` always runs. The gate finds the engines' jobs by name, so the engine jobs
+keep the names `chromium`, `firefox` and `webkit`. Unlike the PetClinic nightly, it needs no
+require-green-build check: it builds the testing app from its own checkout, not from a published
+snapshot.
+
 The webkit leg drives Playwright's own WebKit build: the engine Safari is built on, at a
 different version and feature set. It is not Safari, and a green leg says nothing about
 Safari. It is separate from `build-on-push` so that a red engine here never fails a push
