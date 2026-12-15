@@ -202,3 +202,10 @@ listOf(tasks.named<Test>("integrationTest"), otelConventionsIntegrationTest, pla
 tasks.withType<Test>().configureEach {
     inputs.file("compose.yml").withPropertyName("composeFile").withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// PetClinicPlaywrightVersionTest compares the Playwright versions of both poms. Declared as inputs,
+// or a bump in either pom alone would leave the guard up to date.
+tasks.withType<Test>().configureEach {
+    inputs.file("pom.xml").withPropertyName("testingAppPom").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("../peekaboot-petclinic/pom.xml").withPropertyName("petClinicPom").withPathSensitivity(PathSensitivity.RELATIVE)
+}

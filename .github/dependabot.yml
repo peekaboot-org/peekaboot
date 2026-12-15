@@ -80,10 +80,19 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-  # Only Peekaboot: every other version in this pom copies upstream PetClinic's, held to the submodule by the guard.
+  # Peekaboot, and Playwright, which follows the testing app's (PetClinicPlaywrightVersionTest).
+  # Every other version in this pom copies upstream PetClinic's, held to the submodule by the guard.
   - package-ecosystem: "maven"
     directory: "/peekaboot-petclinic"
     schedule:
       interval: "daily"
     allow:
       - dependency-name: "org.peekaboot:*"
+      - dependency-name: "com.microsoft.playwright:*"
+    # Playwright waits as long as the root entry's cooldown, so its bump does not reach this pom
+    # a week before the testing app's and fail PetClinicPlaywrightVersionTest. Peekaboot's own
+    # releases stay immediate.
+    cooldown:
+      default-days: 7
+      include:
+        - "com.microsoft.playwright:*"
