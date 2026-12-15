@@ -1,5 +1,7 @@
 package org.peekaboot.testingapp.ui;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
@@ -30,6 +32,7 @@ import org.peekaboot.testingapp.integration.ServerTiming;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -430,6 +433,28 @@ abstract class PlaywrightTestBase {
     /** The trace id a response names in its Server-Timing header, for an endpoint with no toolbar to read it from. */
     protected static String traceIdOf(Response response) {
         return ServerTiming.traceId(response.headerValue("Server-Timing"));
+    }
+
+    /**
+     * Asserts that the page's {@code via} parameter names the trace of the POST to {@code path}
+     * that redirected here, and returns that trace id. The redirect's own Server-Timing cannot
+     * say: Playwright's WebKit hands over redirect responses stripped to Date and Location.
+     */
+    protected String assertViaNamesThePostTo(String path) {
+        String via = UriComponentsBuilder.fromUriString(page.url())
+                .build()
+                .getQueryParams()
+                .getFirst("via");
+        JsonNode request = awaitTrace(via, ROOT_SPAN_EXPORTED).path("summary").path("request");
+
+        assertThat(request.path("method").asString())
+                .as("method of the via trace")
+                .isEqualTo("POST");
+        assertThat(request.path("path").asString()).as("path of the via trace").isEqualTo(path);
+        assertThat(request.path("statusCode").asInt())
+                .as("status of the via trace")
+                .isEqualTo(302);
+        return via;
     }
 
     /**
