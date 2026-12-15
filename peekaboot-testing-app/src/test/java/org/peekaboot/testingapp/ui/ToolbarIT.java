@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.testingapp.entity.CustomerOrder;
 import org.peekaboot.testingapp.integration.OrderFixtures;
 import org.peekaboot.testingapp.repository.OrderLineRepository;
@@ -501,6 +503,59 @@ class ToolbarIT extends PlaywrightTestBase {
         assertThat(everythingFits)
                 .as("no part of the bar reaches past the 375px viewport")
                 .isTrue();
+    }
+
+    /**
+     * At 480px and below the bar is one row of status, method, path and duration, however
+     * long the path; the controller and trace id stay one tap away in the overlay.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {360, 390, 414})
+    void toolbarStaysOneCompactRowOnAPhone(int width) {
+        page.setViewportSize(1280, 800);
+        openPersonsPage();
+        toolbar.awaitMetrics("quer");
+        double desktopHeight = barHeight();
+
+        page.setViewportSize(width, 800);
+
+        assertThat(barHeight())
+                .as("a phone bar is no taller than the desktop bar")
+                .isLessThanOrEqualTo(desktopHeight + 1);
+        assertThat(everythingFitsWithin(width))
+                .as("nothing reaches past the viewport")
+                .isTrue();
+        assertThat(isDisplayed("#pk-status")).isTrue();
+        assertThat(isDisplayed("#pk-path")).isTrue();
+        assertThat(isDisplayed("#pk-metrics .pk-stat__duration")).isTrue();
+        assertThat(isDisplayed("#pk-trace")).isFalse();
+        assertThat(isDisplayed("#pk-controller")).isFalse();
+
+        toolbar.evaluate("root => { root.querySelector('#pk-path').textContent = '/' + 'x'.repeat(199); }");
+
+        assertThat(barHeight()).as("a 200-character path does not wrap the bar").isLessThanOrEqualTo(desktopHeight + 1);
+        assertThat(everythingFitsWithin(width))
+                .as("a 200-character path stays inside the viewport")
+                .isTrue();
+    }
+
+    private double barHeight() {
+        return ((Number) toolbar.evaluate("root => root.querySelector('.pk-toolbar').getBoundingClientRect().height"))
+                .doubleValue();
+    }
+
+    private boolean everythingFitsWithin(int width) {
+        return (Boolean) toolbar.evaluate("root => {"
+                + "const bar = root.querySelector('.pk-toolbar');"
+                + "return bar.scrollWidth <= bar.clientWidth"
+                + "  && [...bar.querySelectorAll('*')].every(el => el.getBoundingClientRect().right <= " + width
+                + " + 0.5);"
+                + "}");
+    }
+
+    private boolean isDisplayed(String selector) {
+        return (Boolean) toolbar.evaluate("root => { const el = root.querySelector('" + selector + "');"
+                + "return el !== null && getComputedStyle(el).display !== 'none'; }");
     }
 
     /** Swagger UI has no request of its own, so its bar starts idle and wraps fetch. */

@@ -66,6 +66,9 @@
 - **A session id in a URL is masked.** A session id Tomcat writes into a URL (`;jsessionid=...`,
   or `;<name>=...` under a configured session cookie name) now shows as `******` in paths,
   headers, tags and the dev toolbar.
+- **The dev toolbar stays one row on a phone.** On a screen 480 px wide or narrower the bar
+  shows the status, method, path and duration on one line, instead of covering a third of the
+  page. Tap it for the rest.
 
 ## 1.6.0 - 2026-12-08
 
