@@ -17,7 +17,10 @@ readonly OUTPUT="$WORK/output"
 readonly REPOSITORY="peekaboot-org/peekaboot"
 readonly USAGE="usage: run-if-changed.sh <workflow-file> <job-regex> <pathspec>..."
 readonly TESTING_APP=(. ':(exclude)peekaboot-petclinic' ':(exclude)spring-petclinic' ':(exclude)docs' ':(exclude,glob)*.md')
-readonly PETCLINIC=(peekaboot-petclinic spring-petclinic peekaboot-backend peekaboot-frontend peekaboot-spring-boot-autoconfigure peekaboot-spring-boot-starter pom.xml)
+# Read from the workflow, so the cases test the paths the nightly really passes.
+read -r -a PETCLINIC <<< "$(sed -n "s/^ *run: \.github\/nightly\/run-if-changed\.sh petclinic\.yml '\^walk-' //p" "$HERE/../../workflows/petclinic.yml")"
+readonly PETCLINIC
+[ "${#PETCLINIC[@]}" -gt 0 ] || { echo "no run-if-changed.sh call for petclinic.yml in the workflow" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 
 mkdir "$WORK/bin"

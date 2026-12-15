@@ -630,9 +630,22 @@ version from its `peekaboot-version` input (`x.y.z`, `x.y.z-SNAPSHOT` or
 `x.y.z-<branch>-SNAPSHOT`). `-U` is there because a restored Maven cache may hold yesterday's
 snapshot metadata.
 
+When the version is a snapshot, `validate` also walks PetClinic in Chromium (`-Pwalk`,
+`PetClinicWalkIT` and `DemoDataResetWalkIT`) against the snapshot it validates. On a pull request
+a second step, `walk-on-dev-snapshot`, walks it against dev's snapshot, so an upstream bump is
+walked before it merges.
+
+The `nightly` jobs (`walk-chromium`, `walk-firefox`, `walk-webkit`) walk PetClinic in three
+engines at 03:47 UTC, against dev's snapshot. `nightly-changes` gates them: `run-if-changed.sh`
+runs them when a path PetClinic builds from changed since the last nightly that ran its tests,
+and skips them otherwise. Before walking, `nightly-changes` requires a green `build-on-push` for
+the head commit it gates on (`require-green-build.sh`), because the snapshot comes from that
+build. A missing, running or red build fails the nightly red. A dispatch with `job` set to
+`nightly` always runs.
+
 `image` runs on a push to `dev` that touches the wrapper or the pin, and on a dispatch with `job`
 set to `image`. It builds with `-Pcontainer-image verify` at the released default, so the guard
-and the IT run first, then pushes the image
+and the IT run first (the walk is left out), then pushes the image
 `ghcr.io/peekaboot-org/peekaboot-petclinic:<peekaboot.version>-<upstream commit>`, for example
 `1.6.0-1a87d29`. Only this job holds `packages: write`. A pull request Dependabot merges itself
 pushes with `GITHUB_TOKEN`, which starts no push run, so dispatch the

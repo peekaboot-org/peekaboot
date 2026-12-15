@@ -6,12 +6,15 @@ on:
     workflows: [build-on-push]
     types: [completed]
     branches: [dev]
+  # Off the hour, after cross-browser's 03:17.
+  schedule:
+    - cron: '47 3 * * *'
   workflow_dispatch:
     inputs:
       job:
-        description: 'validate: check against peekaboot-version. image: build and push the image at the released default.'
+        description: 'validate: check against peekaboot-version. image: build and push the image at the released default. nightly: walk dev''s snapshot in three engines, whatever changed.'
         type: choice
-        options: [validate, image]
+        options: [validate, image, nightly]
         default: validate
       peekaboot-version:
         description: 'For validate: x.y.z, x.y.z-SNAPSHOT or x.y.z-<branch>-SNAPSHOT.'
@@ -62,10 +65,11 @@ jobs:
           EVENT: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.peekaboot-version }}
         run: |
+          dev_snapshot=$(./mvnw --batch-mode --quiet -N help:evaluate -Dexpression=project.version -DforceStdout)
           version=''
           case "$EVENT" in
             workflow_run)
-              version=$(./mvnw --batch-mode --quiet -N help:evaluate -Dexpression=project.version -DforceStdout)
+              version="$dev_snapshot"
               ;;
             workflow_dispatch)
               version="$INPUT_VERSION"
@@ -80,14 +84,38 @@ jobs:
             exit 1
           fi
           echo "peekaboot-version=$version" >> "$GITHUB_OUTPUT"
+          echo "dev-snapshot=$dev_snapshot" >> "$GITHUB_OUTPUT"
 
-      # -U because a restored cache may hold yesterday's snapshot metadata.
+      - name: install-browser
+        run: >
+          ./mvnw --batch-mode -f peekaboot-petclinic/pom.xml exec:java
+          -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test
+          -Dexec.args="install chromium"
+
+      # -U because a restored cache may hold yesterday's snapshot metadata. The walk pins
+      # fixes that are not released yet, so it joins only when the version is a snapshot.
       - name: verify
         env:
           PEEKABOOT_VERSION: ${{ steps.version.outputs.peekaboot-version }}
+        run: |
+          args=(--batch-mode -U -f peekaboot-petclinic/pom.xml verify)
+          if [[ -n "$PEEKABOOT_VERSION" ]]; then
+            args+=(-Dpeekaboot.version="$PEEKABOOT_VERSION")
+          fi
+          if [[ "$PEEKABOOT_VERSION" == *-SNAPSHOT ]]; then
+            args+=(-Pwalk)
+          fi
+          ./mvnw "${args[@]}"
+
+      # An upstream bump is walked before it merges; the step above stays on the pom's version.
+      - name: walk-on-dev-snapshot
+        if: github.event_name == 'pull_request'
+        env:
+          DEV_SNAPSHOT: ${{ steps.version.outputs.dev-snapshot }}
         run: >
-          ./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify
-          ${PEEKABOOT_VERSION:+-Dpeekaboot.version="$PEEKABOOT_VERSION"}
+          ./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify -Pwalk
+          -Dpeekaboot.version="$DEV_SNAPSHOT" -Dit.test='*WalkIT' -Dtest=NoSuchTest
+          -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false
 
   image:
     # Dispatched as well: an auto-merged Dependabot bump pushes with GITHUB_TOKEN, which starts no push run.
@@ -128,3 +156,92 @@ jobs:
       # --all-tags pushes the one tag this runner built, so the tag format lives only in the pom.
       - name: push-image
         run: docker push --all-tags ghcr.io/peekaboot-org/peekaboot-petclinic
+
+  nightly-changes:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.job == 'nightly')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      actions: read
+      contents: read
+
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+
+    steps:
+      # Full history: at depth 1 the last tested commit is never in the checkout and the gate never skips.
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The gate test reads the paths from the run line below: keep the call on one line, paths unquoted.
+      - name: gate
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/nightly/run-if-changed.sh petclinic.yml '^walk-' peekaboot-petclinic spring-petclinic peekaboot-backend peekaboot-frontend peekaboot-spring-boot-autoconfigure peekaboot-spring-boot-starter pom.xml
+
+      # The snapshot walked comes from dev's build, so a head commit whose build is missing,
+      # running or red fails here instead of walking an older snapshot.
+      - name: require-green-build
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: .github/release/require-green-build.sh "$SHA" "wait for the build to finish or dispatch build-on-push on dev, then run the nightly again"
+
+  # Named walk-<engine>, which is what the gate's job regex looks for in the Actions API.
+  nightly:
+    name: walk-${{ matrix.browser }}
+    needs: nightly-changes
+    if: needs.nightly-changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: setup-jdk
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 25
+          distribution: 'temurin'
+          cache: maven
+
+      - name: resolve-dev-snapshot
+        id: version
+        run: echo "dev-snapshot=$(./mvnw --batch-mode --quiet -N help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
+
+      # WebKit needs about 60 system libraries, which hosted runners have the sudo for.
+      - name: install-browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: >
+          ./mvnw --batch-mode -f peekaboot-petclinic/pom.xml exec:java
+          -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test
+          -Dexec.args="install --with-deps $BROWSER"
+
+      - name: walk
+        env:
+          BROWSER: ${{ matrix.browser }}
+          DEV_SNAPSHOT: ${{ steps.version.outputs.dev-snapshot }}
+        run: >
+          ./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify -Pwalk
+          -Dpeekaboot.version="$DEV_SNAPSHOT" -Dpeekaboot.it.browser="$BROWSER"
+          -Dit.test=PetClinicWalkIT -Dtest=NoSuchTest
+          -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false

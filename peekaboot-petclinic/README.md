@@ -67,6 +67,8 @@ The starter version is the `peekaboot.version` property, `1.6.0` by default. To 
 
 It needs Docker and a Playwright browser. Add `-Dpeekaboot.it.browser=firefox` or `webkit` for another engine (`chromium` by default).
 
+In CI the `validate` job walks it in Chromium against the snapshot it validates, and on a pull request a second time against dev's snapshot. The nightly in `petclinic.yml` walks it in Chromium, Firefox and WebKit when PetClinic's paths changed since the last nightly that ran its tests.
+
 ## Keeping up with upstream
 
 `UpstreamPomSyncTest` compares this pom with `spring-petclinic/pom.xml`. It fails when the Boot parent version differs, or when a dependency outside test scope differs in version, scope or `optional`. Versions are compared after resolving properties. It also fails when upstream declares a `dependencyManagement` section, and when an upstream property is missing or different here. Properties of upstream's own build tooling are listed in `IGNORED_PROPERTIES`, as is `java.version`, which differs on purpose. Dependencies the wrapper adds on purpose are listed in `WRAPPER_ONLY`.
@@ -82,7 +84,7 @@ After bumping the submodule pin, run the build. Each line of the failure names o
 
 ## How a release and an upstream bump reach the demo
 
-1. Dependabot opens a pull request for a Peekaboot release (`peekaboot.version`) or for a new upstream pin. The `validate` job checks it.
+1. Dependabot opens a pull request for a Peekaboot release (`peekaboot.version`) or for a new upstream pin. The `validate` job checks it and walks it against dev's snapshot.
 2. Merge it into `dev`. The `image` job pushes `ghcr.io/peekaboot-org/peekaboot-petclinic:<peekaboot.version>-<upstream commit>`. When the merge was automatic it starts no push run, so dispatch it: `gh workflow run petclinic.yml --ref dev -f job=image`.
 3. Bump the tag in compose-h1r2 `containerized-services/petclinic/compose.yml` and in the README row.
 4. Deploy, with Xar's go.
