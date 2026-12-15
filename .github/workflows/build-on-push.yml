@@ -73,6 +73,14 @@ jobs:
           AVAILABLE: ${{ secrets.OSSRH_TOKEN != '' }}
         run: echo "available=$AVAILABLE" >> "$GITHUB_OUTPUT"
 
+      # PetClinic's validate and nightly read a green dev run as "this commit's snapshot is on
+      # Central", so dev must not end green without the deploy.
+      - name: require-publishing-secret-on-dev
+        if: github.ref == 'refs/heads/dev' && steps.central.outputs.available != 'true'
+        run: |
+          echo '::error::OSSRH_TOKEN is not available, so the snapshot of this commit was not published.'
+          exit 1
+
       # The tests and the gates ran in maven-build-verify; this packages what it compiled.
       - name: maven-deploy-snapshot
         if: steps.central.outputs.available == 'true'

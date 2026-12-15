@@ -533,7 +533,9 @@ secret. A second step, `maven-deploy-snapshot`, holds the Central token and depl
 first one compiled, with the tests and the verify-bound gates switched off. It runs only when
 the run can read the publishing secret, which Dependabot's runs cannot.
 `detect-publishing-secret` answers that as a step output, because a step's `if` cannot read
-`secrets`. See [Snapshots](#snapshots).
+`secrets`. On `dev` a missing secret fails the run (`require-publishing-secret-on-dev`), because
+PetClinic's `validate` and nightly read a green `dev` run as a published
+snapshot. See [Snapshots](#snapshots).
 
 After the deploy it runs the release-notes tests, the tests of
 `.github/central/await-release.sh` (against the real repo1), the tests of
