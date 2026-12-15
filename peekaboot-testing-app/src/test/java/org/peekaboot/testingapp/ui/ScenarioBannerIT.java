@@ -2,7 +2,6 @@ package org.peekaboot.testingapp.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.microsoft.playwright.Response;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -30,14 +29,13 @@ class ScenarioBannerIT extends SeededPersonTestBase {
     void aPageReachedByARedirectLinksTheRequestThatSentIt() {
         page.navigate(baseUrl + "/persons/" + person.getId() + "/edit");
 
-        Response save = page.waitForResponse(
-                response -> response.request().method().equals("POST") && response.status() == 302,
-                () -> page.click("#person-edit-form button[type=submit]"));
+        page.click("#person-edit-form button[type=submit]");
         page.waitForURL(baseUrl + "/persons/" + person.getId() + "?via=*");
+        String save = assertViaNamesThePostTo("/persons/" + person.getId());
 
         page.waitForSelector("#banner-via:not([hidden])");
         assertThat(page.locator("#banner-via").evaluate("link => link.href"))
-                .isEqualTo(dashboardUrl("#traces/" + traceIdOf(save) + "/spans"));
+                .isEqualTo(dashboardUrl("#traces/" + save + "/spans"));
     }
 
     @Test
