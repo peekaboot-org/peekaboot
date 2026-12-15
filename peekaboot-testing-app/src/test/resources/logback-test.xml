@@ -33,6 +33,16 @@
             <logger>org.peekaboot.testingapp.order.PartnerFeedImporter</logger>
             <message>partner feed import broke off</message>
         </filter>
+        <!-- ScenarioWalkIT runs profile-down, which needs the line on its trace; ProfileLookupTraceIT and ProfileBannerIT assert it. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.peekaboot.testingapp.profile.ProfileClient</logger>
+            <message>profile lookup for person \d+ failed: 503 Service Unavailable: \[no body\]</message>
+        </filter>
+        <!-- ScenarioWalkIT runs enrich-fail, which needs the line on its trace; AsyncTraceCaptureIT asserts it. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.springframework.aop.interceptor.SimpleAsyncUncaughtExceptionHandler</logger>
+            <message>Unexpected exception occurred invoking async method: public void org\.peekaboot\.testingapp\.async\.EnrichmentService\.enrich\(java\.lang\.String,boolean\)</message>
+        </filter>
         <!-- MessagingWithoutSidecarsIT places an order and a poison with no broker; it asserts this line on their traces. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
             <logger>org.peekaboot.testingapp.messaging.OrderPublisher</logger>
