@@ -21,7 +21,9 @@ public class PoisonGate {
 
     private final InstantSource clock;
 
-    private final AtomicReference<Instant> heldUntil = new AtomicReference<>(Instant.MIN);
+    private static final Hold RELEASED = new Hold(Instant.MIN, false);
+
+    private final AtomicReference<Hold> hold = new AtomicReference<>(RELEASED);
 
     PoisonGate(InstantSource clock) {
 
@@ -32,14 +34,29 @@ public class PoisonGate {
     public boolean tryAdmit() {
 
         Instant now = clock.instant();
-        Instant held = heldUntil.get();
-        return !now.isBefore(held) && heldUntil.compareAndSet(held, now.plus(HOLD));
+        Hold held = hold.get();
+        return !now.isBefore(held.until()) && hold.compareAndSet(held, new Hold(now.plus(HOLD), false));
+    }
+
+    /** Marks the poison just admitted as one that never reached the broker, for the rest of its hold. */
+    public void unpublished() {
+
+        hold.updateAndGet(held -> new Hold(held.until(), true));
+    }
+
+    /** Whether the gate is shut by a poison that was never published, not by one the consumer is retrying. */
+    public boolean heldByAnUnpublishedPoison() {
+
+        Hold held = hold.get();
+        return held.unpublished() && clock.instant().isBefore(held.until());
     }
 
     void deadLettered(@Nullable Object key) {
 
         if (POISON.reference().equals(key)) {
-            heldUntil.set(Instant.MIN);
+            hold.set(RELEASED);
         }
     }
+
+    private record Hold(Instant until, boolean unpublished) {}
 }

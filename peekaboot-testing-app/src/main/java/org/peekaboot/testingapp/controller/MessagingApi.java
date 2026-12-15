@@ -76,10 +76,14 @@ public class MessagingApi {
         if (!poisonGate.tryAdmit()) {
             return ResponseEntity.of(ProblemDetail.forStatusAndDetail(
                             HttpStatus.TOO_MANY_REQUESTS,
-                            "A poison message is still being retried. Try again in a few seconds."))
+                            poisonGate.heldByAnUnpublishedPoison()
+                                    ? "The last poison message could not be published. Try again shortly."
+                                    : "A poison message is still being retried. Try again in a few seconds."))
                     .build();
         }
-        orderPublisher.publish(PoisonGate.POISON);
+        if (!orderPublisher.publish(PoisonGate.POISON)) {
+            poisonGate.unpublished();
+        }
         return ResponseEntity.accepted().build();
     }
 

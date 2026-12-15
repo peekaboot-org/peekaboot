@@ -6,6 +6,7 @@ import static org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.time.Duration;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.AfterAllCallback;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -55,8 +57,8 @@ class MessagingWithoutSidecarsIT {
         registry.add("app.messaging.mail-url", () -> "smtp://127.0.0.1:" + MAIL_SERVER.number());
     }
 
-    /** What the order itself costs on H2 in a warm JVM, with room to spare. */
-    private static final Duration ORDER_WITHOUT_THE_BROKER = Duration.ofSeconds(1);
+    /** On top of the two timeouts: the order itself and a cold JVM, still far below Kafka's 60 s defaults. */
+    private static final Duration SLACK = Duration.ofSeconds(3);
 
     @LocalServerPort
     private int port;
@@ -77,7 +79,7 @@ class MessagingWithoutSidecarsIT {
 
         assertThat(Duration.ofNanos(System.nanoTime() - started))
                 .isLessThan(Duration.ofMillis(clusterIdLookupMillis + metadataWaitMillis)
-                        .plus(ORDER_WITHOUT_THE_BROKER));
+                        .plus(SLACK));
         String reference =
                 PeekabootApi.readJson(placed.getBody()).path("reference").asString();
         traces.awaitTrace(
@@ -89,6 +91,22 @@ class MessagingWithoutSidecarsIT {
         assertThat(springKafka.events())
                 .anyMatch(event -> event.getLevel() == Level.ERROR
                         && event.getFormattedMessage().contains("topic"));
+    }
+
+    @Test
+    void aPoisonThatCouldNotBePublishedTurnsTheNextAwayWithTheTruth() {
+        TraceApiClient traces = new TraceApiClient(port);
+
+        ResponseEntity<String> first = traces.api().postJson("/api/messages/poison", Map.of());
+        ResponseEntity<String> second = traces.api().postJson("/api/messages/poison", Map.of());
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        traces.awaitTrace(
+                TraceApiClient.traceIdOf(first.getHeaders()),
+                TraceApiClient.errorLogged("could not publish order PK-POISON to orders.placed"));
+        assertThat(second.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(PeekabootApi.readJson(second.getBody()).path("detail").asString(""))
+                .isEqualTo("The last poison message could not be published. Try again shortly.");
     }
 
     /**

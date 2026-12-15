@@ -43,4 +43,24 @@ class PoisonGateTest {
         now.set(now.get().plusMillis(1));
         assertThat(gate.tryAdmit()).isTrue();
     }
+
+    @Test
+    void anUnpublishedPoisonSaysSoUntilTheHoldEnds() {
+        gate.tryAdmit();
+        gate.unpublished();
+
+        assertThat(gate.heldByAnUnpublishedPoison()).isTrue();
+        assertThat(gate.tryAdmit()).isFalse();
+
+        now.set(now.get().plus(Duration.ofSeconds(30)));
+        assertThat(gate.tryAdmit()).isTrue();
+        assertThat(gate.heldByAnUnpublishedPoison()).isFalse();
+    }
+
+    @Test
+    void aRetriedPoisonIsNotUnpublished() {
+        gate.tryAdmit();
+
+        assertThat(gate.heldByAnUnpublishedPoison()).isFalse();
+    }
 }
