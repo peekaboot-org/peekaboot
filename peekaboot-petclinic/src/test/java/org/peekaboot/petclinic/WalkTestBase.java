@@ -48,6 +48,8 @@ abstract class WalkTestBase {
 
 	private static final Pattern TOOLBAR_POLL = Pattern.compile(".*/peekaboot/api/traces/[0-9a-f]{32}");
 
+	private static final Pattern TOOLBAR_POLL_URL = Pattern.compile("/peekaboot/api/traces/[0-9a-f]{32} ");
+
 	private static final List<String> ERROR_PAGE_MARKERS = List.of("Whitelabel", "TemplateInputException",
 			"TemplateProcessingException", "Exception evaluating", "??");
 
@@ -114,7 +116,11 @@ abstract class WalkTestBase {
 				record(new Signal("console.error", message.text(), null, 0));
 			}
 		});
-		page.onPageError(error -> record(new Signal("pageerror", error, null, 0)));
+		page.onPageError(error -> {
+			if (!isAbortedToolbarPoll(error)) {
+				record(new Signal("pageerror", error, null, 0));
+			}
+		});
 		page.onRequestFailed(request -> {
 			// Leaving a document aborts its in-flight requests, and the events can arrive after the next step began.
 			if (!isAbort(request.failure())) {
@@ -166,6 +172,12 @@ abstract class WalkTestBase {
 	// Chromium says net::ERR_ABORTED, Firefox NS_BINDING_ABORTED, WebKit "cancelled".
 	private static boolean isAbort(String failure) {
 		return failure != null && (failure.contains("ABORTED") || failure.contains("cancelled"));
+	}
+
+	// WebKit reports a toolbar poll cut off by the next navigation as a page error, never as a failed request.
+	private static boolean isAbortedToolbarPoll(String error) {
+		return error.startsWith("Fetch API cannot load") && error.contains("due to access control checks")
+				&& TOOLBAR_POLL_URL.matcher(error).find();
 	}
 
 	private static boolean isExpected(Signal signal, Response document, int expectedStatus) {
