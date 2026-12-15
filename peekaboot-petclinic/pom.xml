@@ -30,7 +30,6 @@
 
     <!-- Kept equal to the testing app's by PetClinicPlaywrightVersionTest. -->
     <playwright.version>1.65.1</playwright.version>
-    <peekaboot.it.browser>chromium</peekaboot.it.browser>
     <!-- The walk checks unreleased Peekaboot fixes, so only -Pwalk runs it. -->
     <petclinic.it.excluded-groups>walk</petclinic.it.excluded-groups>
   </properties>
@@ -243,9 +242,6 @@
         <artifactId>maven-failsafe-plugin</artifactId>
         <configuration>
           <excludedGroups>${petclinic.it.excluded-groups}</excludedGroups>
-          <systemPropertyVariables>
-            <peekaboot.it.browser>${peekaboot.it.browser}</peekaboot.it.browser>
-          </systemPropertyVariables>
         </configuration>
       </plugin>
       <plugin>

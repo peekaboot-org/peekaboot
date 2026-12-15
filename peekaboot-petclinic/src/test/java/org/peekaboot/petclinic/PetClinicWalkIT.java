@@ -3,16 +3,22 @@ package org.peekaboot.petclinic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.sql.DataSource;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.Route;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.errorpage.PeekabootErrorExceptionResolver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,6 +30,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import tools.jackson.databind.JsonNode;
 
 /**
  * Walks the demo's pages in a browser and checks each page's state and Peekaboot's verdict on its trace. It pins
@@ -103,6 +111,161 @@ class PetClinicWalkIT extends WalkTestBase {
 
 		assertThatThrownBy(() -> assertPageWorks(broken, 200)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("/resources/css/petclinic.css");
+	}
+
+	@Test
+	void aSearchWithNoMatchSaysSo() {
+		Response results = search("Zzyzx");
+
+		assertPageWorks(results, 200);
+		assertThat(page.textContent("body")).contains("has not been found");
+		JsonNode trace = assertVerdict(traceIdOf(results), "OK", "VALIDATION_FAILED");
+		assertThat(issue(trace, "VALIDATION_FAILED").path("severity").asString()).isEqualTo("info");
+		assertThat(issue(trace, "VALIDATION_FAILED").path("value").asInt()).isEqualTo(1);
+	}
+
+	@Test
+	void aSearchWithOneMatchOpensTheOwner() {
+		visit("/owners/find");
+		page.fill("#lastName", "Franklin");
+		Instant before = Instant.now();
+		Response owner = clickThrough("button[type=submit]");
+
+		assertVerdict(awaitRedirectTraceId("http get /owners", before), "OK");
+		assertPageWorks(owner, 200);
+		assertThat(page.url()).endsWith("/owners/1");
+		assertThat(page.textContent("body")).contains("George Franklin");
+		assertVerdict(traceIdOf(owner), "OK");
+	}
+
+	@Test
+	void aSearchForEveryoneListsTheFirstPage() {
+		Response results = search("");
+
+		assertPageWorks(results, 200);
+		assertThat(page.textContent("h2")).isEqualTo("Owners");
+		assertVerdict(traceIdOf(results), "OK");
+	}
+
+	@Test
+	void theSecondPageOfOwnersOpens() {
+		visit("/owners?lastName=");
+		Response second = clickThrough("a[href*=\"page=2\"]");
+
+		assertPageWorks(second, 200);
+		assertVerdict(traceIdOf(second), "OK");
+	}
+
+	@Test
+	void aPageBeyondTheLastFallsBackToTheFirst() {
+		Instant before = Instant.now();
+		Response first = visit("/owners?page=99");
+
+		assertVerdict(awaitRedirectTraceId("http get /owners", before), "OK");
+		assertPageWorks(first, 200);
+		assertThat(page.url()).contains("page=1");
+		assertVerdict(traceIdOf(first), "OK");
+	}
+
+	@Test
+	void anOwnerShowsTheirDetails() {
+		Response owner = visit("/owners/1");
+
+		assertPageWorks(owner, 200);
+		assertThat(page.textContent("h2")).isEqualTo("Owner Information");
+		assertVerdict(traceIdOf(owner), "OK");
+	}
+
+	@Test
+	void anOwnerWithSeveralPetsShowsTheirVisits() {
+		Response owner = visit("/owners/6");
+
+		assertPageWorks(owner, 200);
+		assertVerdict(traceIdOf(owner), "OK");
+	}
+
+	@Test
+	void anUnknownOwnerFailsWithItsCauseAndLog() {
+		assertFailsWithCauseAndLog("/owners/9999", "Owner not found with id: 9999");
+	}
+
+	@Test
+	void theVetsListOpens() {
+		Response vets = visit("/vets.html");
+
+		assertPageWorks(vets, 200);
+		assertThat(page.textContent("h2")).isEqualTo("Veterinarians");
+		assertVerdict(traceIdOf(vets), "OK");
+	}
+
+	@Test
+	void theSecondPageOfVetsOpens() {
+		visit("/vets.html");
+		Response second = clickThrough("a[href*=\"page=2\"]");
+
+		assertPageWorks(second, 200);
+		assertVerdict(traceIdOf(second), "OK");
+	}
+
+	@Test
+	void oupsFailsWithItsCauseAndLog() {
+		assertFailsWithCauseAndLog("/oups", "Expected: controller used to showcase");
+	}
+
+	@Test
+	void anUnknownPageAnswersNotFound() {
+		Response missing = visit("/no-such-page");
+
+		assertPageWorks(missing, 404);
+		assertVerdict(traceIdOf(missing), "OK", "CLIENT_ERROR");
+	}
+
+	@Test
+	void theLanguageSwitchesToGermanAndBack() {
+		Response german = visit("/?lang=de");
+		assertPageWorks(german, 200);
+		assertThat(page.textContent("h2")).isEqualTo("Willkommen");
+		assertVerdict(traceIdOf(german), "OK");
+
+		Response vets = visit("/vets.html");
+		assertPageWorks(vets, 200);
+		assertThat(page.textContent("h2")).isEqualTo("Tier\u00e4rzte");
+		assertVerdict(traceIdOf(vets), "OK");
+
+		Response english = visit("/?lang=en");
+		assertPageWorks(english, 200);
+		assertThat(page.textContent("h2")).isEqualTo("Welcome");
+		assertVerdict(traceIdOf(english), "OK");
+	}
+
+	private Response search(String lastName) {
+		visit("/owners/find");
+		page.fill("#lastName", lastName);
+		return clickThrough("button[type=submit]");
+	}
+
+	// The 500 is the demo's own doing, so its log line is captured here and must reach the trace.
+	private void assertFailsWithCauseAndLog(String path, String causeText) {
+		Response failed;
+		List<ILoggingEvent> logged;
+		try (CapturedLog log = captureLog(PeekabootErrorExceptionResolver.class)) {
+			failed = visit(path);
+			logged = log.events();
+		}
+
+		assertPageWorks(failed, 500);
+		assertThat(logged).singleElement().satisfies(event -> {
+			assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+			assertThat(event.getFormattedMessage()).startsWith("Request processing failed").contains(causeText);
+		});
+		JsonNode trace = assertVerdict(traceIdOf(failed), "ERROR");
+		assertThat(trace.path("data").path("logs")).singleElement().satisfies(entry -> {
+			assertThat(entry.path("level").asString()).isEqualTo("ERROR");
+			assertThat(entry.path("message").asString()).startsWith("Request processing failed");
+		});
+		assertThat(trace.path("summary").path("reasons")).extracting(reason -> reason.path("kind").asString())
+			.contains("ERROR_LOG");
+		assertThat(trace.path("summary").path("cause").path("message").asString()).contains(causeText);
 	}
 
 	private int newOwner() {
