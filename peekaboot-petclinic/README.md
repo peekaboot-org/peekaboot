@@ -55,6 +55,18 @@ The starter version is the `peekaboot.version` property, `1.6.0` by default. To 
 ./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify -Dpeekaboot.version=<x.y.z-SNAPSHOT or x.y.z-<branch>-SNAPSHOT>
 ```
 
+## Walk
+
+`PetClinicWalkIT` drives the demo's pages in a browser. For each page it checks the page's state (status, toolbar present, no error page, no unexpected browser errors) and Peekaboot's verdict on the page's trace. The walk pins fixes that are not released yet, so it runs only with `-Pwalk`, against a snapshot. The image build leaves it out.
+
+```bash
+./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify -Pwalk -Dpeekaboot.version=<x.y.z-SNAPSHOT> -Dit.test=PetClinicWalkIT -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false
+```
+
+`DemoDataResetWalkIT` checks that the demo-data reset's TRUNCATE keeps its SQL text in the job's trace, and is also walk-tagged. Without `-Dit.test`, `-Pwalk` runs every IT in the module, both walk classes included, which is what the `validate` job does.
+
+It needs Docker and a Playwright browser. Add `-Dpeekaboot.it.browser=firefox` or `webkit` for another engine (`chromium` by default).
+
 ## Keeping up with upstream
 
 `UpstreamPomSyncTest` compares this pom with `spring-petclinic/pom.xml`. It fails when the Boot parent version differs, or when a dependency outside test scope differs in version, scope or `optional`. Versions are compared after resolving properties. It also fails when upstream declares a `dependencyManagement` section, and when an upstream property is missing or different here. Properties of upstream's own build tooling are listed in `IGNORED_PROPERTIES`, as is `java.version`, which differs on purpose. Dependencies the wrapper adds on purpose are listed in `WRAPPER_ONLY`.

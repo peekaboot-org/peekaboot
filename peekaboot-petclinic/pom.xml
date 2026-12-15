@@ -27,6 +27,12 @@
     <!-- Same names and values as upstream's pom; UpstreamPomSyncTest compares them. -->
     <webjars-bootstrap.version>5.3.9</webjars-bootstrap.version>
     <webjars-font-awesome.version>4.7.0</webjars-font-awesome.version>
+
+    <!-- Kept equal to the testing app's by PetClinicPlaywrightVersionTest. -->
+    <playwright.version>1.65.1</playwright.version>
+    <peekaboot.it.browser>chromium</peekaboot.it.browser>
+    <!-- The walk checks unreleased Peekaboot fixes, so only -Pwalk runs it. -->
+    <petclinic.it.excluded-groups>walk</petclinic.it.excluded-groups>
   </properties>
 
   <repositories>
@@ -155,9 +161,25 @@
       <artifactId>testcontainers-postgresql</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>com.microsoft.playwright</groupId>
+      <artifactId>playwright</artifactId>
+      <version>${playwright.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
+    <pluginManagement>
+      <plugins>
+        <!-- CI installs browsers through Playwright's CLI with exec:java. -->
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>exec-maven-plugin</artifactId>
+          <version>3.8.0</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
     <plugins>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
@@ -219,6 +241,12 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <excludedGroups>${petclinic.it.excluded-groups}</excludedGroups>
+          <systemPropertyVariables>
+            <peekaboot.it.browser>${peekaboot.it.browser}</peekaboot.it.browser>
+          </systemPropertyVariables>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
@@ -266,6 +294,12 @@
   </build>
 
   <profiles>
+    <profile>
+      <id>walk</id>
+      <properties>
+        <petclinic.it.excluded-groups />
+      </properties>
+    </profile>
     <profile>
       <id>container-image</id>
       <build>
