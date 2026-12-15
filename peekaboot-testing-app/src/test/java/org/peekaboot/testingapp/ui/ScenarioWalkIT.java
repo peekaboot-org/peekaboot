@@ -1,7 +1,15 @@
 package org.peekaboot.testingapp.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
@@ -9,17 +17,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.peekaboot.testingapp.Scheduler;
 import org.peekaboot.testingapp.TestingApp;
 import org.peekaboot.testingapp.entity.Person;
 import org.peekaboot.testingapp.integration.ProfileServiceSidecar;
+import org.peekaboot.testingapp.integration.ScheduledJobs;
 import org.peekaboot.testingapp.integration.StartsContainers;
 import org.peekaboot.testingapp.order.NewOrder;
+import org.peekaboot.testingapp.order.OrderReconciler;
 import org.peekaboot.testingapp.order.OrderService;
 import org.peekaboot.testingapp.repository.PersonRepository;
 import org.peekaboot.testingapp.showcase.Scenario;
 import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 
 /**
  * Walks the hub as a visitor would: every scenario answers as its card declares and lands on the span it promises.
@@ -28,6 +40,22 @@ import org.springframework.boot.test.context.SpringBootTest;
 @StartsContainers
 @SpringBootTest(classes = TestingApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar {
+
+    /** The job each background scenario's card links the latest run of, fired as the scheduler would; null when it returns no trace id. */
+    private static final Map<String, Function<ScheduledTaskHolder, String>> JOBS = Map.of(
+            "order-reconciler", tasks -> ScheduledJobs.run(tasks, OrderReconciler.class, "reconcileOrders"),
+            "job-logs-error", tasks -> ScheduledJobs.run(tasks, Scheduler.class, "fixedRate"),
+            // the job throws by design, so run never returns its trace id
+            "failing-job",
+                    tasks -> {
+                        assertThatThrownBy(() -> ScheduledJobs.run(tasks, Scheduler.class, "fixedDelay"))
+                                .isInstanceOf(IllegalStateException.class)
+                                .hasMessage("fixedDelay failed");
+                        return null;
+                    });
+
+    @Autowired
+    private ScheduledTaskHolder scheduledTasks;
 
     @Autowired
     private ScenarioCatalogue catalogue;
@@ -71,12 +99,17 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
 
     @Test
     void theWalkCoversTheCatalogueOfItsContext() {
-        assertThat(catalogue.all()).isEqualTo(new ScenarioCatalogue(false).all());
-        assertThat(catalogue.all())
-                .allSatisfy(scenario -> assertThat(
-                                scenario.run() != null || scenario.page() != null || scenario.latestRun() != null)
-                        .as(scenario.id())
-                        .isTrue());
+        Set<String> walked = new TreeSet<>();
+        Stream.of(runScenarios(), pageScenarios(), backgroundScenarios())
+                .flatMap(scenarios -> scenarios)
+                .forEach(scenario -> walked.add(scenario.getPayload().id()));
+
+        assertThat(walked)
+                .isEqualTo(catalogue.all().stream().map(Scenario::id).collect(Collectors.toCollection(TreeSet::new)));
+        assertThat(JOBS.keySet())
+                .isEqualTo(backgroundScenarios()
+                        .map(scenario -> scenario.getPayload().id())
+                        .collect(Collectors.toSet()));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -85,14 +118,38 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
         new ScenarioWalk(this).assertRunLandsOnItsFocus(scenario);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pageScenarios")
+    void aScenarioPageShowsItsBanner(Scenario scenario) {
+        new ScenarioWalk(this).assertPageShowsItsBanner(scenario);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("backgroundScenarios")
+    void aBackgroundCardLinksTheLatestRunOfItsJob(Scenario scenario) {
+        Instant firedAfter = Instant.now();
+        String firedTraceId = JOBS.get(scenario.id()).apply(scheduledTasks);
+        new ScenarioWalk(this).assertLatestRunLandsOnItsFocus(scenario, firedAfter, firedTraceId);
+    }
+
     private Long placeAnOrder() {
         return orderService.placeOrder(new NewOrder(1L, "WIDGET-1", 1)).id();
     }
 
     static Stream<Named<Scenario>> runScenarios() {
+        return scenarios(scenario -> scenario.run() != null);
+    }
+
+    static Stream<Named<Scenario>> pageScenarios() {
+        return scenarios(scenario -> scenario.page() != null);
+    }
+
+    static Stream<Named<Scenario>> backgroundScenarios() {
+        return scenarios(scenario -> scenario.latestRun() != null);
+    }
+
+    private static Stream<Named<Scenario>> scenarios(Predicate<Scenario> wanted) {
         return new ScenarioCatalogue(false)
-                .all().stream()
-                        .filter(scenario -> scenario.run() != null)
-                        .map(scenario -> Named.of(scenario.id(), scenario));
+                .all().stream().filter(wanted).map(scenario -> Named.of(scenario.id(), scenario));
     }
 }
