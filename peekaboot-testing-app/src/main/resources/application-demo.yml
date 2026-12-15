@@ -18,7 +18,7 @@ spring:
     bootstrap-servers: ${DEMO_KAFKA_ADDRESS}
 
 server:
-  # Not framework: Spring's filter would take X-Forwarded-Prefix into Peekaboot's base path.
+  # Not framework: on Boot 4.1 Spring's filter would take X-Forwarded-Prefix into Peekaboot's base path.
   forward-headers-strategy: native
 
 management:
