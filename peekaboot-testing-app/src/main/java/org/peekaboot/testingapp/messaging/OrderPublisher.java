@@ -37,8 +37,8 @@ public class OrderPublisher {
         publish(OrderPlaced.of(event));
     }
 
-    /** Best effort: an unreachable broker is logged and the order stands. */
-    public void publish(OrderPlaced message) {
+    /** Best effort: an unreachable broker is logged and the order stands. Returns whether the broker acknowledged. */
+    public boolean publish(OrderPlaced message) {
 
         String json = jsonMapper.writeValueAsString(message);
         try {
@@ -46,12 +46,14 @@ public class OrderPublisher {
             kafkaTemplate
                     .send(OrderTopics.ORDERS_PLACED, message.reference(), json)
                     .get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             logFailure(message, e);
         } catch (ExecutionException | TimeoutException | RuntimeException e) {
             logFailure(message, e);
         }
+        return false;
     }
 
     private static void logFailure(OrderPlaced message, Exception cause) {
