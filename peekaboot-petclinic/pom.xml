@@ -29,7 +29,7 @@
     <webjars-font-awesome.version>4.7.0</webjars-font-awesome.version>
 
     <!-- Kept equal to the testing app's by PetClinicPlaywrightVersionTest. -->
-    <playwright.version>1.65.1</playwright.version>
+    <playwright.version>1.65.2</playwright.version>
     <!-- The walk checks unreleased Peekaboot fixes, so only -Pwalk runs it. -->
     <petclinic.it.excluded-groups>walk</petclinic.it.excluded-groups>
   </properties>
