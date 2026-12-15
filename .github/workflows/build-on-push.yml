@@ -45,8 +45,8 @@ jobs:
           server-password-env-var: MAVEN_PASSWORD
           server-origin: https://central.sonatype.com
 
-      # After prepare-build, because setup-java keys its Maven cache on the poms' contents:
-      # rewriting them first would miss that cache on every branch but dev. Shared with the
+      # After prepare-build, because the Maven cache is keyed on the poms' contents:
+      # rewriting them first would miss that key on every branch but dev. Shared with the
       # osslabz repos, which is why the integration branch is an input rather than assumed.
       - name: set-snapshot-version
         uses: osslabz/github-actions/snapshot-version@e48011543099f67a7643cdd70dd80ecc3fe858f2 # v1.8.0
@@ -180,6 +180,8 @@ jobs:
       # For the JDK and the Playwright browsers the testing-app's UI tests need.
       - name: prepare-build
         uses: ./.github/actions/prepare-build
+        with:
+          gradle-cache: build
 
       - name: gradle-build
         run: ./gradlew --no-daemon build
@@ -215,6 +217,9 @@ jobs:
       # Installs the reactor built on the 4.1 floor, which is what users get.
       - name: prepare-build
         uses: ./.github/actions/prepare-build
+        with:
+          maven-cache: boot-${{ matrix.boot-line }}
+          gradle-cache: boot-${{ matrix.boot-line }}
 
       # An app on the floor must resolve Peekaboot's poms without upper-bound violations: poms that
       # declare a newer Boot make requireUpperBoundDeps fail there. The consumer's parent version
