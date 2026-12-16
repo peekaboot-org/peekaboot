@@ -824,6 +824,22 @@ cannot coexist, short of running the release under a GitHub App or a personal to
 That check used to exist to arm auto-merge on Dependabot pull requests, which is why
 [`dependabot-pr-auto-merge.yml`](#dependabot-pr-auto-mergeyml) now waits for the build itself.
 
+To look at the Central bundle without releasing, build it in a throwaway clone, because `deploy`
+runs `install` first and the version has to be a release version, as a snapshot makes no bundle:
+
+```
+git clone . /tmp/bundle-check && cd /tmp/bundle-check
+./mvnw --batch-mode versions:set -DnewVersion=1.0.0 -DprocessAllModules=true -DgenerateBackupPoms=false
+./mvnw --batch-mode clean deploy -P peekaboot-publish -DskipUpload=true -DskipTests -DskipITs \
+  -Dmaven.repo.local=/tmp/bundle-check-m2 -Djacoco.skip=true -Dspotless.check.skip=true \
+  -Dspotbugs.skip=true -Dcheckstyle.skip=true -Dpmd.skip=true -Dpeekaboot.frontend.lint.skip=true
+unzip -l target/central-publishing/central-bundle.zip
+```
+
+Nothing is uploaded and `peekaboot-release` is left out, so the bundle is unsigned. Every
+`org/peekaboot/<artifactId>/<version>/` directory should hold a `.pom`, and no
+`maven-metadata-local.xml` or `_remote.repositories` should appear.
+
 Nothing is left to do by hand after a green run. The Gradle build needs no step either, since
 it derives the version and the build instant from the poms. A run that stopped is covered by
 [Recovering a release](#recovering-a-release).
