@@ -7,6 +7,7 @@ import com.microsoft.playwright.options.ColorScheme;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -510,7 +511,7 @@ class ToolbarIT extends PlaywrightTestBase {
      * long the path; the controller and trace id stay one tap away in the overlay.
      */
     @ParameterizedTest
-    @ValueSource(ints = {360, 390, 414})
+    @ValueSource(ints = {360, 390, 414, 480})
     void toolbarStaysOneCompactRowOnAPhone(int width) {
         page.setViewportSize(1280, 800);
         openPersonsPage();
@@ -537,6 +538,74 @@ class ToolbarIT extends PlaywrightTestBase {
         assertThat(everythingFitsWithin(width))
                 .as("a 200-character path stays inside the viewport")
                 .isTrue();
+    }
+
+    /**
+     * Between the phone block and a desktop the bar keeps its stats in two rows at most. Up to 600
+     * px the trace id leaves the bar for the overlay, then it is cut off (see below).
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {481, 600, 601, 650, 700, 768, 800, 801, 900})
+    void toolbarStaysCompactBetweenPhoneAndDesktop(int width) {
+        page.setViewportSize(1280, 800);
+        openPersonsPage();
+        toolbar.awaitMetrics("quer");
+        double desktopHeight = barHeight();
+
+        page.setViewportSize(width, 800);
+
+        // Two rows plus half a row of headroom: another font's metrics move a row by a few pixels.
+        assertThat(barHeight())
+                .as("the bar at %d px stays within two rows of the desktop bar", width)
+                .isLessThanOrEqualTo(2.5 * desktopHeight);
+        assertThat(everythingFitsWithin(width))
+                .as("nothing reaches past the viewport")
+                .isTrue();
+    }
+
+    /**
+     * Above the width where the stats need the whole bar, up to the width where a full id fits
+     * beside them, the id stays on the bar, painted cut off with an ellipsis, and still copies
+     * the full id.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {601, 700, 800})
+    void theTraceIdIsCutOffNotDroppedAboveTheTabletBreakpoint(int width) {
+        page.setViewportSize(width, 800);
+        openPersonsPage();
+        toolbar.awaitMetrics("quer");
+        String traceId = toolbar.traceId();
+
+        assertThat(isDisplayed("#pk-trace"))
+                .as("the id is on the bar at %d px", width)
+                .isTrue();
+        assertThat(toolbar.evaluate("root => {"
+                        + "const value = root.querySelector('#pk-trace .pk-copy__value');"
+                        + "const trace = root.querySelector('#pk-trace').getBoundingClientRect();"
+                        + "return { cutOff: value.scrollWidth > value.clientWidth,"
+                        + "  ellipsis: getComputedStyle(value).textOverflow,"
+                        + "  insideTrace: value.getBoundingClientRect().right <= trace.right + 0.5,"
+                        + "  copies: root.querySelector('#pk-trace .pk-copy').dataset.pkCopy };"
+                        + "}"))
+                .as("the painted id at %d px", width)
+                .isEqualTo(Map.of("cutOff", true, "ellipsis", "ellipsis", "insideTrace", true, "copies", traceId));
+    }
+
+    /** A desktop bar paints the whole trace id, as 1.6.0 did. */
+    @ParameterizedTest
+    @ValueSource(ints = {801, 1280})
+    void aDesktopBarShowsTheWholeTraceId(int width) {
+        page.setViewportSize(width, 800);
+        openPersonsPage();
+        toolbar.awaitMetrics("quer");
+        String traceId = toolbar.traceId();
+
+        assertThat(toolbar.evaluate("root => {"
+                        + "const value = root.querySelector('#pk-trace .pk-copy__value');"
+                        + "return { cutOff: value.scrollWidth > value.clientWidth, text: value.textContent };"
+                        + "}"))
+                .as("the painted id at %d px", width)
+                .isEqualTo(Map.of("cutOff", false, "text", traceId));
     }
 
     /**

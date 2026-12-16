@@ -90,6 +90,17 @@
 .pk-toolbar__auth { opacity: 0; animation: pk-auth-reveal 0s linear 400ms forwards; }
 @keyframes pk-auth-reveal { to { opacity: 1; } }
 
+/* Below this width the stats need the whole bar to stay within two rows; the overlay carries the id. */
+@media (max-width: 600px) {
+    :host([data-pk-ready]) .pk-toolbar__trace { display: none; }
+}
+
+/* Overlaps the block above at 600px so a fractional width (browser zoom) between 600 and 601 is covered.
+   A full id beside the stats wraps the bar to several rows in this range, so the id is cut off. */
+@media (min-width: 600px) and (max-width: 800px) {
+    .pk-toolbar__trace .pk-copy__value { max-width: 16ch; }
+}
+
 /* The overlay, one tap away, carries what the phone row hides: the controller, the trace id
    and every stat after the trace duration. Scoped to the enhanced bar: the unenhanced shell
    still shows its sign-in notice, which these rules would cover. */
@@ -100,7 +111,6 @@
     :host([data-pk-ready]) .pk-toolbar__metrics { flex-wrap: nowrap; }
     :host([data-pk-ready]) .pk-toolbar__path { flex: 1 1 0; min-width: 0; max-width: none; }
     :host([data-pk-ready]) .pk-toolbar__controller,
-    :host([data-pk-ready]) .pk-toolbar__trace,
     :host([data-pk-ready]) .pk-toolbar__metrics > :not(:first-child),
     :host([data-pk-ready]) .pk-toolbar__pending { display: none; }
 }
