@@ -1,6 +1,7 @@
 package org.peekaboot.testingapp.demo;
 
 import javax.sql.DataSource;
+import org.peekaboot.backend.tracing.RecordedTraces;
 import org.peekaboot.testingapp.inventory.InventoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,7 +17,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Puts the public demo's data back to its seed state, so what visitors add never piles up:
- * the persons and orders by replaying the Flyway seed files, the stock by restocking.
+ * the persons and orders by replaying the Flyway seed files, the stock by restocking, and the
+ * traces, logs and errors Peekaboot recorded by clearing them, since they hold what visitors typed.
+ * The insights stay.
  */
 @Component
 @Profile("demo")
@@ -28,21 +31,25 @@ public class DemoDataReset {
     private final JdbcClient jdbcClient;
     private final TransactionTemplate transaction;
     private final InventoryRepository inventoryRepository;
+    private final RecordedTraces recordedTraces;
 
     public DemoDataReset(
             DataSource dataSource,
             PlatformTransactionManager transactionManager,
-            InventoryRepository inventoryRepository) {
+            InventoryRepository inventoryRepository,
+            RecordedTraces recordedTraces) {
 
         this.dataSource = dataSource;
         this.jdbcClient = JdbcClient.create(dataSource);
         this.transaction = new TransactionTemplate(transactionManager);
         this.inventoryRepository = inventoryRepository;
+        this.recordedTraces = recordedTraces;
     }
 
     @Scheduled(cron = "0 0 * * * *")
     public void reset() {
-
+        // First, so a reset that fails still forgets what visitors left.
+        recordedTraces.clear();
         transaction.executeWithoutResult(status -> {
             // In OrderService's lock order, so the reset queues behind an order in flight instead of deadlocking.
             jdbcClient
@@ -51,7 +58,8 @@ public class DemoDataReset {
             DatabasePopulatorUtils.execute(seedFiles(), dataSource);
         });
         inventoryRepository.restockAll();
-        log.info("Reset the demo data: persons and orders to their seed, stock to its seeded quantities");
+        log.info(
+                "Reset the demo data: persons and orders to their seed, stock to its seeded quantities, traces forgotten");
     }
 
     private static ResourceDatabasePopulator seedFiles() {
