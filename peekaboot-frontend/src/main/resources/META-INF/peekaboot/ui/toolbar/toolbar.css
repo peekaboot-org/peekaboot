@@ -91,14 +91,15 @@
 @keyframes pk-auth-reveal { to { opacity: 1; } }
 
 /* The overlay, one tap away, carries what the phone row hides: the controller, the trace id
-   and every stat after the trace duration. */
+   and every stat after the trace duration. Scoped to the enhanced bar: the unenhanced shell
+   still shows its sign-in notice, which these rules would cover. */
 @media (max-width: 480px) {
-    .pk-toolbar,
-    .pk-toolbar__open,
-    .pk-toolbar__side,
-    .pk-toolbar__metrics { flex-wrap: nowrap; }
-    .pk-toolbar__path { flex: 1 1 0; min-width: 0; max-width: none; }
-    .pk-toolbar__controller,
-    .pk-toolbar__trace,
-    .pk-toolbar__metrics > :not(:first-child) { display: none; }
+    :host([data-pk-ready]) .pk-toolbar,
+    :host([data-pk-ready]) .pk-toolbar__open,
+    :host([data-pk-ready]) .pk-toolbar__side,
+    :host([data-pk-ready]) .pk-toolbar__metrics { flex-wrap: nowrap; }
+    :host([data-pk-ready]) .pk-toolbar__path { flex: 1 1 0; min-width: 0; max-width: none; }
+    :host([data-pk-ready]) .pk-toolbar__controller,
+    :host([data-pk-ready]) .pk-toolbar__trace,
+    :host([data-pk-ready]) .pk-toolbar__metrics > :not(:first-child) { display: none; }
 }
