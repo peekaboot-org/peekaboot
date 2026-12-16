@@ -662,8 +662,9 @@ build. A running build is waited for, up to the job's 60 minutes; a missing or r
 nightly red. A dispatch with `job` set to `nightly` always runs.
 
 `image` runs on a push to `dev` that touches the wrapper or the pin, and on a dispatch with `job`
-set to `image`. It builds with `-Pcontainer-image verify` at the released default, so the guard
-and the IT run first (the walk is left out), then pushes the image
+set to `image`. It runs from `dev` only: a first step fails a dispatch from any other ref, so a
+feature branch cannot overwrite a published tag. It builds with `-Pcontainer-image verify` at the
+released default, so the guard and the IT run first (the walk is left out), then pushes the image
 `ghcr.io/peekaboot-org/peekaboot-petclinic:<peekaboot.version>-<upstream commit>`, for example
 `1.6.0-1a87d29`. Only this job holds `packages: write`. A pull request Dependabot merges itself
 pushes with `GITHUB_TOKEN`, which starts no push run, so dispatch the

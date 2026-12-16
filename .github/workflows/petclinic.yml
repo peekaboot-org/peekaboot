@@ -129,6 +129,15 @@ jobs:
       packages: write
 
     steps:
+      # A dispatch from another ref would build that ref and overwrite the tag a release pushed.
+      # A failing step rather than a job-level `if`, which would report a mis-dispatch as a green skip.
+      - name: guard-image-ref
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/dev" ]; then
+            echo "::error::the image is built from dev only; this run was dispatched from $GITHUB_REF"
+            exit 1
+          fi
+
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
