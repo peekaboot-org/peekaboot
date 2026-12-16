@@ -6,7 +6,7 @@ import org.peekaboot.backend.domain.api.IssueSeverity;
 /**
  * One statement a span ran at least the repeated-query threshold's number of times.
  *
- * @param spanId the direct parent of the queries
+ * @param spanId the span that ran the queries, beside or under its connection span
  * @param value how many times the statement ran, the same number as {@code count}
  * @param statement the masked statement with its literals replaced by {@code ?} and its whitespace collapsed
  * @param totalMs the queries' durations added up
