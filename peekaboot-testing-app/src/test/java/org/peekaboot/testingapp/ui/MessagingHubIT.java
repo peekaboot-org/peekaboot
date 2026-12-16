@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -177,7 +178,12 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
         String inFlight;
         Response turnedAway;
         String href;
-        Duration linkedAfter;
+        List<Response> tracePolls = new CopyOnWriteArrayList<>();
+        page.onResponse(response -> {
+            if (response.url().contains("/api/traces/")) {
+                tracePolls.add(response);
+            }
+        });
         fulfilment.pause();
         try {
             await().atMost(PAUSE_TIMEOUT).until(fulfilment::isContainerPaused);
@@ -188,9 +194,7 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
             turnedAway = page.waitForResponse(
                     response -> response.url().endsWith("/api/messages/poison"),
                     () -> ScenarioHub.run(page, "poison-message"));
-            long answered = System.nanoTime();
             href = ScenarioHub.awaitLink(page, "poison-message");
-            linkedAfter = Duration.ofNanos(System.nanoTime() - answered);
         } finally {
             fulfilment.resume();
         }
@@ -204,7 +208,15 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
                 .matches("Unexpected 429 · \\d+ ms\\. "
                         + "A poison message is still being retried\\. Try again in a few seconds\\.");
         assertThat(href).endsWith("#traces/" + traceIdOf(turnedAway) + "/logs");
-        assertThat(linkedAfter).as("the card's poll gives up only after 10 s").isLessThan(Duration.ofSeconds(5));
+        // A card that waited out its poll's give-up would have fetched the finished trace again and again.
+        assertThat(tracePolls.stream()
+                        .filter(poll -> poll.url().contains("/api/traces/" + traceIdOf(turnedAway)))
+                        .filter(poll -> readJson(poll.text())
+                                .path("summary")
+                                .path("complete")
+                                .asBoolean(false)))
+                .as("fetches of the turned-away trace that found it complete before the card linked it")
+                .hasSize(1);
     }
 
     private MessageListenerContainer fulfilment() {
