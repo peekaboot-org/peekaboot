@@ -144,6 +144,16 @@ class PeekabootErrorViewTest {
                 .contains("&lt;script&gt;");
     }
 
+    /** A session id rides in the path as a path parameter, so the path is masked like the message. */
+    @Test
+    void masksASessionIdInTheRequestPath() throws Exception {
+        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/orders;jsessionid=PK1SESSION42");
+
+        view.render(Map.of(), request, response);
+
+        assertThat(response.getContentAsString()).doesNotContain("PK1SESSION42").contains("/orders;jsessionid=******");
+    }
+
     /** One pass fills the page, so a path spelling a placeholder shows as written and fills nothing. */
     @Test
     void showsAPlaceholderLookingPathVerbatim() throws Exception {
