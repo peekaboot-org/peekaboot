@@ -23,7 +23,6 @@ class SqlLiteralMaskerTest {
                 "SELECT co1_0, t2.c3, :name, ? FROM t | SELECT co1_0, t2.c3, :name, ? FROM t",
                 "SELECT /* it's /* nested */ 'x' */ 'y' | SELECT /* it's /* nested */ 'x' */ ?",
                 "SELECT \"Col\", \"a\"\"b\" FROM t | SELECT \"Col\", \"a\"\"b\" FROM t",
-                "SELECT `it's` FROM t | SELECT `it's` FROM t",
                 "SELECT 'unterminated, secret | SELECT ?",
                 "SELECT \"unterminated, secret | SELECT ?",
                 "SELECT `unterminated, secret | SELECT ?",
@@ -367,6 +366,53 @@ class SqlLiteralMaskerTest {
         assertThat(masked("SELECT 1 /*!50000 , 'secret' */ FROM t")).isEqualTo("SELECT ? ?");
     }
 
+    /** MariaDB runs the body of {@code /*M!} as SQL, so its literals are no comment. */
+    @ParameterizedTest
+    @EnumSource(
+            value = DatabaseProduct.class,
+            names = {"MARIADB", "POSTGRESQL"})
+    void aMariaDbExecutableCommentMasksTheRest(DatabaseProduct product) {
+        assertMaskedToTheEnd("SELECT 1 /*M! , 'pk-secret' */ FROM t", "SELECT ? ", product);
+    }
+
+    /** Doubled quotes, or an empty string followed by a string: an unknown product may read the text either way. */
+    @ParameterizedTest
+    @ValueSource(strings = {"SELECT '''a'pk-secret'''", "SELECT \"\"\"a\"pk-secret\"\"\""})
+    void aTripleQuotedStringOnAnUnknownProductMasksTheRest(String sql) {
+        assertMaskedToTheEnd(sql, "SELECT ", DatabaseProduct.UNKNOWN);
+    }
+
+    @Test
+    void aTripleQuoteOnAKnownProductReadsAsDoubledQuotes() {
+        assertThat(SqlLiteralMasker.mask("SELECT '''x' FROM t", DatabaseProduct.POSTGRESQL))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql("SELECT ? FROM t", false));
+    }
+
+    /** Only MySQL, MariaDB and SQLite read a backtick as a name quote; elsewhere the text reads two ways. */
+    @ParameterizedTest
+    @EnumSource(
+            value = DatabaseProduct.class,
+            names = {"POSTGRESQL", "UNKNOWN"})
+    void aBacktickWhereTheProductReadsNoNameQuoteMasksTheRest(DatabaseProduct product) {
+        assertMaskedToTheEnd("SELECT `a', 'pk-secret' ` FROM t", "SELECT ", product);
+    }
+
+    @Test
+    void aQuoteInsideABacktickNameStaysInTheName() {
+        assertThat(SqlLiteralMasker.mask("SELECT `it's`, 'secret' FROM t", DatabaseProduct.MYSQL)
+                        .text())
+                .isEqualTo("SELECT `it's`, ? FROM t");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = DatabaseProduct.class,
+            names = {"MYSQL", "MARIADB", "SQLITE"})
+    void aBacktickNameStaysAName(DatabaseProduct product) {
+        assertThat(SqlLiteralMasker.mask("SELECT `name` FROM t WHERE x = 'pk-secret'", product))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql("SELECT `name` FROM t WHERE x = ?", false));
+    }
+
     @Test
     void doubleQuotesAreLiteralsOnMySql() {
         assertThat(SqlLiteralMasker.mask("SELECT \"secret\", \"a\"\"b\", `c` FROM t", DatabaseProduct.MYSQL)
@@ -451,6 +497,12 @@ class SqlLiteralMaskerTest {
                 .isNull();
         assertThat(SqlLiteralMasker.firstKeyword("-- note\rSELECT 1", DatabaseProduct.POSTGRESQL))
                 .isEqualTo("SELECT");
+    }
+
+    private static void assertMaskedToTheEnd(String sql, String keptUpToTheToken, DatabaseProduct product) {
+        SqlLiteralMasker.MaskedSql masked = SqlLiteralMasker.mask(sql, product);
+        assertThat(masked.maskedToTheEnd()).isTrue();
+        assertThat(masked.text()).isEqualTo(keptUpToTheToken + "?").doesNotContain("pk-secret");
     }
 
     /** PostgreSQL: double quotes are names, brackets are subscripts. */
