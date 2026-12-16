@@ -212,6 +212,7 @@ jobs:
       - name: prepare-build
         uses: ./.github/actions/prepare-build
         with:
+          maven-cache: gradle
           gradle-cache: build
 
       - name: gradle-build

@@ -50,7 +50,8 @@ inputs:
   maven-cache:
     description: >
       Name of the Maven repository cache this job restores and saves. The boot-line jobs take
-      one each, because they resolve a Boot line the push build never downloads; see
+      one each, as do gradle-build and cross-browser, because they resolve dependencies the push
+      build never downloads and a cache is saved only when its key is new; see
       `gradle-cache` for why a shared name would not hold it.
     default: build
   gradle-cache:

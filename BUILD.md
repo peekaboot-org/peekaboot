@@ -508,11 +508,12 @@ the Maven, Playwright and npm caches, the reactor's SNAPSHOTs installed, then th
 browsers. The Maven cache is keyed on the poms but falls back to the last one saved, and a
 cache with none saved yet to the newest of any name, so a pom change or a new cache name
 restores most of the repository instead of downloading it all at once, which Central answers
-with 429. `maven-cache` names it, `build` by default; each boot-line job takes its own,
-since it resolves a Boot line the others never download. A job that runs Gradle names a fourth
-cache with `gradle-cache`. The
-`browsers` input names the engines and defaults to `chromium`; `with-deps` adds `--with-deps`
-for their system libraries. `cache: 'false'` restores and saves none of the caches.
+with 429. `maven-cache` names it, `build` by default; each boot-line job, `gradle-build` and
+`cross-browser` take their own (`boot-<line>`, `gradle`, `cross-browser`), because a cache is
+saved only when its exact key is new and a shared name keeps whichever job saved first. A job
+that runs Gradle names a fourth cache with `gradle-cache`. The `browsers` input names the engines
+and defaults to `chromium`; `with-deps` adds `--with-deps` for their system libraries.
+`cache: 'false'` restores and saves none of the caches.
 
 `build-on-push` names the `central` server and its origin, because it publishes. The release
 passes `cache: 'false'` and no credentials. It imports its signing key and names the `central`
