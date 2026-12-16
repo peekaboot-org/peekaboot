@@ -88,7 +88,27 @@ final class ScenarioWalk {
                 .as("trace %s links", scenario.id())
                 .isEqualTo(traceId);
 
+        if (isUnruled(scenario)) {
+            JsonNode request = awaitRequestOf(traceId);
+            assertThat(request.path("method").asString())
+                    .as("method of the trace the %s card links", scenario.id())
+                    .isEqualTo(run.method());
+            assertThat(request.path("path").asString())
+                    .as("path of the trace the %s card links", scenario.id())
+                    .isEqualTo(run.path());
+        }
         assertFocus(scenario, href, traceId);
+    }
+
+    /** A card with no focus rule links a tab, so only the trace's root says whether it is the card's own trace. */
+    private static boolean isUnruled(Scenario scenario) {
+        return scenario.focus().rules().isEmpty();
+    }
+
+    private JsonNode awaitRequestOf(String traceId) {
+        return test.awaitTrace(traceId, PlaywrightTestBase.ROOT_SPAN_EXPORTED)
+                .path("summary")
+                .path("request");
     }
 
     /**
@@ -144,6 +164,12 @@ final class ScenarioWalk {
         assertThat(page.getAttribute("#banner-trace", "href"))
                 .as("trace link of the %s banner", scenario.id())
                 .contains("#traces/" + traceId + "/");
+        if (isUnruled(scenario)) {
+            // the path, not the route: a forward rewrites the root's route to the target's
+            assertThat(awaitRequestOf(traceId).path("path").asString())
+                    .as("path of the trace the %s banner links", scenario.id())
+                    .isEqualTo(scenario.page().href());
+        }
     }
 
     /**
