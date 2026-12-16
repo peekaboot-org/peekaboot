@@ -587,6 +587,62 @@ class InMemoryTraceStoreTest {
     }
 
     @Test
+    void clearEmptiesEveryBucketAndTheUntracedLogs() {
+        storage.addSpan(
+                span("slow-s").in("slow").at(START, Duration.ofMillis(1_500)).build());
+        storage.addSpan(errorSpan("failed"));
+        storage.addLog(log("failed").at("ERROR").saying("boom").build());
+        storage.addSpan(spanIn("plain", "plain-s"));
+        storage.addLog(untraced().saying("startup").build());
+
+        storage.clear();
+
+        assertThat(storage.getTraceCount(TraceBucket.ALL)).isZero();
+        assertThat(storage.getTraceCount(TraceBucket.ERRORS)).isZero();
+        assertThat(storage.getTraceCount(TraceBucket.SLOW)).isZero();
+        assertThat(List.of("slow", "failed", "plain"))
+                .allSatisfy(traceId -> assertThat(storage.getTrace(traceId)).isEmpty());
+        assertThat(storage.untracedLogs()).isEmpty();
+        assertThat(storage.storedTraces()).isEmpty();
+    }
+
+    /** The request's child ended before the clear and goes with it; its root, ended after, is stored. */
+    @Test
+    void aTraceInFlightAcrossTheClearKeepsWhatArrivesAfter() {
+        storage.addSpan(span("child")
+                .in("t1")
+                .parent("root")
+                .named("SELECT orders")
+                .tag("db.operation", "SELECT")
+                .at(START.plusMillis(10), Duration.ofMillis(10))
+                .build());
+
+        storage.clear();
+        storage.addSpan(span("root")
+                .in("t1")
+                .named("GET /orders")
+                .at(START, Duration.ofMillis(100))
+                .build());
+
+        assertThat(storage.getTrace("t1"))
+                .hasValueSatisfying(bundle -> assertThat(bundle.snapshot().spans())
+                        .extracting(SpanData::spanId)
+                        .containsExactly("root"));
+    }
+
+    /** Listing numbers keep rising across a clear, so a trace listed after it sorts above every row a reader saw before. */
+    @Test
+    void aTraceAfterTheClearListsAfterEveryEarlierOne() {
+        storage.addSpan(spanIn("t1", "s1"));
+        long beforeTheClear = storage.getTraces(TraceBucket.ALL, 1).getFirst().sequence();
+
+        storage.clear();
+        storage.addSpan(spanIn("t2", "s2"));
+
+        assertThat(storage.getTraces(TraceBucket.ALL, 1).getFirst().sequence()).isGreaterThan(beforeTheClear);
+    }
+
+    @Test
     void logsAreCappedPerTrace() {
         InMemoryTraceStore store = TraceStores.with(p -> p.setMaxLogsPerTrace(3));
         for (int i = 1; i <= 5; i++) {

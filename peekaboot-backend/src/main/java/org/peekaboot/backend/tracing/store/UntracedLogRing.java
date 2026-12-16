@@ -26,6 +26,10 @@ final class UntracedLogRing {
         logs.addLast(log);
     }
 
+    synchronized void clear() {
+        logs.clear();
+    }
+
     /** Oldest first. */
     synchronized List<LogCapturedEvent> logs() {
         return List.copyOf(logs);

@@ -1,6 +1,7 @@
 package org.peekaboot.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
@@ -26,6 +27,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.storage.StorageDirectory;
+import org.peekaboot.backend.tracing.RecordedTraces;
 import org.peekaboot.backend.tracing.bridge.otel.OtelSpanExporter;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.digest.ErrorDigest;
@@ -238,6 +240,53 @@ class PeekabootTracingAutoConfigurationTest {
                         "peekaboot.storage.dir=" + storageDir,
                         "peekaboot.storage.traces.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(TraceJournal.class));
+    }
+
+    /** Beside Peekaboot's own store, the bean clears the store the context reads. */
+    @Test
+    void recordedTracesClearPeekabootsOwnStore() {
+        contextRunner.withPropertyValues("peekaboot.storage.enabled=false").run(context -> {
+            assertThat(context).hasSingleBean(RecordedTraces.class).hasBean("peekabootRecordedTraces");
+            TraceStore store = context.getBean(TraceStore.class);
+            store.addSpan(TraceFixtures.rootSpanLasting(5));
+
+            context.getBean(RecordedTraces.class).clear();
+
+            assertThat(store.getTraceCount(TraceBucket.ALL)).isZero();
+        });
+    }
+
+    /** The bound switch reaches the bean, so a clear the journal would undo is refused. */
+    @Test
+    void recordedTracesRefuseToClearWithStorageOn() {
+        storageRunner
+                .withPropertyValues("peekaboot.storage.enabled=true", "peekaboot.storage.dir=" + storageDir)
+                .run(context -> assertThatIllegalStateException()
+                        .isThrownBy(() -> context.getBean(RecordedTraces.class).clear())
+                        .withMessageContaining("peekaboot.storage.enabled"));
+    }
+
+    /** An application's own store is not one a clear reaches. */
+    @Test
+    void recordedTracesAreAbsentBesideAUserSuppliedTraceStore() {
+        contextRunner.withUserConfiguration(UserTraceStoreConfig.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(RecordedTraces.class);
+        });
+    }
+
+    /** A store the application declares as Peekaboot's own class is one a clear reaches. */
+    @Test
+    void recordedTracesClearAnApplicationsInMemoryTraceStore() {
+        contextRunner.withUserConfiguration(UserInMemoryTraceStoreConfig.class).run(context -> {
+            assertThat(context).hasSingleBean(RecordedTraces.class);
+            UserInMemoryTraceStoreConfig.STORE.addSpan(TraceFixtures.rootSpanLasting(5));
+
+            context.getBean(RecordedTraces.class).clear();
+
+            assertThat(UserInMemoryTraceStoreConfig.STORE.getTraceCount(TraceBucket.ALL))
+                    .isZero();
+        });
     }
 
     /** The switch alone starts nothing where no storage auto-configuration resolved a directory. */
@@ -681,6 +730,17 @@ class PeekabootTracingAutoConfigurationTest {
 
         @Bean
         TraceStore userTraceStore() {
+            return STORE;
+        }
+    }
+
+    @Configuration
+    static class UserInMemoryTraceStoreConfig {
+
+        static final InMemoryTraceStore STORE = new InMemoryTraceStore(new PeekabootTracingProperties());
+
+        @Bean
+        InMemoryTraceStore userTraceStore() {
             return STORE;
         }
     }
