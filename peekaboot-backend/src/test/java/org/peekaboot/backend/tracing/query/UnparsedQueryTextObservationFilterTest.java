@@ -36,6 +36,8 @@ class UnparsedQueryTextObservationFilterTest {
 
     private static final String H2_URL = "jdbc:h2:mem:orders";
 
+    private static final String MYSQL_URL = "jdbc:mysql://h/db";
+
     private static final String MERGE = "MERGE INTO walk_gap_scratch KEY (id) VALUES (1, 'pk-secret-42')";
 
     private final UnparsedQueryTextObservationFilter filter = new UnparsedQueryTextObservationFilter();
@@ -71,6 +73,44 @@ class UnparsedQueryTextObservationFilterTest {
 
         assertThat(query.getHighCardinalityKeyValue(OPERATION_KEY)).isNull();
         assertThat(query.getLowCardinalityKeyValue(OPERATION_KEY)).isEqualTo(KeyValue.of(OPERATION_KEY, "UPSERT"));
+    }
+
+    /** The convention parsed the call and named it, but a callable never gets {@code db.query.text}. */
+    @Test
+    void aSpanTheInstrumentationNamedKeepsItsName() {
+        Observation.Context query = filter.map(namedCall("call pk_note(?)"));
+
+        assertThat(query.getContextualName()).isEqualTo("CALL pk_note");
+        assertThat(query.getHighCardinalityKeyValue(MASKED_TEXT_KEY))
+                .isEqualTo(KeyValue.of(MASKED_TEXT_KEY, "call pk_note(?)"));
+        assertThat(query.getHighCardinalityKeyValue(OPERATION_KEY)).isNull();
+    }
+
+    @Test
+    void aCallTheInstrumentationCouldNotNameIsNamedCall() {
+        Observation.Context query = filter.map(query(MYSQL_URL, "call pk_note(?)"));
+
+        assertThat(query.getContextualName()).isEqualTo("CALL");
+        assertThat(query.getHighCardinalityKeyValue(OPERATION_KEY)).isEqualTo(KeyValue.of(OPERATION_KEY, "CALL"));
+    }
+
+    @Test
+    void aJdbcEscapedCallTheInstrumentationCouldNotNameIsNamedCall() {
+        Observation.Context query = filter.map(query(MYSQL_URL, "{call p(?)}"));
+
+        assertThat(query.getContextualName()).isEqualTo("CALL");
+        assertThat(query.getHighCardinalityKeyValue(OPERATION_KEY)).isEqualTo(KeyValue.of(OPERATION_KEY, "CALL"));
+    }
+
+    @Test
+    void aJdbcEscapedCallMasksItsLiterals() {
+        Observation.Context query = filter.map(namedCall("{call pk_note('pk-secret-call-17')}"));
+
+        assertThat(query.getHighCardinalityKeyValue(MASKED_TEXT_KEY))
+                .isEqualTo(KeyValue.of(MASKED_TEXT_KEY, "{call pk_note(?)}"));
+        assertThat(query.getContextualName()).isEqualTo("CALL pk_note");
+        assertThat(query.getAllKeyValues())
+                .noneMatch(keyValue -> keyValue.getValue().contains("pk-secret-call-17"));
     }
 
     @Test
@@ -190,6 +230,13 @@ class UnparsedQueryTextObservationFilterTest {
         query.setUrl(url);
         query.setQueryInfoList(Arrays.stream(statements).map(QueryInfo::new).toList());
         return query;
+    }
+
+    private static QueryContext namedCall(String statement) {
+        QueryContext call = query(MYSQL_URL, statement);
+        call.setContextualName("CALL pk_note");
+        call.addLowCardinalityKeyValue(KeyValue.of(OPERATION_KEY, "CALL"));
+        return call;
     }
 
     private static List<String> keysOf(Observation.Context context) {

@@ -17,8 +17,10 @@ import org.peekaboot.backend.tracing.tags.MaskedQueryTextTag;
  * Puts a query's text on its span as {@link MaskedQueryTextTag#KEY}, every literal masked, when the
  * instrumentation recorded none: datasource-micrometer's OpenTelemetry convention keeps a plain statement's text
  * only from a successful JSqlParser parse. Text the masker could read only up to some point also gets
- * {@link MaskedQueryTextTag#MASKED_TO_THE_END_KEY}. The span is then named after the statement's first keyword,
- * which also becomes its {@code db.operation.name} where the convention named none.
+ * {@link MaskedQueryTextTag#MASKED_TO_THE_END_KEY}. Only where the convention named no operation is the span named
+ * after the statement's first keyword, which then also becomes its {@code db.operation.name}. A callable statement
+ * always reaches this filter, since the convention records no text for it, and keeps the name the convention gave it
+ * when the call parsed.
  *
  * <p>A filter rather than a handler, like {@link QueryParameterObservationFilter}: the convention's key values are
  * on the context before the filters run, and the tracing handler copies them onto the span in its {@code onStop}
@@ -61,7 +63,7 @@ public final class UnparsedQueryTextObservationFilter implements ObservationFilt
         if (context.getLowCardinalityKeyValue(OPERATION_NAME) == null
                 && context.getHighCardinalityKeyValue(OPERATION_NAME) == null) {
             context.addHighCardinalityKeyValue(KeyValue.of(OPERATION_NAME, keyword));
+            context.setContextualName(keyword);
         }
-        context.setContextualName(keyword);
     }
 }

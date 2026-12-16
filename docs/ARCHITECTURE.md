@@ -2277,6 +2277,12 @@ the order and the reasons are here:
 3. `jdbc.query[N]` (datasource-proxy/Micrometer)
 4. only if nothing tagged the span, its own name, and only if that looks like SQL
 
+Under the OpenTelemetry convention a `CallableStatement` never gets `db.query.text`, so the
+`UnparsedQueryTextObservationFilter` tags its masked text as `peekaboot.db.query.text`. It renames
+the span only where the convention named no operation, so a parsed `CALL pk_note` keeps its name
+and an unparsed one becomes `CALL`. Plain JDBC mode keeps a stored procedure's SQL as written, like
+every other statement there.
+
 `SqlStatements` builds one `SqlStatement` per query span. `TraceQueries` keeps it the first time
 it is read, so `SpanNode.statement` and `QueryInfo.statement` are one object and each statement is
 formatted and masked once per response. A summary row builds no `TraceQueries`.
