@@ -15,7 +15,10 @@ public class PersonUpdateService {
         this.personRepository = personRepository;
     }
 
-    /** Applies the form to the stored person, flushed as one UPDATE on commit; empty when there is no such person. */
+    /**
+     * Applies the form to the stored person. Hibernate flushes one UPDATE on commit when a value changed, none otherwise.
+     * Empty when there is no such person.
+     */
     @Transactional
     public Optional<Person> update(long id, PersonForm changes) {
 
