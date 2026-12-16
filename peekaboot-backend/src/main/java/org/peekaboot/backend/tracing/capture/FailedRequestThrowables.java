@@ -44,6 +44,10 @@ public final class FailedRequestThrowables {
         return null;
     }
 
+    synchronized int size() {
+        return spans.size();
+    }
+
     private void removeCollected() {
         for (Object key = collected.poll(); key != null; key = collected.poll()) {
             spans.remove(key);
