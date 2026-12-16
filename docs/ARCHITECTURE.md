@@ -1257,10 +1257,10 @@ declared as `TraceStore` it is found only if it was created before the journal.
 
 `RecordedTraces`, the `peekabootRecordedTraces` bean, forgets what the store and the error digest
 hold: every trace with its spans, logs and request details, the untraced lines, and the digest's
-entries and claims. The insights stay, and no endpoint reaches it; the public demos call it at their
-hourly reset. Its `clear()` throws while `peekaboot.storage.enabled` is on, since the trace journal
-would restore at the next start what a clear forgot. The bean exists beside a store of Peekaboot's
-own class only. Its nested configuration registers before `PeekabootTracingAutoConfiguration`'s
+entries and claims. The insights stay, and no endpoint reaches it; the testing-app demo calls it at
+its hourly reset. Its `clear()` throws while `peekaboot.storage.enabled` is on, since the trace
+journal would restore at the next start what a clear forgot. The bean exists beside a store of
+Peekaboot's own class only. Its nested configuration registers before `PeekabootTracingAutoConfiguration`'s
 bean methods, so its condition, `@ConditionalOnMissingBean(value = TraceStore.class, ignored =
 InMemoryTraceStore.class)`, looks for an application's other store rather than for Peekaboot's,
 whose definition is not there yet.

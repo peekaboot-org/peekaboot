@@ -1,6 +1,7 @@
 package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.security.SecurityPostureListener;
+import org.peekaboot.fixtures.DigestFixtureController;
 import org.peekaboot.testingapp.TestingApp;
 import org.peekaboot.testingapp.demo.DemoDataReset;
 import org.peekaboot.testingapp.order.NewOrder;
@@ -40,6 +42,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -75,6 +79,8 @@ import tools.jackson.databind.JsonNode;
             "management.opentelemetry.tracing.export.schedule-delay=50ms"
         })
 @ActiveProfiles("demo")
+// Only to fail a request with a tag that reaches the digest and the logs.
+@Import(DigestFixtureController.class)
 class DemoProfileIT {
 
     // The exclusions only because Spring Security is on this module's test classpath; the demo jar has none.
@@ -392,6 +398,44 @@ class DemoProfileIT {
                         Map.entry("GADGET-1", 50),
                         Map.entry("GADGET-2", 50),
                         Map.entry("GADGET-3", 50));
+    }
+
+    @Test
+    void theHourlyResetForgetsWhatVisitorsLeftInTraces() {
+        String marker = "pk-visitor-" + UUID.randomUUID();
+        String viewed = traces.get("/persons?visitor=" + marker);
+        String failed = traces.get(DigestFixtureController.PATH + "?tag=" + marker);
+        traces.awaitTrace(viewed, TraceApiClient.COMPLETE);
+        traces.awaitTrace(failed, TraceApiClient.COMPLETE);
+        assertThat(api.get("/peekaboot/api/traces?view=full")).contains(marker);
+        assertThat(api.get("/peekaboot/api/logs?q=" + marker)).contains(marker);
+        assertThat(api.get("/peekaboot/api/errors")).contains(marker);
+
+        reset.reset();
+
+        assertThat(traces.listedTraceIds("")).doesNotContain(viewed, failed);
+        assertThat(api.get("/peekaboot/api/traces?view=full")).doesNotContain(marker);
+        assertThat(api.get("/peekaboot/api/logs?q=" + marker)).doesNotContain(marker);
+        assertThat(api.get("/peekaboot/api/errors")).doesNotContain(marker);
+        String after = traces.get("/persons");
+        traces.awaitTrace(after, TraceApiClient.COMPLETE);
+        assertThat(traces.listedTraceIds("")).contains(after);
+    }
+
+    @Test
+    void aResetThatFailsStillForgetsWhatVisitorsLeftInTraces() {
+        String viewed = traces.get("/persons?visitor=pk-visitor-" + UUID.randomUUID());
+        traces.awaitTrace(viewed, TraceApiClient.COMPLETE);
+        assertThat(traces.listedTraceIds("")).contains(viewed);
+        orders.sql("ALTER TABLE order_line RENAME TO order_line_hidden").update();
+
+        try {
+            assertThatThrownBy(reset::reset).isInstanceOf(DataAccessException.class);
+        } finally {
+            orders.sql("ALTER TABLE order_line_hidden RENAME TO order_line").update();
+        }
+
+        assertThat(traces.listedTraceIds("")).doesNotContain(viewed);
     }
 
     /** An order holds customer_order before it writes its line; the reset must queue behind it, not deadlock with it. */
