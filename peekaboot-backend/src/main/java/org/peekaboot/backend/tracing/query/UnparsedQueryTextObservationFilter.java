@@ -12,6 +12,8 @@ import net.ttddyy.observation.tracing.QueryContext;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.tracing.tags.MaskedQueryTextTag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Puts a query's text on its span as {@link MaskedQueryTextTag#KEY}, every literal masked, when the
@@ -29,23 +31,31 @@ import org.peekaboot.backend.tracing.tags.MaskedQueryTextTag;
  */
 public final class UnparsedQueryTextObservationFilter implements ObservationFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(UnparsedQueryTextObservationFilter.class);
+
     private static final String OPERATION_NAME = "db.operation.name";
 
     @Override
     public Observation.Context map(Observation.Context context) {
         if (context instanceof QueryContext query && !recordsAStatement(query)) {
-            List<QueryInfo> statements = query.getQueryInfoList();
-            if (statements != null && !statements.isEmpty()) {
-                String text = statements.stream()
-                        .map(QueryInfo::getQuery)
-                        .collect(Collectors.joining(DbSpans.STATEMENT_SEPARATOR));
-                DatabaseProduct product = JdbcUrlParser.detectDatabaseProduct(query.getUrl());
-                SqlLiteralMasker.MaskedSql masked = SqlLiteralMasker.mask(text, product);
-                context.addHighCardinalityKeyValue(KeyValue.of(MaskedQueryTextTag.KEY, masked.text()));
-                if (masked.maskedToTheEnd()) {
-                    context.addHighCardinalityKeyValue(KeyValue.of(MaskedQueryTextTag.MASKED_TO_THE_END_KEY, "true"));
+            try {
+                List<QueryInfo> statements = query.getQueryInfoList();
+                if (statements != null && !statements.isEmpty()) {
+                    String text = statements.stream()
+                            .map(QueryInfo::getQuery)
+                            .collect(Collectors.joining(DbSpans.STATEMENT_SEPARATOR));
+                    DatabaseProduct product = JdbcUrlParser.detectDatabaseProduct(query.getUrl());
+                    SqlLiteralMasker.MaskedSql masked = SqlLiteralMasker.mask(text, product);
+                    context.addHighCardinalityKeyValue(KeyValue.of(MaskedQueryTextTag.KEY, masked.text()));
+                    if (masked.maskedToTheEnd()) {
+                        context.addHighCardinalityKeyValue(
+                                KeyValue.of(MaskedQueryTextTag.MASKED_TO_THE_END_KEY, "true"));
+                    }
+                    nameTheOperation(context, SqlLiteralMasker.firstKeyword(masked.text(), product));
                 }
-                nameTheOperation(context, SqlLiteralMasker.firstKeyword(masked.text(), product));
+            } catch (RuntimeException e) {
+                // runs inside the application's JDBC call; the masker must never fail it
+                log.debug("Failed to record the masked statement text: {}", e.getMessage());
             }
         }
         return context;
