@@ -283,19 +283,28 @@ expect_usage tag
 expect_usage publish "$VERSION"
 
 # gh itself is out of reach of a test, so a stand-in prints what the file RUNS holds, and the
-# query is checked once against the real gh by hand.
+# query is checked once against the real gh by hand. Once `run watch` has been called, a list
+# answers from RUNS_AFTER_WATCH instead, the way a build that has finished does.
 readonly GREEN_BUILD="$HERE/../require-green-build.sh"
 readonly SHA="1111111111111111111111111111111111111111"
 readonly WAIT="wait for the build to finish or dispatch build-on-push on dev, then release again"
 mkdir "$WORK/bin"
 cat > "$WORK/bin/gh" << 'GH'
 #!/usr/bin/env bash
-cat "$RUNS"
+echo "$*" >> "$GH_LOG"
+case "$1 $2" in
+    "run list") if [ -e "$WATCHED" ]; then cat "$RUNS_AFTER_WATCH"; else cat "$RUNS"; fi ;;
+    "run watch") touch "$WATCHED" ;;
+    *) echo "unexpected gh call: $*" >&2; exit 1 ;;
+esac
 GH
 chmod +x "$WORK/bin/gh"
 
 green_build() {
-    RUNS="$WORK/runs.json" PATH="$WORK/bin:$PATH" "$GREEN_BUILD" "$SHA" "$@"
+    rm -f "$WORK/watched"
+    : > "$WORK/gh.log"
+    RUNS="$WORK/runs.json" RUNS_AFTER_WATCH="$WORK/runs-after-watch.json" WATCHED="$WORK/watched" \
+        GH_LOG="$WORK/gh.log" PATH="$WORK/bin:$PATH" "$GREEN_BUILD" "$SHA" "$@"
 }
 
 expect_green_build_refused() {
@@ -308,7 +317,7 @@ expect_green_build_refused() {
 }
 
 echo "checking a successful build passes"
-echo '[{"status":"completed","conclusion":"success","url":"u"}]' > "$WORK/runs.json"
+echo '[{"databaseId":7,"status":"completed","conclusion":"success","url":"u"}]' > "$WORK/runs.json"
 green_build > "$WORK/out"
 diff -u <(echo "build-on-push is green for $SHA") "$WORK/out"
 
@@ -317,7 +326,7 @@ echo '[]' > "$WORK/runs.json"
 expect_green_build_refused "::error::no build-on-push run for $SHA; $WAIT"
 
 echo "checking a build still running is refused"
-echo '[{"status":"in_progress","conclusion":"","url":"u"}]' > "$WORK/runs.json"
+echo '[{"databaseId":7,"status":"in_progress","conclusion":"","url":"u"}]' > "$WORK/runs.json"
 expect_green_build_refused "::error::the build-on-push run for $SHA has not finished (u); $WAIT"
 
 echo "checking a failed build is refused"
@@ -329,9 +338,40 @@ echo '[{"status":"completed","conclusion":"failure","url":"new"},{"status":"comp
 expect_green_build_refused "::error::the build-on-push run for $SHA ended failure (new); fix dev and wait for a green build"
 
 echo "checking the advice for an unfinished build can be replaced"
-echo '[{"status":"in_progress","conclusion":"","url":"u"}]' > "$WORK/runs.json"
+echo '[{"databaseId":7,"status":"in_progress","conclusion":"","url":"u"}]' > "$WORK/runs.json"
 if green_build "wait for tonight's build" > "$WORK/out" 2> "$WORK/err"; then
     echo "require-green-build.sh passed where it has to refuse" >&2
     exit 1
 fi
 diff -u <(echo "::error::the build-on-push run for $SHA has not finished (u); wait for tonight's build") "$WORK/err"
+
+# The nightly sets the variable: its build for the head commit may still be running.
+echo "checking a running build passes once it finishes green with the wait on"
+echo '[{"databaseId":7,"status":"in_progress","conclusion":"","url":"u"}]' > "$WORK/runs.json"
+echo '[{"databaseId":7,"status":"completed","conclusion":"success","url":"u"}]' > "$WORK/runs-after-watch.json"
+WAIT_FOR_RUNNING_BUILD=true green_build > "$WORK/out"
+diff -u <(echo "build-on-push is green for $SHA") "$WORK/out"
+grep -qx 'run watch 7 --interval 30' "$WORK/gh.log"
+
+echo "checking a running build is refused with the wait off"
+expect_green_build_refused "::error::the build-on-push run for $SHA has not finished (u); $WAIT"
+if grep -q 'run watch' "$WORK/gh.log"; then
+    echo "require-green-build.sh watched a run with the wait off" >&2
+    exit 1
+fi
+
+echo "checking a running build that finishes red is refused with the wait on"
+echo '[{"databaseId":7,"status":"completed","conclusion":"failure","url":"u"}]' > "$WORK/runs-after-watch.json"
+if WAIT_FOR_RUNNING_BUILD=true green_build > "$WORK/out" 2> "$WORK/err"; then
+    echo "require-green-build.sh passed where it has to refuse" >&2
+    exit 1
+fi
+diff -u <(echo "::error::the build-on-push run for $SHA ended failure (u); fix dev and wait for a green build") "$WORK/err"
+
+echo "checking a missing build is refused with the wait on"
+echo '[]' > "$WORK/runs.json"
+if WAIT_FOR_RUNNING_BUILD=true green_build > "$WORK/out" 2> "$WORK/err"; then
+    echo "require-green-build.sh passed where it has to refuse" >&2
+    exit 1
+fi
+diff -u <(echo "::error::no build-on-push run for $SHA; $WAIT") "$WORK/err"
