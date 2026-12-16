@@ -10,8 +10,8 @@ import org.jspecify.annotations.Nullable;
  * One mapped span with the children it ran.
  *
  * @param selfMs the part of {@code durationMs} no child covered, each child clipped to this span's window; a
- *     JDBC {@code connection} child covers only its pool wait and its commit or rollback tail, which are that
- *     {@code connection} span's own self time
+ *     JDBC {@code connection} child covers only its wait for the pool and the time after its commit or
+ *     rollback, which is that {@code connection} span's own self time
  */
 public record SpanNode(
         String spanId,

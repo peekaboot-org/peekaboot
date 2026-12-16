@@ -133,8 +133,9 @@ the tree it is judged on is mapped without masking tags or formatting SQL (`Span
 SLOW and VERY_SLOW judge `selfMs`, so a slow child
 marks only itself. `selfMs` reads high on a trace whose span cap dropped some children, since
 a dropped child covers nothing. REPEATED_QUERY compares statements after `SqlNormalizer` and
-groups queries by their direct parent span. datasource-micrometer records a JDBC connection
-span beside its query, so an N+1 outside a transaction still shares one parent. CLIENT_ERROR is a
+counts the queries beside or under a JDBC connection span on the span that ran them.
+datasource-micrometer records a connection span beside its query outside a transaction and
+around it inside one, so an N+1 counts either way. CLIENT_ERROR is a
 warning on a server root that answered 4xx, with the status as `value`, 400 as `threshold` and
 `unit: status`. The outcome and the Errors bucket ignore it. Firing conditions:
 [issues](https://www.peekaboot.org/docs/traces/#issues). Thresholds and property names:
