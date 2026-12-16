@@ -116,6 +116,26 @@ jobs:
             .github/release-notes/render.sh --unreleased
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # A build dispatched with GITHUB_TOKEN starts no workflow_run, so petclinic's validate would
+  # never see it. A run a person starts, pushed or dispatched, keeps that path.
+  dispatch-petclinic-validate:
+    needs: build-on-push
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev'
+      && github.triggering_actor == 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      actions: write
+
+    steps:
+      - name: dispatch-validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run petclinic.yml --ref dev -f job=validate
+
   # The workflows and scripts that release and publish run nowhere else before a release, so
   # they are linted on every push.
   lint:

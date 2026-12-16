@@ -1,7 +1,8 @@
 name: petclinic
 
 on:
-  # After dev's build, which published the snapshot this validates.
+  # After dev's build, which published the snapshot this validates. A build dispatched with
+  # GITHUB_TOKEN starts none, so build-on-push dispatches validate itself.
   workflow_run:
     workflows: [build-on-push]
     types: [completed]
@@ -17,7 +18,7 @@ on:
         options: [validate, image, nightly]
         default: validate
       peekaboot-version:
-        description: 'For validate: x.y.z, x.y.z-SNAPSHOT or x.y.z-<branch>-SNAPSHOT.'
+        description: 'For validate: x.y.z, x.y.z-SNAPSHOT or x.y.z-<branch>-SNAPSHOT. Empty: dev''s own snapshot.'
         required: false
         type: string
   # A Dependabot bump of the pin or of peekaboot.version is checked on its own pull request.
@@ -72,11 +73,7 @@ jobs:
               version="$dev_snapshot"
               ;;
             workflow_dispatch)
-              version="$INPUT_VERSION"
-              if [[ -z "$version" ]]; then
-                echo "::error::peekaboot-version is required for validate"
-                exit 1
-              fi
+              version="${INPUT_VERSION:-$dev_snapshot}"
               ;;
           esac
           if [[ -n "$version" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
