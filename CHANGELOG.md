@@ -2,15 +2,102 @@
 
 ### Upgrading from 1.6.0
 
+- **A deployment with the guard on needs `peekaboot.security.password`.** On a deployment,
+  where Peekaboot's guard is on by default, startup now stops with a failure analysis when the
+  password is not set. 1.6.0 generated one and printed it to the application log. A password
+  stored by an earlier run no longer counts, and a container or a Testcontainers run with
+  `peekaboot.enabled=true` is a deployment too. Set `peekaboot.security.password`, for example
+  from `PEEKABOOT_SECURITY_PASSWORD`, or set `peekaboot.security.enabled=false` and protect the
+  dashboard with your own security.
+- **A password that contains `${` stops startup.** With the guard on, such a value is refused on
+  every launch, local runs and tests included. Peekaboot cannot tell a real password from the
+  text Spring Boot leaves of a placeholder whose variable is not set. Change a password that
+  contains `${`, and make sure a placeholder such as `${PEEKABOOT_PASSWORD}` resolves.
+- **The tracing thresholds are durations under new keys.**
+  `peekaboot.tracing.slow-trace-threshold-ms`, `slow-span-threshold-ms`,
+  `very-slow-span-threshold-ms` and `slow-query-threshold-ms` are now
+  `peekaboot.tracing.slow-trace-threshold`, `slow-span-threshold`, `very-slow-span-threshold` and
+  `slow-query-threshold`. The old keys are ignored without a message, so the defaults apply until
+  you rename them. A bare number still reads as milliseconds, and `1s` works. Rename the keys.
+- **The tracing thresholds are validated.** Each value must be at least `1ms`, where `0` and
+  negative values were accepted, and a very-slow span threshold below the slow one stops startup.
+  The Config tab and `configprops` show a threshold as an ISO duration such as `PT1S`, while
+  `/api/features` keeps milliseconds. Correct any value that is now refused.
+- **The async and event-listener switches take `.enabled`.** `peekaboot.tracing.async` is now
+  `peekaboot.tracing.async.enabled`, and `peekaboot.tracing.event-listeners` is now
+  `peekaboot.tracing.event-listeners.enabled`. An old plain value stops startup with Spring Boot's
+  binding report, in a property file and in the environment variables `PEEKABOOT_TRACING_ASYNC`,
+  `PEEKABOOT_TRACING_EVENTLISTENERS` and `PEEKABOOT_TRACING_EVENT_LISTENERS`. A blank
+  `PEEKABOOT_TRACING_ASYNC=` is ignored, and so is an old value next to the new key. Rename the
+  keys.
+- **The Insights persistence settings moved under `storage`.**
+  `peekaboot.insights.persistence.interval` and `peekaboot.insights.persistence.max-age` are now
+  `peekaboot.storage.insights.interval` and `peekaboot.storage.insights.max-age`. The old keys are
+  ignored without a message, so the defaults apply. Rename them if you set either.
+- **`peekaboot.remote-access.enabled` is removed.** The key is ignored, so a local run that used
+  it to open the dashboard to other machines answers them with a `403` again. Set
+  `peekaboot.security.enabled=true` to let other machines in behind a sign-in. A local run whose
+  own Spring Security reads the `Authorization` header, such as HTTP Basic or a bearer token,
+  conflicts with Peekaboot's guard, and another machine reaches it only through an SSH tunnel.
+- **A Dev Container or Codespaces run counts as a local run.** An application started from VS
+  Code inside a Dev Container (`REMOTE_CONTAINERS=true`) or in a Codespace (`CODESPACES=true`)
+  now gets the local defaults, with no guard and a dashboard that answers only `localhost`.
+  Whoever opened it through a published port, a `-p` mapping or a `*.app.github.dev` address
+  with a guard password now gets a `403`. Set `peekaboot.security.enabled=true` and a password
+  to let them in. An application that the container's entrypoint or `docker compose up` starts,
+  that a `docker exec` shell starts, or that runs as a packaged jar in a devcontainer stays a
+  deployment.
+- **SQL bind values are off on a deployment.** `peekaboot.tracing.bind-parameters.enabled` is on
+  for a local run and a test and off on a deployment, so a statement shows without its values
+  there, and an application that exports its traces no longer sends them. The database product
+  tag stays. A value you set wins on every launch: set `true` to record bind values on a
+  deployment again, or `false` to keep them off a local run.
+- **The error page withholds exception detail behind Peekaboot's guard.** With the guard on, on
+  a deployment or a local run, the error page shows a visitor the status and the path only,
+  where 1.6.0 showed the exception, its message and its stack trace to anyone. The armed
+  banner's error-page line is now INFO, where it was a WARN, so an alert on that WARN stops
+  firing. With your own `DashboardAccess` in front the WARN stays and your rule decides the
+  detail. Read the exception in the request's trace in the dashboard.
+- **A browser signs in at the dashboard root only.** With the guard on, a page load of any dashboard
+  path but `/peekaboot/` itself is sent to `/peekaboot/?to=<path>` and returns to its page, hash
+  included, after the sign-in. `to` takes only a path under the dashboard, and any other value opens
+  the dashboard. Bare `/peekaboot` redirects to `/peekaboot/` without a challenge. A script or API
+  call the browser makes gets a `401` without `WWW-Authenticate`, so an application page with the
+  dev toolbar raises no sign-in dialog; a request without `Sec-Fetch-Mode`, such as curl's, is
+  challenged as before. Open `/peekaboot/` to sign in.
+- **`DashboardAuthenticationFilter`, `CredentialsAccess` and `InsightsService` take another
+  argument.** The first two take a `PeekabootPaths` as their last argument, and `InsightsService`
+  takes a `PeekabootProperties.Storage.Insights`. `SecurityPosture.armed` takes seven arguments
+  where it took six: its fifth `boolean` now means that error detail is withheld, and a new sixth,
+  `tracingOn`, comes before the zone. `DashboardAccess` gains a default method,
+  `permitsExceptionDetail`, which follows `permitsDebugDetail` unless a rule answers it. An
+  application that creates any of these itself must change its call and pass the beans of the
+  starter.
+- **The properties classes lost the old accessors.** The four `get*ThresholdMs` and
+  `set*ThresholdMs` pairs of `PeekabootTracingProperties` are now `getSlowTraceThreshold` and its
+  three siblings, with setters, all of type `Duration`. `isAsync` and `isEventListeners` are
+  `getAsync` and `getEventListeners`, which return `Async` and `EventListeners`.
+  `PeekabootProperties.RemoteAccess`, `getRemoteAccess`, `setRemoteAccess`,
+  `InsightsProperties.Persistence`, `getPersistence`, `setPersistence`, `resolvePersistenceMaxAge`
+  and `SecurityPosture.remoteAccessOnALocalRun` are gone. Code that reads or sets them must use the
+  new members.
 - **`ToolbarDataProvider` takes a `MaskingEngine`.** Its public constructor gained it as the
   second argument, with no overload. An application that creates it itself must change its call
   and pass the `peekabootMaskingEngine` bean, so the toolbar masks the path like every other
   surface.
-- **A JDBC connection span's self time is its pool wait plus its commit or rollback.** A
-  `connection` span counted the whole time it was held as its own, and hid the work of the span
-  that held it. The time inside the transaction now counts for that span. `selfMs`,
-  `summary.hotspots` and SLOW/VERY_SLOW move from `connection` spans to the code that ran the
-  transaction. The Slow bucket is unchanged.
+- **A JDBC connection span's self time is its pool wait plus the time after its last commit or
+  rollback.** A `connection` span counted the whole time it was held as its own, and hid the work of
+  the span that held it. Its self time is now the wait for the pool, up to its `acquired` event,
+  plus the tail after the last commit or rollback; the time inside the transaction, apart from its
+  statements, counts for the span that held the connection. `selfMs`, `summary.hotspots` and
+  SLOW/VERY_SLOW move from `connection` spans to the code that ran the transaction, and the Slow
+  bucket is unchanged. A client that reads hotspots must look at the span that held the connection.
+- **A repeated query is read from the span that ran it, past its connection span.**
+  datasource-micrometer can record a statement under its `connection` span. REPEATED_QUERY sat on
+  that `connection` span and now sits on the span that ran the statements, so a loop that opens a
+  connection for each query now raises it. Before, each connection held a single query and none
+  reached the threshold. A client that read the issue from a `connection` span finds it on the
+  parent.
 - **A synchronous request that fails with an exception shows the server's own ERROR line.** The
   line `Servlet.service() for servlet [...] threw exception` was kept as an untraced log. It now
   belongs to the failed request's trace, so `counts.logs.errorCount` and the `ERROR_LOG` reason
@@ -29,24 +116,41 @@
   answers below 400, a `304 Not Modified` included, is no longer recorded: no spans, no request,
   no log lines and no `Server-Timing` header. Swagger UI's assets are among them. A missing
   asset's 404, or any other failure, is still recorded, and so is a controller request that
-  forwards to a static file. `/api/routes` loses the successful requests of static-resource routes
-  such as `/**`. A static HTML page gets the dev toolbar's idle bar, as Swagger UI does, which
-  follows its `fetch` calls. The application's own OpenTelemetry exporters still receive the
-  server span of every static-resource request, tagged `peekaboot.static-resource`.
-- **A statement the JDBC instrumentation cannot parse shows its SQL, literals masked.** A plain
-  (non-prepared) statement the OpenTelemetry JDBC instrumentation cannot parse, such as
-  `TRUNCATE … RESTART IDENTITY`, showed no statement, and its span was named after the database.
-  It now shows its SQL with every string, number, hex and dollar-quoted literal replaced by `?`,
-  and its span is named after the statement's first keyword. Where a literal's end is unclear,
-  such as at a backslash inside a quoted string, the rest of the statement shows as one `?`, and a
-  statement over 16,000 characters ends in one `?` within that length. Either way the statement
-  never counts toward a REPEATED_QUERY issue. Its `statement` in the API is no longer `null`, and
-  the span carries the masked text as `peekaboot.db.query.text`, the keyword as
-  `db.operation.name` and, where the rest became one `?`, `peekaboot.db.query.masked-to-the-end`.
-  The application's own OpenTelemetry exporters send these on too.
+  forwards to a static file. The application's own OpenTelemetry exporters still receive the
+  server span of every static-resource request, tagged `peekaboot.static-resource`. A client that
+  counted asset requests in Peekaboot must read them from its own exporter.
+- **Static-resource routes lose their successful requests.** `/api/routes` no longer counts the
+  successful requests of routes such as `/**`. Read static-resource traffic from the server span
+  your own OpenTelemetry exporter receives, tagged `peekaboot.static-resource`.
+- **A static HTML page gets the dev toolbar's idle bar.** It follows the page's `fetch` calls, as it
+  does on Swagger UI. Set `peekaboot.dev-toolbar.enabled=false` to remove the toolbar from every
+  page.
+- **A statement the JDBC instrumentation cannot parse shows its SQL, literals masked.** Under the
+  OpenTelemetry convention, a plain (non-prepared) statement the instrumentation cannot parse,
+  such as `TRUNCATE … RESTART IDENTITY`, showed no statement, and its span was named after the
+  database. Every stored-procedure call showed none either, since the convention records no text
+  for it. Both now show their SQL with every string, number, hex and dollar-quoted literal
+  replaced by `?`, and their `statement` in the API is no longer `null`. In plain JDBC mode a
+  stored-procedure call keeps its SQL as written, like every statement there. A script that
+  expected no statement on these spans must accept one.
+- **An unparsed statement's span is named after its first keyword where the instrumentation named
+  none.** The keyword also becomes `db.operation.name`, and the span carries the masked text as
+  `peekaboot.db.query.text`, which the application's own OpenTelemetry exporters send on. A
+  stored-procedure call keeps the name the instrumentation gave it, such as `CALL pk_note`. Where a
+  literal's end is unclear, such as at a backslash inside a quoted string, the rest of the statement
+  shows as one `?`, tagged `peekaboot.db.query.masked-to-the-end`, and a statement over 16,000
+  characters ends in one `?` within that length. A statement tagged that way never counts toward a
+  REPEATED_QUERY issue. Match on the keyword where you matched a span named after the database.
 
 ### New
 
+- **`RecordedTraces.clear()` forgets every recorded trace.** Peekaboot offers a bean of that type
+  beside its own trace store. `clear()` drops every stored trace with its spans, logs and request
+  details, the log lines written outside a trace and the error digest, and the Insights stay. It
+  throws an `IllegalStateException` while `peekaboot.storage.enabled` is `true`, since the trace
+  journal would restore them at the next start. A span stored while `clear()` runs can put its
+  trace back as it stood before, and spans still on their way to the store, such as those of a
+  request that ended moments before, are stored after the clear.
 - **A dashboard link can open a trace on one span.** `#traces/<traceId>/spans?span=<spanId>`
   opens the trace on its Spans tab, expands the rows above that span, scrolls to it and
   highlights it. It combines with `root`. A span the trace does not hold opens the trace as before.
@@ -63,12 +167,22 @@
 - **Peekaboot's `Server-Timing` entry joins the application's own.** A `Server-Timing` header
   the application set could replace Peekaboot's trace entry, or be replaced by it. A response
   now carries both.
-- **A session id in a URL is masked.** A session id Tomcat writes into a URL (`;jsessionid=...`,
-  or `;<name>=...` under a configured session cookie name) now shows as `******` in paths,
-  headers, tags and the dev toolbar.
-- **The dev toolbar stays one row on a phone.** On a screen 480 px wide or narrower the bar
-  shows the status, method, path and duration on one line, instead of covering a third of the
-  page. Tap it for the rest.
+- **A session id is masked in URLs, in the error page and under run-together names.** A session
+  id Tomcat writes into a URL (`;jsessionid=...`, or `;<name>=...` under a configured session
+  cookie name) now shows as `******` in paths, headers, tags, the dev toolbar and the error
+  page's path, and a percent-encoded path parameter is caught too. A key named `sid` or
+  `session`, or holding `sessionid` as a word, such as `app.sessionid`, is masked, which covers a
+  `SESSION` cookie. `ORACLE_SID` and `server.servlet.session.timeout` stay readable.
+- **The dev toolbar stays compact from a phone up to a desktop window.** On a screen 480 px wide
+  or narrower the bar shows the status, method, path and duration on one line, instead of
+  covering a third of the page. Tap it for the rest. Between 481 px and 600 px the bar leaves the
+  trace id out, and up to 800 px it cuts the id to 16 characters, so the bar no longer grows to
+  several rows in a narrow window. A wider window shows the whole id. The id stays in the trace
+  overlay and copies in full.
+- **The IDE shows no default for the switches the launch decides.** `peekaboot.enabled`,
+  `peekaboot.dev-toolbar.enabled`, `peekaboot.storage.enabled`, `peekaboot.error-page.enabled` and
+  `peekaboot.security.enabled` showed a default of `false` in the configuration metadata. They now
+  show none, and the description says the launch decides.
 
 ## 1.6.0 - 2026-12-08
 
