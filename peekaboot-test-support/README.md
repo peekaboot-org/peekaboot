@@ -41,7 +41,7 @@ test-scope dependency that always resolves in the reactor.
   `<scope>test</scope>` / `testImplementation`; it must never leak into a published compile
   or runtime classpath.
 - **Never published.** No release step uploads this jar. Keep `skipPublishing` set.
-- **No dependency on the sibling modules.** Only logback and slf4j. The backend's own
+- **No dependency on the sibling modules.** Only logback, slf4j and AssertJ. The backend's own
   fixture builders (`Spans`, `SpanNodes`, `TraceTrees`, `RequestCompletedEvents`, `TraceStores`)
   construct backend domain types and therefore stay in `peekaboot-backend`'s test tree.
   Moving them here would create a dependency cycle.

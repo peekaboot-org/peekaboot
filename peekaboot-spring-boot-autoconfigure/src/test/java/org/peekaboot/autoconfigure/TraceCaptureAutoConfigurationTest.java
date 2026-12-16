@@ -8,7 +8,6 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.util.ContextInitializer;
 import ch.qos.logback.core.Appender;
-import ch.qos.logback.core.read.ListAppender;
 import com.example.listener.EverythingListener;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
@@ -26,6 +25,7 @@ import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.tracing.capture.PeekabootLogbackAppender;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
 import org.peekaboot.backend.tracing.store.TraceStore;
+import org.peekaboot.testsupport.LogCapture;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.boot.SpringApplication;
@@ -196,28 +196,15 @@ class TraceCaptureAutoConfigurationTest {
     @Test
     void detachesWhenTheRefreshFailsAfterCaptureBegan() {
         int before = peekabootAppenderCount();
-        Logger contextLogger = ((LoggerContext) LoggerFactory.getILoggerFactory())
-                .getLogger(AnnotationConfigServletWebApplicationContext.class);
-        ListAppender<ILoggingEvent> refreshWarnings = new ListAppender<>();
-        refreshWarnings.start();
-        contextLogger.addAppender(refreshWarnings);
-        contextLogger.setAdditive(false);
-        try {
+        try (LogCapture refreshWarnings = LogCapture.attach(AnnotationConfigServletWebApplicationContext.class)) {
             contextRunner
                     .withUserConfiguration(TracerOnlyConfig.class, FailingAfterCapture.class)
                     .run(context -> assertThat(context.getStartupFailure())
                             .rootCause()
                             .hasMessage(FailingAfterCapture.FAILURE));
-        } finally {
-            contextLogger.setAdditive(true);
-            contextLogger.detachAppender(refreshWarnings);
-        }
 
-        assertThat(refreshWarnings.list)
-                .singleElement()
-                .satisfies(warning -> assertThat(warning.getFormattedMessage())
-                        .contains("cancelling refresh attempt")
-                        .contains("FailingAfterCapture"));
+            refreshWarnings.assertRefreshCancelled("FailingAfterCapture");
+        }
         assertThat(peekabootAppenderCount())
                 .as("the appender is detached after the failed refresh")
                 .isEqualTo(before);

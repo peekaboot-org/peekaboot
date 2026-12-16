@@ -524,12 +524,7 @@ class PeekabootSecurityAutoConfigurationTest {
                             .hasMessageContaining("emptyGuard")
                             .hasMessageContaining("DashboardAuthenticationFilter"));
 
-            assertThat(refreshWarnings.appender().list).singleElement().satisfies(warning -> {
-                assertThat(warning.getLevel()).isEqualTo(Level.WARN);
-                assertThat(warning.getFormattedMessage())
-                        .contains("cancelling refresh attempt")
-                        .contains("emptyGuard");
-            });
+            refreshWarnings.assertRefreshCancelled("emptyGuard");
         }
     }
 
@@ -653,10 +648,7 @@ class PeekabootSecurityAutoConfigurationTest {
                                 .doesNotContain("x9");
                     }));
 
-            assertThat(refreshWarnings.appender().list).singleElement().satisfies(warning -> {
-                assertThat(warning.getLevel()).isEqualTo(Level.WARN);
-                assertThat(warning.getFormattedMessage()).contains("cancelling refresh attempt");
-            });
+            refreshWarnings.assertRefreshCancelled();
         }
     }
 

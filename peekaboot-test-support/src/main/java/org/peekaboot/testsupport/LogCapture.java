@@ -1,5 +1,7 @@
 package org.peekaboot.testsupport;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -79,6 +81,23 @@ public final class LogCapture implements AutoCloseable {
         synchronized (appender) {
             return List.copyOf(appender.list);
         }
+    }
+
+    /**
+     * Asserts that exactly one WARN event was captured, the "cancelling refresh attempt" line a
+     * Spring context logs when its refresh fails, and that its message contains every fragment.
+     * Attach to the context class's logger, and call once the failed refresh has returned.
+     *
+     * @param causeFragments text that names the failure the refresh was cancelled for
+     */
+    public void assertRefreshCancelled(String... causeFragments) {
+        assertThat(events()).singleElement().satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage()).contains("cancelling refresh attempt");
+            for (String fragment : causeFragments) {
+                assertThat(event.getFormattedMessage()).contains(fragment);
+            }
+        });
     }
 
     @Override
