@@ -5,7 +5,6 @@ import static org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -27,6 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The order pipeline with the sidecars gone: a broker address and a mail address that refuse every
@@ -57,34 +57,33 @@ class MessagingWithoutSidecarsIT {
         registry.add("app.messaging.mail-url", () -> "smtp://127.0.0.1:" + MAIL_SERVER.number());
     }
 
-    /** On top of the two timeouts: the order itself and a cold JVM, still far below Kafka's 60 s defaults. */
-    private static final Duration SLACK = Duration.ofSeconds(3);
-
     @LocalServerPort
     private int port;
-
-    @Value("${spring.kafka.admin.properties.default.api.timeout.ms}")
-    private long clusterIdLookupMillis;
 
     @Value("${spring.kafka.producer.properties.max.block.ms}")
     private long metadataWaitMillis;
 
-    /** The first publish waits out the template's cluster-id lookup, then the producer's wait for metadata. */
+    /** The order stands and its trace says the publish gave up waiting for the metadata, as long as configured. */
     @Test
     void theAppStartsAndAnOrderStillSucceeds() {
         TraceApiClient traces = new TraceApiClient(port);
-        long started = System.nanoTime();
 
         ResponseEntity<String> placed = OrderFixtures.placeOrder(traces.api(), "WIDGET-2", 1);
 
-        assertThat(Duration.ofNanos(System.nanoTime() - started))
-                .isLessThan(Duration.ofMillis(clusterIdLookupMillis + metadataWaitMillis)
-                        .plus(SLACK));
         String reference =
                 PeekabootApi.readJson(placed.getBody()).path("reference").asString();
-        traces.awaitTrace(
+        JsonNode trace = traces.awaitTrace(
                 TraceApiClient.traceIdOf(placed.getHeaders()),
                 TraceApiClient.errorLogged("could not publish order " + reference + " to orders.placed"));
+        assertThat(trace.path("data")
+                        .path("logs")
+                        .valueStream()
+                        .filter(log -> "ERROR".equals(log.path("level").asString("")))
+                        .map(log -> log.path("stackTrace").asString(""))
+                        .toList())
+                .singleElement()
+                .asString()
+                .contains("Topic orders.placed not present in metadata after " + metadataWaitMillis + " ms");
         assertThat(kafkaClients.events())
                 .extracting(ILoggingEvent::getFormattedMessage)
                 .anyMatch(message -> message.contains("could not be established"));

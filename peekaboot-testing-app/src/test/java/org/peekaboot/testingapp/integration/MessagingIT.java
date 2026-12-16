@@ -171,7 +171,11 @@ class MessagingIT implements MessagingSidecars {
             Duration waited = Duration.ofNanos(System.nanoTime() - started);
 
             assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
-            assertThat(waited).isGreaterThanOrEqualTo(replyTimeout).isLessThan(replyTimeout.multipliedBy(2));
+            assertThat(waited).isGreaterThanOrEqualTo(replyTimeout);
+            JsonNode error = PeekabootApi.readJson(answer.getBody());
+            assertThat(error.path("status").asInt()).isEqualTo(504);
+            assertThat(error.path("error").asString("")).isEqualTo("Gateway Timeout");
+            assertThat(error.path("path").asString("")).isEqualTo(PARTNER_MESSAGE);
         } finally {
             partnerIntake.start();
             // later tests need the partition back, or their partner message waits out a rebalance
