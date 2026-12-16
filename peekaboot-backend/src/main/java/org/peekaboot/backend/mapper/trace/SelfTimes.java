@@ -13,7 +13,7 @@ import org.peekaboot.backend.tracing.event.SpanData;
 
 /**
  * How long a span worked itself, the time its SLOW and VERY_SLOW issues judge: its duration less what its
- * children cover, where a JDBC connection covers only its pool wait and its commit or rollback tail.
+ * children cover, where a JDBC connection covers only its wait for the pool and the time after its commit or rollback.
  * The statements of a connection count as the parent's children, beside the connection or under it
  * (see {@link #liftingConnectionChildren}), so the time they cover is not the parent's own.
  */

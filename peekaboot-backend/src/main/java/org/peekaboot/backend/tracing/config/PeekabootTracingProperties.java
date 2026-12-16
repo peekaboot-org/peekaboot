@@ -39,8 +39,8 @@ public class PeekabootTracingProperties {
 
     /**
      * A span's self time, its duration minus what its child spans cover, at or above which it gets the SLOW
-     * issue. A JDBC connection child covers only its pool wait and its commit or rollback, which are that
-     * connection's own self time. A bare number is milliseconds.
+     * issue. A JDBC connection child covers only its wait for the pool and the time after its commit or
+     * rollback, which is that connection's own self time. A bare number is milliseconds.
      */
     @DurationUnit(ChronoUnit.MILLIS)
     private Duration slowSpanThreshold = Duration.ofMillis(100);
@@ -53,7 +53,7 @@ public class PeekabootTracingProperties {
     @DurationUnit(ChronoUnit.MILLIS)
     private Duration slowQueryThreshold = Duration.ofMillis(50);
 
-    /** Identical statements, literals ignored, among a span's direct children that give the span the REPEATED_QUERY issue; at least 2. */
+    /** Identical statements, literals ignored, among a span's direct children, or under a JDBC {@code connection} child, that give the span the REPEATED_QUERY issue; at least 2. */
     private int repeatedQueryThreshold = 5;
 
     /** Maximum correlated log entries retained per trace; 0 keeps none. */
