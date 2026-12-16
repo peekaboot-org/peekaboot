@@ -11,9 +11,11 @@ import org.peekaboot.fixtures.PlainStatementFixtureController;
 import org.peekaboot.fixtures.QueryFixtureController;
 import org.peekaboot.fixtures.RequestEchoController;
 import org.peekaboot.fixtures.RequestThreadObservations;
+import org.peekaboot.fixtures.StoredProcedureFixtureController;
 import org.peekaboot.fixtures.ValidationFixtureController;
 import org.peekaboot.fixtures.VisitorMarkupController;
 import org.peekaboot.testingapp.integration.NestedConfigPropertiesFixture;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -91,5 +93,10 @@ public class SharedFixturesConfig {
     @Bean
     PlainStatementFixtureController plainStatementFixtureController(DataSource dataSource) {
         return new PlainStatementFixtureController(dataSource);
+    }
+
+    @Bean
+    StoredProcedureFixtureController storedProcedureFixtureController(@Qualifier("inventory") DataSource inventory) {
+        return new StoredProcedureFixtureController(inventory);
     }
 }

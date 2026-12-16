@@ -97,7 +97,7 @@ final class SqlLiteralMasker {
     }
 
     /**
-     * The first word after whitespace and comments, upper-cased; null when the statement opens with anything else.
+     * The first word after whitespace, comments and a JDBC escape's opening brace, upper-cased; null when the statement opens with anything else.
      * {@code product} decides whether block comments nest.
      */
     static @Nullable String firstKeyword(String sql, DatabaseProduct product) {
@@ -105,7 +105,7 @@ final class SqlLiteralMasker {
         int position = 0;
         while (position < sql.length()) {
             char c = sql.charAt(position);
-            if (Character.isWhitespace(c)) {
+            if (Character.isWhitespace(c) || c == '{') {
                 position++;
             } else if (sql.startsWith("--", position)) {
                 position = scanner.endOfLineComment(position);

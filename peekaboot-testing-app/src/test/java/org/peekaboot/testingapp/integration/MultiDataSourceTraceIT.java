@@ -15,6 +15,9 @@ import java.util.TimeZone;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
+import org.peekaboot.backend.tracing.event.SpanData;
+import org.peekaboot.backend.tracing.store.TraceStore;
+import org.peekaboot.fixtures.StoredProcedureFixtureController;
 import org.peekaboot.testingapp.TestingAppTest;
 import org.peekaboot.testingapp.entity.CustomerOrder;
 import org.peekaboot.testingapp.order.NewOrder;
@@ -35,12 +38,15 @@ import tools.jackson.databind.JsonNode;
 /**
  * The inventory on a real MySQL beside the orders on H2: a trace that touches both shows
  * queries from both, each labelled with its own pool name and database product. Only the second DataSource gets a
- * container, since what is under test is that it stays apart from the primary.
+ * container, since what is under test is that it stays apart from the primary. The same MySQL hosts the
+ * stored-procedure check, in both JDBC modes.
  */
 @StartsContainers
 @Isolated("sets the JVM's default TimeZone")
 @TestingAppTest
 class MultiDataSourceTraceIT {
+
+    private static final boolean PLAIN = "plain".equals(System.getProperty("peekaboot.it.jdbc-mode"));
 
     // No @ServiceConnection: that would hand MySQL to the primary DataSource's connection details.
     @Container
@@ -65,6 +71,9 @@ class MultiDataSourceTraceIT {
     @Autowired
     @Qualifier("inventory")
     private JdbcClient inventory;
+
+    @Autowired
+    private TraceStore traceStore;
 
     private TraceApiClient traces;
 
@@ -169,6 +178,48 @@ class MultiDataSourceTraceIT {
                                 changeSet -> Instant.parse(
                                         changeSet.path("dateExecuted").asString()))))
                 .isEqualTo(ranAt);
+    }
+
+    /** A callable never gets {@code db.query.text}, so Peekaboot's own masked text must not rename its span. */
+    @Test
+    void aStoredProcedureCallKeepsItsNameAndRecordsItsStatement() {
+        String traceId = traces.get(StoredProcedureFixtureController.PATH);
+
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
+
+        List<JsonNode> calls = trace.path("data")
+                .path("queries")
+                .valueStream()
+                .filter(query -> {
+                    String text =
+                            query.path("statement").path("text").asString("").toLowerCase(Locale.ROOT);
+                    return text.startsWith("call") || text.startsWith("{call");
+                })
+                .toList();
+        assertThat(calls).as("the two calls of %s", trace).hasSize(2);
+        for (JsonNode call : calls) {
+            Map<String, String> tags = storedSpan(traceId, call).tags();
+            if (PLAIN) {
+                assertThat(tags).containsKey("jdbc.query[0]").doesNotContainKey("peekaboot.db.query.text");
+            } else {
+                assertThat(tags).containsEntry("db.stored_procedure.name", "pk_note");
+                assertThat(storedSpan(traceId, call).name()).isEqualTo("CALL pk_note");
+            }
+        }
+        if (!PLAIN) {
+            assertThat(calls.stream()
+                            .map(call -> call.path("statement").path("text").asString()))
+                    .containsExactlyInAnyOrder("call pk_note(?)", "{call pk_note(?)}");
+            assertThat(trace.toString()).doesNotContain(StoredProcedureFixtureController.SECRET);
+        }
+    }
+
+    private SpanData storedSpan(String traceId, JsonNode query) {
+        String spanId = query.path("spanId").asString();
+        return traceStore.getTrace(traceId).orElseThrow().snapshot().spans().stream()
+                .filter(stored -> stored.spanId().equals(spanId))
+                .findFirst()
+                .orElseThrow();
     }
 
     private int stockOf(String sku) {

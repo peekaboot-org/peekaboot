@@ -428,6 +428,12 @@ class SqlLiteralMaskerTest {
     }
 
     @Test
+    void firstKeywordReadsAJdbcEscapedCall() {
+        assertThat(SqlLiteralMasker.firstKeyword("{call p(?)}", DatabaseProduct.MYSQL))
+                .isEqualTo("CALL");
+    }
+
+    @Test
     void aStatementThatOpensWithNoWordHasNoFirstKeyword() {
         assertThat(SqlLiteralMasker.firstKeyword("(SELECT 1) UNION (SELECT 2)", DatabaseProduct.POSTGRESQL))
                 .isNull();
