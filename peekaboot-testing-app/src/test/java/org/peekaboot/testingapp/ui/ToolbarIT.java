@@ -539,6 +539,26 @@ class ToolbarIT extends PlaywrightTestBase {
                 .isTrue();
     }
 
+    /**
+     * The pending stats are three "? noun" placeholders. The phone block shows only the first
+     * metric, which left a lone "? spans" beside the duration that never came.
+     */
+    @Test
+    void aPendingPhoneBarShowsNoPlaceholderCount() {
+        page.route("**/api/traces/*", route -> route.abort());
+        page.setViewportSize(390, 800);
+
+        openPersonsPage();
+        toolbar.waitUntil("root => root.querySelector('#pk-metrics .pk-toolbar__pending') !== null");
+
+        assertThat(toolbar.evaluate("root => [...root.querySelectorAll('.pk-toolbar *')]"
+                        + ".filter(el => getComputedStyle(el).display !== 'none'"
+                        + " && el.getBoundingClientRect().width > 0"
+                        + " && /^\\?/.test(el.textContent.trim())).map(el => el.textContent.trim())"))
+                .as("no displayed element starts with a placeholder count")
+                .isEqualTo(List.of());
+    }
+
     private double barHeight() {
         return ((Number) toolbar.evaluate("root => root.querySelector('.pk-toolbar').getBoundingClientRect().height"))
                 .doubleValue();
