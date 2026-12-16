@@ -101,5 +101,6 @@
     :host([data-pk-ready]) .pk-toolbar__path { flex: 1 1 0; min-width: 0; max-width: none; }
     :host([data-pk-ready]) .pk-toolbar__controller,
     :host([data-pk-ready]) .pk-toolbar__trace,
-    :host([data-pk-ready]) .pk-toolbar__metrics > :not(:first-child) { display: none; }
+    :host([data-pk-ready]) .pk-toolbar__metrics > :not(:first-child),
+    :host([data-pk-ready]) .pk-toolbar__pending { display: none; }
 }
