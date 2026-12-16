@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.peekaboot.backend.analysis.DbSpans;
@@ -13,6 +14,8 @@ import org.peekaboot.backend.tracing.event.SpanData;
 /**
  * How long a span worked itself, the time its SLOW and VERY_SLOW issues judge: its duration less what its
  * children cover, where a JDBC connection covers only its pool wait and its commit or rollback tail.
+ * The statements of a connection count as the parent's children, beside the connection or under it
+ * (see {@link #liftingConnectionChildren}), so the time they cover is not the parent's own.
  */
 final class SelfTimes {
 
@@ -40,6 +43,21 @@ final class SelfTimes {
                 ? unionNanos(start, totalNanos, connectionEdges(span))
                 : totalNanos - unionNanos(start, totalNanos, coverage(children));
         return Duration.ofNanos(selfNanos).toMillis();
+    }
+
+    /**
+     * The children with the children of each connection among them added, so a statement
+     * datasource-micrometer nests under its connection covers the parent as one beside it does.
+     */
+    static List<SpanData> liftingConnectionChildren(
+            List<SpanData> children, Map<String, List<SpanData>> childrenByParentId) {
+        List<SpanData> lifted = new ArrayList<>(children);
+        for (SpanData child : children) {
+            if (DbSpans.isConnection(child)) {
+                lifted.addAll(childrenByParentId.getOrDefault(child.spanId(), List.of()));
+            }
+        }
+        return lifted;
     }
 
     private static List<Range> coverage(List<SpanData> children) {

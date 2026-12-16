@@ -280,7 +280,7 @@ public class TraceTreeMapper {
                 spanData.kind(),
                 spanData.startTime(),
                 spanData.durationMs(),
-                SelfTimes.selfMs(spanData, childSpans),
+                SelfTimes.selfMs(spanData, SelfTimes.liftingConnectionChildren(childSpans, childrenByParentId)),
                 status,
                 children,
                 content.tags(spanData),

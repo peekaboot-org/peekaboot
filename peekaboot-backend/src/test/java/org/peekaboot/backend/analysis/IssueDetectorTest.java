@@ -249,6 +249,52 @@ class IssueDetectorTest {
         assertThat(judged.rootSpan().issues()).extracting(TraceIssue::type).containsExactly(IssueType.REPEATED_QUERY);
     }
 
+    private static SpanNode connectionHolding(String spanId, SpanNode... queries) {
+        return node(spanId)
+                .named("connection")
+                .kind(Span.Kind.CLIENT)
+                .tags(Map.of("jdbc.datasource.name", "dataSource"))
+                .children(List.of(queries))
+                .build();
+    }
+
+    private static SpanNode repeatedQuery(String spanId) {
+        return node(spanId)
+                .kind(Span.Kind.CLIENT)
+                .statement(new SqlStatement("select * from t where id = 1", null, List.of(), 0))
+                .build();
+    }
+
+    /** A transaction's repeats are the span's that ran them; its connection beneath carries none of them. */
+    @Test
+    void raisesRepeatedQueryOnTheSpanAboveAConnectionNotOnTheConnection() {
+        properties.setRepeatedQueryThreshold(2);
+        SpanNode handler = node("handler")
+                .children(List.of(connectionHolding("conn", repeatedQuery("q1"), repeatedQuery("q2"))))
+                .build();
+
+        TraceTree judged = detector.detectIssues(tree(handler).build());
+
+        assertThat(judged.rootSpan().issues()).extracting(TraceIssue::type).containsExactly(IssueType.REPEATED_QUERY);
+        assertThat(judged.rootSpan().children().getFirst().issues()).isEmpty();
+    }
+
+    /** Acquired outside any traced work, as Hikari's upkeep does, a connection has no span above it to carry the repeats. */
+    @Test
+    void raisesRepeatedQueryOnAConnectionThatHasNoParent() {
+        properties.setRepeatedQueryThreshold(2);
+        SpanNode connection = connectionHolding("conn", repeatedQuery("q1"), repeatedQuery("q2"));
+
+        TraceTree asRoot = detector.detectIssues(tree(connection).build());
+        TraceTree asOrphan =
+                detector.detectIssues(tree(null).orphans(List.of(connection)).build());
+
+        assertThat(asRoot.rootSpan().issues()).extracting(TraceIssue::type).containsExactly(IssueType.REPEATED_QUERY);
+        assertThat(asOrphan.orphans().getFirst().issues())
+                .extracting(TraceIssue::type)
+                .containsExactly(IssueType.REPEATED_QUERY);
+    }
+
     /** The caller's mistake is worth a warning on the request, never a failure of the trace. */
     @Test
     void aServerRootAnswering4xxGetsAClientError() {
