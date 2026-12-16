@@ -138,19 +138,20 @@ while the broker is down.
 ## The automated UI suite (`src/test`)
 
 The Playwright tests and every test that boots a Spring context live here, all in `*IT`
-classes, so they run under failsafe at `verify`. `mvn test` runs seven plain unit test classes
+classes, so they run under failsafe at `verify`. `mvn test` runs eight plain unit test classes
 here. `ColourVisionTest` checks the contrast arithmetic `ComponentPrimitiveIT` measures with.
 `ComposeImagesTest`: every image in `compose.yml` must carry a tag past its major version. The
 ITs read their images from that file (`integration/TestImages`). `ScenarioCatalogueTest` checks
 the hub's catalogue, `ConfirmationMailerTest` a mail send without a mail server, `PoisonGateTest`
-the poison message's gate, and `DemoProfileSecretsTest` and `DemoLogFileTest` the demo profile's
-passwords and log rolling.
+the poison message's gate, `DemoProfileSecretsTest` and `DemoLogFileTest` the demo profile's
+passwords and log rolling, and `PetClinicPlaywrightVersionTest` that the PetClinic demo pins the
+same Playwright version.
 The ITs activate the `test` profile, which swaps PostgreSQL for in-memory H2 and disables
-Docker Compose, so the suite needs neither Docker nor network access, except in seven classes.
+Docker Compose, so the suite needs neither Docker nor network access, except in eight classes.
 It also sets `app.messaging.enabled=false`, so no Kafka or mail bean exists and the hub leaves
 the messaging cards out.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
-need Docker, and `ProfileLookupTraceIT` and `ProfileBannerIT` start go-httpbin the same way.
+need Docker, and `ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
 `MessagingIT` and `MessagingHubIT` switch messaging on against Kafka and Mailpit, which they
 share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six
 sidecars. The test profile leaves
