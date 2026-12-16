@@ -16,11 +16,12 @@ import org.peekaboot.backend.tracing.event.CapturedText;
  *
  * <p>Fails closed: from the first point where the dialects disagree or the text cannot be read (an unterminated
  * quote, identifier or block comment, Oracle's {@code q'} quoting, a backslash inside any literal but PostgreSQL's
- * {@code E''} string, MySQL's {@code #} and {@code /*!}, H2's {@code //}, a {@code $} that is no money outside
+ * {@code E''} string, MySQL's {@code #}, {@code /*!} and MariaDB's {@code /*M!}, H2's {@code //}, a {@code $} that is no money outside
  * PostgreSQL or right after a name character on it, a {@code $}, {@code :} or {@code @} before a name character where
  * SQLite may read a parameter, a nested block comment outside PostgreSQL and SQL Server, {@code --} before anything
  * but an ASCII space or control character where MySQL may read it, a lone carriage return in a {@code --} comment
- * where it may not end the line, a {@code [} outside SQL Server), everything to the end becomes one {@code ?}. So
+ * where it may not end the line, a {@code [} outside SQL Server, a backtick outside MySQL, MariaDB and SQLite, three quote characters in a row
+ * where the product is unknown), everything to the end becomes one {@code ?}. So
  * does the text of a statement longer than {@link CapturedText#MAX_LENGTH}, cut to fit it.
  * {@code SqlNormalizer} is not reused because it keeps an unterminated literal as written.
  */
@@ -48,6 +49,10 @@ final class SqlLiteralMasker {
             DatabaseProduct.HSQLDB,
             DatabaseProduct.DERBY);
 
+    /** Only these read a backtick as a name quote; elsewhere it reads two ways. */
+    private static final Set<DatabaseProduct> BACKTICK_NAMES =
+            EnumSet.of(DatabaseProduct.MYSQL, DatabaseProduct.MARIADB, DatabaseProduct.SQLITE);
+
     private static final Set<DatabaseProduct> NESTED_COMMENTS =
             EnumSet.of(DatabaseProduct.POSTGRESQL, DatabaseProduct.SQLSERVER);
 
@@ -65,7 +70,9 @@ final class SqlLiteralMasker {
 
     private final String sql;
     private final boolean doubleQuotesAreLiterals;
+    private final boolean backticksAreNames;
     private final boolean bracketsAreNames;
+    private final boolean tripleQuotesAreUnreadable;
     private final boolean escapeStrings;
     private final boolean dollarQuotes;
     private final boolean tclParameters;
@@ -76,7 +83,9 @@ final class SqlLiteralMasker {
     private SqlLiteralMasker(String sql, DatabaseProduct product) {
         this.sql = sql;
         this.doubleQuotesAreLiterals = !DOUBLE_QUOTED_NAMES.contains(product);
+        this.backticksAreNames = BACKTICK_NAMES.contains(product);
         this.bracketsAreNames = product == DatabaseProduct.SQLSERVER;
+        this.tripleQuotesAreUnreadable = product == DatabaseProduct.UNKNOWN;
         this.escapeStrings = product == DatabaseProduct.POSTGRESQL;
         this.dollarQuotes = product == DatabaseProduct.POSTGRESQL;
         this.tclParameters = TCL_PARAMETERS.contains(product);
@@ -157,8 +166,12 @@ final class SqlLiteralMasker {
             // MySQL needs an ASCII space or control character after --, a--'x' there subtracts a string
             return Token.copied(comment ? endOfLineComment(start) : UNREADABLE);
         }
-        if (sql.startsWith("/*!", start) || sql.charAt(start) == '#' || sql.startsWith("//", start)) {
-            // MySQL runs the body of /*! and reads # as a comment, H2 reads // as one, where others read them otherwise
+        if (sql.startsWith("/*!", start)
+                || sql.startsWith("/*M!", start)
+                || sql.charAt(start) == '#'
+                || sql.startsWith("//", start)) {
+            // MySQL and MariaDB run the body of /*! and /*M!, MySQL reads # as a comment, H2 reads // as one, where
+            // others read them otherwise
             return Token.copied(UNREADABLE);
         }
         if (sql.startsWith("/*", start)) {
@@ -173,8 +186,15 @@ final class SqlLiteralMasker {
             // a name in SQL Server, an array subscript in PostgreSQL, so a quote inside reads two ways
             return Token.copied(bracketsAreNames ? endOfIdentifier(start, ']') : UNREADABLE);
         }
-        boolean identifier = quote == '`' || (quote == '"' && !doubleQuotesAreLiterals);
-        return identifier
+        if (quote == '`') {
+            // a name quote in MySQL, MariaDB and SQLite, otherwise a quote inside reads two ways
+            return Token.copied(backticksAreNames ? endOfIdentifier(start, quote) : UNREADABLE);
+        }
+        if (tripleQuotesAreUnreadable && sql.startsWith(String.valueOf(quote).repeat(3), start)) {
+            // an unknown product may read '''a'x''' as doubled quotes or as an empty string and more strings
+            return Token.masked(UNREADABLE);
+        }
+        return quote == '"' && !doubleQuotesAreLiterals
                 ? Token.copied(endOfIdentifier(start, quote))
                 : Token.masked(endOfLiteral(start, quote, false));
     }
