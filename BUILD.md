@@ -550,6 +550,11 @@ A `lint` job runs next to it on every push: actionlint over the workflows and sh
 every `*.sh` under `.github`. Both are downloaded at a pinned version and checked against its
 SHA-256, and actionlint is handed that shellcheck for the workflows' `run:` blocks.
 
+On a run dispatched on `dev` with `GITHUB_TOKEN`, a last job, `dispatch-petclinic-validate`,
+dispatches PetClinic's `validate` once the build has deployed the snapshot, because such a dispatch
+starts no `workflow_run`. A run a person starts, by a push or a dispatch, leaves it out, because
+its `workflow_run` validates it.
+
 On `dev` and on every `dependabot/*` branch a third job, `gradle-build`, validates the Gradle
 wrapper and runs `./gradlew build` next to the Maven job. See [Lockstep](#lockstep). The
 reasons behind each job's steps are in the [workflow](.github/workflows/build-on-push.yml).
@@ -637,7 +642,10 @@ its ITs. It runs after a green `build-on-push` on `dev`, against the snapshot th
 published, and on a pull request that touches `peekaboot-petclinic/` or the `spring-petclinic`
 pin, at the version the pull request sets. A dispatch with `job` set to `validate` takes the
 version from its `peekaboot-version` input (`x.y.z`, `x.y.z-SNAPSHOT` or
-`x.y.z-<branch>-SNAPSHOT`). `-U` is there because a restored Maven cache may hold yesterday's
+`x.y.z-<branch>-SNAPSHOT`), and validates dev's own snapshot when the input is empty.
+A `build-on-push` run dispatched on `dev` with `GITHUB_TOKEN` starts no `workflow_run`, so its
+`dispatch-petclinic-validate` job dispatches `validate` that way once the `build-on-push` job has
+deployed the snapshot. `-U` is there because a restored Maven cache may hold yesterday's
 snapshot metadata.
 
 When the version is a snapshot, `validate` also walks PetClinic in Chromium (`-Pwalk`,
