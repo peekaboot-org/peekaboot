@@ -171,26 +171,31 @@ class ScenarioHubIT extends PlaywrightTestBase {
 
     @Test
     void aListedTraceWithAMalformedIdCountsAsNoRun() {
-        List<String> traceReads = new CopyOnWriteArrayList<>();
-        page.onRequest(request -> {
-            if (request.url().contains("/api/traces/")) {
-                traceReads.add(request.url());
-            }
-        });
+        String malformedId = "../../x";
         page.route(
                 "**/peekaboot/api/traces?*",
                 route -> route.fulfill(new Route.FulfillOptions()
                         .setContentType("application/json")
-                        .setBody("{\"traces\":[{\"summary\":{\"traceId\":\"../../x\"}}]}")));
+                        .setBody("{\"traces\":[{\"summary\":{\"traceId\":\"" + malformedId + "\"}}]}")));
         page.navigate(baseUrl + "/");
+        // where the hub's fetch of this id lands once its dot segments resolve, a URL the bar never reads
+        String malformedRead = (String) page.evaluate(
+                "id => new URL(document.getElementById('scenario-hub').dataset.api + 'traces/' + id, location.href).href",
+                malformedId);
+        List<String> malformedReads = new CopyOnWriteArrayList<>();
+        page.onRequest(request -> {
+            if (request.url().equals(malformedRead)) {
+                malformedReads.add(request.url());
+            }
+        });
 
         page.click(ScenarioHub.card("failing-job") + " .scenario__latest");
 
         assertThat(ScenarioHub.awaitOutcome(page, "failing-job", "No run yet"))
                 .isEqualTo("No run yet. It runs every 5 minutes.");
-        assertThat(traceReads).isEmpty();
         assertThat(page.isHidden(ScenarioHub.card("failing-job") + " .scenario__trace"))
                 .isTrue();
+        assertThat(malformedReads).isEmpty();
     }
 
     @Test
