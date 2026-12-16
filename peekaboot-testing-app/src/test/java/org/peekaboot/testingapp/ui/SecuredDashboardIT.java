@@ -116,6 +116,48 @@ class SecuredDashboardIT extends PlaywrightTestBase {
         }
     }
 
+    /**
+     * The phone rules hide what a row cannot hold. Applied to the unenhanced bar they let the
+     * waiting placeholder paint over the notice, so the notice would be unreadable.
+     */
+    @Test
+    void theSignInNoticeStaysReadableOnAPhone() {
+        try (BrowserContext anonymous = browser().newContext(newContextOptions())) {
+            Page anonymousPage = anonymous.newPage();
+            anonymousPage.setViewportSize(390, 800);
+            anonymousPage.navigate(baseUrl + "/persons");
+            Toolbar bar = new Toolbar(anonymousPage);
+
+            awaitAuthNoticeVisible(bar);
+
+            assertThat(bar.evaluate("""
+                            root => {
+                                const notice = root.getElementById('pk-auth').getBoundingClientRect();
+                                return [...root.querySelectorAll('.pk-toolbar__pending')].some(pending => {
+                                    const rect = pending.getBoundingClientRect();
+                                    return rect.width > 0 && rect.height > 0
+                                            && rect.left < notice.right && rect.right > notice.left
+                                            && rect.top < notice.bottom && rect.bottom > notice.top;
+                                });
+                            }
+                            """))
+                    .as("the waiting placeholder does not paint over the notice")
+                    .isEqualTo(false);
+            assertThat(bar.evaluate("""
+                            root => {
+                                const notice = root.getElementById('pk-auth').getBoundingClientRect();
+                                return notice.width > 0 && notice.left >= 0 && notice.right <= window.innerWidth;
+                            }
+                            """))
+                    .as("the notice lies inside the viewport")
+                    .isEqualTo(true);
+            assertThat(bar.evaluate(
+                            "root => root.querySelector('.pk-toolbar__open').getBoundingClientRect().width > 0"))
+                    .as("the open button keeps a width")
+                    .isEqualTo(true);
+        }
+    }
+
     /** The notice fades in on a delay, so its opacity is the signal that it has shown. */
     private static void awaitAuthNoticeVisible(Toolbar bar) {
         bar.waitUntil("root => getComputedStyle(root.getElementById('pk-auth')).opacity === '1'");
