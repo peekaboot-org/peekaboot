@@ -14,6 +14,7 @@ import io.micrometer.tracing.Span;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -898,6 +899,46 @@ class TracesTabIT extends PlaywrightTestBase {
 
         assertThat(page.textContent(Dashboard.traceItem(traceId) + " .pk-trace-item__request-path"))
                 .isEqualTo("/no-such-page");
+    }
+
+    /** A long route takes the row's room first, so on a phone the path that tells the rows apart must keep its share. */
+    @Test
+    void aLongCatchAllRouteLeavesTheRequestPathVisibleOnAPhone() {
+        page.setViewportSize(375, 800);
+        String traceId = TestSpans.newTraceId();
+        traceStore.addSpan(TraceShapes.httpRoot(traceId, "/no-such-page")
+                .tag("http.route", "/api/" + "x".repeat(115) + "/**")
+                .tag("http.response.status_code", "404")
+                .build());
+        probeTraceIds.add(traceId);
+
+        openDashboard();
+        dashboard.openTracesTab();
+        dashboard.awaitListedTrace(traceId);
+
+        Object widths = page.evaluate("""
+                selector => {
+                    const item = document.querySelector(selector);
+                    const line = item.querySelector('.pk-trace-item__main-line');
+                    const path = item.querySelector('.pk-trace-item__request-path');
+                    return {
+                        requestPath: path.getBoundingClientRect().width,
+                        requestPathNeeds: path.scrollWidth,
+                        mainLine: line.getBoundingClientRect().width,
+                        mainLineOverflow: line.scrollWidth - line.clientWidth,
+                        rowOverflow: item.scrollWidth - item.clientWidth
+                    };
+                }
+                """, Dashboard.traceItem(traceId));
+        @SuppressWarnings("unchecked")
+        Map<String, Number> measured = (Map<String, Number>) widths;
+        assertThat(measured.get("requestPath").doubleValue())
+                .as("painted width of the request path, measured %s", measured)
+                .isGreaterThanOrEqualTo(Math.min(
+                        0.4 * measured.get("mainLine").doubleValue(),
+                        measured.get("requestPathNeeds").doubleValue()));
+        assertThat(measured.get("mainLineOverflow").doubleValue()).isLessThanOrEqualTo(1);
+        assertThat(measured.get("rowOverflow").doubleValue()).isLessThanOrEqualTo(1);
     }
 
     @Test
