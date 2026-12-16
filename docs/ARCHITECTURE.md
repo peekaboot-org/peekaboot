@@ -462,7 +462,7 @@ org.peekaboot.backend/
 ├── stacktrace/       # how every surface folds a stack trace
 ├── storage/          # the directory, its one-writer lock, owner-only writes (see Persisted state)
 ├── text/             # count, byte and uptime formats, the banner frame, lenient enum lookup
-├── tracing/
+├── tracing/          # RecordedTraces, which forgets what the store and the digest hold
 │   ├── async/        # the span around a task handed to an executor
 │   ├── bridge/otel/  # finished OpenTelemetry spans into the store
 │   ├── capture/      # the request and log sources beside the span bridge
@@ -1254,6 +1254,20 @@ The trace store is declared as its class, `InMemoryTraceStore`, with a condition
 the declared type of a bean that does not exist yet. An application's own store is found for
 certain only when it is declared as a `RestorableTraceStore` or a class that implements it;
 declared as `TraceStore` it is found only if it was created before the journal.
+
+`RecordedTraces`, the `peekabootRecordedTraces` bean, forgets what the store and the error digest
+hold: every trace with its spans, logs and request details, the untraced lines, and the digest's
+entries and claims. The insights stay, and no endpoint reaches it; the public demos call it at their
+hourly reset. Its `clear()` throws while `peekaboot.storage.enabled` is on, since the trace journal
+would restore at the next start what a clear forgot. The bean exists beside a store of Peekaboot's
+own class only. Its nested configuration registers before `PeekabootTracingAutoConfiguration`'s
+bean methods, so its condition, `@ConditionalOnMissingBean(value = TraceStore.class, ignored =
+InMemoryTraceStore.class)`, looks for an application's other store rather than for Peekaboot's,
+whose definition is not there yet.
+`InMemoryTraceStore.clear()` empties each bucket under its own monitor and keeps every number the
+store assigns counting, so what arrives next lists after what a reader saw. A span being stored
+while the clear runs can put its trace back as it stood before, and spans still in the export
+queue, such as those of a request that ended moments before, are stored after it.
 
 The ten actuator mappers (`HealthMapper`, `ConfigMapper` and the rest of
 `mapper/actuator`) are not beans. `ActuatorInsightsMapper` builds them from the `MaskingEngine`

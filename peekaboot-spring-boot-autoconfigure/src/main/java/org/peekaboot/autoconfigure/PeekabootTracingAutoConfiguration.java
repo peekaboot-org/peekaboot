@@ -7,6 +7,7 @@ import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
 import org.peekaboot.backend.storage.StorageDirectory;
+import org.peekaboot.backend.tracing.RecordedTraces;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.digest.ErrorDigest;
 import org.peekaboot.backend.tracing.digest.ErrorDigestFile;
@@ -85,6 +86,23 @@ public class PeekabootTracingAutoConfiguration {
     @ConditionalOnMissingBean
     public CaptureEventPublisher peekabootCaptureEventPublisher(TraceStoreEventListener listener) {
         return new CaptureEventPublisher(listener);
+    }
+
+    /**
+     * Beside Peekaboot's own store only. A nested class registers before this class's bean methods, so
+     * the condition ignores the store's definition rather than waiting for it.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnMissingBean(value = TraceStore.class, ignored = InMemoryTraceStore.class)
+    static class RecordedTracesConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public RecordedTraces peekabootRecordedTraces(
+                InMemoryTraceStore traceStore, ErrorDigest errorDigest, PeekabootProperties properties) {
+            return new RecordedTraces(
+                    traceStore, errorDigest, properties.getStorage().isEnabled());
+        }
     }
 
     /** Storage on, and traces not switched off on their own; nested, since each element keeps one boolean-property condition. */

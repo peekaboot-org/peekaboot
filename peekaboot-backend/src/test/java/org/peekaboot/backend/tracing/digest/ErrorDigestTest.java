@@ -177,6 +177,33 @@ class ErrorDigestTest {
     }
 
     @Test
+    void clearForgetsEveryEntryAndClaim() {
+        digest.claim("t1");
+        digest.record(failed("t1").build());
+
+        digest.clear();
+
+        assertThat(digest.entries()).isEmpty();
+        assertThat(digest.claim("t1")).isTrue();
+        digest.record(failed("t1").build());
+        assertThat(digest.entries())
+                .singleElement()
+                .extracting(DigestedError::count)
+                .isEqualTo(1);
+    }
+
+    /** A writer that last wrote the full digest has the emptied one to write. */
+    @Test
+    void aClearIsAChangeToWrite() {
+        digest.record(failed("t1").build());
+        long written = digest.changes();
+
+        digest.clear();
+
+        assertThat(digest.changedSince(written)).isNotNull();
+    }
+
+    @Test
     void aFailureWithoutACauseIsKeyedByItsRouteAlone() {
         digest.record(failed("t1").withoutCause().build());
 

@@ -36,6 +36,17 @@ class UntracedLogRingTest {
         assertThat(ring.logs()).isEmpty();
     }
 
+    @Test
+    void clearEmptiesTheRing() {
+        UntracedLogRing ring = new UntracedLogRing(3);
+        ring.add(untraced().build());
+        ring.add(untraced().build());
+
+        ring.clear();
+
+        assertThat(ring.logs()).isEmpty();
+    }
+
     /** A reader holds a copy, so a line added later never shows up in what it read. */
     @Test
     void handsOutACopy() {

@@ -117,6 +117,16 @@ public class InMemoryTraceStore implements RestorableTraceStore {
         buckets.values().forEach(bucket -> bucket.remove(traceId));
     }
 
+    /**
+     * Forgets every trace and every untraced line. Each bucket is emptied under its own monitor, which nests
+     * in no other here. The listing and log numbers keep counting, so what arrives next sorts after what
+     * a reader saw before. Not on {@link TraceStore}, so an application's own store need not offer it.
+     */
+    public void clear() {
+        buckets.values().forEach(Map::clear);
+        untracedLogs.clear();
+    }
+
     /** Called before live input reaches the store, so nothing else writes meanwhile (see {@link RestorableTraceStore#beginRun}). */
     @Override
     public void beginRun(@Nullable Instant startedAt) {

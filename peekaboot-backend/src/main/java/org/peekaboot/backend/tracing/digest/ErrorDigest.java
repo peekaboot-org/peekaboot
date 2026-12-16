@@ -86,6 +86,13 @@ public final class ErrorDigest {
         changes++;
     }
 
+    /** Forgets every entry and every claimed trace. A writer sees the clear as a change and writes the empty digest. */
+    public synchronized void clear() {
+        entries.clear();
+        claimed.clear();
+        changes++;
+    }
+
     /** Every entry, the one seen latest first. */
     public synchronized List<DigestedError> entries() {
         return entries.values().stream().sorted(LATEST_FIRST).toList();
