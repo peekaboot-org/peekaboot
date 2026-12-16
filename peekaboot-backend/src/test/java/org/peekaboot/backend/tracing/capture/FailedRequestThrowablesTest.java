@@ -3,6 +3,7 @@ package org.peekaboot.backend.tracing.capture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.servlet.ServletException;
+import java.lang.ref.WeakReference;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.capture.FailedRequestThrowables.SpanRef;
@@ -85,6 +86,40 @@ class FailedRequestThrowablesTest {
         assertThat(failures.find(second)).isEqualTo(FAILED_REQUEST);
         assertThat(failures.find(new IllegalStateException("unrelated"))).isNull();
         assertThat(failures.find(selfCaused)).isEqualTo(OTHER_REQUEST);
+    }
+
+    @Test
+    void anEntryWhoseThrowableWasCollectedIsDroppedAtTheNextRecording() {
+        WeakReference<Throwable> sentinel = recordWithoutKeepingTheThrowable();
+
+        Throwable next = new IllegalStateException("next failure");
+        // The reference handler queues the cleared key after the GC returns, so poll the outcome.
+        for (int round = 0; round < 50 && (sentinel.get() != null || failures.size() != 1); round++) {
+            System.gc();
+            record(next, OTHER_REQUEST);
+            sleepBriefly();
+        }
+
+        assertThat(sentinel.get())
+                .as("the throwable was not collected, -XX:+DisableExplicitGC is the likely cause")
+                .isNull();
+        assertThat(failures.size()).as("entries after recording again").isEqualTo(1);
+        assertThat(failures.find(next)).isEqualTo(OTHER_REQUEST);
+    }
+
+    private static void sleepBriefly() {
+        try {
+            Thread.sleep(20);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private WeakReference<Throwable> recordWithoutKeepingTheThrowable() {
+        Throwable failure = new IllegalStateException("gone after this request");
+        record(failure, FAILED_REQUEST);
+        return new WeakReference<>(failure);
     }
 
     private void record(Throwable failure, SpanRef span) {
