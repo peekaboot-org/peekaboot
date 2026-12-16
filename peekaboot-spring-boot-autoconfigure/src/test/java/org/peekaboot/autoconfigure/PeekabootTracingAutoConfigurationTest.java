@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.awaitility.Awaitility.await;
 
-import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -115,10 +114,7 @@ class PeekabootTracingAutoConfigurationTest {
                             .extracting(failure -> causeOfType(failure, BindException.class))
                             .satisfies(bind -> assertThat(bind).hasMessageContaining("peekaboot.tracing." + key)));
 
-            assertThat(refreshWarnings.appender().list).singleElement().satisfies(warning -> {
-                assertThat(warning.getLevel()).isEqualTo(Level.WARN);
-                assertThat(warning.getFormattedMessage()).contains("cancelling refresh attempt");
-            });
+            refreshWarnings.assertRefreshCancelled();
         }
     }
 

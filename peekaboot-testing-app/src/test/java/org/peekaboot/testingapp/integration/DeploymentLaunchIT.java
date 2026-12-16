@@ -93,10 +93,7 @@ class DeploymentLaunchIT {
                 assertThat(event.getLevel()).isEqualTo(Level.ERROR);
                 assertThat(event.getFormattedMessage()).contains("peekaboot.security.password is not set");
             });
-            assertThat(refreshWarnings.events()).singleElement().satisfies(event -> {
-                assertThat(event.getLevel()).isEqualTo(Level.WARN);
-                assertThat(event.getFormattedMessage()).contains("cancelling refresh attempt");
-            });
+            refreshWarnings.assertRefreshCancelled();
         }
         assertThat(credentialsFile).doesNotExist();
     }

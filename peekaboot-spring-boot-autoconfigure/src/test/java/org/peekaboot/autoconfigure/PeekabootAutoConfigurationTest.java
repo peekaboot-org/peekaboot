@@ -3,7 +3,6 @@ package org.peekaboot.autoconfigure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import ch.qos.logback.classic.Level;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
 import java.io.IOException;
@@ -257,10 +256,7 @@ class PeekabootAutoConfigurationTest {
                                     failure -> assertThat(failure.analysis().getDescription())
                                             .contains("very-slow-span-threshold")));
 
-            assertThat(refreshWarnings.appender().list).singleElement().satisfies(warning -> {
-                assertThat(warning.getLevel()).isEqualTo(Level.WARN);
-                assertThat(warning.getFormattedMessage()).contains("cancelling refresh attempt");
-            });
+            refreshWarnings.assertRefreshCancelled();
         }
     }
 
