@@ -71,6 +71,7 @@ final class MaskingRules {
             "auth",
             "session-id",
             "jsessionid",
+            "sessionid",
             "salt",
             "signature",
             // Azure SAS's abbreviated signature parameter (?sig=). Matched as an exact
@@ -108,7 +109,9 @@ final class MaskingRules {
      * "encrypt.key" is Spring Cloud's symmetric key; as tokens anywhere it would mask
      * encrypt.key-store.location, a path. "jwt" as a token anywhere would mask all of
      * spring.security.oauth2.resourceserver.jwt.* (issuer, audiences, algorithms); a JWT
-     * under any other key is still caught by its shape.
+     * under any other key is still caught by its shape. "session" and "sid" name a session
+     * cookie or URL parameter outright; as tokens they would mask server.servlet.session.timeout,
+     * spring.session.store-type and ORACLE_SID.
      */
     static final List<String> WHOLE_KEY_NAME_RULES = List.of(
             "cookie",
@@ -116,7 +119,9 @@ final class MaskingRules {
             "http.request.header.cookie",
             "http.response.header.set-cookie",
             "encrypt.key",
-            "jwt");
+            "jwt",
+            "session",
+            "sid");
 
     /**
      * Whole keys that would otherwise match a {@link #KEY_NAME_RULES} entry but are
@@ -242,6 +247,13 @@ final class MaskingRules {
                     1,
                     2,
                     Pattern.compile("(?i)jdbc:db2:(?://[^/\\s]*+/)?+[^:;=/\\s]++:([^=;:\\s]++)=([^;\\s]+)")),
+            // A path parameter whose ";" and "=" arrive percent-encoded (/x%3Bjsessionid%3Did), as a
+            // nested or redirect URL carries it; the key rules judge the name, as for the plain form.
+            ValuePattern.keyed(
+                    "Credentials in a percent-encoded path parameter",
+                    1,
+                    2,
+                    Pattern.compile("(?i)%3B([^=&;?\\s%]++)%3D((?:(?!%3B)[^&;\\s])+)")),
             // The value of a -Dname=value / --name=value option, as JAVA_TOOL_OPTIONS,
             // JDK_JAVA_OPTIONS and their kin carry it: the property spring.datasource.password
             // is masked by its own key, but not the option string it was set from unless

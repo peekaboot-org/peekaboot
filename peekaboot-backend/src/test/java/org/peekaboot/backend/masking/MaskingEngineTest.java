@@ -58,6 +58,38 @@ class MaskingEngineTest {
         void withoutACookieNameOnlyJsessionidIsMasked() {
             assertThat(new MaskingEngine(null).maskValue("/a;PKSESSION=abc")).isEqualTo("/a;PKSESSION=abc");
         }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"sessionid", "SESSIONID", "sid", "SID", "SESSION", "session"})
+        void runTogetherSessionNamesAreSensitiveKeys(String key) {
+            assertThat(new MaskingEngine().isSensitiveKey(key)).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "server.servlet.session.timeout",
+                    "spring.session.store-type",
+                    "session-timeout",
+                    "consider",
+                    "side",
+                    "ORACLE_SID"
+                })
+        void sessionSettingsStayReadable(String key) {
+            assertThat(new MaskingEngine().isSensitiveKey(key)).isFalse();
+        }
+
+        @Test
+        void aRunTogetherSessionIdInAQueryIsMasked() {
+            assertThat(new MaskingEngine().maskValue("/x?sessionid=PK1&sid=PK2"))
+                    .doesNotContain("PK1")
+                    .doesNotContain("PK2");
+        }
+
+        @Test
+        void anEncodedSessionIdPathParameterIsMasked() {
+            assertThat(new MaskingEngine().maskValue("/x%3Bjsessionid%3DPK3")).doesNotContain("PK3");
+        }
     }
 
     @Nested
