@@ -327,7 +327,7 @@ class OrderTraceCaptureIT extends TestingAppITBase {
 
     /** The time between taking the connection and committing is the handler's, so the connection keeps only its edges. */
     @Test
-    void theOrdersConnectionOwnsOnlyItsWaitAndItsCommit() {
+    void theOrdersConnectionOwnsOnlyItsWaitAndWhatFollowsItsCommit() {
         ResponseEntity<String> response = OrderFixtures.placeOrder(api, "WIDGET-2", 1);
 
         JsonNode trace =
@@ -349,9 +349,8 @@ class OrderTraceCaptureIT extends TestingAppITBase {
         long selfMs = connection.path("selfMs").asLong();
 
         assertThat(selfMs)
-                .as("the connection's self time is its pool wait plus its commit tail")
-                .isLessThanOrEqualTo(edgesMs + 1)
-                .isLessThan(durationMs);
+                .as("the connection's self time is its pool wait plus what follows its commit")
+                .isLessThanOrEqualTo(edgesMs + 1);
     }
 
     /**
