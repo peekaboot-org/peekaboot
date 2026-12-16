@@ -18,6 +18,7 @@ import org.peekaboot.backend.domain.trace.IssueUnit;
 import org.peekaboot.backend.domain.trace.RepeatedQueryIssue;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SqlStatement;
+import org.peekaboot.backend.testsupport.SpanNodes;
 import org.peekaboot.backend.tracing.query.UnparsedQueryTextObservationFilter;
 
 class RepeatedQueriesTest {
@@ -31,12 +32,11 @@ class RepeatedQueriesTest {
                 .build();
     }
 
-    private static SpanNode connection(String spanId) {
+    private static SpanNodes.Builder connection(String spanId) {
         return node(spanId)
                 .named("connection")
                 .kind(Span.Kind.CLIENT)
-                .tags(Map.of("jdbc.datasource.name", "dataSource"))
-                .build();
+                .tags(Map.of("jdbc.datasource.name", "dataSource"));
     }
 
     private static SpanNode resultSet(String spanId) {
@@ -88,7 +88,7 @@ class RepeatedQueriesTest {
     void groupsQueriesBesideTheirConnectionSpans() {
         List<SpanNode> spans = new ArrayList<>();
         for (int i = 1; i <= 5; i++) {
-            spans.add(connection("c" + i));
+            spans.add(connection("c" + i).build());
             spans.add(query("q" + i, "select * from person where id = " + i, 1));
             spans.add(resultSet("r" + i));
         }
@@ -98,6 +98,63 @@ class RepeatedQueriesTest {
             assertThat(issue.statement()).isEqualTo("select * from person where id = ?");
             assertThat(issue.spanIds()).containsExactly("q1", "q2", "q3", "q4", "q5");
         });
+    }
+
+    /** datasource-micrometer with the connection as parent: a loop outside a transaction opens one connection per query. */
+    @Test
+    void groupsQueriesNestedUnderTheirConnectionSpans() {
+        SpanNode parent = node("handler").children(personLoop(5, 0)).build();
+
+        assertThat(RepeatedQueries.under(parent, 5)).singleElement().satisfies(issue -> {
+            assertThat(issue.spanId()).isEqualTo("handler");
+            assertThat(issue.statement()).isEqualTo("select * from person where id = ?");
+            assertThat(issue.spanIds()).containsExactly("q1", "q2", "q3", "q4", "q5");
+        });
+    }
+
+    @Test
+    void groupsQueriesOfBothShapesTogether() {
+        SpanNode parent = node("handler").children(personLoop(2, 3)).build();
+
+        assertThat(RepeatedQueries.under(parent, 5))
+                .singleElement()
+                .satisfies(issue -> assertThat(issue.spanIds()).containsExactly("q1", "q2", "q3", "q4", "q5"));
+    }
+
+    /** Inside a transaction the queries share one connection, and the span above it ran them. */
+    @Test
+    void groupsTheQueriesOfOneTransactionUnderTheSpanAboveItsConnection() {
+        List<SpanNode> inTransaction = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            inTransaction.add(query("q" + i, "select * from person where id = " + i, 1));
+        }
+        SpanNode connection = connection("c").children(inTransaction).build();
+
+        assertThat(RepeatedQueries.under(
+                        node("handler").children(List.of(connection)).build(), 5))
+                .singleElement()
+                .satisfies(issue -> {
+                    assertThat(issue.spanId()).isEqualTo("handler");
+                    assertThat(issue.spanIds()).containsExactly("q1", "q2", "q3", "q4", "q5");
+                });
+    }
+
+    /** Queries nested ({@code nested}) and beside ({@code beside}) their connection spans, numbered from 1. */
+    private static List<SpanNode> personLoop(int nested, int beside) {
+        List<SpanNode> spans = new ArrayList<>();
+        for (int i = 1; i <= nested + beside; i++) {
+            SpanNode query = query("q" + i, "select * from person where id = " + i, 1);
+            if (i <= nested) {
+                spans.add(connection("c" + i)
+                        .children(List.of(query, resultSet("r" + i)))
+                        .build());
+            } else {
+                spans.add(connection("c" + i).build());
+                spans.add(query);
+                spans.add(resultSet("r" + i));
+            }
+        }
+        return spans;
     }
 
     /** The span that ran the queries carries the issue, so its ancestors do not repeat it. */

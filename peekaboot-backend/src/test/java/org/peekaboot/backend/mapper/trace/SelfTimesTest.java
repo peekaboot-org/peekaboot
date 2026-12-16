@@ -6,6 +6,8 @@ import static org.peekaboot.backend.testsupport.Spans.span;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -253,5 +255,43 @@ class SelfTimesTest {
                 connection, List.of(span("child").parent("c").at(20, 60).build()));
 
         assertThat(selfMs).isEqualTo(10);
+    }
+
+    private static List<SpanData> liftedWith(List<SpanData> children, SpanData... descendants) {
+        Map<String, List<SpanData>> byParentId = new HashMap<>();
+        for (SpanData descendant : descendants) {
+            byParentId
+                    .computeIfAbsent(descendant.parentId(), id -> new ArrayList<>())
+                    .add(descendant);
+        }
+        return SelfTimes.liftingConnectionChildren(children, byParentId);
+    }
+
+    /** The shape datasource-micrometer gives once statements nest under their connection. */
+    @Test
+    void statementsUnderAConnectionCoverTheirGrandparentAsIfBesideIt() {
+        SpanData parent = span("p").at(0, 100).build();
+        SpanData connection = jdbcConnection("c")
+                .parent("p")
+                .at(0, 100)
+                .events(List.of(event("acquired", 40), event("commit", 90)))
+                .build();
+        SpanData statement = span("statement").parent("c").at(50, 10).build();
+
+        long nested = SelfTimes.selfMs(parent, liftedWith(List.of(connection), statement));
+        long beside = SelfTimes.selfMs(
+                parent,
+                List.of(connection, span("statement").parent("p").at(50, 10).build()));
+
+        assertThat(nested).isEqualTo(40);
+        assertThat(nested).isEqualTo(beside);
+    }
+
+    @Test
+    void childrenOfOtherChildrenStayWhereTheyAre() {
+        SpanData loop = span("loop").parent("p").at(0, 50).build();
+        SpanData inner = span("inner").parent("loop").at(10, 10).build();
+
+        assertThat(liftedWith(List.of(loop), inner)).containsExactly(loop);
     }
 }

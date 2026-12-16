@@ -26,12 +26,13 @@ public class IssueDetector {
 
     public TraceTree detectIssues(TraceTree trace) {
         SpanNode rootSpan = trace.rootSpan();
-        SpanNode root = rootSpan == null ? null : withClientError(processSpan(rootSpan));
-        List<SpanNode> orphans = trace.orphans().stream().map(this::processSpan).toList();
+        SpanNode root = rootSpan == null ? null : withClientError(processSpan(rootSpan, false));
+        List<SpanNode> orphans =
+                trace.orphans().stream().map(span -> processSpan(span, false)).toList();
         return trace.withSpans(root, orphans);
     }
 
-    private SpanNode processSpan(SpanNode span) {
+    private SpanNode processSpan(SpanNode span, boolean hasParent) {
         List<TraceIssue> issues = new ArrayList<>();
         long selfMs = span.selfMs();
         long verySlowMs = properties.getVerySlowSpanThreshold().toMillis();
@@ -56,14 +57,17 @@ public class IssueDetector {
                     "This query took " + queryMs + " ms, at or above the " + slowQueryMs
                             + " ms slow-query threshold."));
         }
-        issues.addAll(RepeatedQueries.under(span, properties.getRepeatedQueryThreshold()));
+        // a connection with a parent leaves its queries to that parent; a root or orphan head carries them itself
+        if (!hasParent || !DbSpans.isConnection(span)) {
+            issues.addAll(RepeatedQueries.under(span, properties.getRepeatedQueryThreshold()));
+        }
         OptionalInt validationErrors = ValidationTags.errorCount(span.tags());
         if (validationErrors.isPresent() && span.tags().containsKey(ValidationTags.OBJECTS)) {
             issues.add(validationIssue(span, validationErrors.getAsInt()));
         }
 
         List<SpanNode> processedChildren =
-                span.children().stream().map(this::processSpan).toList();
+                span.children().stream().map(child -> processSpan(child, true)).toList();
 
         return span.withIssues(issues, processedChildren);
     }

@@ -7,11 +7,15 @@ import static org.peekaboot.backend.testsupport.Spans.span;
 
 import io.micrometer.tracing.Span;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.analysis.IssueDetector;
+import org.peekaboot.backend.analysis.SpanWalk;
 import org.peekaboot.backend.domain.trace.IssueType;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanNode;
@@ -252,9 +256,13 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
         assertThat(result.request()).isEqualTo(new TraceSummary.Request("GET", "/persons/{id}", "/persons/7", 200));
     }
 
-    /** A handler that holds a connection for its whole transaction is the slow span, not the connection it held. */
-    @Test
-    void aSlowTransactionIsTheHandlersTimeNotItsConnections() {
+    /**
+     * A handler that holds a connection for its whole transaction is the slow span, not the connection it
+     * held, whether the statement is recorded beside the connection or under it.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"handler", "conn"})
+    void aSlowTransactionIsTheHandlersTimeNotItsConnections(String insertParentId) {
         var root = span("root")
                 .named("http post /owners")
                 .kind(Span.Kind.SERVER)
@@ -273,7 +281,7 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
                         new SpanData.Event("commit", Instant.EPOCH.plusMillis(140))))
                 .build();
         var insert = span("insert")
-                .parent("handler")
+                .parent(insertParentId)
                 .named("query")
                 .kind(Span.Kind.CLIENT)
                 .at(100, 1)
@@ -297,5 +305,43 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
                 .first()
                 .extracting(TraceSummary.Hotspot::spanId)
                 .isEqualTo("handler");
+    }
+
+    @Test
+    void aLoopOfQueriesIsRepeatedWhetherTheConnectionsSitBesideOrAboveThem() {
+        assertThat(repeatedQueryIssuesOfLoop(false)).hasSize(1);
+        assertThat(repeatedQueryIssuesOfLoop(true)).isEqualTo(repeatedQueryIssuesOfLoop(false));
+    }
+
+    /** Five connections, each serving one query that is the connection's child when {@code nested}. */
+    private List<TraceIssue> repeatedQueryIssuesOfLoop(boolean nested) {
+        var root = span("root")
+                .named("http get /persons")
+                .kind(Span.Kind.SERVER)
+                .at(0, 100)
+                .build();
+        var handler = span("handler")
+                .parent("root")
+                .named("spring.handler")
+                .at(0, 100)
+                .build();
+        List<SpanData> spans = new ArrayList<>(List.of(root, handler));
+        for (int i = 1; i <= 5; i++) {
+            spans.add(jdbcConnection("c" + i).parent("handler").at(i * 10L, 5).build());
+            spans.add(span("q" + i)
+                    .parent(nested ? "c" + i : "handler")
+                    .named("query")
+                    .kind(Span.Kind.CLIENT)
+                    .at(i * 10L + 1, 3)
+                    .tag("jdbc.query[0]", "select * from person where id = " + i)
+                    .build());
+        }
+
+        TraceTree judged = new IssueDetector(new PeekabootTracingProperties())
+                .detectIssues(map(mapper, TraceDatas.of("trace1", spans.toArray(SpanData[]::new))));
+        return SpanWalk.subtree(judged.rootSpan()).stream()
+                .flatMap(span -> span.issues().stream())
+                .filter(issue -> issue.type() == IssueType.REPEATED_QUERY)
+                .toList();
     }
 }

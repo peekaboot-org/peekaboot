@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.peekaboot.backend.domain.api.IssueSeverity;
 import org.peekaboot.backend.domain.trace.IssueType;
 import org.peekaboot.backend.domain.trace.IssueUnit;
@@ -17,12 +18,12 @@ final class RepeatedQueries {
     private RepeatedQueries() {}
 
     /**
-     * Only the direct children of {@code parent} count. datasource-micrometer records a JDBC connection
-     * span beside the query it served, so a loop outside a transaction still leaves its queries under
-     * the loop's span.
+     * Queries count whether datasource-micrometer records them beside their connection span or under it;
+     * the span that ran them owns the issue.
      */
     static List<RepeatedQueryIssue> under(SpanNode parent, int threshold) {
         Map<String, List<SpanNode>> byStatement = parent.children().stream()
+                .flatMap(child -> DbSpans.isConnection(child) ? child.children().stream() : Stream.of(child))
                 .filter(RepeatedQueries::hasAComparableStatement)
                 .collect(Collectors.groupingBy(
                         child -> SqlNormalizer.normalize(child.statement().text()),
