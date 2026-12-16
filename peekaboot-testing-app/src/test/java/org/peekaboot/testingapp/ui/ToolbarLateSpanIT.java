@@ -1,9 +1,15 @@
 package org.peekaboot.testingapp.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import com.microsoft.playwright.APIResponse;
+import com.microsoft.playwright.Route;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.store.TraceStore;
@@ -42,6 +48,8 @@ class ToolbarLateSpanIT extends PlaywrightTestBase {
             + " root.querySelector('#pk-metrics .pk-stat__duration');"
             + " return el && el.textContent !== first ? el.textContent : null; }";
 
+    private static final Duration TRACE_TIMEOUT = Duration.ofSeconds(15);
+
     @Autowired
     private LateSpanController lateSpanController;
 
@@ -78,33 +86,62 @@ class ToolbarLateSpanIT extends PlaywrightTestBase {
      * still ended, so the trace stays complete with a null root, and the bar renders what is
      * left rather than reading it as a trace that never arrived. Written straight to the
      * store: no endpoint issues five hundred late spans.
+     *
+     * <p>The banner on /persons reads the trace before the bar does, so every page read is
+     * held, and the test polls outside the page.
      */
     @Test
     void collapsedBarRendersACompleteTraceWhoseRootLateSpansEvicted() {
-        ParkedRequest firstRead = parkFirst("**/api/traces/*");
-        openPersonsPage();
-        String barTraceId = toolbar.traceId();
-
-        firstRead.awaitParked();
-        JsonNode stored = awaitTrace(barTraceId, ROOT_SPAN_EXPORTED);
-        String rootSpanId = stored.path("data").path("rootSpan").path("spanId").asString();
-        Instant rootStart = Instant.parse(
-                stored.path("data").path("rootSpan").path("startTime").asString());
         int cap = tracingProperties.getMaxSpansPerTrace();
-        for (int i = 0; i < cap; i++) {
-            traceStore.addSpan(TestSpans.span(barTraceId, String.format("late%012x", i))
-                    .parent(rootSpanId)
-                    .named("late work")
-                    .at(rootStart.toEpochMilli() + 1, 1)
-                    .build());
+        List<Route> pageReads = new CopyOnWriteArrayList<>();
+        Runnable stopHolding = interceptUntilReleased("**/api/traces/*", pageReads::add);
+        try {
+            openPersonsPage();
+            String barTraceId = toolbar.traceId();
+
+            JsonNode stored = awaitTraceOutsideThePage(
+                    barTraceId,
+                    trace -> "HTTP_REQUEST"
+                            .equals(trace.path("summary").path("rootActionType").asString("")));
+            String rootSpanId =
+                    stored.path("data").path("rootSpan").path("spanId").asString();
+            Instant rootStart = Instant.parse(
+                    stored.path("data").path("rootSpan").path("startTime").asString());
+            for (int i = 0; i < cap; i++) {
+                traceStore.addSpan(TestSpans.span(barTraceId, String.format("late%012x", i))
+                        .parent(rootSpanId)
+                        .named("late work")
+                        .at(rootStart.toEpochMilli() + 1, 1)
+                        .build());
+            }
+            awaitTraceOutsideThePage(
+                    barTraceId,
+                    trace -> trace.path("summary").path("complete").asBoolean(false)
+                            && trace.path("data").path("rootSpan").isNull());
+        } finally {
+            stopHolding.run();
+            pageReads.forEach(Route::resume);
         }
-        awaitTrace(barTraceId, "trace => trace.summary.complete && trace.data.rootSpan === null");
-        firstRead.resume();
 
         // a rendered stat line or the pending one, whichever the bar settles on first
         toolbar.waitUntil("root => root.querySelector('#pk-metrics .pk-stat') !== null", null, 10_000);
 
         assertThat(toolbar.text("#pk-metrics")).contains(cap + " spans");
+    }
+
+    /** Polls the trace endpoint through the context's request API, which no page route intercepts. */
+    private JsonNode awaitTraceOutsideThePage(String traceId, Predicate<JsonNode> ready) {
+        String url = baseUrl + contextPath() + "/peekaboot/api/traces/" + traceId;
+        // same thread: Playwright's objects are not thread-safe
+        return await().atMost(TRACE_TIMEOUT)
+                .pollInSameThread()
+                .pollInterval(Duration.ofMillis(100))
+                .until(
+                        () -> {
+                            APIResponse response = page.context().request().get(url);
+                            return response.ok() ? readJson(response.text()) : null;
+                        },
+                        trace -> trace != null && ready.test(trace));
     }
 
     /**
