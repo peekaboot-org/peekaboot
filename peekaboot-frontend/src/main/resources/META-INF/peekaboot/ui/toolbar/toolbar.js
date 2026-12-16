@@ -99,9 +99,9 @@ function initToolbar(host, data) {
         pathEl.title = path;
 
         shadow.getElementById('pk-controller').textContent = '';
-        // full id, labelled and copyable - a truncated id cannot be pasted into a log
-        // search, which is the only reason to show it on the bar at all
-        shadow.getElementById('pk-trace').replaceChildren(copyableId(traceId, {label: 'traceId'}));
+        // shown cut off to fit the bar, but copies the full id: a truncated one cannot be
+        // pasted into a log search, which is the only reason to show it on the bar at all
+        shadow.getElementById('pk-trace').replaceChildren(copyableId(traceId, {label: 'traceId', truncate: true}));
         bindCopyables(shadow);
     }
 
