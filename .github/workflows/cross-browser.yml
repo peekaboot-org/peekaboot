@@ -67,6 +67,7 @@ jobs:
       - name: prepare-build
         uses: ./.github/actions/prepare-build
         with:
+          maven-cache: cross-browser
           browsers: ${{ matrix.browser }}
           # WebKit on Linux needs ~60 system libraries, which only --with-deps installs.
           # Hosted runners have the passwordless sudo it wants; a dev machine may not.
