@@ -182,7 +182,7 @@ public class PeekabootErrorView implements View {
                         "STATUS", escape(attributes.get("status")),
                         "REASON", escape(attributes.get("error")),
                         "METHOD", escape(method),
-                        "PATH", escape(attributes.get("path")),
+                        "PATH", escape(masked(attributes.get("path"))),
                         "DETAIL", detail.html(),
                         "REVEAL_SCRIPT_TAGS", scriptTags));
     }
