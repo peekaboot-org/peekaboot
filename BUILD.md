@@ -658,8 +658,8 @@ engines at 03:47 UTC, against dev's snapshot. `nightly-changes` gates them: `run
 runs them when a path PetClinic builds from changed since the last nightly that ran its tests,
 and skips them otherwise. Before walking, `nightly-changes` requires a green `build-on-push` for
 the head commit it gates on (`require-green-build.sh`), because the snapshot comes from that
-build. A missing, running or red build fails the nightly red. A dispatch with `job` set to
-`nightly` always runs.
+build. A running build is waited for, up to the job's 60 minutes; a missing or red build fails the
+nightly red. A dispatch with `job` set to `nightly` always runs.
 
 `image` runs on a push to `dev` that touches the wrapper or the pin, and on a dispatch with `job`
 set to `image`. It builds with `-Pcontainer-image verify` at the released default, so the guard

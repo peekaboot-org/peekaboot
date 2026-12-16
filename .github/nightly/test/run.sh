@@ -57,8 +57,9 @@ git -C "$REPO" config user.email "fixture@example.invalid"
 git -C "$REPO" config user.name "fixture"
 # Anyone with signing on by default would otherwise have every fixture commit try to sign.
 git -C "$REPO" config commit.gpgsign false
-mkdir -p "$REPO/docs" "$REPO/peekaboot-backend" "$REPO/peekaboot-petclinic" "$REPO/peekaboot-testing-app"
+mkdir -p "$REPO/.mvn/wrapper" "$REPO/docs" "$REPO/peekaboot-backend" "$REPO/peekaboot-petclinic" "$REPO/peekaboot-testing-app"
 echo base > "$REPO/pom.xml"
+echo base > "$REPO/.mvn/wrapper/maven-wrapper.properties"
 echo base > "$REPO/README.md"
 echo base > "$REPO/docs/a.md"
 echo base > "$REPO/peekaboot-backend/README.md"
@@ -184,6 +185,14 @@ change pom.xml
 run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
 expect "changed since $BASE:
   pom.xml
+the tests run" "run=true"
+
+start_case "a change under .mvn runs PetClinic"
+serve_one_green_run_on_base
+change .mvn/wrapper/maven-wrapper.properties
+run_gate schedule petclinic.yml "$PETCLINIC_JOBS" "${PETCLINIC[@]}"
+expect "changed since $BASE:
+  .mvn/wrapper/maven-wrapper.properties
 the tests run" "run=true"
 
 start_case "only the cross-browser jobs ran, so the walk has no base"

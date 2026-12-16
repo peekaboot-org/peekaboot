@@ -157,7 +157,7 @@ jobs:
   nightly-changes:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.job == 'nightly')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 60
 
     permissions:
       actions: read
@@ -179,15 +179,17 @@ jobs:
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/nightly/run-if-changed.sh petclinic.yml '^walk-' peekaboot-petclinic spring-petclinic peekaboot-backend peekaboot-frontend peekaboot-spring-boot-autoconfigure peekaboot-spring-boot-starter pom.xml
+        run: .github/nightly/run-if-changed.sh petclinic.yml '^walk-' peekaboot-petclinic spring-petclinic peekaboot-backend peekaboot-frontend peekaboot-spring-boot-autoconfigure peekaboot-spring-boot-starter pom.xml .github/workflows/petclinic.yml .github/nightly .github/release/require-green-build.sh .mvn mvnw mvnw.cmd
 
-      # The snapshot walked comes from dev's build, so a head commit whose build is missing,
-      # running or red fails here instead of walking an older snapshot.
+      # The snapshot walked comes from dev's build, so a head commit whose build is missing or red
+      # fails here instead of walking an older snapshot. A running build is waited for: the cron
+      # often fires while the push build is still going.
       - name: require-green-build
         if: steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
+          WAIT_FOR_RUNNING_BUILD: "true"
         run: .github/release/require-green-build.sh "$SHA" "wait for the build to finish or dispatch build-on-push on dev, then run the nightly again"
 
   # Named walk-<engine>, which is what the gate's job regex looks for in the Actions API.

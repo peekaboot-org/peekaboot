@@ -9,14 +9,30 @@
 #
 # Needs `gh` and `jq`, and GH_TOKEN with `actions: read` outside a checkout of the repository.
 #
+# With WAIT_FOR_RUNNING_BUILD=true a build that is queued or running is watched until it ends
+# and then judged like any other; the caller's timeout bounds the wait.
+#
 # Usage: require-green-build.sh <sha> [<advice for a missing or unfinished build>]
 set -euo pipefail
 
 readonly SHA="${1:?usage: require-green-build.sh <sha> [<advice for a missing or unfinished build>]}"
 readonly WAIT="${2:-wait for the build to finish or dispatch build-on-push on dev, then release again}"
 
-runs="$(gh run list --workflow build-on-push.yml --commit "$SHA" --limit 20 --json status,conclusion,url)"
-newest="$(jq -c '.[0] // empty' <<< "$runs")"
+newest_run() {
+    gh run list --workflow build-on-push.yml --commit "$SHA" --limit 20 --json databaseId,status,conclusion,url \
+        | jq -c '.[0] // empty'
+}
+
+newest="$(newest_run)"
+case "$(jq -r '.status // empty' <<< "$newest")" in
+    queued | in_progress)
+        if [ "${WAIT_FOR_RUNNING_BUILD:-}" = true ]; then
+            # The run is judged again below, so a watch that fails changes nothing.
+            gh run watch "$(jq -r '.databaseId' <<< "$newest")" --interval 30 > /dev/null || true
+            newest="$(newest_run)"
+        fi
+        ;;
+esac
 
 if [ -z "$newest" ]; then
     echo "::error::no build-on-push run for ${SHA}; ${WAIT}" >&2
