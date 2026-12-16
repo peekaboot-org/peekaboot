@@ -8,6 +8,7 @@ import java.time.Duration;
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.tracing.RecordedTraces;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.task.TaskSchedulingAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -50,6 +51,11 @@ class DemoDataResetIT {
 		@Bean
 		DataSource dataSource() {
 			return new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+		}
+
+		@Bean
+		RecordedTraces recordedTraces() {
+			return EmptyRecordedTraces.create();
 		}
 
 		@Bean

@@ -95,6 +95,25 @@ final class PeekabootApi {
 		return summaries;
 	}
 
+	// Lists afresh on every attempt: a trace listed earlier may have been cleared before it is fetched or complete.
+	JsonNode awaitListedTrace(String query, Predicate<JsonNode> ready) {
+		JsonNode[] trace = new JsonNode[1];
+		await().pollInterval(Duration.ofMillis(50)).atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+			HttpResponse<String> listing = get("/peekaboot/api/traces?" + query);
+			failUnlessOkOrNotFound(listing, "listing " + query);
+			assertThat(listing.statusCode()).as("listing %s", query).isEqualTo(200);
+			JsonNode rows = JSON.readTree(listing.body()).path("traces");
+			assertThat(rows.size()).as("no trace listed for %s", query).isPositive();
+			String traceId = rows.get(0).path("summary").path("traceId").asString();
+			HttpResponse<String> response = get("/peekaboot/api/traces/" + traceId);
+			failUnlessOkOrNotFound(response, "trace " + traceId);
+			assertThat(response.statusCode()).as("trace %s is not stored", traceId).isEqualTo(200);
+			trace[0] = JSON.readTree(response.body());
+			assertThat(ready.test(trace[0])).as("trace %s is not ready: %s", traceId, trace[0]).isTrue();
+		});
+		return trace[0];
+	}
+
 	// Awaitility retries only assertion errors, so any status but "not yet" fails at once by another exception.
 	private static void failUnlessOkOrNotFound(HttpResponse<String> response, String what) {
 		if (response.statusCode() != 200 && response.statusCode() != 404) {

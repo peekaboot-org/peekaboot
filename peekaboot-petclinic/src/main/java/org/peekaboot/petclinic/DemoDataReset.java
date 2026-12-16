@@ -2,6 +2,7 @@ package org.peekaboot.petclinic;
 
 import javax.sql.DataSource;
 
+import org.peekaboot.backend.tracing.RecordedTraces;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
@@ -23,14 +24,20 @@ public class DemoDataReset {
 
 	private final TransactionTemplate transaction;
 
-	public DemoDataReset(DataSource dataSource, PlatformTransactionManager transactionManager) {
+	private final RecordedTraces recordedTraces;
+
+	public DemoDataReset(DataSource dataSource, PlatformTransactionManager transactionManager,
+			RecordedTraces recordedTraces) {
 		this.dataSource = dataSource;
 		this.jdbc = new JdbcTemplate(dataSource);
 		this.transaction = new TransactionTemplate(transactionManager);
+		this.recordedTraces = recordedTraces;
 	}
 
 	@Scheduled(cron = "${petclinic.demo.reset-cron}")
 	public void reset() {
+		// First, so the reset's own spans, which arrive after it, stay, and a failed reset still forgets.
+		recordedTraces.clear();
 		transaction.executeWithoutResult(status -> {
 			// Upstream's seed only inserts what is missing, so the tables are emptied first.
 			String tables = String.join(", ", jdbc.queryForList(

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.tracing.RecordedTraces;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -39,6 +40,11 @@ class DemoDataResetProfileTest {
 		@Bean
 		DataSource dataSource() {
 			return new DriverManagerDataSource("jdbc:postgresql://localhost/unused");
+		}
+
+		@Bean
+		RecordedTraces recordedTraces() {
+			return EmptyRecordedTraces.create();
 		}
 
 		@Bean

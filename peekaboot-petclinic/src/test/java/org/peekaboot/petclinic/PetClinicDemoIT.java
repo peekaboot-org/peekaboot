@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -183,6 +184,29 @@ class PetClinicDemoIT {
 		// Identities restart after the seed.
 		assertThat(jdbc.sql(insertOwner).query(Integer.class).single()).isEqualTo(11);
 		reset.reset();
+	}
+
+	@Test
+	void theDemoHidesHostDetails() {
+		JsonNode runtime = getJson("/peekaboot/api/actuator/all/insights").path("runtime");
+
+		assertThat(runtime.path("hostDetailsHidden").asBoolean()).isTrue();
+		assertThat(runtime.path("process").isNull()).isTrue();
+	}
+
+	@Test
+	void theResetForgetsTheTracesVisitorsLeft() {
+		String marker = "pk-visitor-" + UUID.randomUUID();
+		String visited = traceIdOf(get("/owners?lastName=" + marker));
+		awaitTrace(visited);
+		assertThat(get("/peekaboot/api/traces?view=full").body()).contains(marker);
+
+		reset.reset();
+
+		assertThat(get("/peekaboot/api/traces/" + visited).statusCode()).isEqualTo(404);
+		assertThat(get("/peekaboot/api/traces?view=full").body()).doesNotContain(marker);
+		String after = traceIdOf(get("/owners?lastName="));
+		assertThat(awaitTrace(after).path("summary").path("traceId").asString()).isEqualTo(after);
 	}
 
 	@Test

@@ -56,20 +56,11 @@ class DemoDataResetWalkIT {
 	@Test
 	void theResetsTruncateKeepsItsText() {
 		PeekabootApi api = new PeekabootApi(port);
-		JsonNode listed = api.awaitListed("rootActionType=SCHEDULED_JOB&rootOperation="
-				+ PeekabootApi.enc("task demoDataReset.reset") + "&limit=1")
-			.getFirst();
-		String traceId = listed.path("traceId").asString();
-
-		JsonNode trace = api.awaitTrace(traceId,
-				t -> "SCHEDULED_JOB".equals(t.path("summary").path("rootActionType").asString()));
-
-		JsonNode truncate = null;
-		for (JsonNode query : trace.path("data").path("queries")) {
-			if (query.path("statement").path("text").asString().startsWith("TRUNCATE ")) {
-				truncate = query;
-			}
-		}
+		JsonNode trace = api.awaitListedTrace("rootActionType=SCHEDULED_JOB&rootOperation="
+				+ PeekabootApi.enc("task demoDataReset.reset") + "&limit=1",
+				t -> "SCHEDULED_JOB".equals(t.path("summary").path("rootActionType").asString())
+						&& truncateQueryOf(t) != null);
+		JsonNode truncate = truncateQueryOf(trace);
 		assertThat(truncate).as("a TRUNCATE query in %s", trace).isNotNull();
 		String text = truncate.path("statement").path("text").asString();
 		Matcher matcher = TRUNCATE.matcher(text);
@@ -79,6 +70,16 @@ class DemoDataResetWalkIT {
 					"specialties", "owners", "visits"));
 		String spanId = truncate.path("spanId").asString();
 		assertThat(spanNamed(trace.path("data").path("rootSpan"), spanId)).hasValue("TRUNCATE");
+	}
+
+	private static JsonNode truncateQueryOf(JsonNode trace) {
+		JsonNode truncate = null;
+		for (JsonNode query : trace.path("data").path("queries")) {
+			if (query.path("statement").path("text").asString().startsWith("TRUNCATE ")) {
+				truncate = query;
+			}
+		}
+		return truncate;
 	}
 
 	private static Optional<String> spanNamed(JsonNode span, String spanId) {
