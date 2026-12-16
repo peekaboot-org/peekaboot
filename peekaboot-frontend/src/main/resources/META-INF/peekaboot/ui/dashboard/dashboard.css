@@ -350,9 +350,9 @@
 .pk-trace-item__main-line { display: flex; align-items: center; gap: var(--pk-space-sm); width: 100%; }
 .pk-trace-item__icon { margin-right: var(--pk-space-sm); font-size: 1.1em; }
 .pk-trace-item__path { flex: 1; font-family: var(--pk-font-mono); font-size: var(--pk-text-sm); color: var(--pk-text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The catch-all route beside it is short; the requested path takes the room and ellipsises first. */
+/* Beside a catch-all route the requested path keeps a floor of the row, so a long route ellipsises first. */
 .pk-trace-item__path:has(+ .pk-trace-item__request-path) { flex: 0 1 auto; }
-.pk-trace-item__request-path { flex: 1; font-family: var(--pk-font-mono); font-size: var(--pk-text-sm); color: var(--pk-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-trace-item__request-path { flex: 1 1 auto; min-width: 45%; font-family: var(--pk-font-mono); font-size: var(--pk-text-sm); color: var(--pk-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-trace-item__action-label { font-size: var(--pk-text-xs); color: var(--pk-text-muted); margin-left: var(--pk-space-xs); }
 .pk-trace-item__duration { font-family: var(--pk-font-mono); font-size: var(--pk-text-sm); color: var(--pk-text-muted); }
 /* The trace id is a .pk-copy control (components.css); it only needs a width bound here
