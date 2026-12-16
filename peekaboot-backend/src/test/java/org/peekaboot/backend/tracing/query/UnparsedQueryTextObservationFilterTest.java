@@ -225,6 +225,25 @@ class UnparsedQueryTextObservationFilterTest {
         assertThat(keysOf(filter.map(connection))).isEmpty();
     }
 
+    /** The filter runs inside the application's JDBC call, so a statement it cannot read must not fail that call. */
+    @Test
+    void aStatementThatCannotBeReadLeavesTheContextAsItWas() {
+        QueryContext unreadable = query(H2_URL);
+        unreadable.setQueryInfoList(List.of(new QueryInfo() {
+            @Override
+            public String getQuery() {
+                throw new IllegalStateException("cannot read the statement");
+            }
+        }));
+        unreadable.setContextualName("orders");
+
+        Observation.Context query = filter.map(unreadable);
+
+        assertThat(query).isSameAs(unreadable);
+        assertThat(query.getHighCardinalityKeyValue(MASKED_TEXT_KEY)).isNull();
+        assertThat(query.getContextualName()).isEqualTo("orders");
+    }
+
     private static QueryContext query(String url, String... statements) {
         QueryContext query = new QueryContext();
         query.setUrl(url);
