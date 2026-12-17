@@ -114,7 +114,8 @@ A span counts as a query when it is a CLIENT span with any `db.*` or `jdbc.query
 
 The `demo` profile runs the app as the anonymous public demo on a container host, with
 PostgreSQL, MySQL, Redis, go-httpbin, Kafka and Mailpit as sidecars and a proxy in front. Peekaboot's guard
-and unmasking are off, storage is off, the trace store keeps 200 traces and the database at
+and unmasking are off, host details are hidden (`peekaboot.insights.host-details.enabled`), storage
+is off, the trace store keeps 200 traces and the database at
 most 200 orders. Tomcat applies the proxy's `X-Forwarded-*` headers. Docker Compose is off.
 
 | Expects | What |

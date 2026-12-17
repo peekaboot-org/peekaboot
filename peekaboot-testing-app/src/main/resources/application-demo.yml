@@ -58,6 +58,9 @@ peekaboot:
     enabled: true
   unmasking:
     enabled: false
+  insights:
+    host-details:
+      enabled: false
   storage:
     enabled: false
   tracing:
