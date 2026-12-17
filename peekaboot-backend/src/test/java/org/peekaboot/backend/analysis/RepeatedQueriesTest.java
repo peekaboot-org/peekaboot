@@ -19,7 +19,7 @@ import org.peekaboot.backend.domain.trace.RepeatedQueryIssue;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.testsupport.SpanNodes;
-import org.peekaboot.backend.tracing.query.UnparsedQueryTextObservationFilter;
+import org.peekaboot.backend.tracing.query.QueryTextMaskingObservationFilter;
 
 class RepeatedQueriesTest {
 
@@ -223,7 +223,7 @@ class RepeatedQueriesTest {
         QueryContext context = new QueryContext();
         context.setUrl("jdbc:sqlserver://db.internal:1433;databaseName=orders");
         context.setQueryInfoList(List.of(new QueryInfo(sql)));
-        new UnparsedQueryTextObservationFilter().map(context);
+        new QueryTextMaskingObservationFilter().map(context);
         Map<String, String> tags =
                 context.getAllKeyValues().stream().collect(Collectors.toMap(KeyValue::getKey, KeyValue::getValue));
         return node(spanId)

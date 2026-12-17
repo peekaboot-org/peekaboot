@@ -69,8 +69,12 @@ public final class DbSpans {
 
     /** The tags an instrumentation records a statement's text under, as opposed to the ones Peekaboot adds. */
     public static boolean isInstrumentationStatementTag(String key) {
-        return OPEN_TELEMETRY_STATEMENT_TAGS.contains(key)
-                || BATCH_STATEMENT_TAG.matcher(key).matches();
+        return OPEN_TELEMETRY_STATEMENT_TAGS.contains(key) || isPlainModeStatementTag(key);
+    }
+
+    /** datasource-proxy's per-statement tag, {@code jdbc.query[N]}: where plain JDBC mode records a statement. */
+    public static boolean isPlainModeStatementTag(String key) {
+        return BATCH_STATEMENT_TAG.matcher(key).matches();
     }
 
     /** datasource-proxy's result-set span: the one that carries the row count of the query before it. */

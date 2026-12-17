@@ -130,8 +130,7 @@
   such as `TRUNCATE … RESTART IDENTITY`, showed no statement, and its span was named after the
   database. Every stored-procedure call showed none either, since the convention records no text
   for it. Both now show their SQL with every string, number, hex and dollar-quoted literal
-  replaced by `?`, and their `statement` in the API is no longer `null`. In plain JDBC mode a
-  stored-procedure call keeps its SQL as written, like every statement there. A script that
+  replaced by `?`, and their `statement` in the API is no longer `null`. A script that
   expected no statement on these spans must accept one.
 - **An unparsed statement's span is named after its first keyword where the instrumentation named
   none.** The keyword also becomes `db.operation.name`, and the span carries the masked text as
@@ -141,6 +140,15 @@
   shows as one `?`, tagged `peekaboot.db.query.masked-to-the-end`, and a statement over 16,000
   characters ends in one `?` within that length. A statement tagged that way never counts toward a
   REPEATED_QUERY issue. Match on the keyword where you matched a span named after the database.
+- **Plain JDBC mode masks SQL literals too.** Without `datasource-micrometer-opentelemetry`, a
+  statement's `jdbc.query[N]` tags showed its literals as written, on the dashboard, in the API and
+  to your exporters. Every string, number, hex and dollar-quoted literal now reads `?`, as under the
+  OpenTelemetry convention. Where a literal's end is unclear, the rest of the statement reads as one
+  `?`, and a statement over 16,000 characters ends in one `?` within that length, where your
+  exporters received it whole. Either way the span carries `peekaboot.db.query.masked-to-the-end`
+  and never counts toward a REPEATED_QUERY issue. Bind values, where
+  `peekaboot.tracing.bind-parameters.enabled` records them, still show, so a script that read values
+  from the statement text must read a prepared statement's bind parameters instead.
 
 ### New
 

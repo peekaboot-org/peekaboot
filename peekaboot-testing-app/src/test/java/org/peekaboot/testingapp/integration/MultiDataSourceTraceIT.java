@@ -206,12 +206,10 @@ class MultiDataSourceTraceIT {
                 assertThat(storedSpan(traceId, call).name()).isEqualTo("CALL pk_note");
             }
         }
-        if (!PLAIN) {
-            assertThat(calls.stream()
-                            .map(call -> call.path("statement").path("text").asString()))
-                    .containsExactlyInAnyOrder("call pk_note(?)", "{call pk_note(?)}");
-            assertThat(trace.toString()).doesNotContain(StoredProcedureFixtureController.SECRET);
-        }
+        assertThat(calls.stream()
+                        .map(call -> call.path("statement").path("text").asString()))
+                .containsExactlyInAnyOrder("call pk_note(?)", "{call pk_note(?)}");
+        assertThat(trace.toString()).doesNotContain(StoredProcedureFixtureController.SECRET);
     }
 
     private SpanData storedSpan(String traceId, JsonNode query) {

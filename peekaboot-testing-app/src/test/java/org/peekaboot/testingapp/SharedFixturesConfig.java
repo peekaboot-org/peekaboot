@@ -5,6 +5,7 @@ import javax.sql.DataSource;
 import org.peekaboot.fixtures.DigestFixtureController;
 import org.peekaboot.fixtures.HeldRequestController;
 import org.peekaboot.fixtures.LateSpanController;
+import org.peekaboot.fixtures.LiteralStatementsFixtureController;
 import org.peekaboot.fixtures.MaskingFixtureController;
 import org.peekaboot.fixtures.OutcomeFixtureController;
 import org.peekaboot.fixtures.PlainStatementFixtureController;
@@ -88,6 +89,11 @@ public class SharedFixturesConfig {
     @Bean
     VisitorMarkupController visitorMarkupController(DataSource dataSource, Tracer tracer) {
         return new VisitorMarkupController(dataSource, tracer);
+    }
+
+    @Bean
+    LiteralStatementsFixtureController literalStatementsFixtureController(DataSource dataSource) {
+        return new LiteralStatementsFixtureController(dataSource);
     }
 
     @Bean

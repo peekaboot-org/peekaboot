@@ -6,7 +6,7 @@ import net.ttddyy.observation.tracing.QueryContext;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.query.QueryDatabaseProductObservationFilter;
 import org.peekaboot.backend.tracing.query.QueryParameterObservationFilter;
-import org.peekaboot.backend.tracing.query.UnparsedQueryTextObservationFilter;
+import org.peekaboot.backend.tracing.query.QueryTextMaskingObservationFilter;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -27,7 +27,7 @@ class QueryParameterAutoConfigurationTest {
                 .run(context -> assertThat(context)
                         .doesNotHaveBean(QueryParameterObservationFilter.class)
                         .hasSingleBean(QueryDatabaseProductObservationFilter.class)
-                        .hasSingleBean(UnparsedQueryTextObservationFilter.class));
+                        .hasSingleBean(QueryTextMaskingObservationFilter.class));
     }
 
     /** A detected switch is always in the environment; without it the capture fails closed. */
@@ -39,7 +39,7 @@ class QueryParameterAutoConfigurationTest {
                 .run(context -> assertThat(context)
                         .doesNotHaveBean(QueryParameterObservationFilter.class)
                         .hasSingleBean(QueryDatabaseProductObservationFilter.class)
-                        .hasSingleBean(UnparsedQueryTextObservationFilter.class));
+                        .hasSingleBean(QueryTextMaskingObservationFilter.class));
     }
 
     @Test
@@ -48,7 +48,7 @@ class QueryParameterAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(QueryParameterObservationFilter.class);
             assertThat(context).hasSingleBean(QueryDatabaseProductObservationFilter.class);
-            assertThat(context).hasSingleBean(UnparsedQueryTextObservationFilter.class);
+            assertThat(context).hasSingleBean(QueryTextMaskingObservationFilter.class);
         });
     }
 
@@ -62,7 +62,7 @@ class QueryParameterAutoConfigurationTest {
                     assertThat(context)
                             .doesNotHaveBean(QueryParameterObservationFilter.class)
                             .doesNotHaveBean(QueryDatabaseProductObservationFilter.class)
-                            .doesNotHaveBean(UnparsedQueryTextObservationFilter.class);
+                            .doesNotHaveBean(QueryTextMaskingObservationFilter.class);
                 });
     }
 
@@ -73,7 +73,7 @@ class QueryParameterAutoConfigurationTest {
                 .run(context -> assertThat(context)
                         .doesNotHaveBean(QueryParameterObservationFilter.class)
                         .doesNotHaveBean(QueryDatabaseProductObservationFilter.class)
-                        .doesNotHaveBean(UnparsedQueryTextObservationFilter.class));
+                        .doesNotHaveBean(QueryTextMaskingObservationFilter.class));
     }
 
     /** Without tracing there is no store for the tag to reach, and no reason to put values on a span. */
@@ -84,7 +84,7 @@ class QueryParameterAutoConfigurationTest {
                 .run(context -> assertThat(context)
                         .doesNotHaveBean(QueryParameterObservationFilter.class)
                         .doesNotHaveBean(QueryDatabaseProductObservationFilter.class)
-                        .doesNotHaveBean(UnparsedQueryTextObservationFilter.class));
+                        .doesNotHaveBean(QueryTextMaskingObservationFilter.class));
     }
 
     /**
@@ -101,7 +101,7 @@ class QueryParameterAutoConfigurationTest {
                     assertThat(context)
                             .doesNotHaveBean(QueryParameterObservationFilter.class)
                             .doesNotHaveBean(QueryDatabaseProductObservationFilter.class)
-                            .doesNotHaveBean(UnparsedQueryTextObservationFilter.class);
+                            .doesNotHaveBean(QueryTextMaskingObservationFilter.class);
                 });
     }
 
@@ -115,7 +115,7 @@ class QueryParameterAutoConfigurationTest {
                     assertThat(context)
                             .doesNotHaveBean(QueryParameterObservationFilter.class)
                             .doesNotHaveBean(QueryDatabaseProductObservationFilter.class)
-                            .doesNotHaveBean(UnparsedQueryTextObservationFilter.class);
+                            .doesNotHaveBean(QueryTextMaskingObservationFilter.class);
                 });
     }
 }
