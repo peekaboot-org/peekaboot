@@ -5,8 +5,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * Small navigation helpers shared by the HTTP-level masking tests
  * ({@code ActuatorMaskingIT}, {@code UnmaskingDisabledIT}, {@code UnmaskingEnabledIT},
- * {@code ActuatorValuesIgnoreApplicationSettingsIT}) that need to find one specific
- * property inside the Config/Environment tabs' JSON shape.
+ * {@code ActuatorValuesIgnoreApplicationSettingsIT}, {@code HostDetailsIT},
+ * {@code HostDetailsHiddenIT}) that need to find one specific property or health component
+ * inside the insights JSON.
  */
 final class ActuatorInsightsJson {
 
@@ -52,5 +53,15 @@ final class ActuatorInsightsJson {
             }
         }
         return null;
+    }
+
+    /** HealthInfo shape: {components: [{name, status, details}]}, one flat list; fails naming {@code name} when absent. */
+    static JsonNode healthComponent(JsonNode healthInfo, String name) {
+        for (JsonNode component : healthInfo.path("components")) {
+            if (name.equals(component.path("name").asString(null))) {
+                return component;
+            }
+        }
+        throw new AssertionError("no " + name + " component in " + healthInfo);
     }
 }

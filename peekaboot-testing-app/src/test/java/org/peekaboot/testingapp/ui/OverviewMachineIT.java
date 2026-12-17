@@ -3,15 +3,12 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Response;
-import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.BoundingBox;
 import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.domain.runtime.ContainerRuntime;
 import org.peekaboot.backend.domain.runtime.CpuTopology;
@@ -30,21 +27,6 @@ class OverviewMachineIT extends PlaywrightTestBase {
         return (String) page.evaluate(
                 "async (value) => (await import('/peekaboot/ui/shared/format.js')).formatBytes(Number(value))",
                 String.valueOf(bytes));
-    }
-
-    /** Serves every insights answer with its {@code runtime} node changed by {@code rewrite}. */
-    private void serveRuntimeRewrittenBy(Consumer<ObjectNode> rewrite) {
-        serveInsightsRewrittenBy(insights -> rewrite.accept((ObjectNode) insights.path("runtime")));
-    }
-
-    /** Serves every insights answer changed by {@code rewrite}. */
-    private void serveInsightsRewrittenBy(Consumer<ObjectNode> rewrite) {
-        page.route("**/peekaboot/api/actuator/all/insights**", route -> {
-            APIResponse response = route.fetch();
-            ObjectNode insights = (ObjectNode) readJson(response.text());
-            rewrite.accept(insights);
-            route.fulfill(new Route.FulfillOptions().setResponse(response).setBody(insights.toString()));
-        });
     }
 
     /** Splits by address family the way the card does: a ":" in the literal means IPv6. */

@@ -39,6 +39,8 @@ public class InsightsProperties {
 
     private Problems problems = new Problems();
 
+    private HostDetails hostDetails = new HostDetails();
+
     private static List<Level> defaultLevels() {
         List<Level> defaults = new ArrayList<>();
         defaults.add(Level.of(Duration.ofSeconds(10), 90));
@@ -158,6 +160,14 @@ public class InsightsProperties {
         this.problems = problems;
     }
 
+    public HostDetails getHostDetails() {
+        return hostDetails;
+    }
+
+    public void setHostDetails(HostDetails hostDetails) {
+        this.hostDetails = hostDetails;
+    }
+
     /** The configured value, else the coarsest level's span. */
     public Duration snapshotMaxAge(@Nullable Duration configured) {
         if (configured != null) {
@@ -245,6 +255,26 @@ public class InsightsProperties {
 
         public void setErrorLogs(int errorLogs) {
             this.errorLogs = errorLogs;
+        }
+    }
+
+    /** The facts that name the machine the application runs on. */
+    public static class HostDetails {
+
+        /**
+         * Whether the host's facts are served. Off, the Overview, the API and the startup banner leave
+         * out the OS version and architecture, the CPU model and topology, the network addresses, the
+         * process user and tree, and the disk path and sizes, and the Environment tab masks the host's
+         * identity variables and system properties.
+         */
+        private boolean enabled = true;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
         }
     }
 

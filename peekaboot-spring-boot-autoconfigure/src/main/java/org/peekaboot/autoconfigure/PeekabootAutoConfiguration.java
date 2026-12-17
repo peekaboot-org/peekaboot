@@ -97,14 +97,16 @@ public class PeekabootAutoConfiguration {
             ObjectProvider<DataSourceMetadataList> dataSourceMetadataList,
             ApplicationGitProperties applicationGitProperties,
             ObjectProvider<OverviewGitConfiguration> infoGitContributorOn,
-            PeekabootProperties properties) {
+            PeekabootProperties properties,
+            InsightsProperties insightsProperties) {
         return new ActuatorInsightsService(
                 actuatorReadings,
                 actuatorResponseParser,
                 maskingEngine,
                 dataSourceMetadataList,
                 infoGitContributorOn.getIfAvailable() != null ? applicationGitProperties : null,
-                properties);
+                properties,
+                insightsProperties.getHostDetails().isEnabled());
     }
 
     /** Present exactly where Boot's git info contributor is on, since a host that turns it off keeps git off the Overview too. */
@@ -116,8 +118,13 @@ public class PeekabootAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public MetricsService peekabootMetricsService(
-            ObjectProvider<MeterRegistry> meterRegistry, MaskingEngine maskingEngine) {
-        return new MetricsService(meterRegistry.getIfAvailable(), maskingEngine);
+            ObjectProvider<MeterRegistry> meterRegistry,
+            MaskingEngine maskingEngine,
+            InsightsProperties insightsProperties) {
+        return new MetricsService(
+                meterRegistry.getIfAvailable(),
+                maskingEngine,
+                insightsProperties.getHostDetails().isEnabled());
     }
 
     /** The trace store is absent while {@code peekaboot.tracing.enabled} is false; the service then reports tracing unavailable. */

@@ -35,6 +35,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @TestingAppTest
 abstract class PlaywrightTestBase {
@@ -335,6 +336,21 @@ abstract class PlaywrightTestBase {
             Map<String, String> headers = new HashMap<>(response.headers());
             headers.put("content-security-policy", policy);
             route.fulfill(new Route.FulfillOptions().setResponse(response).setHeaders(headers));
+        });
+    }
+
+    /** Serves every insights answer with its {@code runtime} node changed by {@code rewrite}. */
+    protected void serveRuntimeRewrittenBy(Consumer<ObjectNode> rewrite) {
+        serveInsightsRewrittenBy(insights -> rewrite.accept((ObjectNode) insights.path("runtime")));
+    }
+
+    /** Serves every insights answer changed by {@code rewrite}. */
+    protected void serveInsightsRewrittenBy(Consumer<ObjectNode> rewrite) {
+        page.route("**/peekaboot/api/actuator/all/insights**", route -> {
+            APIResponse response = route.fetch();
+            ObjectNode insights = (ObjectNode) readJson(response.text());
+            rewrite.accept(insights);
+            route.fulfill(new Route.FulfillOptions().setResponse(response).setBody(insights.toString()));
         });
     }
 

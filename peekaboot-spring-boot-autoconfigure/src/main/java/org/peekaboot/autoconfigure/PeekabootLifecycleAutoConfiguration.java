@@ -5,6 +5,7 @@ import org.peekaboot.backend.config.ApplicationIdentity;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.datasource.DataSourceMetadataList;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
+import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.peekaboot.backend.lifecycle.ActiveProfilesLine;
 import org.peekaboot.backend.lifecycle.ApplicationGitProperties;
 import org.peekaboot.backend.lifecycle.ApplicationReadyListener;
@@ -27,6 +28,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.info.ProjectInfoAutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -44,6 +46,7 @@ import org.springframework.core.env.Environment;
         afterName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
 @ConditionalOnBooleanProperty(PeekabootPropertyKeys.ENABLED)
 @ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.LIFECYCLE_ENABLED, matchIfMissing = true)
+@EnableConfigurationProperties(InsightsProperties.class)
 @Import({MaskingConfiguration.class, ApplicationIdentityConfiguration.class, ApplicationGitPropertiesConfiguration.class
 })
 public class PeekabootLifecycleAutoConfiguration {
@@ -78,7 +81,8 @@ public class PeekabootLifecycleAutoConfiguration {
             ConfigurableListableBeanFactory beanFactory,
             ObjectProvider<HikariPoolInfo> hikariPoolInfoProvider,
             MaskingEngine maskingEngine,
-            ApplicationContext applicationContext) {
+            ApplicationContext applicationContext,
+            InsightsProperties insightsProperties) {
         DataSourceMetadataList dataSourceMetadataList =
                 dataSourceMetadataListProvider.getIfAvailable(() -> DataSourceMetadataList.EMPTY);
         return new ApplicationReadyListener(
@@ -90,7 +94,8 @@ public class PeekabootLifecycleAutoConfiguration {
                 ApplicationBeans.ofType(beanFactory, DataSource.class),
                 hikariPoolInfoProvider.getIfAvailable(),
                 maskingEngine,
-                applicationContext);
+                applicationContext,
+                insightsProperties.getHostDetails().isEnabled());
     }
 
     /**

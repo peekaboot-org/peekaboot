@@ -7,15 +7,18 @@ import org.peekaboot.backend.actuator.parsed.HealthResponse;
 import org.peekaboot.backend.domain.health.HealthComponent;
 import org.peekaboot.backend.domain.health.HealthInfo;
 import org.peekaboot.backend.domain.health.HealthStatus;
+import org.peekaboot.backend.masking.HostIdentity;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.TreeMasker;
 
 public class HealthMapper {
 
     private final TreeMasker treeMasker;
+    private final boolean hostDetailsShown;
 
-    public HealthMapper(MaskingEngine maskingEngine) {
+    public HealthMapper(MaskingEngine maskingEngine, boolean hostDetailsShown) {
         this.treeMasker = new TreeMasker(maskingEngine);
+        this.hostDetailsShown = hostDetailsShown;
     }
 
     public HealthInfo map(HealthResponse health, boolean unmask) {
@@ -49,9 +52,16 @@ public class HealthMapper {
             String name = namePrefix + entry.getKey();
             HealthResponse.ComponentDescriptor component = entry.getValue();
             HealthStatus componentStatus = HealthStatus.fromString(component.status());
-            // a custom HealthIndicator can put anything in details, so they are masked as a tree
-            result.add(new HealthComponent(name, componentStatus, treeMasker.maskMap(component.details(), unmask)));
+            result.add(new HealthComponent(name, componentStatus, details(name, component, unmask)));
             appendComponents(name + "/", component.components(), unmask, result);
         }
+    }
+
+    private Map<String, Object> details(String name, HealthResponse.ComponentDescriptor component, boolean unmask) {
+        if (!hostDetailsShown && HostIdentity.DISK_SPACE_COMPONENT.equals(name)) {
+            return Map.of();
+        }
+        // a custom HealthIndicator can put anything in details, so they are masked as a tree
+        return treeMasker.maskMap(component.details(), unmask);
     }
 }

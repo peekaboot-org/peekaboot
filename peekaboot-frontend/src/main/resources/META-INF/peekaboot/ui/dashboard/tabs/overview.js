@@ -154,10 +154,12 @@ function renderJavaInfo(container, application, formats) {
 function renderOsInfo(container, runtime, formats) {
     const os = runtime?.os;
     const process = runtime?.process;
+    const hostDetailsHidden = runtime?.hostDetailsHidden;
 
-    fillCard(container, '#os-info', os || process ? {os, process} : null, 'No system info available', formats, body => {
+    const facts = os || process || hostDetailsHidden ? {os, process, hostDetailsHidden} : null;
+    fillCard(container, '#os-info', facts, 'No system info available', formats, body => {
         if (os) {
-            if (os.name) body.appendChild(kvRow('OS', `${os.name} ${os.version || ''}`));
+            if (os.name) body.appendChild(kvRow('OS', os.version ? `${os.name} ${os.version}` : os.name));
             if (os.arch) body.appendChild(kvRow('Architecture', os.arch));
         }
 
@@ -175,6 +177,8 @@ function renderOsInfo(container, runtime, formats) {
                 body.appendChild(kvRow('Process Tree', tree, {mono: true}));
             }
         }
+
+        if (hostDetailsHidden) body.appendChild(emptyState('Host details are hidden (peekaboot.insights.host-details.enabled=false)'));
     });
 }
 

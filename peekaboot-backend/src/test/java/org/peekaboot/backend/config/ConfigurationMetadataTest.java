@@ -39,16 +39,17 @@ class ConfigurationMetadataTest {
     /** The processor reads a default off the field initializer, which only a source file holds. */
     @Test
     void aPropertyCarriesTheDefaultItsFieldIsInitialisedWith() throws IOException, URISyntaxException {
-        JsonNode slowSpan = metadata()
-                .path("properties")
-                .valueStream()
-                .filter(property -> "peekaboot.tracing.slow-span-threshold"
-                        .equals(property.path("name").asString()))
-                .findFirst()
-                .orElseThrow();
+        JsonNode slowSpan = property("peekaboot.tracing.slow-span-threshold");
 
         assertThat(DurationStyle.detectAndParse(slowSpan.path("defaultValue").asString(), ChronoUnit.MILLIS))
                 .isEqualTo(new PeekabootTracingProperties().getSlowSpanThreshold());
+    }
+
+    /** A switch no launch decides shows its field's initializer as the default. */
+    @Test
+    void theHostDetailsSwitchDefaultsToOn() throws IOException, URISyntaxException {
+        assertThat(property("peekaboot.insights.host-details.enabled").path("defaultValue"))
+                .hasToString("true");
     }
 
     /** The value comes from the launch, so the IDE shows none; the description says which. */
@@ -63,12 +64,7 @@ class ConfigurationMetadataTest {
                 "peekaboot.tracing.bind-parameters.enabled"
             })
     void aDetectedSwitchCarriesNoDefault(String name) throws IOException, URISyntaxException {
-        JsonNode property = metadata()
-                .path("properties")
-                .valueStream()
-                .filter(candidate -> name.equals(candidate.path("name").asString()))
-                .findFirst()
-                .orElseThrow();
+        JsonNode property = property(name);
 
         assertThat(property.has("defaultValue")).isFalse();
         assertThat(property.path("description").asString())
@@ -96,6 +92,15 @@ class ConfigurationMetadataTest {
                         .map(property -> property.path("name").asString())
                         .filter(name -> name.endsWith("-threshold-ms")))
                 .isEmpty();
+    }
+
+    private static JsonNode property(String name) throws IOException, URISyntaxException {
+        return metadata()
+                .path("properties")
+                .valueStream()
+                .filter(property -> name.equals(property.path("name").asString()))
+                .findFirst()
+                .orElseThrow();
     }
 
     /** Read off this module's classes directory, never off the classpath, where Spring Boot's own jars carry the same name. */

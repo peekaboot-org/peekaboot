@@ -26,14 +26,14 @@ class MetricsServiceTest {
     @Test
     void isAvailableWithAMeterRegistry() {
         MeterRegistry registry = new SimpleMeterRegistry();
-        MetricsService service = new MetricsService(registry, new MaskingEngine());
+        MetricsService service = new MetricsService(registry, new MaskingEngine(), true);
 
         assertThat(service.isAvailable()).isTrue();
     }
 
     @Test
     void reportsNoMetricsWithoutAMeterRegistry() {
-        MetricsService service = new MetricsService(null, new MaskingEngine());
+        MetricsService service = new MetricsService(null, new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics(null);
 
@@ -61,7 +61,7 @@ class MetricsServiceTest {
                 .tags("area", "heap", "id", "Old Gen")
                 .register(registry);
 
-        MetricsService service = new MetricsService(registry, new MaskingEngine());
+        MetricsService service = new MetricsService(registry, new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics(null);
 
@@ -126,7 +126,7 @@ class MetricsServiceTest {
                 .register(registry)
                 .increment(42);
 
-        MetricsService service = new MetricsService(registry, new MaskingEngine());
+        MetricsService service = new MetricsService(registry, new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics(null);
 
@@ -151,7 +151,7 @@ class MetricsServiceTest {
         Counter.builder("a.metric").register(registry);
         Counter.builder("m.metric").register(registry);
 
-        MetricsService service = new MetricsService(registry, new MaskingEngine());
+        MetricsService service = new MetricsService(registry, new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics(null);
 
@@ -166,7 +166,7 @@ class MetricsServiceTest {
                 .tags(Tags.of("env", "prod", "region", "us-east"))
                 .register(registry);
 
-        MetricsService service = new MetricsService(registry, new MaskingEngine());
+        MetricsService service = new MetricsService(registry, new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics(null);
 
@@ -178,7 +178,7 @@ class MetricsServiceTest {
 
     @Test
     void listsOnlyTheMetersWhoseNameStartsWithThePrefix() {
-        MetricsService service = new MetricsService(threeMeters(), new MaskingEngine());
+        MetricsService service = new MetricsService(threeMeters(), new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics("jvm.");
 
@@ -189,7 +189,7 @@ class MetricsServiceTest {
 
     @Test
     void aPrefixThatMatchesNothingListsNothing() {
-        MetricsService service = new MetricsService(threeMeters(), new MaskingEngine());
+        MetricsService service = new MetricsService(threeMeters(), new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics("tomcat.");
 
@@ -199,7 +199,7 @@ class MetricsServiceTest {
     @ParameterizedTest
     @ValueSource(strings = {"JVM.", " jvm.", "jvm. "})
     void matchesThePrefixAsWritten(String prefix) {
-        MetricsService service = new MetricsService(threeMeters(), new MaskingEngine());
+        MetricsService service = new MetricsService(threeMeters(), new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics(prefix);
 
@@ -209,7 +209,7 @@ class MetricsServiceTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "  "})
     void aBlankPrefixListsEveryMeter(String prefix) {
-        MetricsService service = new MetricsService(threeMeters(), new MaskingEngine());
+        MetricsService service = new MetricsService(threeMeters(), new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics(prefix);
 
@@ -220,11 +220,33 @@ class MetricsServiceTest {
 
     @Test
     void aPrefixWithoutARegistryListsNothing() {
-        MetricsService service = new MetricsService(null, new MaskingEngine());
+        MetricsService service = new MetricsService(null, new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics("jvm.");
 
         assertThat(result.metrics()).isEmpty();
+    }
+
+    @Test
+    void listsTheDiskMetersWhileHostDetailsAreShown() {
+        MetricsService service = new MetricsService(withDiskMeters(), new MaskingEngine(), true);
+
+        MetricsInfo result = service.getMetrics(null);
+
+        assertThat(result.metrics())
+                .extracting(MetricGroup::name)
+                .containsExactly("disk.free", "disk.total", "jvm.threads.live");
+    }
+
+    /** Boot's disk meters carry the path in a tag and the sizes as values. */
+    @Test
+    void leavesTheDiskMetersOutWhileHostDetailsAreHidden() {
+        MetricsService service = new MetricsService(withDiskMeters(), new MaskingEngine(), false);
+
+        assertThat(service.getMetrics(null).metrics())
+                .extracting(MetricGroup::name)
+                .containsExactly("jvm.threads.live");
+        assertThat(service.getMetrics("disk.").metrics()).isEmpty();
     }
 
     /**
@@ -240,7 +262,7 @@ class MetricsServiceTest {
                 .tags(Tags.of("api-key", "sk-abcdefghijklmnopqrstuvwxyz012345678", "region", "eu-west-1"))
                 .register(registry);
 
-        MetricsService service = new MetricsService(registry, new MaskingEngine());
+        MetricsService service = new MetricsService(registry, new MaskingEngine(), true);
 
         MetricsInfo result = service.getMetrics(null);
 
@@ -275,9 +297,17 @@ class MetricsServiceTest {
         return registry;
     }
 
+    private static MeterRegistry withDiskMeters() {
+        MeterRegistry registry = new SimpleMeterRegistry();
+        Gauge.builder("disk.free", () -> 1024).tag("path", "/srv/app").register(registry);
+        Gauge.builder("disk.total", () -> 4096).tag("path", "/srv/app").register(registry);
+        Gauge.builder("jvm.threads.live", () -> 8).register(registry);
+        return registry;
+    }
+
     /** The one measurement of the one meter a test registered. */
     private static MetricMeasurement firstMeasurement(MeterRegistry registry) {
-        return new MetricsService(registry, new MaskingEngine())
+        return new MetricsService(registry, new MaskingEngine(), true)
                 .getMetrics(null)
                 .metrics()
                 .get(0)

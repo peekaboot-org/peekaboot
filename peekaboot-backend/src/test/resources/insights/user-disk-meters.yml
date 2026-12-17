@@ -1,0 +1,15 @@
+# The operator's own reads of Boot's disk meters, beside a series that names no host.
+tiles:
+  - id: disk-free
+    label: Disk free
+    meter: disk.free
+    format: bytes
+panels:
+  - id: storage
+    title: Storage
+    unit: bytes
+    series:
+      - { id: free, label: Free, meter: disk.free }
+      - { id: spare, label: Spare, meter: app.spare.bytes, alternatives: [ { meter: disk.free } ] }
+      - { id: used, label: Used, meter: app.used.bytes, subtract-meter: disk.free }
+      - { id: heap, label: Heap, meter: jvm.memory.used }

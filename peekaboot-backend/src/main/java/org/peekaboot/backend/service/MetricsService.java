@@ -16,6 +16,7 @@ import org.peekaboot.backend.domain.metrics.MetricGroup;
 import org.peekaboot.backend.domain.metrics.MetricMeasurement;
 import org.peekaboot.backend.domain.metrics.MetricStatistic;
 import org.peekaboot.backend.domain.metrics.MetricsInfo;
+import org.peekaboot.backend.masking.HostIdentity;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.TagMasker;
 import org.peekaboot.backend.problem.RequestParameters;
@@ -27,9 +28,14 @@ public class MetricsService {
 
     private final TagMasker tagMasker;
 
-    public MetricsService(@Nullable MeterRegistry meterRegistry, MaskingEngine maskingEngine) {
+    private final boolean hostDetailsShown;
+
+    /** @param hostDetailsShown {@code peekaboot.insights.host-details.enabled} */
+    public MetricsService(
+            @Nullable MeterRegistry meterRegistry, MaskingEngine maskingEngine, boolean hostDetailsShown) {
         this.meterRegistry = meterRegistry;
         this.tagMasker = new TagMasker(maskingEngine);
+        this.hostDetailsShown = hostDetailsShown;
     }
 
     public boolean isAvailable() {
@@ -45,6 +51,8 @@ public class MetricsService {
         String prefix = RequestParameters.text(namePrefix);
         Map<String, List<Meter>> metersByName = meterRegistry.getMeters().stream()
                 .filter(meter -> prefix == null || meter.getId().getName().startsWith(prefix))
+                .filter(meter -> hostDetailsShown
+                        || !HostIdentity.isHostMeter(meter.getId().getName()))
                 .collect(Collectors.groupingBy(meter -> meter.getId().getName(), TreeMap::new, Collectors.toList()));
 
         List<MetricGroup> groups = new ArrayList<>();

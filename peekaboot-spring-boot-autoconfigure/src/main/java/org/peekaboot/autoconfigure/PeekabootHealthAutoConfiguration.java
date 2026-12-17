@@ -77,7 +77,9 @@ public class PeekabootHealthAutoConfiguration {
                 health,
                 parser,
                 new HealthComponents(
-                        maskingEngine, connectionSources.orderedStream().toList()),
+                        maskingEngine,
+                        connectionSources.orderedStream().toList(),
+                        insightsProperties.getHostDetails().isEnabled()),
                 findings,
                 statusCodes,
                 properties.getHealth().isFailOnProblems());

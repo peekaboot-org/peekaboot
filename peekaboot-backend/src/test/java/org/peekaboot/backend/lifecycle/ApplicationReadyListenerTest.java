@@ -355,6 +355,24 @@ class ApplicationReadyListenerTest {
         }
     }
 
+    /** The banner lands in the Logs tab, so hiding the host details keeps the system block to the OS name. */
+    @Test
+    void hidingHostDetailsKeepsTheBannerToNameAndJava() {
+        String hidden = banner().hostDetailsShown(false).render(ReadyEvents.webApplication(8083));
+        String shown = banner().render(ReadyEvents.webApplication(8083));
+
+        assertThat(hidden.lines())
+                .contains(" Operating System: " + System.getProperty("os.name"))
+                .noneMatch(line -> line.startsWith(" Process User:") || line.startsWith(" Process Tree:"));
+        assertThat(skeleton(hidden))
+                .containsSubsequence("Java VM Version", "-", "Operating System", "-", "Heap Memory");
+        assertThat(shown.lines())
+                .contains(String.format(
+                        " Operating System: %s %s (%s)",
+                        System.getProperty("os.name"), System.getProperty("os.version"), System.getProperty("os.arch")))
+                .anyMatch(line -> line.startsWith(" Process User:"));
+    }
+
     /**
      * In a parent/child hierarchy the child's ready event is published to the parent too; the
      * parent has logged its own banner already and must not log a second one for the child.
@@ -398,6 +416,7 @@ class ApplicationReadyListenerTest {
         private DataSourceMetadataList metadata = DataSourceMetadataList.EMPTY;
         private Map<String, DataSource> dataSources = Map.of();
         private HikariPoolInfo hikariPoolInfo;
+        private boolean hostDetailsShown = true;
 
         Banner environment(Environment environment) {
             this.environment = environment;
@@ -434,6 +453,11 @@ class ApplicationReadyListenerTest {
             return this;
         }
 
+        Banner hostDetailsShown(boolean hostDetailsShown) {
+            this.hostDetailsShown = hostDetailsShown;
+            return this;
+        }
+
         /** Runs the listener of {@code event}'s own context against it and returns the single banner it logs. */
         String render(ApplicationReadyEvent event) {
             try (var capture = LogCapture.attach(ApplicationReadyListener.class)) {
@@ -459,7 +483,8 @@ class ApplicationReadyListenerTest {
                     dataSources,
                     hikariPoolInfo,
                     new MaskingEngine(),
-                    ownContext);
+                    ownContext,
+                    hostDetailsShown);
         }
     }
 

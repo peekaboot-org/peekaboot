@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.peekaboot.backend.insights.config.PanelConfigLoader;
@@ -12,6 +13,7 @@ import org.peekaboot.backend.insights.config.PanelDef;
 import org.peekaboot.backend.insights.config.PanelsFile;
 import org.peekaboot.backend.insights.config.SeriesDef;
 import org.peekaboot.backend.insights.config.TileDef;
+import org.peekaboot.backend.masking.HostIdentity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
@@ -31,11 +33,14 @@ final class InsightsPanels {
     private final List<SeriesDef> series;
     private final Set<String> shippedSeriesIds;
 
-    private InsightsPanels(PanelsFile file, PanelsFile bundled) {
+    private InsightsPanels(PanelsFile file, PanelsFile bundled, boolean hostDetailsShown) {
         this.panels = file.panels().stream()
                 .filter(panel -> panel.enabled() == null || panel.enabled())
+                .flatMap(panel -> hostDetailsShown ? Stream.of(panel) : withoutHostMeters(panel))
                 .toList();
-        this.tiles = file.tiles();
+        this.tiles = file.tiles().stream()
+                .filter(tile -> hostDetailsShown || !HostIdentity.isHostMeter(tile.meter()))
+                .toList();
         this.series = panels.stream()
                 .flatMap(panel -> panel.series().stream().map(series -> namespaced(panel, series)))
                 .toList();
@@ -47,7 +52,10 @@ final class InsightsPanels {
         Resource userOverride = userOverride(resourceLoader, properties.getConfigLocation());
         int levelCount = properties.getLevels().size();
         PanelsFile bundled = withKnownLevels(PanelConfigLoader.load(defaults), levelCount);
-        return new InsightsPanels(withUserOverride(bundled, userOverride, levelCount), bundled);
+        return new InsightsPanels(
+                withUserOverride(bundled, userOverride, levelCount),
+                bundled,
+                properties.getHostDetails().isEnabled());
     }
 
     List<PanelDef> panels() {
@@ -127,6 +135,32 @@ final class InsightsPanels {
             panel.series().stream().filter(candidates::contains).forEach(series -> shipped.add(panel.seriesId(series)));
         }
         return shipped;
+    }
+
+    /** The panel without the series that read a host meter; no panel where none is left. */
+    private static Stream<PanelDef> withoutHostMeters(PanelDef panel) {
+        List<SeriesDef> series = panel.series().stream()
+                .filter(candidate -> !readsAHostMeter(candidate))
+                .toList();
+        if (series.isEmpty()) {
+            return Stream.empty();
+        }
+        return Stream.of(new PanelDef(
+                panel.id(),
+                panel.title(),
+                panel.chart(),
+                panel.unit(),
+                panel.order(),
+                panel.enabled(),
+                panel.level(),
+                series));
+    }
+
+    private static boolean readsAHostMeter(SeriesDef series) {
+        return HostIdentity.isHostMeter(series.meter())
+                || (series.subtractMeter() != null && HostIdentity.isHostMeter(series.subtractMeter()))
+                || series.alternatives().stream()
+                        .anyMatch(alternative -> HostIdentity.isHostMeter(alternative.meter()));
     }
 
     /** The sampler scales by the unit the series is charted in, so the series carries the panel's where it names none. */

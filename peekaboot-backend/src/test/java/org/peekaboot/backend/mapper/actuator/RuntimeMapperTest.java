@@ -2,17 +2,19 @@ package org.peekaboot.backend.mapper.actuator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.actuator.parsed.HealthResponse;
 import org.peekaboot.backend.actuator.parsed.InfoResponse;
 import org.peekaboot.backend.domain.runtime.MachineInfo;
+import org.peekaboot.backend.domain.runtime.OsInfo;
 import org.peekaboot.backend.domain.runtime.ProcessInfo;
 import org.peekaboot.backend.domain.runtime.RuntimeInfo;
 
 class RuntimeMapperTest {
 
-    private final RuntimeMapper mapper = new RuntimeMapper();
+    private final RuntimeMapper mapper = new RuntimeMapper(true);
 
     @Test
     void mapExtractsOsInfo() {
@@ -48,6 +50,52 @@ class RuntimeMapperTest {
         assertThat(result.storage()).isEmpty();
         assertThat(result.process()).isSameAs(ProcessInfo.current());
         assertThat(result.machine()).isSameAs(MachineInfo.current());
+    }
+
+    /** Only facts that name no host survive: the OS name, the memory readings and the machine's size. */
+    @Test
+    void hidingHostDetailsKeepsOnlyWhatNamesNoHost() {
+        InfoResponse info = new InfoResponse(
+                null,
+                null,
+                new InfoResponse.OsDescriptor("amd64", "Linux", "6.1"),
+                new InfoResponse.ProcessDescriptor(new InfoResponse.ProcessDescriptor.MemoryDescriptor(
+                        new InfoResponse.ProcessDescriptor.MemoryDescriptor.MemoryUsageDescriptor(
+                                500_000_000L, 100_000_000L),
+                        null)));
+        HealthResponse health = new HealthResponse(
+                "UP",
+                Map.of(
+                        "diskSpace",
+                        new HealthResponse.ComponentDescriptor(
+                                "UP", null, Map.of("total", 1000L, "free", 500L, "path", "/srv/app"), null)));
+
+        RuntimeInfo result = new RuntimeMapper(false).map(info, health);
+
+        assertThat(result.os()).isEqualTo(new OsInfo("Linux", null, null));
+        assertThat(result.storage()).isEmpty();
+        assertThat(result.process()).isNull();
+        MachineInfo current = MachineInfo.current();
+        assertThat(result.machine())
+                .isEqualTo(new MachineInfo(
+                        current.cpuCount(), null, null, current.totalMemory(), current.container(), List.of()));
+        assertThat(result.memory()).isEqualTo(mapper.map(info, health).memory());
+        assertThat(result.hostDetailsHidden()).isTrue();
+    }
+
+    @Test
+    void shownHostDetailsAreServedAsToday() {
+        RuntimeInfo result = mapper.map(null, null);
+
+        assertThat(result.process()).isEqualTo(ProcessInfo.current());
+        assertThat(result.machine()).isEqualTo(MachineInfo.current());
+        assertThat(result.hostDetailsHidden()).isFalse();
+    }
+
+    /** The dashboard says why the card is short even where the actuator gave nothing to hide. */
+    @Test
+    void hiddenWithNoInputsStillSaysSo() {
+        assertThat(new RuntimeMapper(false).map(null, null).hostDetailsHidden()).isTrue();
     }
 
     @Test

@@ -297,6 +297,7 @@
       "get": {
         "operationId": "getInsightsConfig",
         "summary": "Returns the Insights levels, panels and tiles.",
+        "description": "Where `peekaboot.insights.host-details.enabled` is false, every series and tile that reads a `disk.*` meter is left out, and so is a panel left without series.",
         "responses": {
           "200": {
             "description": "The configuration.",
@@ -452,6 +453,7 @@
       "get": {
         "operationId": "getMetrics",
         "summary": "Lists Micrometer meters, grouped by name.",
+        "description": "Where `peekaboot.insights.host-details.enabled` is false, the `disk.*` meters are left out.",
         "parameters": [
           {
             "name": "name",
@@ -1471,13 +1473,14 @@
         "type": "object",
         "description": "The process and the machine.",
         "additionalProperties": false,
-        "required": ["os", "memory", "storage", "process", "machine"],
+        "required": ["os", "memory", "storage", "process", "machine", "hostDetailsHidden"],
         "properties": {
           "os": {"anyOf": [{"$ref": "#/components/schemas/OsInfo"}, {"type": "null"}]},
           "memory": {"anyOf": [{"$ref": "#/components/schemas/MemoryInfo"}, {"type": "null"}]},
           "storage": {"type": "array", "items": {"$ref": "#/components/schemas/StorageInfo"}},
-          "process": {"$ref": "#/components/schemas/ProcessInfo"},
-          "machine": {"$ref": "#/components/schemas/MachineInfo"}
+          "process": {"anyOf": [{"$ref": "#/components/schemas/ProcessInfo"}, {"type": "null"}]},
+          "machine": {"$ref": "#/components/schemas/MachineInfo"},
+          "hostDetailsHidden": {"type": "boolean", "description": "True where `peekaboot.insights.host-details.enabled` is false and the host facts are left out."}
         }
       },
       "OsInfo": {
@@ -1851,7 +1854,7 @@
           "components": {
             "type": "object",
             "additionalProperties": {"$ref": "#/components/schemas/HealthReport.Component"},
-            "description": "Every health contributor by name, as `/actuator/health` nests them."
+            "description": "Every health contributor by name, as `/actuator/health` nests them. Where `peekaboot.insights.host-details.enabled` is false, `diskSpace` keeps its `status` and reports no `details`."
           },
           "problems": {
             "type": "array",

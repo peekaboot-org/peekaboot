@@ -25,9 +25,11 @@ public final class ActuatorInsightsService {
 
     /**
      * The mapper is built here rather than injected: it is stateless and needs only the
-     * engine, so the service is the one place the masking policy enters the pipeline.
+     * engine and the host-details switch, so the service is the one place the masking policy
+     * enters the pipeline.
      *
      * @param applicationGitProperties null where the host turns Boot's git info contributor off, which keeps git off the Overview
+     * @param hostDetailsShown {@code peekaboot.insights.host-details.enabled}
      */
     public ActuatorInsightsService(
             ActuatorReadings actuatorReadings,
@@ -35,10 +37,11 @@ public final class ActuatorInsightsService {
             MaskingEngine maskingEngine,
             ObjectProvider<DataSourceMetadataList> dataSourceMetadataListProvider,
             @Nullable ApplicationGitProperties applicationGitProperties,
-            PeekabootProperties properties) {
+            PeekabootProperties properties,
+            boolean hostDetailsShown) {
         this.actuatorReadings = actuatorReadings;
         this.responseParser = responseParser;
-        this.insightsMapper = new ActuatorInsightsMapper(maskingEngine);
+        this.insightsMapper = new ActuatorInsightsMapper(maskingEngine, hostDetailsShown);
         this.dataSourceMetadataList = dataSourceMetadataListProvider.getIfAvailable(() -> DataSourceMetadataList.EMPTY);
         this.applicationGitProperties = applicationGitProperties;
         this.properties = properties;

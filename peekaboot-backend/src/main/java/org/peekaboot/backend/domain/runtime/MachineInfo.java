@@ -15,7 +15,8 @@ import java.util.List;
  * not the host's. {@code cpuModel} and {@code cpuTopology} are only cheaply readable on
  * Linux ({@code /proc/cpuinfo}, no forking) and stay {@code null} elsewhere; {@code
  * totalMemory} is {@code null} on a JVM whose platform MXBean is not
- * {@code com.sun.management}'s.
+ * {@code com.sun.management}'s. {@link #withoutHostDetails()} is what is served where
+ * {@code peekaboot.insights.host-details.enabled} is false.
  */
 public record MachineInfo(
         int cpuCount,
@@ -55,6 +56,11 @@ public record MachineInfo(
 
     public static MachineInfo current() {
         return CurrentHolder.CURRENT;
+    }
+
+    /** What names no host: the processor count, the total memory and the container kind. */
+    public MachineInfo withoutHostDetails() {
+        return new MachineInfo(cpuCount, null, null, totalMemory, container, List.of());
     }
 
     static MachineInfo read(Signals signals) {
