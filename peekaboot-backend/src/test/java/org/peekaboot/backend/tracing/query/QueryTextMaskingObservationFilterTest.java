@@ -24,9 +24,11 @@ import org.peekaboot.backend.testsupport.RecordingObservations;
 
 /**
  * The OpenTelemetry convention leaves a statement JSqlParser rejects without {@code db.query.text}, summary or
- * operation; these contexts stand in for one, as the convention leaves it when the filters run.
+ * operation; these contexts stand in for one, as the convention leaves it when the filters run. The plain convention
+ * tags each statement as {@code jdbc.query[N]}, as written; the {@code plain} contexts and the real listener stand in
+ * for that.
  */
-class UnparsedQueryTextObservationFilterTest {
+class QueryTextMaskingObservationFilterTest {
 
     private static final String MASKED_TEXT_KEY = "peekaboot.db.query.text";
 
@@ -40,7 +42,7 @@ class UnparsedQueryTextObservationFilterTest {
 
     private static final String MERGE = "MERGE INTO walk_gap_scratch KEY (id) VALUES (1, 'pk-secret-42')";
 
-    private final UnparsedQueryTextObservationFilter filter = new UnparsedQueryTextObservationFilter();
+    private final QueryTextMaskingObservationFilter filter = new QueryTextMaskingObservationFilter();
 
     /** High-cardinality, so the text stays off the application's {@code jdbc.query} timer. */
     @Test
@@ -142,27 +144,70 @@ class UnparsedQueryTextObservationFilterTest {
 
     /** datasource-micrometer's plain convention, run for real, tags every statement as {@code jdbc.query[N]}. */
     @Test
-    void plainModeIsLeftAlone() throws SQLException {
-        RecordingObservations observations = new RecordingObservations();
-        observations.registry().observationConfig().observationFilter(filter);
-        JdbcDataSource h2 = new JdbcDataSource();
-        h2.setURL("jdbc:h2:mem:" + UUID.randomUUID());
-        DataSourceObservationListener listener = new DataSourceObservationListener(observations.registry());
-        DataSource dataSource = ProxyDataSourceBuilder.create(h2)
-                .listener(listener)
-                .methodListener(listener)
-                .build();
+    void plainModeMasksEachStatementInPlace() throws SQLException {
+        QueryContext query = onlyQuery(statement -> statement.execute("SELECT 'plain-secret', 42"));
 
-        try (Connection connection = dataSource.getConnection();
-                Statement statement = connection.createStatement()) {
-            statement.execute("SELECT 'plain-secret'");
-        }
+        assertThat(query.getHighCardinalityKeyValue("jdbc.query[0]").getValue()).isEqualTo("SELECT ?, ?");
+        assertThat(keysOf(query)).doesNotContain(MASKED_TEXT_KEY);
+        assertThat(query.getAllKeyValues())
+                .noneMatch(keyValue -> keyValue.getValue().contains("plain-secret"));
+    }
 
-        List<Observation.Context> queries = observations.stopped().stream()
-                .filter(QueryContext.class::isInstance)
-                .toList();
-        assertThat(queries).hasSize(1);
-        assertThat(keysOf(queries.getFirst())).contains("jdbc.query[0]").doesNotContain(MASKED_TEXT_KEY);
+    @Test
+    void aPlainBatchMasksEveryStatement() throws SQLException {
+        QueryContext query = onlyQuery(statement -> {
+            statement.execute("CREATE TABLE t (id INT, note VARCHAR(8))");
+            statement.addBatch("INSERT INTO t VALUES (1, 'a')");
+            statement.addBatch("INSERT INTO t VALUES (2, 'b')");
+            statement.executeBatch();
+        });
+
+        assertThat(query.getHighCardinalityKeyValue("jdbc.query[0]").getValue())
+                .isEqualTo("INSERT INTO t VALUES (?, ?)");
+        assertThat(query.getHighCardinalityKeyValue("jdbc.query[1]").getValue())
+                .isEqualTo("INSERT INTO t VALUES (?, ?)");
+    }
+
+    /** One entry the masker cannot read to its end marks the span; the entries before it are masked as usual. */
+    @Test
+    void aBatchEntryMaskedToTheEndMarksTheSpan() {
+        Observation.Context marked = filter.map(plain(H2_URL, "SELECT 1", "SELECT a FROM t WHERE b = 'C:\\'"));
+
+        assertThat(marked.getHighCardinalityKeyValue("jdbc.query[0]").getValue())
+                .isEqualTo("SELECT ?");
+        assertThat(marked.getHighCardinalityKeyValue("jdbc.query[1]").getValue())
+                .startsWith("SELECT a FROM t WHERE b = ?");
+        assertThat(marked.getHighCardinalityKeyValue(MASKED_TO_THE_END_KEY).getValue())
+                .isEqualTo("true");
+        assertThat(keysOf(filter.map(plain(H2_URL, "SELECT 1", "SELECT 2")))).doesNotContain(MASKED_TO_THE_END_KEY);
+    }
+
+    @Test
+    void aPreparedStatementKeepsItsPlaceholders() {
+        Observation.Context bound = filter.map(plain(H2_URL, "SELECT * FROM t WHERE id = ?"));
+        Observation.Context mixed = filter.map(plain(H2_URL, "SELECT * FROM t WHERE kind = 'A' AND id = ?"));
+
+        assertThat(bound.getHighCardinalityKeyValue("jdbc.query[0]").getValue())
+                .isEqualTo("SELECT * FROM t WHERE id = ?");
+        assertThat(mixed.getHighCardinalityKeyValue("jdbc.query[0]").getValue())
+                .isEqualTo("SELECT * FROM t WHERE kind = ? AND id = ?");
+    }
+
+    /** The convention names a call itself; plain mode only has the text to mask. */
+    @Test
+    void aPlainCallKeepsTheInstrumentationsName() {
+        Observation.Context call = filter.map(plain(MYSQL_URL, "{call p('secret', 42)}"));
+
+        assertThat(call.getHighCardinalityKeyValue("jdbc.query[0]").getValue()).isEqualTo("{call p(?, ?)}");
+        assertThat(call.getContextualName()).isEqualTo("query");
+        assertThat(keysOf(call)).doesNotContain(OPERATION_KEY, MASKED_TEXT_KEY);
+    }
+
+    @Test
+    void aPlainStatementOnMySqlTreatsDoubleQuotesAsLiterals() {
+        Observation.Context query = filter.map(plain(MYSQL_URL, "SELECT \"secret\" FROM t"));
+
+        assertThat(query.getHighCardinalityKeyValue("jdbc.query[0]").getValue()).isEqualTo("SELECT ? FROM t");
     }
 
     @ParameterizedTest
@@ -249,6 +294,46 @@ class UnparsedQueryTextObservationFilterTest {
         query.setUrl(url);
         query.setQueryInfoList(Arrays.stream(statements).map(QueryInfo::new).toList());
         return query;
+    }
+
+    private static QueryContext plain(String url, String... statements) {
+        QueryContext query = new QueryContext();
+        query.setUrl(url);
+        query.setContextualName("query");
+        query.setQueryInfoList(Arrays.stream(statements).map(QueryInfo::new).toList());
+        for (int i = 0; i < statements.length; i++) {
+            query.addHighCardinalityKeyValue(KeyValue.of("jdbc.query[" + i + "]", statements[i]));
+        }
+        return query;
+    }
+
+    /** Runs the work through datasource-micrometer's real listener over H2 and returns the one query it observed. */
+    private QueryContext onlyQuery(StatementWork work) throws SQLException {
+        RecordingObservations observations = new RecordingObservations();
+        observations.registry().observationConfig().observationFilter(filter);
+        JdbcDataSource h2 = new JdbcDataSource();
+        h2.setURL("jdbc:h2:mem:" + UUID.randomUUID());
+        DataSourceObservationListener listener = new DataSourceObservationListener(observations.registry());
+        DataSource dataSource = ProxyDataSourceBuilder.create(h2)
+                .listener(listener)
+                .methodListener(listener)
+                .build();
+
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            work.run(statement);
+        }
+
+        List<QueryContext> queries = observations.stopped().stream()
+                .filter(QueryContext.class::isInstance)
+                .map(QueryContext.class::cast)
+                .toList();
+        return queries.getLast();
+    }
+
+    @FunctionalInterface
+    private interface StatementWork {
+        void run(Statement statement) throws SQLException;
     }
 
     private static QueryContext namedCall(String statement) {

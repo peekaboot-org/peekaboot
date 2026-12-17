@@ -2,11 +2,13 @@ package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceStore;
+import org.peekaboot.fixtures.LiteralStatementsFixtureController;
 import org.peekaboot.fixtures.PlainStatementFixtureController;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.ClassUtils;
@@ -88,10 +90,11 @@ class JdbcObservationModeIT extends TestingAppITBase {
 
     /**
      * JSqlParser rejects H2's {@code MERGE ... KEY}, so the OpenTelemetry convention records no text; Peekaboot's
-     * masked text stands in. The plain convention records the statement itself, so Peekaboot adds nothing there.
+     * masked text stands in. The plain convention records the statement itself, as written, so Peekaboot masks that
+     * in place.
      */
     @Test
-    void anUnparsedPlainStatementKeepsItsMaskedText() {
+    void aPlainStatementShowsItsLiteralsMaskedInEitherMode() {
         String traceId = traces.get(PlainStatementFixtureController.PATH);
         JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
 
@@ -101,13 +104,38 @@ class JdbcObservationModeIT extends TestingAppITBase {
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no MERGE query in " + trace));
         SpanData span = storedSpan(traceId, merge);
+        String masked = "MERGE INTO walk_gap_scratch KEY (id) VALUES (?, ?)";
+        assertThat(merge.path("statement").path("text").asString()).isEqualTo(masked);
+        assertThat(trace.toString()).doesNotContain(PlainStatementFixtureController.SECRET);
         if (PLAIN) {
-            assertThat(span.tags()).containsKey(PLAIN_STATEMENT_TAG).doesNotContainKey(MASKED_STATEMENT_TAG);
+            assertThat(span.tags()).containsEntry(PLAIN_STATEMENT_TAG, masked).doesNotContainKey(MASKED_STATEMENT_TAG);
         } else {
-            assertThat(merge.path("statement").path("text").asString())
-                    .isEqualTo("MERGE INTO walk_gap_scratch KEY (id) VALUES (?, ?)");
             assertThat(span.name()).isEqualTo("MERGE");
-            assertThat(trace.toString()).doesNotContain(PlainStatementFixtureController.SECRET);
+        }
+    }
+
+    /** A call and a batch, whichever way the instrumentation records them, leave no literal in the trace. */
+    @Test
+    void aCallAndABatchShowNoLiteralsInEitherMode() {
+        String traceId = traces.get(LiteralStatementsFixtureController.PATH);
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.ROOT_SPAN_EXPORTED);
+
+        assertThat(trace.toString())
+                .doesNotContain(LiteralStatementsFixtureController.SECRET_CALL)
+                .doesNotContain(LiteralStatementsFixtureController.SECRET_BATCH);
+        if (PLAIN) {
+            Map<String, SpanData> spans = new HashMap<>();
+            queriesOf(trace).forEach(query -> {
+                SpanData span = storedSpan(traceId, query);
+                spans.put(span.tags().get(PLAIN_STATEMENT_TAG), span);
+            });
+            SpanData call = spans.get("{call CONCAT(?, ?)}");
+            assertThat(call).as("the call among %s", spans.keySet()).isNotNull();
+            assertThat(call.name()).isEqualTo("query");
+            SpanData batch = spans.get("INSERT INTO literal_scratch VALUES (?, ?)");
+            assertThat(batch).as("the batch among %s", spans.keySet()).isNotNull();
+            assertThat(batch.tags()).containsEntry("jdbc.query[1]", "INSERT INTO literal_scratch VALUES (?, ?)");
+            assertThat(spans).containsKey("SELECT note FROM literal_scratch WHERE id = ?");
         }
     }
 
