@@ -24,12 +24,12 @@ public final class ActuatorInsightsMapper {
     private final ConfigMapper configMapper;
     private final ScheduledTasksMapper scheduledTasksMapper;
 
-    public ActuatorInsightsMapper(MaskingEngine maskingEngine) {
-        this.healthMapper = new HealthMapper(maskingEngine);
-        this.runtimeMapper = new RuntimeMapper();
+    public ActuatorInsightsMapper(MaskingEngine maskingEngine, boolean hostDetailsShown) {
+        this.healthMapper = new HealthMapper(maskingEngine, hostDetailsShown);
+        this.runtimeMapper = new RuntimeMapper(hostDetailsShown);
         this.dataSourceMapper = new DataSourceMapper(maskingEngine);
         this.applicationMapper = new ApplicationMapper(maskingEngine);
-        this.environmentMapper = new EnvironmentMapper(maskingEngine);
+        this.environmentMapper = new EnvironmentMapper(maskingEngine, hostDetailsShown);
         this.loggersMapper = new LoggersMapper();
         this.flywayMapper = new FlywayMapper();
         this.liquibaseMapper = new LiquibaseMapper();

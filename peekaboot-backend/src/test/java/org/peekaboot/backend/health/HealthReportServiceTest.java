@@ -60,7 +60,7 @@ class HealthReportServiceTest {
         return new HealthReportService(
                 health,
                 new ActuatorResponseParser(),
-                new HealthComponents(new MaskingEngine(), List.of()),
+                new HealthComponents(new MaskingEngine(), List.of(), true),
                 findings,
                 BOOT_MAPPING,
                 failOnProblems);

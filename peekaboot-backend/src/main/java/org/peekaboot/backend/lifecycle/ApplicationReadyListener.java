@@ -60,6 +60,8 @@ public class ApplicationReadyListener implements ApplicationListener<Application
 
     private final ApplicationContext ownContext;
 
+    private final boolean hostDetailsShown;
+
     public ApplicationReadyListener(
             ActiveProfilesLine activeProfilesLine,
             BuildInfoProvider buildInfoProvider,
@@ -69,7 +71,8 @@ public class ApplicationReadyListener implements ApplicationListener<Application
             Map<String, DataSource> dataSources,
             @Nullable HikariPoolInfo hikariPoolInfo,
             MaskingEngine maskingEngine,
-            ApplicationContext ownContext) {
+            ApplicationContext ownContext,
+            boolean hostDetailsShown) {
 
         this.activeProfilesLine = activeProfilesLine;
         this.buildInfoProvider = buildInfoProvider;
@@ -80,6 +83,7 @@ public class ApplicationReadyListener implements ApplicationListener<Application
         this.hikariPoolInfo = hikariPoolInfo;
         this.connectionParamsMasker = new ConnectionParamsMasker(maskingEngine);
         this.ownContext = ownContext;
+        this.hostDetailsShown = hostDetailsShown;
     }
 
     @Override
@@ -136,9 +140,18 @@ public class ApplicationReadyListener implements ApplicationListener<Application
         BannerFrame.line(report, " Java VM Version: " + System.getProperty("java.version"));
 
         String osName = System.getProperty("os.name");
-        String osVersion = System.getProperty("os.version");
-        String osArch = System.getProperty("os.arch");
-        BannerFrame.line(report, String.format(" Operating System: %s %s (%s)", osName, osVersion, osArch));
+        if (hostDetailsShown) {
+            String osVersion = System.getProperty("os.version");
+            String osArch = System.getProperty("os.arch");
+            BannerFrame.line(report, String.format(" Operating System: %s %s (%s)", osName, osVersion, osArch));
+            appendProcessInfo(report);
+        } else {
+            BannerFrame.text(report, " Operating System: " + osName);
+        }
+        BannerFrame.rule(report);
+    }
+
+    private static void appendProcessInfo(StringBuilder report) {
 
         ProcessInfo processInfo = ProcessInfo.current();
         BannerFrame.text(
@@ -152,7 +165,6 @@ public class ApplicationReadyListener implements ApplicationListener<Application
                     .collect(Collectors.joining(" -> "));
             BannerFrame.text(report, " Process Tree: " + tree);
         }
-        BannerFrame.rule(report);
     }
 
     private void appendMemoryInfo(StringBuilder report) {

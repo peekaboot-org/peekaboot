@@ -915,8 +915,10 @@ reach them. The application's `SanitizingFunction` beans are passed into both
 constructors, and Boot's `Sanitizer` still runs them regardless of `Show.ALWAYS`.
 A host `SanitizingFunction` bean still masks a value before Peekaboot sees it.
 Short of that, what decides whether a value reaches the dashboard unmasked is
-`MaskingEngine` alone, gated by `peekaboot.unmasking.enabled` and the request's
-`unmask` parameter (`ActuatorInsightsService.insightsFor`). Spring Boot 4.1 registers no
+`MaskingEngine`, gated by `peekaboot.unmasking.enabled` and the request's
+`unmask` parameter (`ActuatorInsightsService.insightsFor`). The one other masking on this path
+is `EnvironmentMapper`'s, of the `HostIdentity` keys while `peekaboot.insights.host-details.enabled`
+is false (see *Default Properties*), under the same gate. Spring Boot 4.1 registers no
 `SanitizingFunction` of its own, and with `Show.ALWAYS` its `Sanitizer` returns every
 value no function changed, so without a host bean Boot masks nothing on this path.
 
@@ -1495,10 +1497,14 @@ The build card still follows the application's build contributor and git its git
 so `management.info.build.enabled=false` and `management.info.git.enabled=false` narrow the
 Overview.
 
-`peekaboot.unmasking.enabled` is the only visibility switch. `MaskingEngine` masks every
-sensitive value it sees; `unmasking.enabled` combined with the request's `unmask`
-parameter (`ActuatorInsightsService.insightsFor`) is what reveals one. Neither half
-suffices alone.
+`MaskingEngine` masks every sensitive value it sees; `peekaboot.unmasking.enabled` combined
+with the request's `unmask` parameter (`ActuatorInsightsService.insightsFor`) is what reveals
+one. Neither half suffices alone.
+
+`peekaboot.insights.host-details.enabled=false` is the other visibility switch. It leaves the
+host's facts out of the runtime card, the `diskSpace` health details, the `disk.*` meters and the
+ready banner, and masks the identity keys `HostIdentity` lists in the Environment tab. Unmasking
+reveals those keys, never the facts left out.
 
 How those sources are contributed matters. Boot moves `defaultProperties`, the source
 `SpringApplication.setDefaultProperties` fills, to the end of the environment once every
@@ -2480,6 +2486,14 @@ lookups run in parallel on virtual threads against a shared ~1s budget; one that
 budget, or only echoes the literal address, leaves the hostname `null`.
 `ContainerRuntime.current()` is the one container detection in the codebase, and
 `LocalDevDetector` consumes the same cached result.
+
+With `peekaboot.insights.host-details.enabled=false`, `RuntimeMapper` serves the OS name alone,
+no storage, a `null` process and `MachineInfo.withoutHostDetails()` (processor count, total memory
+and container kind), and sets `hostDetailsHidden` so the dashboard can say why the card is short.
+`HostIdentity` is the one list of what names the host: the identity keys `EnvironmentMapper`
+masks, the `diskSpace` component whose details `HealthMapper` and `HealthComponents` drop, and
+the `disk.*` meters `MetricsService` and `InsightsPanels` leave out. The application's own registry
+keeps those meters, so its exporters still send them.
 
 `dataSources` comes from `DataSourceMetadataList`. A read opens a real `Connection` for its
 `DatabaseMetaData` and parses the URL that reports. `databaseProduct` is therefore what the *URL*

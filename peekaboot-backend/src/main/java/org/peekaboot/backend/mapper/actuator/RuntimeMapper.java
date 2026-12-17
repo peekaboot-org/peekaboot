@@ -11,15 +11,34 @@ import org.peekaboot.backend.domain.runtime.OsInfo;
 import org.peekaboot.backend.domain.runtime.ProcessInfo;
 import org.peekaboot.backend.domain.runtime.RuntimeInfo;
 import org.peekaboot.backend.domain.runtime.StorageInfo;
+import org.peekaboot.backend.masking.HostIdentity;
 
 public class RuntimeMapper {
+
+    private final boolean hostDetailsShown;
+
+    public RuntimeMapper(boolean hostDetailsShown) {
+        this.hostDetailsShown = hostDetailsShown;
+    }
 
     public RuntimeInfo map(InfoResponse info, HealthResponse health) {
         OsInfo osInfo = extractOsInfo(info);
         MemoryInfo memoryInfo = extractMemoryInfo(info);
-        List<StorageInfo> storageInfo = extractStorageInfo(health);
+        if (!hostDetailsShown) {
+            return new RuntimeInfo(
+                    osNameOnly(osInfo),
+                    memoryInfo,
+                    List.of(),
+                    null,
+                    MachineInfo.current().withoutHostDetails(),
+                    true);
+        }
+        return new RuntimeInfo(
+                osInfo, memoryInfo, extractStorageInfo(health), ProcessInfo.current(), MachineInfo.current(), false);
+    }
 
-        return new RuntimeInfo(osInfo, memoryInfo, storageInfo, ProcessInfo.current(), MachineInfo.current());
+    private static OsInfo osNameOnly(OsInfo osInfo) {
+        return osInfo == null || osInfo.name() == null ? null : new OsInfo(osInfo.name(), null, null);
     }
 
     private OsInfo extractOsInfo(InfoResponse info) {
@@ -62,7 +81,7 @@ public class RuntimeMapper {
         }
 
         List<StorageInfo> result = new ArrayList<>();
-        HealthResponse.ComponentDescriptor diskSpace = health.components().get("diskSpace");
+        HealthResponse.ComponentDescriptor diskSpace = health.components().get(HostIdentity.DISK_SPACE_COMPONENT);
 
         if (diskSpace != null) {
             Map<String, Object> details = diskSpace.details();

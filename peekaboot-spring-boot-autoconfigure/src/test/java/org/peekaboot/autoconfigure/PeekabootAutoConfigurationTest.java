@@ -688,7 +688,7 @@ class PeekabootAutoConfigurationTest {
     static class UserSameNamedBeansConfig {
 
         static final MaskingEngine MASKING_ENGINE = new MaskingEngine();
-        static final MetricsService METRICS_SERVICE = new MetricsService(null, MASKING_ENGINE);
+        static final MetricsService METRICS_SERVICE = new MetricsService(null, MASKING_ENGINE, true);
 
         @Bean
         MaskingEngine peekabootMaskingEngine() {

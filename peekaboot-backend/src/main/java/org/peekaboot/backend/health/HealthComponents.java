@@ -8,6 +8,7 @@ import org.peekaboot.backend.actuator.parsed.HealthResponse;
 import org.peekaboot.backend.actuator.parsed.HealthResponse.ComponentDescriptor;
 import org.peekaboot.backend.domain.health.HealthConnection;
 import org.peekaboot.backend.domain.health.HealthReport;
+import org.peekaboot.backend.masking.HostIdentity;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.TreeMasker;
 
@@ -18,15 +19,21 @@ import org.peekaboot.backend.masking.TreeMasker;
  * <p>A top-level indicator takes the connection of its source only when the source describes exactly
  * one target. A top-level composite takes none itself and gives each direct child the connection of
  * the bean of that name. Deeper levels get none.
+ *
+ * <p>Where {@code peekaboot.insights.host-details.enabled} is false, the top-level disk-space
+ * component keeps its status and loses its details.
  */
 public final class HealthComponents {
 
     private final TreeMasker masker;
     private final List<HealthConnectionSource> sources;
+    private final boolean hostDetailsShown;
 
-    public HealthComponents(MaskingEngine maskingEngine, List<HealthConnectionSource> sources) {
+    public HealthComponents(
+            MaskingEngine maskingEngine, List<HealthConnectionSource> sources, boolean hostDetailsShown) {
         this.masker = new TreeMasker(maskingEngine);
         this.sources = List.copyOf(sources);
+        this.hostDetailsShown = hostDetailsShown;
     }
 
     public Map<String, HealthReport.Component> of(@Nullable HealthResponse health) {
@@ -37,9 +44,16 @@ public final class HealthComponents {
         Map<String, Map<String, HealthConnection>> connectionsByComponent = connectionsByComponent();
         health.components().forEach((name, descriptor) -> {
             Map<String, HealthConnection> connections = connectionsByComponent.getOrDefault(name, Map.of());
-            components.put(name, topLevel(descriptor, connections));
+            HealthReport.Component component = topLevel(descriptor, connections);
+            boolean hidden = !hostDetailsShown && HostIdentity.DISK_SPACE_COMPONENT.equals(name);
+            components.put(name, hidden ? withoutDetails(component) : component);
         });
         return components;
+    }
+
+    private static HealthReport.Component withoutDetails(HealthReport.Component component) {
+        return new HealthReport.Component(
+                component.status(), component.durationMs(), Map.of(), component.components(), component.connection());
     }
 
     private Map<String, Map<String, HealthConnection>> connectionsByComponent() {

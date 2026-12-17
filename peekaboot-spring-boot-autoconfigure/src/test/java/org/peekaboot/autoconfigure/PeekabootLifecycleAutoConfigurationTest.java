@@ -25,6 +25,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.peekaboot.backend.datasource.DataSourceMetadata;
 import org.peekaboot.backend.datasource.DataSourceMetadataList;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
@@ -212,6 +214,16 @@ class PeekabootLifecycleAutoConfigurationTest {
                     assertThat(context).hasSingleBean(HikariPoolInfo.class);
                     assertThat(readyBanner(context)).contains(" DB Pool: minimumIdle=");
                 });
+    }
+
+    /** The banner lands in the Logs tab, so the switch reaches it in a non-web application too. */
+    @ParameterizedTest
+    @CsvSource({"true, true", "false, false"})
+    void theReadyBannerFollowsTheHostDetailsSwitch(boolean hostDetailsEnabled, boolean processUserShown) {
+        contextRunner
+                .withPropertyValues("peekaboot.insights.host-details.enabled=" + hostDetailsEnabled)
+                .run(context -> assertThat(readyBanner(context).contains(" Process User:"))
+                        .isEqualTo(processUserShown));
     }
 
     /**

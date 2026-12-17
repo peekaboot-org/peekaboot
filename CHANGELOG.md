@@ -149,6 +149,13 @@
   and never counts toward a REPEATED_QUERY issue. Bind values, where
   `peekaboot.tracing.bind-parameters.enabled` records them, still show, so a script that read values
   from the statement text must read a prepared statement's bind parameters instead.
+- **The classes that serve host facts take the host-details switch.** The public constructors of
+  `ActuatorInsightsService`, `ApplicationReadyListener`, `MetricsService`, `HealthComponents`,
+  `ActuatorInsightsMapper`, `EnvironmentMapper` and `HealthMapper` gained a `boolean` as the last
+  argument, with no overload. `RuntimeMapper` takes that `boolean` alone where it took none, and
+  the `RuntimeInfo` record gained a last component, `hostDetailsHidden`. An application that
+  creates any of these itself must change its call and pass
+  `InsightsProperties.getHostDetails().isEnabled()`, or the inverse for `hostDetailsHidden`.
 
 ### New
 
@@ -169,6 +176,18 @@
   The trace's outcome and buckets stay as they were.
 - **A trace row under a catch-all route shows the requested path.** Requests no controller
   matched share a route such as `/**`, so their row on the Traces tab shows the path beside it.
+- **An application can hide its host details.** With `peekaboot.insights.host-details.enabled=false`,
+  the Overview, the startup banner and `/peekaboot/api/actuator/all/insights` leave out the OS
+  version and architecture, the CPU model and topology, the network addresses with their hostnames,
+  the process user, uid, gid, pid and parent processes, and the disk path and sizes. The
+  `diskSpace` health component keeps its status without details, in `/peekaboot/api/health` too.
+  The Meters and Insights tabs, `/peekaboot/api/metrics` and `/peekaboot/api/insights` leave out
+  the `disk.*` meters, and the application's own registry and exporters keep them. The Environment
+  tab masks `HOSTNAME`, `HOST`, `USER`, `USERNAME`, `LOGNAME`, `HOME`, `PWD`, `OLDPWD`,
+  `COMPUTERNAME`, `USERPROFILE`, `USERDOMAIN`, `user.name`, `user.home`, `user.dir`, `os.version`,
+  `os.arch` and `PID` like a secret, which `?unmask=true` reveals where
+  `peekaboot.unmasking.enabled` allows it. The default, `true`, shows everything as before, and
+  with `false` the API serves `runtime.process` as `null` and `runtime.hostDetailsHidden` as `true`.
 
 ### Fixed
 

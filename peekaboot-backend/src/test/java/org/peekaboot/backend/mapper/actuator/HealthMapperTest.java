@@ -14,7 +14,7 @@ import org.peekaboot.backend.masking.MaskingEngine;
 
 class HealthMapperTest {
 
-    private final HealthMapper mapper = new HealthMapper(new MaskingEngine());
+    private final HealthMapper mapper = new HealthMapper(new MaskingEngine(), true);
 
     @Test
     void mapExtractsStatusAndComponents() {
@@ -73,6 +73,27 @@ class HealthMapperTest {
                         tuple("db/reporting", HealthStatus.DOWN));
         assertThat(result.components().get(0).details()).isEmpty();
         assertThat(result.components().get(1).details()).containsEntry("database", "PostgreSQL");
+    }
+
+    /** The disk check's path and sizes describe the host; its status is the application's health. */
+    @Test
+    void hidingHostDetailsEmptiesTheDiskSpaceDetails() {
+        Map<String, HealthResponse.ComponentDescriptor> components = new LinkedHashMap<>();
+        components.put(
+                "diskSpace",
+                new HealthResponse.ComponentDescriptor(
+                        "UP", null, Map.of("total", 1000L, "free", 500L, "path", "/srv/app"), null));
+        components.put(
+                "db", new HealthResponse.ComponentDescriptor("UP", null, Map.of("database", "PostgreSQL"), null));
+
+        HealthInfo result =
+                new HealthMapper(new MaskingEngine(), false).map(new HealthResponse("UP", components), true);
+
+        assertThat(result.components())
+                .extracting(HealthComponent::name, HealthComponent::status, HealthComponent::details)
+                .containsExactly(
+                        tuple("diskSpace", HealthStatus.UP, Map.of()),
+                        tuple("db", HealthStatus.UP, Map.of("database", "PostgreSQL")));
     }
 
     @Test

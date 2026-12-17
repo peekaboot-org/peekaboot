@@ -67,6 +67,7 @@ class OverviewTabIT extends PlaywrightTestBase {
 
         assertThat(dashboard.kvValue("#java-info", "Version")).isEqualTo(System.getProperty("java.version"));
         assertThat(dashboard.kvValue("#os-info", "Architecture")).isEqualTo(System.getProperty("os.arch"));
+        assertThat(page.textContent("#os-info")).doesNotContain("Host details are hidden");
     }
 
     @Test

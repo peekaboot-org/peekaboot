@@ -205,13 +205,30 @@ class HealthComponentsTest {
                         "java.sql.SQLException: Connection to jdbc:postgresql://******@db.internal/shop refused"));
     }
 
+    /** The disk check's path and sizes describe the host; its status is the application's health. */
+    @Test
+    void hidingHostDetailsEmptiesTheDiskSpaceDetails() {
+        HealthResponse health = response(Map.of(
+                "diskSpace",
+                new ComponentDescriptor("UP", null, Map.of("total", 1000L, "free", 500L, "path", "/srv/app"), Map.of()),
+                "db",
+                new ComponentDescriptor("UP", null, Map.of("database", "PostgreSQL"), Map.of())));
+
+        Map<String, HealthReport.Component> components =
+                new HealthComponents(new MaskingEngine(), List.of(), false).of(health);
+
+        assertThat(components.get("diskSpace").status()).isEqualTo("UP");
+        assertThat(components.get("diskSpace").details()).isEmpty();
+        assertThat(components.get("db").details()).containsExactly(Map.entry("database", "PostgreSQL"));
+    }
+
     @Test
     void withoutHealthThereAreNoComponents() {
         assertThat(components().of(null)).isEmpty();
     }
 
     private static HealthComponents components(HealthConnectionSource... sources) {
-        return new HealthComponents(new MaskingEngine(), List.of(sources));
+        return new HealthComponents(new MaskingEngine(), List.of(sources), true);
     }
 
     private static HealthConnectionSource source(String component, Map<String, HealthConnection> connections) {

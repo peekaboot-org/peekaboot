@@ -23,7 +23,7 @@ class HealthControllerTest {
         return new HealthReportService(
                 () -> Map.of("status", status, "components", Map.of("db", Map.of("status", status))),
                 new ActuatorResponseParser(),
-                new HealthComponents(masking, List.of()),
+                new HealthComponents(masking, List.of(), true),
                 new RecentFindings(null, null, null, masking, Duration.ofMinutes(15), Clock.systemUTC()),
                 code -> "DOWN".equals(code) ? 503 : 200,
                 false);

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.peekaboot.backend.insights.config.PanelDef;
 import org.peekaboot.backend.insights.config.SeriesDef;
+import org.peekaboot.backend.insights.config.TileDef;
 import org.peekaboot.backend.insights.config.Unit;
 import org.peekaboot.testsupport.LogCapture;
 import org.springframework.core.io.ClassPathResource;
@@ -28,6 +29,50 @@ class InsightsPanelsTest {
                 .doesNotContain("thread-states");
         assertThat(panels.series()).extracting(SeriesDef::id).doesNotContain("thread-states.runnable");
         assertThat(panels.tiles()).hasSize(4);
+    }
+
+    @Test
+    void theDiskPanelShowsWhileHostDetailsAreShown() {
+        InsightsPanels panels = InsightsPanels.load(new DefaultResourceLoader(), new InsightsProperties());
+
+        assertThat(panels.panels()).extracting(PanelDef::id).contains("disk");
+        assertThat(panels.series()).extracting(SeriesDef::id).contains("disk.free", "disk.used", "disk.total");
+    }
+
+    /** Boot's disk meters carry the path in a tag and the sizes as values. */
+    @Test
+    void theDiskPanelIsDroppedWhileHostDetailsAreHidden() {
+        InsightsProperties properties = new InsightsProperties();
+        properties.getHostDetails().setEnabled(false);
+
+        InsightsPanels panels = InsightsPanels.load(new DefaultResourceLoader(), properties);
+
+        assertThat(panels.panels())
+                .extracting(PanelDef::id)
+                .contains("cpu", "heap")
+                .doesNotContain("disk");
+        assertThat(panels.series()).extracting(SeriesDef::id).doesNotContain("disk.free", "disk.used", "disk.total");
+    }
+
+    /** A series reads a disk meter through its meter, an alternative or its subtract-meter. */
+    @Test
+    void theOperatorsDiskSeriesAndTilesAreDroppedWhileHostDetailsAreHidden() {
+        InsightsProperties properties = new InsightsProperties();
+        properties.setConfigLocation("classpath:insights/user-disk-meters.yml");
+        properties.getHostDetails().setEnabled(false);
+
+        InsightsPanels panels = InsightsPanels.load(new DefaultResourceLoader(), properties);
+
+        assertThat(panels.series())
+                .extracting(SeriesDef::id)
+                .contains("storage.heap")
+                .doesNotContain("storage.free", "storage.spare", "storage.used");
+        assertThat(panels.panels())
+                .filteredOn(panel -> panel.id().equals("storage"))
+                .flatExtracting(PanelDef::series)
+                .extracting(SeriesDef::id)
+                .containsExactly("heap");
+        assertThat(panels.tiles()).extracting(TileDef::id).doesNotContain("disk-free");
     }
 
     /** The sampler scales by the unit a series carries, so one that names none has to leave with its panel's. */

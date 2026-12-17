@@ -7,14 +7,17 @@ import org.peekaboot.backend.actuator.parsed.EnvResponse;
 import org.peekaboot.backend.domain.environment.EnvironmentInfo;
 import org.peekaboot.backend.domain.property.Property;
 import org.peekaboot.backend.domain.property.PropertyGroup;
+import org.peekaboot.backend.masking.HostIdentity;
 import org.peekaboot.backend.masking.MaskingEngine;
 
 public class EnvironmentMapper {
 
     private final MaskingEngine maskingEngine;
+    private final boolean hostDetailsShown;
 
-    public EnvironmentMapper(MaskingEngine maskingEngine) {
+    public EnvironmentMapper(MaskingEngine maskingEngine, boolean hostDetailsShown) {
         this.maskingEngine = maskingEngine;
+        this.hostDetailsShown = hostDetailsShown;
     }
 
     public EnvironmentInfo map(EnvResponse env, boolean unmask) {
@@ -42,8 +45,16 @@ public class EnvironmentMapper {
             String key = entry.getKey();
             EnvResponse.PropertyValueDescriptor pv = entry.getValue();
             String value = pv.value() != null ? pv.value().toString() : null;
-            result.add(new Property(key, maskingEngine.maskProperty(key, value, unmask)));
+            result.add(new Property(key, served(key, value, unmask)));
         }
         return result;
+    }
+
+    /** A hidden host identity is masked like a secret, so only an allowed unmask reveals it. */
+    private String served(String key, String value, boolean unmask) {
+        if (!hostDetailsShown && !unmask && value != null && HostIdentity.isIdentityKey(key)) {
+            return MaskingEngine.MASK_LITERAL;
+        }
+        return maskingEngine.maskProperty(key, value, unmask);
     }
 }

@@ -189,7 +189,8 @@ class ActuatorInsightsServiceTest {
     void getInsightsMasksThroughTheEngineItWasGiven() {
         ActuatorInsightsService service = service(PASSWORD_IN_THE_ENVIRONMENT);
 
-        assertThat(servedPassword(service.getInsights(Locale.ENGLISH, false))).isEqualTo("******");
+        assertThat(servedEnvironmentValue(service.getInsights(Locale.ENGLISH, false)))
+                .isEqualTo("******");
     }
 
     @Test
@@ -238,21 +239,43 @@ class ActuatorInsightsServiceTest {
     void insightsForStaysMaskedWhateverTheRequestAsksWhileUnmaskingIsOff() {
         ActuatorInsightsService service = service(PASSWORD_IN_THE_ENVIRONMENT, new PeekabootProperties());
 
-        assertThat(servedPassword(service.insightsFor(null, true))).isEqualTo("******");
+        assertThat(servedEnvironmentValue(service.insightsFor(null, true))).isEqualTo("******");
+    }
+
+    /** A hidden host identity is masked like a secret, so the request alone cannot reveal it either. */
+    @Test
+    void insightsForKeepsHostIdentityMaskedWhileUnmaskingIsOff() {
+        Map<String, Object> homeInTheEnvironment = Map.of(
+                "env",
+                Map.of(
+                        "propertySources",
+                        List.of(Map.of(
+                                "name",
+                                "systemEnvironment",
+                                "properties",
+                                Map.of("HOME", Map.of("value", "/home/pk"))))));
+        ActuatorInsightsService service = service(
+                homeInTheEnvironment,
+                new StaticListableBeanFactory(),
+                notStartedYet(),
+                new PeekabootProperties(),
+                false);
+
+        assertThat(servedEnvironmentValue(service.insightsFor(null, true))).isEqualTo("******");
     }
 
     @Test
     void insightsForUnmasksOnlyWhenThePropertyAndTheRequestBothSaySo() {
         ActuatorInsightsService service = service(PASSWORD_IN_THE_ENVIRONMENT, unmaskingEnabled());
 
-        assertThat(servedPassword(service.insightsFor(null, true))).isEqualTo("hunter2");
+        assertThat(servedEnvironmentValue(service.insightsFor(null, true))).isEqualTo("hunter2");
     }
 
     @Test
     void insightsForStaysMaskedWhenOnlyThePropertyIsSet() {
         ActuatorInsightsService service = service(PASSWORD_IN_THE_ENVIRONMENT, unmaskingEnabled());
 
-        assertThat(servedPassword(service.insightsFor(null, false))).isEqualTo("******");
+        assertThat(servedEnvironmentValue(service.insightsFor(null, false))).isEqualTo("******");
     }
 
     @Test
@@ -284,7 +307,7 @@ class ActuatorInsightsServiceTest {
                         e -> assertThat(e.problem().parameter()).isEqualTo("locale"));
     }
 
-    private static String servedPassword(ActuatorInsightsResponse response) {
+    private static String servedEnvironmentValue(ActuatorInsightsResponse response) {
         return response.environment()
                 .propertySources()
                 .getFirst()
@@ -336,6 +359,15 @@ class ActuatorInsightsServiceTest {
             StaticListableBeanFactory beanFactory,
             ApplicationGitProperties applicationGitProperties,
             PeekabootProperties properties) {
+        return service(sections, beanFactory, applicationGitProperties, properties, true);
+    }
+
+    private static ActuatorInsightsService service(
+            Map<String, Object> sections,
+            StaticListableBeanFactory beanFactory,
+            ApplicationGitProperties applicationGitProperties,
+            PeekabootProperties properties,
+            boolean hostDetailsShown) {
         List<InsightsSource> sources = sections.entrySet().stream()
                 .map(section -> new InsightsSource(section.getKey(), section::getValue))
                 .toList();
@@ -345,7 +377,8 @@ class ActuatorInsightsServiceTest {
                 new MaskingEngine(),
                 beanFactory.getBeanProvider(DataSourceMetadataList.class),
                 applicationGitProperties,
-                properties);
+                properties,
+                hostDetailsShown);
     }
 
     /** An application that has not started yet, so it shows no git facts. */
