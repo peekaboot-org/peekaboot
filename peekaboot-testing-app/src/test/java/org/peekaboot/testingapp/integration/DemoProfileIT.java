@@ -269,6 +269,14 @@ class DemoProfileIT {
     }
 
     @Test
+    void theDemoHidesHostDetails() {
+        JsonNode runtime = api.getJson("/peekaboot/api/actuator/all/insights").path("runtime");
+
+        assertThat(runtime.path("hostDetailsHidden").asBoolean()).isTrue();
+        assertThat(runtime.path("process").isNull()).isTrue();
+    }
+
+    @Test
     void theTraceStoreKeepsTwoHundred() {
         String lastTraceId = null;
         for (int i = 0; i < 210; i++) {
