@@ -31,7 +31,7 @@
         <!-- duplicated from peekaboot-parent (different parent pom) -->
         <checkstyle.version>14.5.0</checkstyle.version>
         <!-- duplicated from peekaboot-parent (different parent pom) -->
-        <surefire.version>3.6.1</surefire.version>
+        <surefire.version>3.7.0</surefire.version>
         <jacocoArgLine />
         <!-- The *IT suite parallelizes INSIDE one JVM (threads, below) rather than
              across forks: one JVM means one Spring context cache, so the suite's 11
