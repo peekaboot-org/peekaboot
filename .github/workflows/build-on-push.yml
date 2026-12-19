@@ -264,7 +264,8 @@ jobs:
 
       - name: resolve-boot-version
         run: |
-          boot_version="$(curl --fail --silent --show-error \
+          # Central's CDN answers this existing file with 429s and stale 404s for minutes at a time.
+          boot_version="$(curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 30 \
             https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/maven-metadata.xml \
             | grep -oE "<version>${BOOT_LINE}\.[0-9]+</version>" | sed -E 's:</?version>::g' | sort -V | tail -1)"
           if [ -z "$boot_version" ]; then
