@@ -77,6 +77,27 @@ class HealthReportServiceTest {
     }
 
     @Test
+    void aComponentIsTimedOutOnlyWhereItsTimedOutKeySaysTrue() {
+        Supplier<@Nullable Object> withTimedOut =
+                () -> Map.of("status", "DOWN", "components", Map.of("db", Map.of("status", "DOWN", "timedOut", true)));
+
+        assertThat(service(reading("UP"), null, false)
+                        .report()
+                        .report()
+                        .components()
+                        .get("db")
+                        .timedOut())
+                .isFalse();
+        assertThat(service(withTimedOut, null, false)
+                        .report()
+                        .report()
+                        .components()
+                        .get("db")
+                        .timedOut())
+                .isTrue();
+    }
+
+    @Test
     void anUpHealthAnswers200() {
         HealthReportService.HealthAnswer answer =
                 service(reading("UP"), null, false).report();

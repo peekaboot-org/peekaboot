@@ -76,8 +76,13 @@ final class HealthWalk {
         return new Component(
                 health.getStatus(),
                 result.durationMs(),
+                result.timedOut(),
                 new ComponentDescriptor(
-                        health.getStatus().getCode(), result.durationMs(), health.getDetails(), Map.of()));
+                        health.getStatus().getCode(),
+                        result.durationMs(),
+                        result.timedOut(),
+                        health.getDetails(),
+                        Map.of()));
     }
 
     private @Nullable Component composite(Composite composite, long deadline, HealthEndpointGroup group) {
@@ -93,8 +98,12 @@ final class HealthWalk {
                 .mapToLong(Component::durationMs)
                 .max()
                 .orElse(0);
+        boolean timedOut = children.values().stream().anyMatch(Component::timedOut);
         return new Component(
-                status, slowest, new ComponentDescriptor(status.getCode(), slowest, Map.of(), descriptors(children)));
+                status,
+                slowest,
+                timedOut,
+                new ComponentDescriptor(status.getCode(), slowest, timedOut, Map.of(), descriptors(children)));
     }
 
     private static Map<String, ComponentDescriptor> descriptors(Map<String, Component> components) {
@@ -113,5 +122,5 @@ final class HealthWalk {
     private record Composite(String name, List<Node> children) implements Node {}
 
     /** Keeps the {@link Status} itself, since aggregators take statuses, not codes. */
-    private record Component(Status status, long durationMs, ComponentDescriptor descriptor) {}
+    private record Component(Status status, long durationMs, boolean timedOut, ComponentDescriptor descriptor) {}
 }

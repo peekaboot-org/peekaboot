@@ -53,7 +53,12 @@ public final class HealthComponents {
 
     private static HealthReport.Component withoutDetails(HealthReport.Component component) {
         return new HealthReport.Component(
-                component.status(), component.durationMs(), Map.of(), component.components(), component.connection());
+                component.status(),
+                component.durationMs(),
+                component.timedOut(),
+                Map.of(),
+                component.components(),
+                component.connection());
     }
 
     private Map<String, Map<String, HealthConnection>> connectionsByComponent() {
@@ -86,6 +91,7 @@ public final class HealthComponents {
         return new HealthReport.Component(
                 descriptor.status(),
                 descriptor.durationMs(),
+                descriptor.timedOut(),
                 masker.maskMap(descriptor.details(), false),
                 children,
                 connection);

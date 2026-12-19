@@ -810,7 +810,9 @@ The application's health comes from the `health` source, which reads Boot's
 `HealthEndpointGroup`. `HealthWalk` mirrors `HealthEndpointSupport` but starts every check before
 it waits for any, since Boot evaluates contributors one after another with no timeout. A check
 still running at `peekaboot.health.timeout` (default `10s`) reads `DOWN` with
-`error: Timed out after <timeout>`, and every component carries `durationMs`.
+`error: Timed out after <timeout>`, and every component carries `durationMs` and `timedOut`.
+The walk sets `timedOut` where a check missed the deadline, and a composite's is true where any
+child's is.
 
 `HealthCheckRuns` runs each check on a `peekaboot-health-check` virtual thread inside
 `PeekabootProbe`, which keeps it out of the application's traces and meters. Runs are

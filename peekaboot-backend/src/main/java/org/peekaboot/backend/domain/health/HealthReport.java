@@ -27,6 +27,8 @@ public record HealthReport(
      *
      * @param durationMs how long the check took; for one that missed the deadline, how long it had run by
      *     then; a composite's slowest child's; {@code null} where Peekaboot did not time the checks
+     * @param timedOut {@code true} where the check was still running at the deadline and reads DOWN for it; a
+     *     composite's is {@code true} where any child's is
      * @param details empty for a composite
      * @param components empty for an indicator
      * @param connection {@code null} for a component Peekaboot cannot describe
@@ -34,6 +36,7 @@ public record HealthReport(
     public record Component(
             String status,
             @Nullable Long durationMs,
+            boolean timedOut,
             Map<String, Object> details,
             Map<String, Component> components,
             @Nullable HealthConnection connection) {}

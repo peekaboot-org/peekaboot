@@ -74,6 +74,30 @@ class HealthCheckRunsTest {
     }
 
     @Test
+    void aCheckThatAnswersIsNotTimedOut() {
+        HealthCheckRuns.Result result = startAndAwait(runs(TEN_SECONDS, null, inline), up);
+
+        assertThat(result.timedOut()).isFalse();
+    }
+
+    @Test
+    void aCheckThatAnswersBetweenTheDeadlineAndTheReadIsNotTimedOut() {
+        AtomicInteger reads = new AtomicInteger();
+        int theReadAfterTheDeadlinePassed = 4;
+        HealthCheckRuns runs = new HealthCheckRuns(Duration.ZERO, null, holding, () -> {
+            if (reads.incrementAndGet() == theReadAfterTheDeadlinePassed) {
+                held.getFirst().run();
+            }
+            return ticker.get();
+        });
+
+        HealthCheckRuns.Result result = startAndAwait(runs, up);
+
+        assertThat(result.health()).isEqualTo(Health.up().build());
+        assertThat(result.timedOut()).isFalse();
+    }
+
+    @Test
     void aThrowingCheckAnswersDownWithItsError() {
         HealthCheckRuns runs = runs(TEN_SECONDS, null, inline);
 
@@ -242,6 +266,7 @@ class HealthCheckRunsTest {
         assertThat(result.health().getStatus()).isEqualTo(Status.DOWN);
         assertThat(result.health().getDetails()).isEqualTo(Map.of("error", "Interrupted while waiting for the check"));
         assertThat(result.durationMs()).isEqualTo(40);
+        assertThat(result.timedOut()).isFalse();
     }
 
     @Test
@@ -390,6 +415,7 @@ class HealthCheckRunsTest {
         assertThat(result.health()).isNotNull();
         assertThat(result.health().getStatus()).isEqualTo(Status.DOWN);
         assertThat(result.health().getDetails()).isEqualTo(Map.of("error", error));
+        assertThat(result.timedOut()).isTrue();
     }
 
     private static void assertUndescribedDown(HealthCheckRuns.Result result) {
@@ -397,6 +423,7 @@ class HealthCheckRunsTest {
         assertThat(result.health().getStatus()).isEqualTo(Status.DOWN);
         assertThat(result.health().getDetails())
                 .isEqualTo(Map.of("error", "Failed with an error it could not describe"));
+        assertThat(result.timedOut()).isFalse();
     }
 
     /** Fails as an out-of-memory error can: describing it fails too. */

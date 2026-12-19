@@ -43,7 +43,7 @@ class DataSourceMapperTest {
         DataSourceMetadata metadata = metadata("primaryDS");
 
         HealthResponse health = new HealthResponse(
-                "UP", Map.of("db", new HealthResponse.ComponentDescriptor("UP", null, Map.of(), null)));
+                "UP", Map.of("db", new HealthResponse.ComponentDescriptor("UP", null, false, Map.of(), null)));
 
         List<DataSourceInfo> result = mapper.map(List.of(metadata), health, false);
         assertThat(result.get(0).health()).isEqualTo(HealthStatus.UP);
@@ -63,12 +63,15 @@ class DataSourceMapperTest {
                         new HealthResponse.ComponentDescriptor(
                                 "DOWN",
                                 null,
+                                false,
                                 null,
                                 Map.of(
-                                        "primary", new HealthResponse.ComponentDescriptor("UP", null, Map.of(), null),
+                                        "primary",
+                                                new HealthResponse.ComponentDescriptor(
+                                                        "UP", null, false, Map.of(), null),
                                         "reporting",
                                                 new HealthResponse.ComponentDescriptor(
-                                                        "DOWN", null, Map.of(), null)))));
+                                                        "DOWN", null, false, Map.of(), null)))));
 
         List<DataSourceInfo> result = mapper.map(List.of(metadata("primary"), metadata("reporting")), health, false);
 
@@ -87,10 +90,11 @@ class DataSourceMapperTest {
                         new HealthResponse.ComponentDescriptor(
                                 "UP",
                                 null,
+                                false,
                                 null,
                                 Map.of(
                                         "primary",
-                                        new HealthResponse.ComponentDescriptor("UP", null, Map.of(), null)))));
+                                        new HealthResponse.ComponentDescriptor("UP", null, false, Map.of(), null)))));
 
         List<DataSourceInfo> result = mapper.map(List.of(metadata("other")), health, false);
 

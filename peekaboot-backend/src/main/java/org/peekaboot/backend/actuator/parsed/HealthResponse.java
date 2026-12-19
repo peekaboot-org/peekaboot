@@ -1,5 +1,7 @@
 package org.peekaboot.backend.actuator.parsed;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -22,6 +24,8 @@ public record HealthResponse(String status, Map<String, ComponentDescriptor> com
     public record ComponentDescriptor(
             String status,
             @Nullable Long durationMs,
+            // Boot's own health JSON has no such key, and Jackson refuses a missing primitive
+            @JsonSetter(nulls = Nulls.AS_EMPTY) boolean timedOut,
             Map<String, Object> details,
             Map<String, ComponentDescriptor> components) {
 

@@ -108,7 +108,9 @@ class HealthDeadlineIT extends TestingAppITBase {
         assertThat(answer.json().at("/components/hung/details/error").asString())
                 .isEqualTo("Timed out after 2s");
         assertThat(answer.json().at("/components/hung/durationMs").asLong()).isGreaterThanOrEqualTo(2000);
+        assertThat(answer.json().at("/components/hung/timedOut").asBoolean()).isTrue();
         assertThat(answer.json().at("/components/ping/status").asString()).isEqualTo("UP");
+        assertThat(answer.json().at("/components/ping/timedOut").asBoolean()).isFalse();
         assertThat(answer.json().at("/components/observed/status").asString()).isEqualTo("UP");
         assertThat(hungLines(DID_NOT_ANSWER)).hasSize(1);
         assertThat(healthLog.events())

@@ -47,13 +47,33 @@ class HealthComponentsTest {
                 new ComponentDescriptor(
                         "UP",
                         40L,
+                        false,
                         Map.of(),
-                        Map.of("primary", new ComponentDescriptor("UP", 40L, Map.of(), Map.of())))));
+                        Map.of("primary", new ComponentDescriptor("UP", 40L, false, Map.of(), Map.of())))));
 
         HealthReport.Component db = components().of(health).get("db");
 
         assertThat(db.durationMs()).isEqualTo(40L);
         assertThat(db.components().get("primary").durationMs()).isEqualTo(40L);
+    }
+
+    @Test
+    void carriesEachComponentsTimedOutFlagNestedOnesIncluded() {
+        ComponentDescriptor hung = new ComponentDescriptor("DOWN", 10_000L, true, Map.of(), Map.of());
+        ComponentDescriptor primary = new ComponentDescriptor("UP", 5L, false, Map.of(), Map.of());
+        HealthResponse health = response(Map.of(
+                "db",
+                new ComponentDescriptor("DOWN", 10_000L, true, Map.of(), Map.of("primary", primary, "inventory", hung)),
+                "ping",
+                indicator("UP")));
+
+        Map<String, HealthReport.Component> components = components().of(health);
+
+        assertThat(components.get("db").timedOut()).isTrue();
+        assertThat(components.get("db").components().get("inventory").timedOut())
+                .isTrue();
+        assertThat(components.get("db").components().get("primary").timedOut()).isFalse();
+        assertThat(components.get("ping").timedOut()).isFalse();
     }
 
     @Test
@@ -173,7 +193,8 @@ class HealthComponentsTest {
     void masksDetailsAsTheDashboardDoes() {
         Map<String, Object> details =
                 Map.of("error", "java.net.ConnectException: redis://cache:s3cret@cache.internal:6379", "password", "x");
-        HealthResponse health = response(Map.of("redis", new ComponentDescriptor("DOWN", null, details, Map.of())));
+        HealthResponse health =
+                response(Map.of("redis", new ComponentDescriptor("DOWN", null, false, details, Map.of())));
 
         Map<String, Object> masked = components().of(health).get("redis").details();
 
@@ -192,7 +213,7 @@ class HealthComponentsTest {
                         "DOWN",
                         Map.of(
                                 "dataSource",
-                                new ComponentDescriptor("DOWN", null, details, Map.of()),
+                                new ComponentDescriptor("DOWN", null, false, details, Map.of()),
                                 "inventory",
                                 indicator("UP")))));
 
@@ -210,15 +231,17 @@ class HealthComponentsTest {
     void hidingHostDetailsEmptiesTheDiskSpaceDetails() {
         HealthResponse health = response(Map.of(
                 "diskSpace",
-                new ComponentDescriptor("UP", null, Map.of("total", 1000L, "free", 500L, "path", "/srv/app"), Map.of()),
+                new ComponentDescriptor(
+                        "UP", null, true, Map.of("total", 1000L, "free", 500L, "path", "/srv/app"), Map.of()),
                 "db",
-                new ComponentDescriptor("UP", null, Map.of("database", "PostgreSQL"), Map.of())));
+                new ComponentDescriptor("UP", null, false, Map.of("database", "PostgreSQL"), Map.of())));
 
         Map<String, HealthReport.Component> components =
                 new HealthComponents(new MaskingEngine(), List.of(), false).of(health);
 
         assertThat(components.get("diskSpace").status()).isEqualTo("UP");
         assertThat(components.get("diskSpace").details()).isEmpty();
+        assertThat(components.get("diskSpace").timedOut()).isTrue();
         assertThat(components.get("db").details()).containsExactly(Map.entry("database", "PostgreSQL"));
     }
 
@@ -250,10 +273,10 @@ class HealthComponentsTest {
     }
 
     private static ComponentDescriptor indicator(String status) {
-        return new ComponentDescriptor(status, null, Map.of(), Map.of());
+        return new ComponentDescriptor(status, null, false, Map.of(), Map.of());
     }
 
     private static ComponentDescriptor composite(String status, Map<String, ComponentDescriptor> children) {
-        return new ComponentDescriptor(status, null, Map.of(), children);
+        return new ComponentDescriptor(status, null, false, Map.of(), children);
     }
 }

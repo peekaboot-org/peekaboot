@@ -169,7 +169,7 @@ public final class HealthCheckRuns {
         Health down = Health.down()
                 .withDetail("error", "Interrupted while waiting for the check")
                 .build();
-        return new Result(down, NANOSECONDS.toMillis(now - run.startNanos));
+        return new Result(down, NANOSECONDS.toMillis(now - run.startNanos), false);
     }
 
     private Result timedOut(Run run) {
@@ -187,7 +187,7 @@ public final class HealthCheckRuns {
         Health down = Health.down()
                 .withDetail("error", "Timed out after " + print(timeout))
                 .build();
-        return new Result(down, NANOSECONDS.toMillis(now - run.startNanos));
+        return new Result(down, NANOSECONDS.toMillis(now - run.startNanos), true);
     }
 
     /** Whole seconds as seconds, anything else as milliseconds: {@code 10s}, {@code 1500ms}, {@code 0ms}. */
@@ -196,8 +196,8 @@ public final class HealthCheckRuns {
         return DurationStyle.SIMPLE.print(duration, wholeSeconds ? ChronoUnit.SECONDS : ChronoUnit.MILLIS);
     }
 
-    /** A check's answer, null where the indicator answered nothing, and how long it took. */
-    record Result(@Nullable Health health, long durationMs) {}
+    /** The check's health, null where the indicator answered none, the milliseconds until it was reported, and whether the deadline reported it. */
+    record Result(@Nullable Health health, long durationMs, boolean timedOut) {}
 
     /** One evaluation of one check. */
     static final class Run {
@@ -225,7 +225,7 @@ public final class HealthCheckRuns {
         }
 
         private synchronized Result answer() {
-            return new Result(health, NANOSECONDS.toMillis(endNanos - startNanos));
+            return new Result(health, NANOSECONDS.toMillis(endNanos - startNanos), false);
         }
     }
 }

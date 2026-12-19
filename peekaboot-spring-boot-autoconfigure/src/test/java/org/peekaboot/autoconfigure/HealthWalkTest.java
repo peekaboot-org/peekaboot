@@ -200,6 +200,7 @@ class HealthWalkTest {
 
             assertThat(response.status()).isEqualTo("DOWN");
             assertThat(response.components().get("ping").status()).isEqualTo("UP");
+            assertThat(response.components().get("ping").timedOut()).isFalse();
             assertThat(response.components().get("db").status()).isEqualTo("DOWN");
             assertThat(response.components()
                             .get("db")
@@ -211,6 +212,13 @@ class HealthWalkTest {
                     response.components().get("db").components().get("inventory");
             assertThat(inventory.status()).isEqualTo("DOWN");
             assertThat(inventory.details()).isEqualTo(Map.of("error", "Timed out after 0ms"));
+            assertThat(inventory.timedOut()).isTrue();
+            assertThat(response.components()
+                            .get("db")
+                            .components()
+                            .get("primary")
+                            .timedOut())
+                    .isFalse();
             assertThat(log.appender().list)
                     .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
                     .containsExactly(
@@ -218,6 +226,32 @@ class HealthWalkTest {
                                     Level.WARN,
                                     "Peekaboot health: 'db/inventory' did not answer within 0ms; reported DOWN"),
                             tuple(Level.WARN, "Peekaboot health: 'db/inventory' answered UP after 0ms"));
+        }
+    }
+
+    @Test
+    void aCompositeIsTimedOutWhereAnyChildIs() {
+        registry.registerContributor("db", composite("primary", up(), "inventory", up()));
+        registry.registerContributor("cache", composite("first", up(), "second", up()));
+        List<Runnable> held = new ArrayList<>();
+        AtomicInteger started = new AtomicInteger();
+        int inventoryIsSecond = 2;
+        Executor holdingInventory = check -> {
+            if (started.incrementAndGet() == inventoryIsSecond) {
+                held.add(check);
+            } else {
+                check.run();
+            }
+        };
+
+        try (LogCapture log = LogCapture.attach(HealthCheckRuns.class)) {
+            HealthResponse response =
+                    read(Duration.ZERO, holdingInventory, member -> true, StatusAggregator.getDefault());
+            held.forEach(Runnable::run);
+
+            assertThat(response.components().get("db").timedOut()).isTrue();
+            assertThat(response.components().get("cache").timedOut()).isFalse();
+            assertThat(log.appender().list).hasSize(2);
         }
     }
 
@@ -357,12 +391,12 @@ class HealthWalkTest {
     }
 
     private static ComponentDescriptor leaf(String status, long durationMs, Map<String, Object> details) {
-        return new ComponentDescriptor(status, durationMs, details, Map.of());
+        return new ComponentDescriptor(status, durationMs, false, details, Map.of());
     }
 
     private static ComponentDescriptor branch(
             String status, long durationMs, Map<String, ComponentDescriptor> components) {
-        return new ComponentDescriptor(status, durationMs, Map.of(), components);
+        return new ComponentDescriptor(status, durationMs, false, Map.of(), components);
     }
 
     private record Group(Predicate<String> members, StatusAggregator aggregator) implements HealthEndpointGroup {
