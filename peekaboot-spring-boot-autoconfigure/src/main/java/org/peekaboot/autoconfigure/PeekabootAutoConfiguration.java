@@ -8,6 +8,7 @@ import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.config.PeekabootWebConfig;
 import org.peekaboot.backend.controller.ErrorDigestController;
+import org.peekaboot.backend.controller.HealthController;
 import org.peekaboot.backend.controller.LogController;
 import org.peekaboot.backend.controller.PeekabootApiController;
 import org.peekaboot.backend.controller.PeekabootController;
@@ -155,7 +156,8 @@ public class PeekabootAutoConfiguration {
             PeekabootTracingProperties tracingProperties,
             ObjectProvider<InsightsService> insightsService,
             ObjectProvider<OtelSpanExporter> otelSpanExporter,
-            ObjectProvider<LifecycleController> lifecycleController) {
+            ObjectProvider<LifecycleController> lifecycleController,
+            ObjectProvider<HealthController> healthController) {
         Features features = new Features(
                 traceInsightsService.isTracingAvailable(),
                 otelSpanExporter.getIfAvailable() != null,
@@ -163,6 +165,7 @@ public class PeekabootAutoConfiguration {
                 properties.getUnmasking().isEnabled(),
                 insightsService.getIfAvailable() != null,
                 lifecycleController.getIfAvailable() != null,
+                healthController.getIfAvailable() != null,
                 tracingProperties.getSlowSpanThreshold().toMillis(),
                 tracingProperties.getVerySlowSpanThreshold().toMillis(),
                 tracingProperties.getSlowQueryThreshold().toMillis(),

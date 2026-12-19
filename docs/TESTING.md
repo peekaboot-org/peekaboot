@@ -507,10 +507,10 @@ measures the Spans tab's header text with and without Geist and reloads while th
 match.
 
 ## Isolation in shared Spring contexts
-No class in this module clears a mutable singleton the suite shares, and none holds a
-`@ResourceLock`. `*IT` classes run concurrently, so a class that cleared the `TraceStore` would
-have to take `@ResourceLock(..., mode = READ_WRITE)` over it while every class pinning its own
-data there took the `READ` side. That lock would serialize half the suite for one class's exact
+No class in this module clears a mutable singleton the suite shares or locks one. `*IT` classes
+run concurrently, so a class that cleared the `TraceStore` would have to take
+`@ResourceLock(..., mode = READ_WRITE)` over it while every class pinning its own data there took
+the `READ` side. That lock would serialize half the suite for one class's exact
 counts. Pinning is the cheaper answer and the one every class here takes: assert on your own
 trace, never on what the store holds. A class on its own context configuration is isolated
 anyway. An IT that needs persisted traces boots a context of its own on a `@TempDir` it seeds
@@ -554,6 +554,12 @@ why `ActuatorReadingsIT` re-levels and redirects one logger for the length of ea
 methods, which every concurrently running class sees. That is inert there because only its own
 context has an endpoint that throws, and the only real remedy, `@Isolated`, stops the whole suite
 for the class.
+
+The one `@ResourceLock` in the module, `org.peekaboot.autoconfigure.HealthCheckRuns`, guards a
+logger. `HealthDeadlineIT` and `HealthTabIT` both capture `HealthCheckRuns`' log with `LogCapture`,
+which turns the logger's additivity off on attach and restores what it found on close. Two
+captures that overlap restore each other's value, and the logger is left off the console for good
+or the late answers of the hung checks reach it.
 
 The database needs no such discipline. `h2-test-infrastructure.yml`, which the `test`, `security`
 and `auto-security` profiles import, sets no `spring.datasource.url`, so Boot's `generate-unique-name` default gives every context its own

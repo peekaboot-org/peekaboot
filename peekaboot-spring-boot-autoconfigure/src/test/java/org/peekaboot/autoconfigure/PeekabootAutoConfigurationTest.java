@@ -51,6 +51,9 @@ import org.springframework.boot.autoconfigure.info.ProjectInfoAutoConfiguration;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.diagnostics.FailureAnalyzedException;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
+import org.springframework.boot.health.autoconfigure.actuate.endpoint.HealthEndpointAutoConfiguration;
+import org.springframework.boot.health.autoconfigure.contributor.HealthContributorAutoConfiguration;
+import org.springframework.boot.health.autoconfigure.registry.HealthContributorRegistryAutoConfiguration;
 import org.springframework.boot.info.GitProperties;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.FilteredClassLoader;
@@ -129,6 +132,29 @@ class PeekabootAutoConfigurationTest {
                                 .getFeatures()
                                 .lifecycle())
                         .isEqualTo(published));
+    }
+
+    /** Both auto-configurations share their conditions, so only an application that excludes the health one sees false. */
+    @Test
+    void publishesWhetherTheHealthReportIsServed() {
+        contextRunner
+                .withConfiguration(AutoConfigurations.of(
+                        PeekabootHealthAutoConfiguration.class,
+                        ActuatorSourcesAutoConfiguration.class,
+                        HealthContributorAutoConfiguration.class,
+                        HealthContributorRegistryAutoConfiguration.class,
+                        HealthEndpointAutoConfiguration.class))
+                .withPropertyValues("peekaboot.enabled=true")
+                .run(context -> assertThat(context.getBean(PeekabootController.class)
+                                .getFeatures()
+                                .health())
+                        .isTrue());
+        contextRunner
+                .withPropertyValues("peekaboot.enabled=true")
+                .run(context -> assertThat(context.getBean(PeekabootController.class)
+                                .getFeatures()
+                                .health())
+                        .isFalse());
     }
 
     @Test

@@ -17,7 +17,7 @@ import org.peekaboot.backend.service.MetricsService;
 class PeekabootControllerTest {
 
     private static final Features FEATURES =
-            new Features(true, false, true, false, true, false, 250, 900, 75, MaskingEngine.MASK_LITERAL);
+            new Features(true, false, true, false, true, false, true, 250, 900, 75, MaskingEngine.MASK_LITERAL);
 
     private ActuatorInsightsService actuatorInsightsService;
     private MetricsService metricsService;

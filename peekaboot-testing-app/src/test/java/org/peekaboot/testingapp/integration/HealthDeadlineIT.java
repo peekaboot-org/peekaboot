@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.peekaboot.autoconfigure.HealthCheckRuns;
 import org.peekaboot.testingapp.TestingApp;
 import org.peekaboot.testsupport.LogCapture;
@@ -47,6 +48,7 @@ import tools.jackson.databind.JsonNode;
         properties = "peekaboot.health.timeout=2s")
 @Import(HealthDeadlineIT.Checks.class)
 @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@ResourceLock("org.peekaboot.autoconfigure.HealthCheckRuns")
 class HealthDeadlineIT extends TestingAppITBase {
 
     private static final String HEALTH = "/peekaboot/api/health";

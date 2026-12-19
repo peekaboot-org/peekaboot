@@ -71,6 +71,7 @@
             <button type="button" class="pk-tab" role="tab" id="overview-tab-btn" data-tab="overview" aria-controls="overview-tab" aria-selected="true">Overview</button>
             <button type="button" class="pk-tab hidden" role="tab" id="insights-tab-btn" data-tab="insights" aria-controls="insights-tab" aria-selected="false">Insights</button>
             <button type="button" class="pk-tab hidden" role="tab" id="lifecycle-tab-btn" data-tab="lifecycle" aria-controls="lifecycle-tab" aria-selected="false">Lifecycle</button>
+            <button type="button" class="pk-tab hidden" role="tab" id="health-tab-btn" data-tab="health" aria-controls="health-tab" aria-selected="false">Health</button>
             <button type="button" class="pk-tab hidden" role="tab" id="traces-tab-btn" data-tab="traces" aria-controls="traces-tab" aria-selected="false">Traces</button>
             <button type="button" class="pk-tab hidden" role="tab" id="meters-tab-btn" data-tab="meters" aria-controls="meters-tab" aria-selected="false">Meters</button>
             <button type="button" class="pk-tab" role="tab" id="environment-tab-btn" data-tab="environment" aria-controls="environment-tab" aria-selected="false">Environment</button>
@@ -198,6 +199,34 @@
         <!-- Lifecycle Tab -->
         <section class="pk-tab-panel" id="lifecycle-tab" role="tabpanel" aria-labelledby="lifecycle-tab-btn">
             <div id="lifecycle-runs"></div>
+        </section>
+
+        <!-- Health Tab -->
+        <section class="pk-tab-panel" id="health-tab" role="tabpanel" aria-labelledby="health-tab-btn">
+            <div class="pk-filter-row">
+                <label for="health-threshold" class="pk-label">Slow from</label>
+                <select class="pk-btn" id="health-threshold">
+                    <option value="500">500 ms</option>
+                    <option value="1000" selected>1 s</option>
+                    <option value="5000">5 s</option>
+                </select>
+                <label for="health-filter" class="pk-label">Show</label>
+                <select class="pk-btn" id="health-filter">
+                    <option value="all" selected>All calls</option>
+                    <option value="problems">Problems</option>
+                    <option value="slow">Slow calls</option>
+                </select>
+            </div>
+            <div id="health-chart"></div>
+            <p id="no-health-calls" class="pk-note" hidden>No calls to /peekaboot/api/health in the last 24 hours.</p>
+            <!-- its header and one tbody per call are built by health-table.js -->
+            <div class="pk-table-scroll">
+                <table id="health-calls" class="pk-table pk-table--card" hidden></table>
+            </div>
+            <div id="health-more" class="pk-list-more hidden">
+                <span id="health-shown" class="pk-note"></span>
+                <button type="button" id="health-load-more" class="pk-btn pk-btn--small">Load more</button>
+            </div>
         </section>
 
         <!-- Traces Tab -->

@@ -511,6 +511,24 @@
 }
 .pk-lifecycle-pager__readout { color: var(--pk-text-muted); font-size: var(--pk-text-sm); font-variant-numeric: tabular-nums; }
 
+/* Health - a .pk-table--card with one <tbody> per call: the call's row, then the detail row its
+   toggle opens. The toggle's caret turns as .pk-group__header's does. */
+.pk-health-toggle { display: inline-flex; align-items: center; gap: var(--pk-space-xs); min-height: 24px; white-space: nowrap; color: var(--pk-primary-text); }
+.pk-health-toggle::before { content: '\25BE'; color: var(--pk-text-muted); transition: transform var(--pk-transition); }
+.pk-health-toggle[aria-expanded="false"]::before { transform: rotate(-90deg); }
+/* A closed last row would draw its border against the card's own. */
+.pk-table--card tbody:last-child > .pk-health-call:has(+ .pk-health-detail[hidden]) > td { border-bottom: none; }
+.pk-health-detail > td { background: var(--pk-bg-alt); }
+.pk-health-components { list-style: none; margin: 0; padding: 0; }
+.pk-health-components .pk-health-components { margin-left: var(--pk-space-xs); padding-left: var(--pk-space-lg); border-left: 1px solid var(--pk-border); }
+.pk-health-component { padding: var(--pk-space-xs) 0; }
+.pk-health-component__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-sm); }
+.pk-health-component__name { font-weight: 600; color: var(--pk-text-strong); font-family: var(--pk-font-mono); }
+.pk-health-component__duration { color: var(--pk-text-muted); font-family: var(--pk-font-mono); font-variant-numeric: tabular-nums; }
+.pk-health-component__details { padding-left: var(--pk-space-lg); }
+/* The slow badge says it in words; the bar makes a slow leaf findable in a long tree. */
+.pk-health-component--slow > .pk-health-component__head { padding-left: var(--pk-space-sm); box-shadow: inset 3px 0 0 var(--pk-warning); }
+
 /* Tab panels — the frozen #<tabId>-tab section ids, shown/hidden with a
    plain .active class (read verbatim by the browser tests). */
 .pk-tab-panel { display: none; }

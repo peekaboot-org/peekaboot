@@ -842,6 +842,10 @@ dashboard payload read the `health` source directly, so their reads are not reco
 conventions, `since` and `until` against each call's `start`, and serves one call with its
 components for `/peekaboot/api/health/history/{id}`.
 
+`/api/features` publishes `health` from whether the `HealthController` bean exists, and the Health
+tab hides on it. The tab fetches the whole history on every show and refresh and applies the
+reader's slow threshold, filter and paging in the browser: the endpoint has no slow filter.
+
 `HealthComponents` masks each component's details through `TreeMasker` and joins the connections it
 reads from every source on each report. A top-level indicator takes the connection of its source
 only when the source describes exactly one target. A top-level composite takes none itself and

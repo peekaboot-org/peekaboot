@@ -40,7 +40,8 @@ export function createClient({basePath = BASE_PATH} = {}) {
             const response = await fetch(url);
 
             if (overtaken()) return null;
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            // the status rides along, so a caller can tell a 404 from a failure
+            if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), {status: response.status});
 
             const body = await response.json();
             // checked again: a newer request can win while this body is still being parsed

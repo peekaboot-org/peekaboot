@@ -612,7 +612,7 @@
         "description": "Which parts of Peekaboot are on, and the thresholds it raises issues at.",
         "additionalProperties": false,
         "required": [
-          "tracing", "tracingSpansPossible", "metrics", "unmaskingEnabled", "insights", "lifecycle",
+          "tracing", "tracingSpansPossible", "metrics", "unmaskingEnabled", "insights", "lifecycle", "health",
           "slowSpanThresholdMs", "verySlowSpanThresholdMs", "slowQueryThresholdMs", "maskLiteral"
         ],
         "properties": {
@@ -628,6 +628,7 @@
           "unmaskingEnabled": {"type": "boolean", "description": "`peekaboot.unmasking.enabled` is on."},
           "insights": {"type": "boolean", "description": "The `/peekaboot/api/insights/*` endpoints exist."},
           "lifecycle": {"type": "boolean", "description": "The `/peekaboot/api/lifecycle/*` endpoints exist."},
+          "health": {"type": "boolean", "description": "The `/peekaboot/api/health` endpoints exist."},
           "slowSpanThresholdMs": {"type": "integer", "format": "int64"},
           "verySlowSpanThresholdMs": {"type": "integer", "format": "int64"},
           "slowQueryThresholdMs": {"type": "integer", "format": "int64"},

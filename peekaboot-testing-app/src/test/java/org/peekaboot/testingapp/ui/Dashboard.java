@@ -24,6 +24,7 @@ final class Dashboard {
             Map.entry("overview", "#memory-info .pk-meter__fill"),
             Map.entry("insights", "#insights-panels .pk-insight-panel"),
             Map.entry("lifecycle", "#lifecycle-runs .pk-table--card tbody tr"),
+            Map.entry("health", "#health-calls tbody, #no-health-calls:not([hidden])"),
             Map.entry("traces", TRACE_ITEM + ", #no-traces:not(.hidden)"),
             Map.entry("meters", "#meters-list .pk-group"),
             Map.entry("environment", "#property-sources .pk-group__header"),

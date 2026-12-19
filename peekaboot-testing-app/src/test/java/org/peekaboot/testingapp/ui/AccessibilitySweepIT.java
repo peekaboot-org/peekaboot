@@ -36,9 +36,10 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
      */
     @Test
     void theDashboardHasNoAccessibilityViolations() {
-        // the Traces tab renders as an empty list until some trace exists, and an empty list
-        // has no rows to find a violation in - so this class seeds its own
+        // the Traces and Health tabs render as empty lists until some trace or health call exists,
+        // and an empty list has no rows to find a violation in - so this class seeds its own
         String traceId = seedAnHttpTrace();
+        page.request().get(baseUrl + "/peekaboot/api/health");
 
         openDashboard();
 
@@ -46,6 +47,10 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
             dashboard.openTab(tabId);
             if ("traces".equals(tabId)) {
                 dashboard.awaitListedTrace(traceId);
+            }
+            if ("health".equals(tabId)) {
+                page.click("#health-calls .pk-health-toggle");
+                page.waitForSelector("#health-calls .pk-health-detail .pk-health-components");
             }
             assertNoViolations("the " + tabId + " tab", sweep());
         }

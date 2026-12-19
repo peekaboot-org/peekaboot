@@ -57,9 +57,9 @@ npm ci && npm run lint:js     # or lint:css, lint:html, test:js
 ```
 
 `src/test/js` holds the tests of the modules that need no DOM (`format.js`, `markup.js`,
-`url-filter.js`), each in a `<module>.test.mjs` that imports the served file. ESLint reads
-those files too. A module that builds or reads elements is tested in a browser, by the
-Playwright classes under `peekaboot-testing-app`.
+`url-filter.js`, `dashboard/tabs/health-calls.js`), each in a `<module>.test.mjs` that imports
+the served file. ESLint reads those files too. A module that builds or reads elements is
+tested in a browser, by the Playwright classes under `peekaboot-testing-app`.
 
 A Node test passes a locale (`'en-US'` or `'de-DE'`) to every formatter that takes one.
 Node's default follows the machine, so a call without one passes on one host and fails on
@@ -259,7 +259,7 @@ magick master.png -fuzz 20% -fill '#e6edf3' -opaque '#263238' master-dark.png   
 
 | Module | Exports |
 |---|---|
-| `api.js` | `createClient({basePath})`, a fetch wrapper; a per-path generation counter makes an overtaken request resolve to `null`, whether it answered, failed or sent a body that does not parse, instead of racing a newer one or reporting an error over it. `BASE_PATH`, the default `basePath`, read off this module's own URL (`<context-path>/peekaboot`), so the dashboard and the overlay it opens follow a `server.servlet.context-path` without being told; the toolbar gets the same value from the server in its data blob. |
+| `api.js` | `createClient({basePath})`, a fetch wrapper; a per-path generation counter makes an overtaken request resolve to `null`, whether it answered, failed or sent a body that does not parse, instead of racing a newer one or reporting an error over it. A failed answer rejects with an `Error` that carries the HTTP `status`. `BASE_PATH`, the default `basePath`, read off this module's own URL (`<context-path>/peekaboot`), so the dashboard and the overlay it opens follow a `server.servlet.context-path` without being told; the toolbar gets the same value from the server in its data blob. |
 | `chart-colors.js` | `LIGHT_FALLBACKS`, `themeToken(name)`, `withAlpha(hex, alpha, fallback)`. A design token read from the live document styles, so a chart follows the active theme, with the light value as the fallback when `tokens.css` has not applied. `SharedModuleIT` pins the fallbacks to `tokens.css`. |
 | `chart-time-axis.js` | `timeLabels`, `fittedTickSpace`, `zonedDate`, `timeAxis(colors, dateOptions)`. The x axis of a time chart: labels in the dashboard's locale and time zone, tick spacing fitted to their measured width. `colors` is `{axis, grid, font}`; `dateOptions()` returns `{locale, timeZone}`. |
 | `components.js` | `badge(text, variant, {title})`, `kvRow`, `disclosure`, `group`, `meter`, `groupList`, `tabStrip`, `table`, `cell`, `textCell`, `emptyState`, `loadingBlock`, `iconLink`, `countSummary`, `cardTable`. The JS builders behind the `.pk-*` primitives, every one a detached element. `disclosure(toggle, region, {expanded})` makes a button open and close a region (`aria-controls`, `aria-expanded`, `hidden`) and returns `{setExpanded, isExpanded}`; `group` is built on it and takes `meta`, an array of elements placed ahead of the count inside `.pk-group__meta` (`meters.js`'s type badge and unit). `groupList(container, groups, {key, header, items, revision})` updates by key (see `keyed.js`): a group that stays keeps its header button, its open state and its list element, so a refresh neither closes a group nor takes focus off its header. `revision` is a string for what the rendering depends on besides the data (query, locale, time zone). `tabStrip`'s `panel` option wires a runtime-built strip to its tabpanel (`aria-controls`, `aria-labelledby`), and the strip calls `onSelect(id, {keyboard})` with `keyboard` true for an Arrow, Home or End move. `textCell(text, className)` titles the cell with its full text, for a column that truncates. `iconLink(href, {label, icon})` is the icon-only link with a real accessible name (see the a11y rules below). `countSummary([[label, n], ...], locale)` is the row of muted count badges above the Loggers and Scheduled Tasks groups. `cardTable(target, columns, items, {key, row, revision})` shows the `.pk-table--card` table of the Flyway, Liquibase and Lifecycle tabs. It builds the table once and updates its rows by key. |
@@ -355,6 +355,8 @@ it opens (`openTraceDetail(traceId, {locale, timeZone, features})`). The dev too
 fetches `/api/features`; its data blob carries the three span and query thresholds as
 `features` under the same names (`ToolbarDataProvider`), with the mask literal, and the bar
 hands them to the overlay it opens. The frontend keeps no copy of either.
+The Health tab's slow threshold is no backend value: the reader picks 500 ms, 1 s or 5 s in the
+tab itself.
 
 The dashboard asks for the features as the first step of every refresh until they have
 answered. Until then it loads no payload and honours no hash, and a failed try raises the
@@ -651,6 +653,11 @@ breaks them silently. Grep `peekaboot-testing-app/src/test` before you do.
 | `#traces-bucket` and `data-bucket` | The All/Errors/Slow bucket filter buttons; tests select and click by `[data-bucket="..."]`. |
 | `#traces-unavailable` | The Traces tab's explanation when no span source exists; `TracesTabWithoutSpanSourceIT` waits on it. |
 | `#traces-more`, `#traces-shown`, `#traces-load-more` | The row under the trace list while older rows exist: the count of rows shown and the Load more button. `TracesTabIT` reads the text, clicks the button and checks that the row hides. |
+| `#health-threshold`, `#health-filter` | The Health tab's two `<select>`s: the slow threshold in ms (`500`, `1000`, `5000`) and the filter (`all`, `problems`, `slow`). `HealthTabIT` picks options by these values. |
+| `#health-calls tbody[data-call-id]`, `.pk-health-toggle`, `tr.pk-health-detail` | One `<tbody>` per call, keyed by the call's id, with the toggle in its first cell and the detail row it opens. `Dashboard`'s ready selector for the tab, with `#no-health-calls:not([hidden])`, and `HealthTabIT` find rows, toggles and details by these. |
+| `.pk-health-component[data-component]`, `.pk-health-component--slow` | A component in an open call's detail, named by `data-component`, and the slow-leaf mark. `HealthTabIT` reads both. |
+| `#health-more`, `#health-shown`, `#health-load-more` | As the Traces tab's three, under the calls table. `HealthTabIT` reads the text, clicks the button and checks that the row hides. |
+| `#health-chart` | The Health tab's chart mount, between its controls and the calls table. |
 | `#<tabId>-tab` panel convention | Each dashboard tab's content lives in a `<section id="<id>-tab">`; `main.js`'s `showTab()` and `runHook()` look it up by this exact id, and tests wait on `#<tabId>-tab.active`. |
 | `.pk-tab-failure` | The note `main.js` leaves at the top of a tab's panel when one of its hooks failed. `TabLifecycleIT` waits for it inside `#environment-tab` and reads its text. |
 | `data-tab` | The tab-strip button attribute (`.pk-tab[data-tab="<id>"]`) that `tabStrip()` and `main.js` both key off for selection state. |
@@ -741,8 +748,8 @@ overlay's spans, queries and logs tabs would assert against a trace that had not
      a tab's click-to-open path cannot drift from the deep-link one.
 
    One optional export: `isAvailable(data, features)` gates whether the tab's strip button
-   is shown at all (`meters.js`, `traces.js`, `insights.js` and `lifecycle.js` gate on a
-   feature flag). A tab links into
+   is shown at all (`meters.js`, `traces.js`, `insights.js`, `lifecycle.js` and `health.js`
+   gate on a feature flag). A tab links into
    another tab with a plain `<a href>` built by `buildAppHash(...)` (`shared/components.js`'s
    `iconLink` for the icon-only ones); the hash router restores the target's filters from
    the URL like any deep link, so there is no hand-off channel to wire (`scheduled-tasks.js`

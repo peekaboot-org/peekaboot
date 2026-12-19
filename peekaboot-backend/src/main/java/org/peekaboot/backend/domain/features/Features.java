@@ -16,6 +16,7 @@ package org.peekaboot.backend.domain.features;
  *                             false.
  * @param lifecycle whether the run history behind the Lifecycle tab is served, which
  *                  {@code peekaboot.lifecycle.enabled} decides
+ * @param health whether the health report and its call history behind the Health tab are served
  * @param maskLiteral the exact literal masked values are replaced with ({@code MaskingEngine.MASK_LITERAL});
  *                             the Request tab highlights masked headers by comparing against it
  */
@@ -26,6 +27,7 @@ public record Features(
         boolean unmaskingEnabled,
         boolean insights,
         boolean lifecycle,
+        boolean health,
         long slowSpanThresholdMs,
         long verySlowSpanThresholdMs,
         long slowQueryThresholdMs,
