@@ -935,7 +935,7 @@ testing app built from `dev`:
   `index.html?probe=1`, the `?probe=1` query and the hash both intact, and the dashboard opens on
   that view.
 - No leaked credentials: after signing in at the dashboard, open an ordinary app page such as
-  `/app/page` and check in the network panel that its request carries no `Authorization` header.
+  `/persons` and check in the network panel that its request carries no `Authorization` header.
 - Bare `/peekaboot`: the dialog appears at `/peekaboot/`, a wrong password is refused and the
   right one loads the dashboard in full.
 
