@@ -36,9 +36,8 @@ class InsightsTimeAxisIT extends PlaywrightTestBase {
      * its uPlot instance, so the constructor is wrapped for the duration of the call.
      */
     private static final String DRAW_TIME_AXES = """
-            async ([chartModule, scenarios]) => {
-                const m = await import(chartModule);
-                await m.ensureUplot();
+            (async scenarios => {
+                await (await load('shared/uplot.js')).ensureUplot();
                 const RealUplot = window.uPlot;
                 const results = [];
                 try {
@@ -95,7 +94,7 @@ class InsightsTimeAxisIT extends PlaywrightTestBase {
                     window.uPlot = RealUplot;
                 }
                 return results;
-            }
+            })(arg)
             """;
 
     @Override
@@ -125,8 +124,8 @@ class InsightsTimeAxisIT extends PlaywrightTestBase {
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> drawTimeAxes(List<Map<String, Object>> scenarios) {
         openDashboard();
-        return (List<Map<String, Object>>) page.evaluate(
-                DRAW_TIME_AXES, List.of(contextPath() + "/peekaboot/ui/dashboard/tabs/insights-chart.js", scenarios));
+        return (List<Map<String, Object>>)
+                importModuleIntoOpenPage("dashboard/tabs/insights-chart.js", DRAW_TIME_AXES, scenarios);
     }
 
     @SuppressWarnings("unchecked")

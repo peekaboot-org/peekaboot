@@ -308,9 +308,10 @@ abstract class PlaywrightTestBase {
 
     /**
      * Imports {@code /peekaboot/ui/<path>} into the blank fixture page as {@code m} and
-     * returns what {@code expression} evaluates to, awaited if it is a promise. The
-     * expression is spliced into the function source rather than eval'd, so a host page's
-     * CSP cannot refuse it and a failure names its line.
+     * returns what {@code expression} evaluates to, awaited if it is a promise. In the
+     * expression, {@code load(path)} imports another module the same way. The expression is
+     * spliced into the function source rather than eval'd, so a host page's CSP cannot
+     * refuse it and a failure names its line.
      */
     protected Object importModule(String path, String expression) {
         return importModule(path, expression, null);
@@ -319,9 +320,15 @@ abstract class PlaywrightTestBase {
     /** {@link #importModule(String, String)} with {@code arg} in scope of the expression. */
     protected Object importModule(String path, String expression, Object arg) {
         openBlankFixture();
+        return importModuleIntoOpenPage(path, expression, arg);
+    }
+
+    /** {@link #importModule(String, String, Object)} into the page already open, for a module that needs its fonts or styles. */
+    protected Object importModuleIntoOpenPage(String path, String expression, Object arg) {
         return page.evaluate(
-                "async ([mod, arg]) => { const m = await import(mod); return await (" + expression + "); }",
-                Arrays.asList(contextPath() + "/peekaboot/ui/" + path, arg));
+                "async ([ui, path, arg]) => { const load = module => import(ui + module);"
+                        + " const m = await load(path); return await (" + expression + "); }",
+                Arrays.asList(contextPath() + "/peekaboot/ui/", path, arg));
     }
 
     /** {@link #importModule(String, String)} on {@code shared/<sharedModule>}. */

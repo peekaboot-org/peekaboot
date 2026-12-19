@@ -13,7 +13,8 @@
 import {el, button, svgIcon} from '../../shared/dom.js';
 import {formatInterval, formatMetricValue} from '../../shared/format.js';
 import {lastValue} from './insights-store.js';
-import {createChart, ensureUplot} from './insights-chart.js';
+import {createChart} from './insights-chart.js';
+import {ensureUplot} from '../../shared/uplot.js';
 
 const EMPTY_PANEL_CLASS = 'pk-insight-panel--empty';
 const OVERRIDDEN_PANEL_CLASS = 'pk-insight-panel--overridden';

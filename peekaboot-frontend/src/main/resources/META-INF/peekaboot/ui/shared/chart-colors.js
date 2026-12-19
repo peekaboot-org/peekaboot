@@ -1,5 +1,5 @@
 /**
- * Theme-token colour resolution for the Insights charts, shared by the chart and its
+ * Theme-token colour resolution for dashboard charts, shared by every chart and its
  * marker layer. Read from the live document styles so a chart follows the active theme.
  */
 

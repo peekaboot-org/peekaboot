@@ -413,7 +413,7 @@ class SharedModuleIT extends PlaywrightTestBase {
     }
 
     /**
-     * insights-colors.js repeats tokens.css's light values, for a chart drawn in a document
+     * chart-colors.js repeats tokens.css's light values, for a chart drawn in a document
      * whose stylesheet never applied. A recolour of a token would leave those copies painting
      * the old palette, silently and only on that path. {@code --pk-font} is out: it falls back
      * to a short system stack rather than to tokens.css's full one.
@@ -421,8 +421,8 @@ class SharedModuleIT extends PlaywrightTestBase {
     @Test
     void insightsChartFallbacksMirrorTheLightThemeTokens() {
         @SuppressWarnings("unchecked")
-        Map<String, String> fallbacks = new LinkedHashMap<>(
-                (Map<String, String>) importModule("dashboard/tabs/insights-colors.js", "m.LIGHT_FALLBACKS"));
+        Map<String, String> fallbacks =
+                new LinkedHashMap<>((Map<String, String>) importModule("shared/chart-colors.js", "m.LIGHT_FALLBACKS"));
         fallbacks.remove("--pk-font");
 
         setStoredTheme("light");

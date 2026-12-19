@@ -28,7 +28,7 @@
  */
 import {el, setDataAttribute} from '../../shared/dom.js';
 import {formatDateTimeWith, instantMs} from '../../shared/format.js';
-import {themeToken, withAlpha} from './insights-colors.js';
+import {themeToken, withAlpha} from '../../shared/chart-colors.js';
 
 const BAND_ALPHA = '1f';                  // ~12% - the downtime tint
 const FALLBACK_BAND = 'rgba(98, 108, 121, 0.12)';   // the light --pk-text-muted at that alpha

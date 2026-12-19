@@ -1,5 +1,5 @@
 /**
- * The Insights charts' time axis: the label under each tick, in the dashboard's locale and
+ * The dashboard charts' time axis: the label under each tick, in the dashboard's locale and
  * timezone, the tick spacing those labels need, and tick placement in that timezone.
  *
  * A label has uPlot's two-row layout. The first row names the tick at the precision of the
@@ -10,7 +10,7 @@
  * them, and locale formats vary in width, so the spacing is fitted to the real labels: see
  * fittedTickSpace.
  */
-import {formatDateTimeWith} from '../../shared/format.js';
+import {formatDateTimeWith} from './format.js';
 
 const MINUTE = 60;
 const DAY = 86400;
@@ -126,4 +126,15 @@ export function zonedDate(dateOptions) {
             return date;
         }
     };
+}
+
+/** The x axis of a time chart: labels and tick spacing from chart-time-axis, colours from {axis, grid, font}. */
+export function timeAxis(colors, dateOptions) {
+    const measure = document.createElement('canvas').getContext('2d');
+    measure.font = colors.font;
+    const textWidth = text => measure.measureText(text).width;
+    return {side: 2, stroke: colors.axis, font: colors.font,
+        grid: {stroke: colors.grid, width: 1}, ticks: {stroke: colors.grid},
+        space: (u, axisIdx, min, max, plotDim) => fittedTickSpace(u, axisIdx, min, max, plotDim, dateOptions(), textWidth),
+        values: (u, splits, axisIdx, space, incr) => timeLabels(splits, incr, dateOptions())};
 }

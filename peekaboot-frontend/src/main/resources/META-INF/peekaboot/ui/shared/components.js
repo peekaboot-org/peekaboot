@@ -3,6 +3,7 @@ import {formatNumber} from './format.js';
 import {keyedChildren, renderIfChanged} from './keyed.js';
 
 let groupSequence = 0;
+let disclosureSequence = 0;
 
 /** Group element -> the {header, list} group() returned with it, for groupList's update in place. */
 const groupParts = new WeakMap();
@@ -107,6 +108,24 @@ export function kvRow(key, value, {mono = false, tight = false, highlight} = {})
 }
 
 /**
+ * Makes `toggle` open and close `region`: sets aria-controls, aria-expanded and hidden, and flips
+ * them on click. A region without an id gets one. Returns setExpanded(boolean) and isExpanded()
+ * for a caller that opens or reads it from elsewhere.
+ */
+export function disclosure(toggle, region, {expanded = false} = {}) {
+    if (!region.id) region.id = `pk-disclosure-${++disclosureSequence}`;
+    toggle.setAttribute('aria-controls', region.id);
+    const setExpanded = open => {
+        toggle.setAttribute('aria-expanded', String(open));
+        region.toggleAttribute('hidden', !open);
+    };
+    const isExpanded = () => toggle.getAttribute('aria-expanded') === 'true';
+    setExpanded(expanded);
+    toggle.addEventListener('click', () => setExpanded(!isExpanded()));
+    return {setExpanded, isExpanded};
+}
+
+/**
  * A collapsible group. Returns the wrapper plus its header button and list so
  * callers can populate the list and drive state without re-querying. `highlight`,
  * when given, is a plain query string whose matches in the name are marked; the
@@ -117,15 +136,10 @@ export function kvRow(key, value, {mono = false, tight = false, highlight} = {})
 export function group({name, count, expanded = false, highlight, nameModifier, meta} = {}) {
     const listId = `pk-group-list-${++groupSequence}`;
 
-    const header = button({className: 'pk-group__header', attrs: {'aria-expanded': String(expanded), 'aria-controls': listId}},
+    const header = button({className: 'pk-group__header'},
         ...groupHeaderContent({name, count, highlight, nameModifier, meta}));
-    const list = el('div', {className: 'pk-group__list', attrs: {id: listId, hidden: expanded ? null : ''}});
-
-    header.addEventListener('click', () => {
-        const nowExpanded = header.getAttribute('aria-expanded') !== 'true';
-        header.setAttribute('aria-expanded', String(nowExpanded));
-        list.toggleAttribute('hidden', !nowExpanded);
-    });
+    const list = el('div', {className: 'pk-group__list', attrs: {id: listId}});
+    disclosure(header, list, {expanded});
 
     return {element: el('div', {className: 'pk-group'}, header, list), header, list};
 }

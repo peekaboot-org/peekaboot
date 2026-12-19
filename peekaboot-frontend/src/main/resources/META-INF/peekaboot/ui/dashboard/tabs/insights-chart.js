@@ -14,11 +14,8 @@
 import {setDataAttribute} from '../../shared/dom.js';
 import {formatMetricValue} from '../../shared/format.js';
 import {createMarkerLayer} from './insights-markers.js';
-import {themeToken, withAlpha} from './insights-colors.js';
-import {fittedTickSpace, timeLabels, zonedDate} from './insights-time-axis.js';
-
-const UPLOT_SCRIPT = new URL('../../vendor/uplot/uplot.iife.min.js', import.meta.url);
-const UPLOT_STYLES = new URL('../../vendor/uplot/uplot.min.css', import.meta.url);
+import {themeToken, withAlpha} from '../../shared/chart-colors.js';
+import {timeAxis, zonedDate} from '../../shared/chart-time-axis.js';
 
 /** The chart shapes a panel can ask for (the backend's Chart enum, by wire name); line is the default. */
 export const CHART_TYPES = Object.freeze(['line', 'bars', 'bars-line']);
@@ -41,37 +38,6 @@ const STROKE_TOKENS = [
     '--pk-primary-text', '--pk-info-text', '--pk-warning-text', '--pk-purple', '--pk-danger', '--pk-text-muted'
 ];
 
-let uplotReady = null;
-let stylesInjected = false;
-
-/** Resolves once window.uPlot is usable; injects the vendored script/stylesheet on first call. */
-export function ensureUplot() {
-    if (window.uPlot) return Promise.resolve();
-    if (!uplotReady) {
-        // its own flag: a failed script load resets uplotReady for a retry, and the retry
-        // must not append a second copy of the stylesheet
-        if (!stylesInjected) {
-            stylesInjected = true;
-            const styles = document.createElement('link');
-            styles.rel = 'stylesheet';
-            styles.href = UPLOT_STYLES.href;
-            document.head.appendChild(styles);
-        }
-
-        uplotReady = new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = UPLOT_SCRIPT.href;
-            script.onload = () => resolve();
-            script.onerror = () => {
-                uplotReady = null;             // let a later chart retry the load
-                reject(new Error('uPlot failed to load'));
-            };
-            document.head.appendChild(script);
-        });
-    }
-    return uplotReady;
-}
-
 // --- Token resolution ----------------------------------------------------------------------
 
 function themeColors() {
@@ -91,16 +57,6 @@ function unitOf(panel, series) {
 
 function chartWidth(mount) {
     return Math.max(mount.clientWidth || 0, MIN_CHART_WIDTH);
-}
-
-function timeAxis(colors, dateOptions) {
-    const measure = document.createElement('canvas').getContext('2d');
-    measure.font = colors.font;
-    const textWidth = text => measure.measureText(text).width;
-    return {side: 2, stroke: colors.axis, font: colors.font,
-        grid: {stroke: colors.grid, width: 1}, ticks: {stroke: colors.grid},
-        space: (u, axisIdx, min, max, plotDim) => fittedTickSpace(u, axisIdx, min, max, plotDim, dateOptions(), textWidth),
-        values: (u, splits, axisIdx, space, incr) => timeLabels(splits, incr, dateOptions())};
 }
 
 function valueAxis(scale, unit, side, colors, dateOptions) {

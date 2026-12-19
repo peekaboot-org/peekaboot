@@ -16,7 +16,7 @@ class InsightsTabIT extends PlaywrightTestBase {
 
     private static final String CPU_PANEL = "#insights-panels .pk-insight-panel[data-panel-id='cpu']";
 
-    /** The vendored chart library, which insights-chart.js adds to the page for the first chart. */
+    /** The vendored chart library, which shared/uplot.js adds to the page for the first chart. */
     private static final String UPLOT_SCRIPT = "**/vendor/uplot/uplot.iife.min.js";
 
     @BeforeEach
@@ -521,7 +521,7 @@ class InsightsTabIT extends PlaywrightTestBase {
     void aTickThatMovesOneEdgeOfTheWindowWritesOnlyThatHook() {
         Object written = importModule("dashboard/tabs/insights-chart.js", """
             (async () => {
-                await m.ensureUplot();
+                await (await load('shared/uplot.js')).ensureUplot();
                 const panel = document.createElement('div');
                 panel.className = 'pk-insight-panel';
                 const mount = panel.appendChild(document.createElement('div'));
