@@ -89,10 +89,14 @@ public class LogSearchService {
         if (query.traceId() != null) {
             traceStore.getTrace(query.traceId()).ifPresent(bundle -> addTraced(bundle, query, before, candidates));
         } else {
-            traceStore.storedTraces().forEach(bundle -> addTraced(bundle, query, before, candidates));
-            for (LogCapturedEvent log : traceStore.untracedLogs()) {
-                if (query.admits(log, before)) {
-                    candidates.add(new CandidateLog(log, UnaryOperator.identity()));
+            if (!Boolean.FALSE.equals(query.traced())) {
+                traceStore.storedTraces().forEach(bundle -> addTraced(bundle, query, before, candidates));
+            }
+            if (!Boolean.TRUE.equals(query.traced())) {
+                for (LogCapturedEvent log : traceStore.untracedLogs()) {
+                    if (query.admits(log, before)) {
+                        candidates.add(new CandidateLog(log, UnaryOperator.identity()));
+                    }
                 }
             }
         }

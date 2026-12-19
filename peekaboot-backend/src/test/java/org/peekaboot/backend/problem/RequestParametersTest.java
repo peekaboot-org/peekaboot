@@ -163,4 +163,27 @@ class RequestParametersTest {
                             .isEqualTo("locale must be a language tag such as de-DE, got '" + value + "'.");
                 });
     }
+
+    @ParameterizedTest
+    @CsvSource({"true, true", "FALSE, false", "' True ', true"})
+    void readsTrueAndFalseInAnyCase(String value, boolean expected) {
+        assertThat(RequestParameters.trueOrFalse("traced", value)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "  "})
+    void readsAnAbsentOrBlankValueAsNull(String value) {
+        assertThat(RequestParameters.trueOrFalse("traced", value)).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"yes", "1", "on", "t", "truee"})
+    void refusesAnythingButTrueOrFalseNamingTheParameter(String value) {
+        assertThatThrownBy(() -> RequestParameters.trueOrFalse("traced", value))
+                .isInstanceOfSatisfying(ApiProblemException.class, e -> {
+                    assertThat(e.problem().parameter()).isEqualTo("traced");
+                    assertThat(e.problem().detail()).isEqualTo("traced must be true or false, got '" + value + "'.");
+                });
+    }
 }

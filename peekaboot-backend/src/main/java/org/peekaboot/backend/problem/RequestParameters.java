@@ -39,6 +39,21 @@ public final class RequestParameters {
         return present;
     }
 
+    /** {@code value} as {@code true} or {@code false}, in any case; null where it is absent or blank. */
+    @Nullable
+    public static Boolean trueOrFalse(String parameter, @Nullable String value) {
+        String present = text(value);
+        if (present == null) {
+            return null;
+        }
+        String word = present.strip().toLowerCase(Locale.ROOT);
+        if (!"true".equals(word) && !"false".equals(word)) {
+            throw ApiProblemException.badParameter(
+                    parameter, parameter + " must be true or false, got '" + value + "'.");
+        }
+        return Boolean.valueOf(word);
+    }
+
     /** {@code value} as an integer from {@code min} to {@code max}; null where it is absent or blank. */
     @Nullable
     public static Integer integer(String parameter, @Nullable String value, int min, int max) {

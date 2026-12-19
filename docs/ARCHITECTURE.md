@@ -1970,15 +1970,15 @@ ring also holds the other contexts' untraced lines.
 
 `GET /peekaboot/api/logs` searches every line the store holds (`LogSearchService`). One request
 reads the newest 10,000 of the lines its other filters admit (`MAX_LINES_READ`) and hands out a
-`next` where older ones are left. Its
-candidates are each bundle any bucket lists (`TraceStore.storedTraces()`, every bucket read under
-its own lock), one `capturedLogs()` read per bundle with one span resolver, and one read of the
-untraced ring. The store numbers each line it keeps (`LogCapturedEvent.sequence`, one count
-across traces and the ring), and that number orders the search newest first and is what its
-cursor names. Each candidate is mapped and masked once, by the same `TraceLogMapper.map` a
-trace's logs go through, and only until the page is full, since `q` reads the masked text. A
-search that stops at the 10,000th line names the oldest line it read, so a page can be short or
-empty and still carry a `next`.
+`next` where older ones are left. Its candidates are each bundle any bucket lists
+(`TraceStore.storedTraces()`, every bucket read under its own lock), one `capturedLogs()` read per
+bundle with one span resolver, and one read of the untraced ring. `traced=true` skips the ring and
+`traced=false` skips the bundles. The store numbers each line it keeps (`LogCapturedEvent.sequence`,
+one count across traces and the ring), and that number orders the search newest first and is what
+its cursor names. Each candidate is mapped and masked once, by the same `TraceLogMapper.map` a
+trace's logs go through, and only until the page is full, since `q` reads the masked text. A search
+that stops at the 10,000th line names the oldest line it read, so a page can be short or empty and
+still carry a `next`.
 
 The store numbers a line before it files it, so threads that log at once can file lines out of
 number order. A line filed while a search pages through can then show up on a later page, below

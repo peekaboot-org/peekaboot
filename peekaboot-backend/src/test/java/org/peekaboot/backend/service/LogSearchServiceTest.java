@@ -14,6 +14,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.domain.log.LogSearchResponse;
 import org.peekaboot.backend.domain.trace.TraceLog;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -142,6 +143,38 @@ class LogSearchServiceTest {
 
         assertThat(messages(search().logger("org.acme.orders"))).containsExactly("archive", "service");
         assertThat(messages(search().logger("ORG.acme"))).isEmpty();
+    }
+
+    @Test
+    void tracedTrueKeepsOnlyLinesInsideATraceAndFalseOnlyTheOthers() {
+        store.addLog(log("t1").saying("inside").build());
+        store.addLog(untraced().saying("outside").build());
+
+        assertThat(messages(search().traced("true"))).containsExactly("inside");
+        assertThat(messages(search().traced("false"))).containsExactly("outside");
+        assertThat(messages(search())).containsExactly("outside", "inside");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "false", "maybe"})
+    void refusesTracedTogetherWithTraceIdWhateverItSays(String traced) {
+        assertThatThrownBy(() ->
+                        service.search(search().traceId("t1").traced(traced).build()))
+                .isInstanceOfSatisfying(ApiProblemException.class, e -> {
+                    assertThat(e.problem().parameter()).isEqualTo("traced");
+                    assertThat(e.problem().detail())
+                            .isEqualTo(
+                                    "traced cannot be sent with traceId, whose lines are all inside one trace. Send one of them.");
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " "})
+    void aBlankTracedCountsAsAbsentNextToTraceId(String traced) {
+        store.addLog(log("t1").saying("inside").build());
+        store.addLog(log("t2").saying("elsewhere").build());
+
+        assertThat(messages(search().traceId("t1").traced(traced))).containsExactly("inside");
     }
 
     @Test
@@ -339,6 +372,7 @@ class LogSearchServiceTest {
                 "limit | 10001",
                 "since | yesterday",
                 "until | 1970-13-01T00:00:00Z",
+                "traced | yes",
                 "cursor | dC43LjEuMS4tMQ",
                 "cursor | nope!"
             })
@@ -348,6 +382,7 @@ class LogSearchServiceTest {
                     case "limit" -> search().limit(value);
                     case "since" -> search().since(value);
                     case "until" -> search().until(value);
+                    case "traced" -> search().traced(value);
                     default -> search().cursor(value);
                 };
 

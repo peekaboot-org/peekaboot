@@ -11,6 +11,7 @@ public record LogSearchParameters(
         @Nullable String q,
         @Nullable String logger,
         @Nullable String traceId,
+        @Nullable String traced,
         @Nullable String since,
         @Nullable String until,
         @Nullable String limit,

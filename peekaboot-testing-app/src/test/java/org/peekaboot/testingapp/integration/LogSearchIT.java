@@ -164,6 +164,22 @@ class LogSearchIT extends TestingAppITBase {
         assertThat(messages(search("&traceId={traceId}", ok))).containsExactly(fixtureMessage(200));
     }
 
+    @Test
+    void tracedFalseListsOnlyLinesOutsideATrace() {
+        logUntraced("outside");
+        request(200);
+
+        assertThat(messages(search("&traced={traced}", "false"))).containsExactly(untracedMessage("outside"));
+    }
+
+    @Test
+    void tracedTrueListsOnlyLinesInsideATrace() {
+        logUntraced("outside");
+        request(200);
+
+        assertThat(messages(search("&traced={traced}", "true"))).containsExactly(fixtureMessage(200));
+    }
+
     /** The line's own timestamp is inside a window that starts at it and outside one that ends at it. */
     @Test
     void filtersByTimestampHalfOpen() {

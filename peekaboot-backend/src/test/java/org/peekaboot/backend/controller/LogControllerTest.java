@@ -1,5 +1,6 @@
 package org.peekaboot.backend.controller;
 
+import static org.peekaboot.backend.testsupport.Logs.log;
 import static org.peekaboot.backend.testsupport.Logs.untraced;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -49,5 +50,37 @@ class LogControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.parameter").value("q"))
                 .andExpect(jsonPath("$.detail").value("q was sent 2 times. Send it once."));
+    }
+
+    @Test
+    void refusesATracedValueOtherThanTrueOrFalseWithAProblem() throws Exception {
+        mvc.perform(get("/peekaboot/api/logs").param("traced", "yes"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.parameter").value("traced"))
+                .andExpect(jsonPath("$.detail").value("traced must be true or false, got 'yes'."));
+    }
+
+    @Test
+    void refusesTracedTogetherWithTraceId() throws Exception {
+        mvc.perform(get("/peekaboot/api/logs").param("traced", "false").param("traceId", "t1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.parameter").value("traced"))
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value(
+                                        "traced cannot be sent with traceId, whose lines are all inside one trace. Send one of them."));
+    }
+
+    /** The guard admits only what the parameters record declares, so this fails with 400 until traced is a component. */
+    @Test
+    void tracedFalseReachesTheSearch() throws Exception {
+        store.addLog(untraced().saying("outside").build());
+        store.addLog(log("t1").saying("inside").build());
+
+        mvc.perform(get("/peekaboot/api/logs").param("traced", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs[*].message").value(Matchers.contains("outside")));
     }
 }

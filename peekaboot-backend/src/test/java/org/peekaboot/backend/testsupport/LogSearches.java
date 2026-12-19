@@ -17,6 +17,7 @@ public final class LogSearches {
         private String q;
         private String logger;
         private String traceId;
+        private String traced;
         private String since;
         private String until;
         private String limit;
@@ -41,6 +42,11 @@ public final class LogSearches {
 
         public Builder traceId(String traceId) {
             this.traceId = traceId;
+            return this;
+        }
+
+        public Builder traced(String traced) {
+            this.traced = traced;
             return this;
         }
 
@@ -69,7 +75,7 @@ public final class LogSearches {
         }
 
         public LogSearchParameters build() {
-            return new LogSearchParameters(level, q, logger, traceId, since, until, limit, cursor);
+            return new LogSearchParameters(level, q, logger, traceId, traced, since, until, limit, cursor);
         }
     }
 }

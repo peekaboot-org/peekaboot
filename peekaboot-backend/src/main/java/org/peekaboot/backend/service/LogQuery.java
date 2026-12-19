@@ -4,6 +4,7 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.domain.log.LogSearchParameters;
 import org.peekaboot.backend.domain.trace.TraceLog;
+import org.peekaboot.backend.problem.ApiProblemException;
 import org.peekaboot.backend.problem.RequestParameters;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
 
@@ -14,6 +15,7 @@ import org.peekaboot.backend.tracing.event.LogCapturedEvent;
  * @param text {@code q} in lower case; null matches every line
  * @param loggerPrefix kept where the logger's name starts with it, as written
  * @param traceId the one trace searched; null searches every trace and the untraced logs
+ * @param traced {@code true} keeps lines inside a trace, {@code false} the others; null keeps both
  * @param cursor the position the previous page handed out; null for the first page
  */
 record LogQuery(
@@ -21,6 +23,7 @@ record LogQuery(
         @Nullable String text,
         @Nullable String loggerPrefix,
         @Nullable String traceId,
+        @Nullable Boolean traced,
         TimeWindow window,
         int limit,
         Cursors.@Nullable Issued<Long> cursor) {
@@ -28,11 +31,18 @@ record LogQuery(
     static LogQuery of(LogSearchParameters parameters) {
         String level = RequestParameters.text(parameters.level());
         String text = RequestParameters.text(parameters.q());
+        String traceId = RequestParameters.text(parameters.traceId());
+        if (traceId != null && RequestParameters.text(parameters.traced()) != null) {
+            throw ApiProblemException.badParameter(
+                    "traced",
+                    "traced cannot be sent with traceId, whose lines are all inside one trace. Send one of them.");
+        }
         return new LogQuery(
                 level == null ? null : RequestParameters.enumValue("level", LogLevel.class, level),
                 text == null ? null : text.toLowerCase(Locale.ROOT),
                 RequestParameters.text(parameters.logger()),
-                RequestParameters.text(parameters.traceId()),
+                traceId,
+                RequestParameters.trueOrFalse("traced", parameters.traced()),
                 TimeWindow.of(parameters.since(), parameters.until()),
                 PageLimit.of(parameters.limit()),
                 Cursors.log(parameters.cursor()));

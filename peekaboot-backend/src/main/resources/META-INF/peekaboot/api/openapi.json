@@ -222,6 +222,12 @@
             "schema": {"type": "string"}
           },
           {
+            "name": "traced",
+            "in": "query",
+            "description": "`true` lists only lines inside a trace, `false` only lines outside any trace, any case. Refused together with `traceId`.",
+            "schema": {"type": "boolean"}
+          },
+          {
             "name": "since",
             "in": "query",
             "description": "An ISO-8601 instant. Keeps lines whose `timestamp` is at or after it. Send the `+` of an offset as `%2B`.",
