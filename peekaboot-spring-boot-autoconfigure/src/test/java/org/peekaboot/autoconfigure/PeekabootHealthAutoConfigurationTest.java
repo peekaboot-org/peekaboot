@@ -14,11 +14,14 @@ import org.peekaboot.backend.controller.HealthController;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
 import org.peekaboot.backend.domain.health.DataSourceConnection;
 import org.peekaboot.backend.domain.health.HealthConnection.Host;
+import org.peekaboot.backend.domain.health.HealthHistoryParameters;
 import org.peekaboot.backend.domain.health.MailConnection;
 import org.peekaboot.backend.domain.health.RedisConnection;
+import org.peekaboot.backend.health.HealthCallHistory;
 import org.peekaboot.backend.health.HealthReportService;
 import org.peekaboot.backend.health.HealthStatusCodes;
 import org.peekaboot.backend.insights.InsightsDataReader;
+import org.peekaboot.backend.service.HealthHistoryService;
 import org.peekaboot.testsupport.LogCapture;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.health.autoconfigure.actuate.endpoint.HealthEndpointAutoConfiguration;
@@ -183,6 +186,20 @@ class PeekabootHealthAutoConfigurationTest {
     }
 
     @Test
+    void recordsEveryReportInTheHistoryItServes() {
+        contextRunner.run(context -> {
+            HealthReportService service = context.getBean(HealthReportService.class);
+            service.report();
+            service.report();
+
+            assertThat(context.getBean(HealthHistoryService.class)
+                            .list(new HealthHistoryParameters(null, null, null, null))
+                            .calls())
+                    .hasSize(2);
+        });
+    }
+
+    @Test
     void registersNothingWhilePeekabootIsOff() {
         contextRunner
                 .withPropertyValues("peekaboot.enabled=false")
@@ -325,7 +342,8 @@ class PeekabootHealthAutoConfigurationTest {
     @Configuration(proxyBeanMethods = false)
     static class OwnServiceConfig {
 
-        static final HealthReportService SERVICE = new HealthReportService(null, null, null, null, code -> 200, false);
+        static final HealthReportService SERVICE =
+                new HealthReportService(null, null, null, null, code -> 200, false, HealthCallHistory.onSystemClock());
 
         @Bean
         HealthReportService myHealth() {

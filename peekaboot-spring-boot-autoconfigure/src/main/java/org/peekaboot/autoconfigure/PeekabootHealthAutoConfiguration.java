@@ -8,7 +8,7 @@ import org.peekaboot.backend.actuator.InsightsSource;
 import org.peekaboot.backend.actuator.parsed.ActuatorParsedData;
 import org.peekaboot.backend.actuator.parsed.ActuatorResponseParser;
 import org.peekaboot.backend.config.PeekabootProperties;
-import org.peekaboot.backend.controller.HealthController;
+import org.peekaboot.backend.health.HealthCallHistory;
 import org.peekaboot.backend.health.HealthComponents;
 import org.peekaboot.backend.health.HealthConnectionSource;
 import org.peekaboot.backend.health.HealthReportService;
@@ -29,7 +29,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * The health report: {@code GET /api/health}.
+ * The health report: {@code GET /api/health}, and the history of its calls:
+ * {@code GET /api/health/history}.
  *
  * <p>The report answers within {@code peekaboot.health.timeout}: the health source runs every
  * check at once and reports one still running at the deadline DOWN.
@@ -40,7 +41,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @AutoConfiguration
 @ConditionalOnPeekabootServlet
 @ConditionalOnClass({HealthEndpoint.class, WebMvcConfigurer.class})
-@Import({HealthStatusCodesConfiguration.class, HealthConnectionSourcesConfiguration.class})
+@Import({HealthStatusCodesConfiguration.class, HealthConnectionSourcesConfiguration.class, HealthApiConfiguration.class
+})
 public class PeekabootHealthAutoConfiguration {
 
     /**
@@ -59,7 +61,8 @@ public class PeekabootHealthAutoConfiguration {
             ObjectProvider<ErrorDigest> errorDigest,
             InsightsProperties insightsProperties,
             HealthStatusCodes statusCodes,
-            PeekabootProperties properties) {
+            PeekabootProperties properties,
+            HealthCallHistory history) {
         Supplier<@Nullable Object> health = sources.orderedStream()
                 .filter(source -> ActuatorParsedData.HEALTH.equals(source.id()))
                 .findFirst()
@@ -82,12 +85,7 @@ public class PeekabootHealthAutoConfiguration {
                         insightsProperties.getHostDetails().isEnabled()),
                 findings,
                 statusCodes,
-                properties.getHealth().isFailOnProblems());
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    public HealthController peekabootHealthController(HealthReportService service) {
-        return new HealthController(service);
+                properties.getHealth().isFailOnProblems(),
+                history);
     }
 }

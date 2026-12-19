@@ -64,7 +64,7 @@
       "get": {
         "operationId": "getHealth",
         "summary": "Reports the application's health with each component's target, Peekaboot's current problems and its recent failures.",
-        "description": "The status code follows the health status the way `/actuator/health` maps it, `management.endpoint.health.status.http-mapping` included. With `peekaboot.health.fail-on-problems=true` a current problem of severity `error` also answers `503`, and `status` still reads as the actuator reports it. Every health check runs at once; one still running at `peekaboot.health.timeout` (default `10s`) reads `DOWN` with `error: Timed out after <timeout>`, so the report answers within that time. Every component carries `timedOut`, `true` for such a check.",
+        "description": "The status code follows the health status the way `/actuator/health` maps it, `management.endpoint.health.status.http-mapping` included. With `peekaboot.health.fail-on-problems=true` a current problem of severity `error` also answers `503`, and `status` still reads as the actuator reports it. Every health check runs at once; one still running at `peekaboot.health.timeout` (default `10s`) reads `DOWN` with `error: Timed out after <timeout>`, so the report answers within that time. Every component carries `timedOut`, `true` for such a check. Every call is listed in `/peekaboot/api/health/history`.",
         "responses": {
           "200": {
             "description": "Health is up, or in any other status the mapping answers with `200`.",
@@ -76,6 +76,66 @@
           "503": {
             "description": "Health is `DOWN` or `OUT_OF_SERVICE`, or opted in, a problem of severity `error` is current. The body is the same report. A mapping to another code answers that code with this body.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HealthReport"}}}
+          }
+        }
+      }
+    },
+    "/peekaboot/api/health/history": {
+      "get": {
+        "operationId": "listHealthCalls",
+        "summary": "Lists the calls to `/peekaboot/api/health` of the last 24 hours, newest first.",
+        "description": "Every call is listed, one the client gave up on included. The history holds at most 10000 calls and starts empty after a restart. A row carries each check's timing without its details; fetch one call by `id` for those. No call to this endpoint is listed.",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "description": "An ISO-8601 instant. Keeps calls whose `start` is at or after it. Send the `+` of an offset as `%2B`.",
+            "schema": {"type": "string", "format": "date-time"}
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "description": "An ISO-8601 instant, later than `since`. Keeps calls whose `start` is before it.",
+            "schema": {"type": "string", "format": "date-time"}
+          },
+          {"$ref": "#/components/parameters/Limit"},
+          {"$ref": "#/components/parameters/Cursor"}
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of health calls.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HealthHistoryResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/peekaboot/api/health/history/{id}": {
+      "get": {
+        "operationId": "getHealthCall",
+        "summary": "Returns one call to `/peekaboot/api/health` with every component and its details.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The `id` of a listed call.",
+            "schema": {"type": "integer", "format": "int64"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The call.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HealthCall"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {
+            "description": "The history holds no call with this id: unknown, older than 24 hours, beyond the 10000 kept, or from before a restart.",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/ApiProblem"}}}
           }
         }
       }
@@ -1937,6 +1997,81 @@
           "lastSeen": {"type": "string", "format": "date-time"},
           "lastMessage": {"type": ["string", "null"], "description": "Masked."},
           "lastTraceId": {"type": "string"}
+        }
+      },
+      "HealthHistoryResponse": {
+        "type": "object",
+        "description": "A page of the health history, newest first.",
+        "additionalProperties": false,
+        "required": ["calls", "next"],
+        "properties": {
+          "calls": {"type": "array", "items": {"$ref": "#/components/schemas/HealthCallSummary"}},
+          "next": {
+            "type": ["string", "null"],
+            "description": "The `cursor` for the next page, `null` once every matching call was listed."
+          }
+        }
+      },
+      "HealthCallSummary": {
+        "type": "object",
+        "description": "One call to `/peekaboot/api/health`, with each check's timing and none of its details.",
+        "additionalProperties": false,
+        "required": ["id", "start", "durationMs", "status", "httpStatus", "timedOut", "checks"],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Increases in the order calls finished. A restart starts elsewhere, so an id from before it names no call."
+          },
+          "start": {"type": "string", "format": "date-time", "description": "When the call began to build its report."},
+          "durationMs": {"type": "integer", "format": "int64", "description": "How long building the report took, in milliseconds."},
+          "status": {"type": "string", "description": "The report's `status`. `UNKNOWN` where building the report failed."},
+          "httpStatus": {"type": "integer", "format": "int32", "description": "The status code the call answered with. `500` where building the report failed."},
+          "timedOut": {"type": "boolean", "description": "`true` where any check at any depth was still running at `peekaboot.health.timeout`."},
+          "checks": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HealthCallSummary.Check"},
+            "description": "Every component that is not a composite, at any depth, in the report's order. Empty where building the report failed."
+          }
+        }
+      },
+      "HealthCallSummary.Check": {
+        "type": "object",
+        "description": "One check of a call.",
+        "additionalProperties": false,
+        "required": ["name", "status", "durationMs", "timedOut"],
+        "properties": {
+          "name": {"type": "string", "description": "The component's path, `parent/child` for a nested one."},
+          "status": {"type": "string", "description": "The check's status, verbatim."},
+          "durationMs": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "As the component's `durationMs`."
+          },
+          "timedOut": {"type": "boolean", "description": "As the component's `timedOut`."}
+        }
+      },
+      "HealthCall": {
+        "type": "object",
+        "description": "One call to `/peekaboot/api/health` with every component as the report served it.",
+        "additionalProperties": false,
+        "required": ["id", "start", "durationMs", "status", "httpStatus", "timedOut", "components"],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Increases in the order calls finished. A restart starts elsewhere, so an id from before it names no call."
+          },
+          "start": {"type": "string", "format": "date-time", "description": "When the call began to build its report."},
+          "durationMs": {"type": "integer", "format": "int64", "description": "How long building the report took, in milliseconds."},
+          "status": {"type": "string", "description": "The report's `status`. `UNKNOWN` where building the report failed."},
+          "httpStatus": {"type": "integer", "format": "int32", "description": "The status code the call answered with. `500` where building the report failed."},
+          "timedOut": {"type": "boolean", "description": "`true` where any check at any depth was still running at `peekaboot.health.timeout`."},
+          "components": {
+            "type": "object",
+            "additionalProperties": {"$ref": "#/components/schemas/HealthReport.Component"},
+            "description": "Every health contributor by name, as the report served them, masked. Empty where building the report failed."
+          }
         }
       },
       "HealthConnection": {

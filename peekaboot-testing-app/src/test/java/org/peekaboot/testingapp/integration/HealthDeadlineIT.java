@@ -1,6 +1,7 @@
 package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
@@ -8,6 +9,12 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,6 +32,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The health report with a check that never answers on its own, a deadline of 2s and
@@ -42,6 +50,8 @@ import org.springframework.context.annotation.Import;
 class HealthDeadlineIT extends TestingAppITBase {
 
     private static final String HEALTH = "/peekaboot/api/health";
+
+    private static final String NEWEST_CALL = "/peekaboot/api/health/history?limit=1";
 
     private static final String DID_NOT_ANSWER = "Peekaboot health: 'hung' did not answer within 2s; reported DOWN";
 
@@ -143,6 +153,34 @@ class HealthDeadlineIT extends TestingAppITBase {
 
         assertThat(hung.evaluations() - before).isEqualTo(2);
         assertThat(afterwards.json().at("/components/hung/status").asString()).isEqualTo("UP");
+    }
+
+    /** The client gives up long before the deadline; the report still finishes and is recorded as it answered. */
+    @Test
+    void aCallTheClientGaveUpOnIsRecordedTimedOut() {
+        JsonNode newest = api.getJson(NEWEST_CALL).path("calls");
+        long before = newest.isEmpty() ? 0 : newest.path(0).path("id").asLong();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + HEALTH))
+                .timeout(Duration.ofMillis(500))
+                .build();
+
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThatThrownBy(() -> client.send(request, HttpResponse.BodyHandlers.discarding()))
+                    .isInstanceOf(HttpTimeoutException.class);
+        }
+        JsonNode call = await().atMost(PeekabootApi.ASYNC_TIMEOUT)
+                .pollInterval(PeekabootApi.POLL_INTERVAL)
+                .until(
+                        () -> api.getJson(NEWEST_CALL).path("calls").path(0),
+                        row -> row.path("id").asLong() > before);
+
+        assertThat(call.path("timedOut").asBoolean()).isTrue();
+        assertThat(call.path("httpStatus").asInt()).isEqualTo(503);
+        assertThat(call.path("durationMs").asLong()).isGreaterThanOrEqualTo(2000);
+        assertThat(call.path("checks").valueStream())
+                .filteredOn(check -> "hung".equals(check.path("name").asString()))
+                .singleElement()
+                .satisfies(hung -> assertThat(hung.path("timedOut").asBoolean()).isTrue());
     }
 
     @Test

@@ -49,9 +49,12 @@ class OpenApiContractIT extends TestingAppITBase {
 
     private static final Pattern ACCEPTED = Pattern.compile("^Unknown parameter 'peekabootTypo'\\. Accepted: (.*)\\.$");
 
-    /** A trace answers only once one is recorded, and the event stream never ends, so each has a test of its own. */
-    private static final Set<String> VALIDATED_BY_THEIR_OWN_TESTS =
-            Set.of("/peekaboot/api/traces/{traceId}", "/peekaboot/api/insights/stream");
+    /**
+     * A trace and a health call answer only once one is recorded, and the event stream never ends, so
+     * each has a test of its own.
+     */
+    private static final Set<String> VALIDATED_BY_THEIR_OWN_TESTS = Set.of(
+            "/peekaboot/api/traces/{traceId}", "/peekaboot/api/health/history/{id}", "/peekaboot/api/insights/stream");
 
     /** The running application's own mappings, so an endpoint added later is held to the document too. */
     @Autowired
@@ -229,6 +232,7 @@ class OpenApiContractIT extends TestingAppITBase {
                 "/peekaboot/api/openapi.json | /peekaboot/api/openapi.json",
                 "/peekaboot/api/features | /peekaboot/api/features",
                 "/peekaboot/api/health | /peekaboot/api/health",
+                "/peekaboot/api/health/history | /peekaboot/api/health/history?limit=10000",
                 "/peekaboot/api/traces | /peekaboot/api/traces",
                 "/peekaboot/api/traces | /peekaboot/api/traces?view=full&rootActionType=*&limit=100",
                 "/peekaboot/api/logs | /peekaboot/api/logs?limit=10000",
@@ -270,6 +274,29 @@ class OpenApiContractIT extends TestingAppITBase {
 
         assertThat(answer.status()).isEqualTo(404);
         contract.assertMatches("/peekaboot/api/traces/{traceId}", answer);
+    }
+
+    @Test
+    void aRecordedHealthCallAnswersWhatTheDocumentDescribes() {
+        contract.fetch("/peekaboot/api/health");
+        long id = api.getJson("/peekaboot/api/health/history?limit=1")
+                .path("calls")
+                .path(0)
+                .path("id")
+                .asLong();
+
+        ApiContract.Exchange answer = contract.fetch("/peekaboot/api/health/history/" + id);
+
+        assertThat(answer.status()).isEqualTo(200);
+        contract.assertMatches("/peekaboot/api/health/history/{id}", answer);
+    }
+
+    @Test
+    void anUnknownHealthCallIsAProblemTheDocumentDescribes() {
+        ApiContract.Exchange answer = contract.fetch("/peekaboot/api/health/history/0");
+
+        assertThat(answer.status()).isEqualTo(404);
+        contract.assertMatches("/peekaboot/api/health/history/{id}", answer);
     }
 
     /** An endpoint added later fails here until a row above, or a test of its own, validates its answer. */

@@ -446,7 +446,7 @@ org.peekaboot.backend/
 ├── devtoolbar/       # the filter that renders the toolbar into HTML responses
 ├── domain/           # the records the API serves, one sub-package per dashboard concern
 ├── errorpage/        # the error page and the two resolvers of peekaboot.error-page.override
-├── health/           # the health report of /peekaboot/api/health: its status code, the targets, recent findings
+├── health/           # the health report of /peekaboot/api/health: its status code, the targets, recent findings, the call history
 ├── insights/         # the metric ring buffers: collector, panels, snapshot, payloads
 │   ├── config/       # the insights properties and the panels file
 │   └── web/          # /peekaboot/api/insights/*
@@ -458,7 +458,7 @@ org.peekaboot.backend/
 ├── masking/          # the one place "is this key or value sensitive" is decided
 ├── problem/          # the RFC 9457 errors of /peekaboot/api/**
 ├── security/         # the dashboard guard, the loopback rule and the credentials they check
-├── service/          # what the controllers call: insights, traces, routes, log search, error digest
+├── service/          # what the controllers call: insights, traces, routes, log search, error digest, health history
 ├── stacktrace/       # how every surface folds a stack trace
 ├── storage/          # the directory, its one-writer lock, owner-only writes (see Persisted state)
 ├── text/             # count, byte and uptime formats, the banner frame, lenient enum lookup
@@ -799,7 +799,8 @@ documents a `503` as well, for another reason (`ServiceUnavailable`).
 insights problems, the Errors and Slow trace counts and the recent distinct failures.
 `HealthReportService` builds it, `HealthController` serves it, and
 `PeekabootHealthAutoConfiguration` wires both. That auto-configuration carries a class condition on
-`HealthEndpoint` and Spring MVC. It imports `HealthStatusCodesConfiguration`, which bridges Boot's
+`HealthEndpoint` and Spring MVC. It imports `HealthApiConfiguration`, which registers the controller
+and the call history, `HealthStatusCodesConfiguration`, which bridges Boot's
 status mapping, and `HealthConnectionSourcesConfiguration`, which imports
 `DataSourceHealthConnectionsConfiguration` and nests one configuration for Redis and one for mail.
 HikariCP, Redis and mail classes are named by string in those class conditions, so the endpoint
@@ -831,6 +832,15 @@ The status code is the application's own for the health status. `HealthStatusCod
 `management.endpoint.health.status.http-mapping` and an application's mapper bean reach it.
 `peekaboot.health.fail-on-problems` turns a 2xx into `503` while a problem of severity `error` is
 current. It never changes a code that already says failure, and `status` stays the actuator's.
+
+`HealthReportService.report()` records every call in `HealthCallHistory`, one whose report throws
+as a `500` with status `UNKNOWN` and no components. The history is in memory only: the calls that
+started in the last 24 hours, at most 10,000. Its ids and its numbering start at a random point in
+each run, so an id or cursor from before a restart names no call. The Insights collector and the
+dashboard payload read the `health` source directly, so their reads are not recorded.
+`HealthHistoryService` pages it for `GET /peekaboot/api/health/history` with the listing
+conventions, `since` and `until` against each call's `start`, and serves one call with its
+components for `/peekaboot/api/health/history/{id}`.
 
 `HealthComponents` masks each component's details through `TreeMasker` and joins the connections it
 reads from every source on each report. A top-level indicator takes the connection of its source

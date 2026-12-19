@@ -1,6 +1,7 @@
 package org.peekaboot.backend.health;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -12,12 +13,14 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.actuator.parsed.ActuatorResponseParser;
+import org.peekaboot.backend.domain.health.HealthCall;
 import org.peekaboot.backend.domain.health.HealthReport;
 import org.peekaboot.backend.insights.InsightsDataReader;
 import org.peekaboot.backend.insights.ProblemRule;
 import org.peekaboot.backend.insights.TickedInsights;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.testsupport.FailedTraces;
+import org.peekaboot.backend.testsupport.ScriptedTicker;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.digest.ErrorDigest;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
@@ -39,6 +42,8 @@ class HealthReportServiceTest {
     private final InMemoryTraceStore store = TraceStores.withDefaults();
     private final ErrorDigest digest = new ErrorDigest();
 
+    private HealthCallHistory history = new HealthCallHistory(Clock.fixed(NOW, ZoneOffset.UTC), () -> 0L);
+
     private static Supplier<@Nullable Object> reading(String status) {
         return () -> Map.of("status", status, "components", Map.of("db", Map.of("status", status)));
     }
@@ -55,7 +60,7 @@ class HealthReportServiceTest {
                 insights, store, digest, new MaskingEngine(), WINDOW, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
-    private static HealthReportService serviceOver(
+    private HealthReportService serviceOver(
             @Nullable Supplier<@Nullable Object> health, RecentFindings findings, boolean failOnProblems) {
         return new HealthReportService(
                 health,
@@ -63,7 +68,8 @@ class HealthReportServiceTest {
                 new HealthComponents(new MaskingEngine(), List.of(), true),
                 findings,
                 BOOT_MAPPING,
-                failOnProblems);
+                failOnProblems,
+                history);
     }
 
     @Test
@@ -186,5 +192,65 @@ class HealthReportServiceTest {
         assertThat(report.traces()).isEqualTo(expected.traces()).isEqualTo(new HealthReport.Traces(1, 0));
         assertThat(report.failures()).isEqualTo(expected.failures()).hasSize(1);
         assertThat(report.problems()).isEqualTo(expected.problems()).hasSize(1);
+    }
+
+    @Test
+    void recordsEachReportWithItsStartDurationStatusAndCode() {
+        history = new HealthCallHistory(Clock.fixed(NOW, ZoneOffset.UTC), ScriptedTicker.of(0, 1_500_000_000));
+
+        service(reading("DOWN"), null, false).report();
+
+        assertThat(history.newestFirst()).singleElement().satisfies(call -> {
+            assertThat(call.start()).isEqualTo(NOW);
+            assertThat(call.durationMs()).isEqualTo(1500);
+            assertThat(call.status()).isEqualTo("DOWN");
+            assertThat(call.httpStatus()).isEqualTo(503);
+        });
+    }
+
+    @Test
+    void recordsTheComponentsAsTheReportServesThemMasked() {
+        Supplier<@Nullable Object> withPassword = () -> Map.of(
+                "status",
+                "UP",
+                "components",
+                Map.of("db", Map.of("status", "UP", "details", Map.of("password", "hunter2"))));
+
+        HealthReportService.HealthAnswer answer =
+                service(withPassword, null, false).report();
+
+        HealthCall call = history.newestFirst().getFirst();
+        assertThat(call.components().get("db").details()).containsEntry("password", MaskingEngine.MASK_LITERAL);
+        assertThat(call.components()).isEqualTo(answer.report().components());
+    }
+
+    @Test
+    void recordsACallWithoutAHealthSourceAsUnknown() {
+        service(null, null, false).report();
+
+        assertThat(history.newestFirst()).singleElement().satisfies(call -> {
+            assertThat(call.status()).isEqualTo("UNKNOWN");
+            assertThat(call.httpStatus()).isEqualTo(200);
+            assertThat(call.components()).isEmpty();
+        });
+    }
+
+    @Test
+    void aReportThatThrowsIsRecordedAs500UnknownWithoutComponentsAndRethrown() {
+        IllegalStateException thrown = new IllegalStateException("boom");
+        HealthReportService service = service(
+                () -> {
+                    throw thrown;
+                },
+                null,
+                false);
+
+        assertThatThrownBy(service::report).isSameAs(thrown);
+        assertThat(history.newestFirst()).singleElement().satisfies(call -> {
+            assertThat(call.httpStatus()).isEqualTo(500);
+            assertThat(call.status()).isEqualTo("UNKNOWN");
+            assertThat(call.components()).isEmpty();
+            assertThat(call.timedOut()).isFalse();
+        });
     }
 }

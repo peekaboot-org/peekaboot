@@ -130,6 +130,28 @@ class CursorsTest {
         assertRefused(cursor, () -> Cursors.log(cursor));
     }
 
+    @Test
+    void aHealthCallCursorReadsBackAndNoOtherKindPassesForIt() {
+        String cursor = Cursors.ofHealthCall(3, 42);
+        String rowCursor = Cursors.ofRow(NUMBERING, new RowPosition(1, 1, RowPosition.WHOLE_TRACE));
+        String logCursor = Cursors.ofLog(NUMBERING, 5);
+
+        assertThat(cursor).isEqualTo("aC4zLjQy");
+        assertThat(Cursors.healthCall(cursor).under(3)).isEqualTo(42L);
+        assertThat(Cursors.healthCall(" ")).isNull();
+        assertRefused(rowCursor, () -> Cursors.healthCall(rowCursor));
+        assertRefused(logCursor, () -> Cursors.healthCall(logCursor));
+        assertRefused(cursor, () -> Cursors.log(cursor));
+        assertRefused(cursor, () -> Cursors.row(cursor));
+    }
+
+    /** An id of 0, a negative id, a numbering of 0, and a numbering alone. */
+    @ParameterizedTest
+    @ValueSource(strings = {"aC4zLjA", "aC4zLi0x", "aC4wLjQy", "aC4z"})
+    void refusesAHealthCallTheHistoryNeverWrites(String cursor) {
+        assertRefused(cursor, () -> Cursors.healthCall(cursor));
+    }
+
     private static void assertRefused(String cursor, ThrowingCallable read) {
         assertThatThrownBy(read).isInstanceOfSatisfying(ApiProblemException.class, e -> {
             assertThat(e.problem().parameter()).isEqualTo("cursor");
@@ -145,7 +167,7 @@ class CursorsTest {
             assertThat(e.problem().parameter()).isEqualTo("cursor");
             assertThat(e.problem().detail())
                     .isEqualTo("Cursor '" + cursor + "' was handed out before the application restarted,"
-                            + " which numbered every row and line anew. Read the first page again without a cursor.");
+                            + " which numbered everything anew. Read the first page again without a cursor.");
         });
     }
 }

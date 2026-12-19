@@ -11,14 +11,16 @@ import org.peekaboot.backend.problem.ApiProblemException;
  * names the last row a page served by its position in the listing, so rows that arrive or leave
  * between two pages shift no other row. A log search cursor names the last line a page served, or
  * the oldest line its search read where older ones were left unread, by the store's
- * {@code sequence} for it. Both carry the store's numbering first: a restart numbers every row and
- * line anew, so a cursor from before it is refused. On the wire it is base64url of a kind letter
- * and numbers, opaque to clients.
+ * {@code sequence} for it. A health history cursor names the last call a page served by its id.
+ * Every cursor carries its store's numbering first: a restart numbers everything anew, so a cursor
+ * from before it is refused. On the wire it is base64url of a kind letter and numbers, opaque to
+ * clients.
  */
 final class Cursors {
 
     private static final String ROW = "t";
     private static final String LOG = "l";
+    private static final String HEALTH_CALL = "h";
     private static final String SEPARATOR = ".";
     private static final Pattern BASE64URL = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern NUMBER = Pattern.compile("-?\\d{1,18}");
@@ -49,11 +51,27 @@ final class Cursors {
     /** Null where the request sent none; refuses a value the log search did not issue. */
     @Nullable
     static Issued<Long> log(@Nullable String cursor) {
+        return single(cursor, LOG, 0);
+    }
+
+    static String ofHealthCall(long numbering, long id) {
+        return encode(HEALTH_CALL, numbering, id);
+    }
+
+    /** Null where the request sent none; refuses a value the health history did not issue. */
+    @Nullable
+    static Issued<Long> healthCall(@Nullable String cursor) {
+        return single(cursor, HEALTH_CALL, 1);
+    }
+
+    /** A cursor of one position: {@code minimum} is the lowest number that kind of position takes. */
+    @Nullable
+    private static Issued<Long> single(@Nullable String cursor, String kind, long minimum) {
         if (cursor == null || cursor.isBlank()) {
             return null;
         }
-        long[] values = decode(cursor, LOG, 2);
-        if (values[0] < 1 || values[1] < 0) {
+        long[] values = decode(cursor, kind, 2);
+        if (values[0] < 1 || values[1] < minimum) {
             throw refused(cursor);
         }
         return new Issued<>(values[0], values[1], cursor);
@@ -115,7 +133,7 @@ final class Cursors {
                 throw ApiProblemException.badParameter(
                         "cursor",
                         "Cursor '" + cursor + "' was handed out before the application restarted,"
-                                + " which numbered every row and line anew. Read the first page again without a cursor.");
+                                + " which numbered everything anew. Read the first page again without a cursor.");
             }
             return position;
         }
