@@ -207,7 +207,7 @@ jobs:
       # Dependabot branches change the wrapper, and ./gradlew runs its jar. Fails on a jar
       # whose checksum matches no published Gradle release.
       - name: gradle-wrapper-validation
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # For the JDK and the Playwright browsers the testing-app's UI tests need.
       - name: prepare-build
