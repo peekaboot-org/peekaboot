@@ -14,13 +14,13 @@
 import {setDataAttribute} from '../../shared/dom.js';
 import {formatMetricValue} from '../../shared/format.js';
 import {createMarkerLayer} from './insights-markers.js';
-import {themeToken, withAlpha} from '../../shared/chart-colors.js';
-import {timeAxis, zonedDate} from '../../shared/chart-time-axis.js';
+import {axisColors, themeToken, withAlpha} from '../../shared/chart-colors.js';
+import {timeAxis, valueAxis, zonedDate} from '../../shared/chart-axes.js';
+import {chartWidth} from '../../shared/uplot.js';
 
 /** The chart shapes a panel can ask for (the backend's Chart enum, by wire name); line is the default. */
 export const CHART_TYPES = Object.freeze(['line', 'bars', 'bars-line']);
 const CHART_HEIGHT = 180;
-const MIN_CHART_WIDTH = 200;
 const PERCENTILES = ['p90', 'p95', 'p99'];
 /** uPlot copies series.class onto the series' legend row; dashboard.css hides these. */
 const MUTED_LEGEND_CLASS = 'pk-insight-legend-muted';
@@ -43,9 +43,7 @@ const STROKE_TOKENS = [
 function themeColors() {
     return {
         strokes: STROKE_TOKENS.map(themeToken),
-        axis: themeToken('--pk-text-muted'),
-        grid: themeToken('--pk-border'),
-        font: '12px ' + themeToken('--pk-font')
+        ...axisColors()
     };
 }
 
@@ -55,19 +53,10 @@ function unitOf(panel, series) {
     return series.unit || panel.unit;
 }
 
-function chartWidth(mount) {
-    return Math.max(mount.clientWidth || 0, MIN_CHART_WIDTH);
-}
-
-function valueAxis(scale, unit, side, colors, dateOptions) {
-    return {
-        scale, side, size: 60, stroke: colors.axis, font: colors.font,
-        grid: {show: side === 3, stroke: colors.grid, width: 1},
-        ticks: {stroke: colors.grid},
-        // dateOptions is read live, like the marker layer's hover labels, so a locale
-        // switch reaches an already-built chart without a rebuild.
-        values: (plot, splits) => splits.map(value => formatMetricValue(value, unit, {locale: dateOptions().locale}))
-    };
+function metricAxis(scale, unit, side, colors, dateOptions) {
+    // dateOptions is read live, like the marker layer's hover labels, so a locale
+    // switch reaches an already-built chart without a rebuild.
+    return valueAxis(scale, side, colors, value => formatMetricValue(value, unit, {locale: dateOptions().locale}));
 }
 
 /**
@@ -153,11 +142,11 @@ export function createChart({
         });
     });
 
-    const axes = [timeAxis(colors, dateOptions), valueAxis('y', panel.unit, 3, colors, dateOptions)];
-    if (secondaryUnit) axes.push(valueAxis('2', secondaryUnit, 1, colors, dateOptions));
+    const axes = [timeAxis(colors, dateOptions), metricAxis('y', panel.unit, 3, colors, dateOptions)];
+    if (secondaryUnit) axes.push(metricAxis('2', secondaryUnit, 1, colors, dateOptions));
 
     const options = {
-        width: chartWidth(mount),
+        width: chartWidth(mount.clientWidth),
         height: CHART_HEIGHT,
         tzDate: zonedDate(dateOptions),
         series,
@@ -221,7 +210,7 @@ export function createChart({
             plot.setData(toData(columns, next), resetScales);
         },
         setSize(width) {
-            plot.setSize({width: Math.max(width, MIN_CHART_WIDTH), height: CHART_HEIGHT});
+            plot.setSize({width: chartWidth(width), height: CHART_HEIGHT});
         },
         setPercentiles(show) {
             percentileIndices.forEach(index => plot.setSeries(index, {show}));

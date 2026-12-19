@@ -511,6 +511,13 @@
 }
 .pk-lifecycle-pager__readout { color: var(--pk-text-muted); font-size: var(--pk-text-sm); font-variant-numeric: tabular-nums; }
 
+/* Health chart - uPlot mounts here (see health-chart.js); the height is held before the library
+   loads, so the table below does not jump. The legend dots match the points. */
+#health-chart { min-height: 200px; margin-bottom: var(--pk-space-md); }
+#health-chart .u-legend { font-size: var(--pk-text-xs); color: var(--pk-text-muted); }
+#health-chart .u-legend th { font-weight: 500; }
+#health-chart .u-legend .u-marker { border-radius: 50%; }
+
 /* Health - a .pk-table--card with one <tbody> per call: the call's row, then the detail row its
    toggle opens. The toggle's caret turns as .pk-group__header's does. */
 .pk-health-toggle { display: inline-flex; align-items: center; gap: var(--pk-space-xs); min-height: 24px; white-space: nowrap; color: var(--pk-primary-text); }

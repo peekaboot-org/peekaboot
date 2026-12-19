@@ -47,13 +47,32 @@ export function loadingBlock(message) {
 }
 
 /**
+ * The footer under a list that loads in pages: `more` (holding `shown` and `button`) is visible
+ * while `olderExist`, with `text` in `shown`. `canLoadMore` false hides the button alone, where
+ * the list has reached its end of depth. `lastItemToFocus()` answers the element that takes focus
+ * when the button the reader pressed goes away.
+ */
+export function loadMoreFooter({more, shown, button}, {olderExist, canLoadMore = true, text, lastItemToFocus}) {
+    const buttonHadFocus = document.activeElement === button;
+    more.classList.toggle('hidden', !olderExist);
+    button.classList.toggle('hidden', !canLoadMore);
+    if (olderExist) shown.textContent = text;
+    // A button that hides drops focus to the top of the page. The reader was at the end of the list.
+    if (buttonHadFocus && (!olderExist || !canLoadMore)) lastItemToFocus()?.focus();
+}
+
+/**
  * A data table in its own scroll box: `columns` are the header labels, `rows` ready-made
  * <tr> elements. `className` is added to the table's own, for a surface's row accents.
  */
 export function table(columns, rows, {className} = {}) {
-    const head = el('thead', {}, el('tr', {}, ...columns.map(label => el('th', {className: 'pk-label', text: label, attrs: {scope: 'col'}}))));
     return el('div', {className: 'pk-table-scroll'},
-        el('table', {className: 'pk-table' + (className ? ` ${className}` : '')}, head, el('tbody', {}, ...rows)));
+        el('table', {className: 'pk-table' + (className ? ` ${className}` : '')}, tableHead(columns), el('tbody', {}, ...rows)));
+}
+
+/** A table's <thead>: one column header per label in `columns`. */
+export function tableHead(columns) {
+    return el('thead', {}, el('tr', {}, ...columns.map(label => el('th', {className: 'pk-label', text: label, attrs: {scope: 'col'}}))));
 }
 
 /**

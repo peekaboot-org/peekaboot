@@ -7,9 +7,6 @@
  * says timed out, since that is the stronger statement.
  */
 
-export const THRESHOLDS_MS = [500, 1000, 5000];
-export const DEFAULT_THRESHOLD_MS = 1000;
-
 /** 'timed-out', 'problem' (not UP), 'slow' or 'healthy', the first that applies. */
 export function callClass(call, thresholdMs) {
     if (call.timedOut) return 'timed-out';

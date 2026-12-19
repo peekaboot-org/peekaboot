@@ -7,13 +7,15 @@
  * keyed item, because keyedChildren removes every child of the table it did not build. A row's
  * signature carries the threshold, so a threshold change rebuilds the rows closed.
  */
-import {badge, cell, disclosure, kvRow, loadingBlock} from '../../shared/components.js';
+import {badge, cell, disclosure, kvRow, loadMoreFooter, loadingBlock, tableHead} from '../../shared/components.js';
 import {el, button} from '../../shared/dom.js';
 import {keyedChildren} from '../../shared/keyed.js';
 import {formatDateTimeWith, formatDurationMs, formatNumber, formatPlainValue} from '../../shared/format.js';
-import {callClass, isSlow, keptBy, slowChecks} from './health-calls.js';
+import {healthSeverity} from '../../shared/severity.js';
+import {isSlow, keptBy, slowChecks} from './health-calls.js';
 
 const PAGE_SIZE = 50;
+const REVEAL_CHUNK = 250;
 const COLUMNS = ['Time', 'Duration', 'Status', 'HTTP', 'Slow checks'];
 const HEADER = {};
 const TIME_OPTIONS = {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'};
@@ -32,48 +34,75 @@ export function createHealthTable(container, {client, display}) {
     const loadMore = container.querySelector('#health-load-more');
     // <tbody> -> opens its row and loads the detail, for reveal()
     const expanders = new WeakMap();
+    // call -> its JSON, which every draw would otherwise serialise again for each row built so far
+    const callJson = new WeakMap();
 
     let calls = [];
     let kept = [];
+    // the failure text while the last load failed, which a filter or threshold change must not replace with "no calls"
+    let failure = null;
     let shownBy = {thresholdMs: null, filter: null};
     // The rows shown: one page, and one more with every "Load more" until a threshold or filter change.
     let depth = PAGE_SIZE;
+    // counts the render, failure and reveal calls, so a reveal that a newer one overtook stops growing the rows
+    let generation = 0;
+    // the call a reveal is still growing the rows towards, which a refresh with the same settings picks up again
+    let revealing = null;
 
     loadMore.addEventListener('click', () => {
         depth += PAGE_SIZE;
         draw();
     });
 
+    /** A successful load: the calls it brought take the failure's place. */
+    function clearFailure() {
+        failure = null;
+    }
+
     function render(nextCalls, {thresholdMs, filter}) {
-        if (thresholdMs !== shownBy.thresholdMs || filter !== shownBy.filter) depth = PAGE_SIZE;
+        generation++;
+        if (thresholdMs !== shownBy.thresholdMs || filter !== shownBy.filter) {
+            depth = PAGE_SIZE;
+            revealing = null;
+        }
         calls = nextCalls;
         shownBy = {thresholdMs, filter};
         kept = calls.filter(keptBy(filter, thresholdMs));
         draw();
+        if (revealing !== null) reveal(revealing);
     }
 
     function draw() {
         const {thresholdMs, filter} = shownBy;
         const {locale, timeZone} = display();
         const shown = kept.slice(0, depth);
-        const loadMoreHadFocus = document.activeElement === loadMore;
 
+        if (failure !== null) {
+            table.hidden = true;
+            more.classList.add('hidden');
+            noCalls.textContent = failure;
+            noCalls.hidden = false;
+            return;
+        }
         table.hidden = shown.length === 0;
         noCalls.hidden = shown.length > 0;
         noCalls.textContent = filter === 'all' || calls.length === 0 ? NO_CALLS : NO_CALLS_KEPT;
         keyedChildren(table, [HEADER, ...shown], {
             key: item => (item === HEADER ? 'header' : String(item.id)),
-            signature: item => (item === HEADER ? '' : JSON.stringify([item, thresholdMs, locale, timeZone])),
-            build: item => (item === HEADER ? header() : callBody(item))
+            signature: item => (item === HEADER ? '' : `${serialised(item)}|${thresholdMs}|${locale}|${timeZone}`),
+            build: item => (item === HEADER ? tableHead(COLUMNS) : callBody(item))
         });
 
-        const olderCallsExist = kept.length > shown.length;
-        more.classList.toggle('hidden', !olderCallsExist);
-        if (olderCallsExist) {
-            container.querySelector('#health-shown').textContent = `Showing the ${formatNumber(shown.length, {locale})} newest calls`;
-        }
-        // A button that hides drops focus to the top of the page. The reader was at the end of the table.
-        if (loadMoreHadFocus && !olderCallsExist) table.querySelector('tbody:last-child .pk-health-toggle')?.focus();
+        loadMoreFooter({more, shown: container.querySelector('#health-shown'), button: loadMore}, {
+            olderExist: kept.length > shown.length,
+            text: `Showing the ${formatNumber(shown.length, {locale})} newest calls`,
+            lastItemToFocus: () => table.querySelector('tbody:last-child .pk-health-toggle')
+        });
+    }
+
+    function serialised(call) {
+        if (!callJson.has(call)) callJson.set(call, JSON.stringify(call));
+        return callJson.get(call);
     }
 
     function callBody(call) {
@@ -86,14 +115,16 @@ export function createHealthTable(container, {client, display}) {
 
         let loading = null;
         const loadDetail = () => {
-            loading ??= showCallDetail(detail, client, call.id, {thresholdMs, locale: dateOptions.locale});
+            loading ??= showCallDetail(detail, client, call.id, {thresholdMs, locale: dateOptions.locale}).then(shown => {
+                if (!shown) loading = null;
+            });
         };
         toggle.addEventListener('click', () => {
             if (region.isExpanded()) loadDetail();
         });
 
         const body = el('tbody', {attrs: {'data-call-id': String(call.id)}},
-            el('tr', {className: `pk-health-call pk-health-call--${callClass(call, thresholdMs)}`},
+            el('tr', {className: 'pk-health-call'},
                 cell({className: 'pk-table__shrink'}, toggle),
                 cell({className: 'pk-table__num pk-table__shrink'}, formatDurationMs(call.durationMs, dateOptions)),
                 statusCell(call),
@@ -109,25 +140,50 @@ export function createHealthTable(container, {client, display}) {
         return body;
     }
 
-    /** Lists as many pages as it takes to show the call, opens its row and scrolls it into view. */
+    /**
+     * Opens the call's row and scrolls it into view. A call below the rows built is reached by
+     * growing them a chunk per frame, so a far call does not block the page; anything newer stops that.
+     */
     function reveal(id) {
+        const mine = ++generation;
+        revealing = null;
+        // the rows are not drawn while the failure is shown, so there is nothing to open
+        if (failure !== null) return;
         const index = kept.findIndex(call => call.id === id);
         if (index < 0) return;
-        if (index >= depth) {
-            depth = Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE;
+        const wanted = Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE;
+        const growTowardsCall = () => {
+            if (mine !== generation) return;
+            depth = Math.min(wanted, depth + REVEAL_CHUNK);
             draw();
-        }
+            if (depth < wanted) {
+                revealing = id;
+                requestAnimationFrame(growTowardsCall);
+            } else {
+                revealing = null;
+                openRow(id);
+            }
+        };
+        if (index < depth) openRow(id);
+        else growTowardsCall();
+    }
+
+    function openRow(id) {
         const body = table.querySelector(`tbody[data-call-id="${id}"]`);
         expanders.get(body)();
         body.scrollIntoView({block: 'nearest'});
     }
 
-    return {render, reveal};
-}
+    /** Says why the history is missing, in place of the table. */
+    function showFailure(error) {
+        console.warn('Health history unavailable:', error);
+        generation++;
+        revealing = null;
+        failure = `Failed to load the health history: ${error.message}`;
+        draw();
+    }
 
-function header() {
-    return el('thead', {}, el('tr', {},
-        ...COLUMNS.map(label => el('th', {className: 'pk-label', text: label, attrs: {scope: 'col'}}))));
+    return {render, reveal, showFailure, clearFailure};
 }
 
 function statusCell(call) {
@@ -137,26 +193,35 @@ function statusCell(call) {
 }
 
 function statusBadge(status) {
-    return badge(status, status === 'UP' ? 'ok' : 'error');
+    return badge(status, healthSeverity(status));
 }
 
 function timedOutBadge() {
     return badge('timed out', 'warn');
 }
 
+/** False where the load failed, so the row's next opening tries again. */
 async function showCallDetail(target, client, id, options) {
     target.replaceChildren(loadingBlock('Loading the call...'));
     try {
-        renderCallDetail(target, await loadCallDetail(client, id), options);
+        const detail = await loadCallDetail(client, id);
+        if (detail !== null) renderCallDetail(target, detail, options);
+        return true;
     } catch (error) {
+        console.warn('Health call unavailable:', error);
         target.replaceChildren(el('p', {className: 'pk-note', text: `Failed to load the call: ${error.message}`}));
+        return false;
     }
 }
 
-/** The call with every component, or `{gone: true}` once the history no longer holds it. */
+/**
+ * The call with every component, `{gone: true}` once the history no longer holds it, or null
+ * once a newer request for the same call overtook this one.
+ */
 export async function loadCallDetail(client, id) {
     try {
-        return {call: await client.get(`/api/health/history/${id}`)};
+        const call = await client.get(`/api/health/history/${id}`);
+        return call === null ? null : {call};
     } catch (error) {
         if (error.status === 404) return {gone: true};
         throw error;

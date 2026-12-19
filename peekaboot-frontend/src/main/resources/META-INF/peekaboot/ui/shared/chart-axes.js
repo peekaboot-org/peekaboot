@@ -9,6 +9,8 @@
  * uPlot spaces ticks by a fixed minimum distance that knows nothing of the text drawn under
  * them, and locale formats vary in width, so the spacing is fitted to the real labels: see
  * fittedTickSpace.
+ *
+ * valueAxis, the y axis a chart pairs with it, sits here too, so both axes share one styling.
  */
 import {formatDateTimeWith} from './format.js';
 
@@ -128,7 +130,7 @@ export function zonedDate(dateOptions) {
     };
 }
 
-/** The x axis of a time chart: labels and tick spacing from chart-time-axis, colours from {axis, grid, font}. */
+/** The x axis of a time chart: labels and tick spacing from timeLabels and fittedTickSpace, colours from {axis, grid, font}. */
 export function timeAxis(colors, dateOptions) {
     const measure = document.createElement('canvas').getContext('2d');
     measure.font = colors.font;
@@ -137,4 +139,18 @@ export function timeAxis(colors, dateOptions) {
         grid: {stroke: colors.grid, width: 1}, ticks: {stroke: colors.grid},
         space: (u, axisIdx, min, max, plotDim) => fittedTickSpace(u, axisIdx, min, max, plotDim, dateOptions(), textWidth),
         values: (u, splits, axisIdx, space, incr) => timeLabels(splits, incr, dateOptions())};
+}
+
+/**
+ * A value axis of `scale` on `side` (3 left, 1 right), styled like timeAxis; only a left axis
+ * draws grid lines. `format(value)` labels a split.
+ */
+export function valueAxis(scale, side, colors, format) {
+    return {
+        scale, side, size: 60, stroke: colors.axis, font: colors.font,
+        grid: {show: side === 3, stroke: colors.grid, width: 1},
+        ticks: {stroke: colors.grid},
+        // a log axis hands null for every split it leaves unlabelled
+        values: (u, splits) => splits.map(value => (value == null ? null : format(value)))
+    };
 }

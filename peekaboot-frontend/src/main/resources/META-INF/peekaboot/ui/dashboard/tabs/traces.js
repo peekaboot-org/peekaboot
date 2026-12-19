@@ -9,7 +9,7 @@
  * self-fetching-tab.js contract: nothing is fetched or rendered while the tab is hidden,
  * and a slow older response never overwrites a newer one.
  */
-import {badge, emptyState, loadingBlock, iconLink} from '../../shared/components.js';
+import {badge, emptyState, loadMoreFooter, loadingBlock, iconLink} from '../../shared/components.js';
 import {el, button} from '../../shared/dom.js';
 import {keyedChildren} from '../../shared/keyed.js';
 import {formatDurationMs, formatDateTime, formatNumber, shortTarget} from '../../shared/format.js';
@@ -326,23 +326,18 @@ export function create(container) {
      * and an async task lists as a row of its own.
      */
     function renderLoadMore(result, locale) {
-        const loadMoreBtn = container.querySelector('#traces-load-more');
-        const olderRowsExist = result.next != null;
         const atMaxDepth = depth >= MAX_DEPTH;
-        const buttonHadFocus = document.activeElement === loadMoreBtn;
-
-        container.querySelector('#traces-more').classList.toggle('hidden', !olderRowsExist);
-        loadMoreBtn.classList.toggle('hidden', atMaxDepth);
-        if (olderRowsExist) {
-            const shown = `Showing the ${formatNumber(result.traces.length, {locale})} newest rows`;
-            container.querySelector('#traces-shown').textContent = atMaxDepth
-                ? `${shown}. Narrow the filter to reach older ones.`
-                : shown;
-        }
-        // A button that hides drops focus to the top of the page. The reader was at the end of the list.
-        if (buttonHadFocus && (!olderRowsExist || atMaxDepth)) {
-            container.querySelector('#traces-list .pk-trace-item:last-child .pk-trace-item__open')?.focus();
-        }
+        const shown = `Showing the ${formatNumber(result.traces.length, {locale})} newest rows`;
+        loadMoreFooter({
+            more: container.querySelector('#traces-more'),
+            shown: container.querySelector('#traces-shown'),
+            button: container.querySelector('#traces-load-more')
+        }, {
+            olderExist: result.next != null,
+            canLoadMore: !atMaxDepth,
+            text: atMaxDepth ? `${shown}. Narrow the filter to reach older ones.` : shown,
+            lastItemToFocus: () => container.querySelector('#traces-list .pk-trace-item:last-child .pk-trace-item__open')
+        });
     }
 
     function updateFilterIndicator() {

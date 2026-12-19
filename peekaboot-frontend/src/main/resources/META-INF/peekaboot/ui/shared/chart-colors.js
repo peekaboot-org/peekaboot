@@ -25,6 +25,15 @@ export function themeToken(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || LIGHT_FALLBACKS[name];
 }
 
+/** The ink and font of every chart's axes, the `colors` that timeAxis and valueAxis take. */
+export function axisColors() {
+    return {
+        axis: themeToken('--pk-text-muted'),
+        grid: themeToken('--pk-border'),
+        font: '12px ' + themeToken('--pk-font')
+    };
+}
+
 /**
  * `hex` (3- or 6-digit) with a two-hex-digit alpha appended, for a translucent fill
  * derived from a stroke; any other colour syntax yields `fallback`.
