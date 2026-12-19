@@ -17,12 +17,12 @@
   <description>Upstream Spring PetClinic built with Peekaboot added, for the public demo.</description>
 
   <properties>
-    <!-- Peekaboot 1.6.0 is class-file version 69. -->
+    <!-- Peekaboot 1.7.0 is class-file version 69. -->
     <java.version>25</java.version>
     <petclinic.dir>${project.basedir}/../spring-petclinic</petclinic.dir>
     <maven.deploy.skip>true</maven.deploy.skip>
     <!-- Dependabot bumps it; -Dpeekaboot.version validates a snapshot. -->
-    <peekaboot.version>1.6.0</peekaboot.version>
+    <peekaboot.version>1.7.0</peekaboot.version>
 
     <!-- Same names and values as upstream's pom; UpstreamPomSyncTest compares them. -->
     <webjars-bootstrap.version>5.3.9</webjars-bootstrap.version>

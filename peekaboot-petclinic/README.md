@@ -43,13 +43,13 @@ The build generates `META-INF/build-info.properties` and a `git.properties`, so 
 ./mvnw --batch-mode -f peekaboot-petclinic/pom.xml -Pcontainer-image package -DskipTests
 ```
 
-This builds `ghcr.io/peekaboot-org/peekaboot-petclinic:<Peekaboot version>-<upstream commit>`, for example `1.6.0-1a87d29`, with Paketo buildpacks. Docker must be running. The tag names both parts that make up the app, so it says what runs. The app listens on 8085, and the image carries a health checker that probes `THC_PATH`.
+This builds `ghcr.io/peekaboot-org/peekaboot-petclinic:<Peekaboot version>-<upstream commit>`, for example `1.7.0-3be767b`, with Paketo buildpacks. Docker must be running. The tag names both parts that make up the app, so it says what runs. The app listens on 8085, and the image carries a health checker that probes `THC_PATH`.
 
 The labels `org.opencontainers.image.version` (the tag), `org.opencontainers.image.revision` (this repository's commit) and `org.opencontainers.image.source` identify the build.
 
 ## Validating a Peekaboot snapshot
 
-The starter version is the `peekaboot.version` property, `1.6.0` by default. To build against unreleased work:
+The starter version is the `peekaboot.version` property, `1.7.0` by default. To build against unreleased work:
 
 ```bash
 ./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify -Dpeekaboot.version=<x.y.z-SNAPSHOT or x.y.z-<branch>-SNAPSHOT>
