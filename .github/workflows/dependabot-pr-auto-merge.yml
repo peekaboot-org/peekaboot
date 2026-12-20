@@ -102,7 +102,7 @@ jobs:
 
           gh run watch "$run_id" --exit-status --interval 30
           gh pr review --approve "$PR_URL"
-          gh pr merge --rebase --match-head-commit "$HEAD_SHA" "$PR_URL"
+          gh pr merge --rebase --delete-branch --match-head-commit "$HEAD_SHA" "$PR_URL"
           echo "merged=true" >> "$GITHUB_OUTPUT"
 
   # The merge pushed dev with GITHUB_TOKEN, which starts no push run. The rebased combination
