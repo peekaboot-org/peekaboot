@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.testsupport.MovableClock;
 
 class CredentialCacheTest {
 
@@ -60,33 +60,5 @@ class CredentialCacheTest {
         assertThat(cache.isKnownGood("Basic header-0")).isTrue();
         assertThat(cache.isKnownGood("Basic header-" + CredentialCache.MAX_ENTRIES))
                 .isTrue();
-    }
-
-    private static final class MovableClock extends Clock {
-
-        private Instant now;
-
-        private MovableClock(Instant now) {
-            this.now = now;
-        }
-
-        private void advance(Duration amount) {
-            now = now.plus(amount);
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-
-        @Override
-        public ZoneOffset getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(java.time.ZoneId zone) {
-            return this;
-        }
     }
 }
