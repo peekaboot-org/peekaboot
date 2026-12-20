@@ -1,3 +1,42 @@
+## 1.8.0
+
+### Upgrading from 1.7.0
+
+- **Six public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
+  as its last constructor argument, and `HealthController` takes a `HealthHistoryService` as its
+  second. `Features` gains `health` after `lifecycle`, `LogSearchParameters` gains `traced` after
+  `traceId`, and `HealthReport.Component` and `HealthResponse.ComponentDescriptor` each gain
+  `timedOut` after `durationMs`. An application
+  that creates any of these itself must change its call and pass the starter's beans. One that
+  declares its own `HealthReportService` must pass the context's `HealthCallHistory` bean, or the
+  history endpoints and the Health tab stay empty.
+- **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
+  component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
+  `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
+  composite is `true` where any child is, and the key is `false` where Peekaboot did not time the
+  checks. `/api/features` has a new `health` key, `true` where the health endpoints exist. A
+  client that rejects unknown keys must accept both.
+
+### New
+
+- **The Health tab charts the calls to `/peekaboot/api/health`.** It plots every call of the last 24
+  hours by its duration and lists them newest first with the time, duration, status, HTTP code and the
+  checks that ran slow. "Slow from" sets the slow threshold to 500 ms, 1 s or 5 s, and "Show" keeps all
+  calls, the problems or the slow calls. Opening a row loads the call with every component and its
+  details. The tab appears where `/api/features` reports `health` as `true`.
+- **`GET /peekaboot/api/health/history` lists the calls to `/peekaboot/api/health`.** It answers the
+  calls of the last 24 hours, at most 10000, newest first, each with its `id`, `start`, `durationMs`,
+  `status`, `httpStatus`, `timedOut` and every leaf check's timing without its details. It takes
+  `since`, `until`, `limit` (default `100`) and `cursor`, and answers `400` for a value it refuses.
+  Every call is listed, including one the client gave up on and one that failed with a `500`. The
+  history is kept in memory and starts empty after a restart.
+- **`GET /peekaboot/api/health/history/{id}` returns one call with every component.** The components
+  and their masked details are as `/peekaboot/api/health` served them. It answers `404` for an id that
+  is unknown, older than 24 hours, beyond the 10000 kept, or from before a restart.
+- **The log search can keep or leave out the lines inside a trace.** `GET /peekaboot/api/logs` takes
+  `traced`, in any case: `true` lists only lines inside a trace and `false` only the lines outside
+  any. Without it both are listed, as before. Sent together with `traceId` it answers `400`.
+
 ## 1.7.0 - 2026-12-19
 
 ### Upgrading from 1.6.0
