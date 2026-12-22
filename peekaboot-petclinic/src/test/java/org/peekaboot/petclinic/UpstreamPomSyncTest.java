@@ -28,4 +28,13 @@ class UpstreamPomSyncTest {
 		assertThat(differences).as("sync peekaboot-petclinic/pom.xml with spring-petclinic/pom.xml").isEmpty();
 	}
 
+	@Test
+	void theBenchAppDeclaresUpstreamsParentAndMainDependencies() {
+		List<String> differences = PomDependencies.read(Path.of("../peekaboot-benchmarks/overhead/app/pom.xml"))
+			.differencesFrom(PomDependencies.read(Path.of("../spring-petclinic/pom.xml")), Set.of(),
+					IGNORED_PROPERTIES);
+		assertThat(differences).as("sync peekaboot-benchmarks/overhead/app/pom.xml with spring-petclinic/pom.xml")
+			.isEmpty();
+	}
+
 }
