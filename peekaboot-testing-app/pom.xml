@@ -28,6 +28,8 @@
         <pmd.version>7.30.0</pmd.version>
         <!-- duplicated from peekaboot-parent (different parent pom) -->
         <errorprone.version>2.53.0</errorprone.version>
+        <!-- the compiler arguments below carry the root pom's placeholder; no module here sets a flag -->
+        <errorprone.extraArgs/>
         <!-- duplicated from peekaboot-parent (different parent pom) -->
         <checkstyle.version>14.5.0</checkstyle.version>
         <!-- duplicated from peekaboot-parent (different parent pom) -->
@@ -464,7 +466,7 @@
                     <compilerArgs>
                         <arg>-XDcompilePolicy=simple</arg>
                         <arg>--should-stop=ifError=FLOW</arg>
-                        <arg>-Xplugin:ErrorProne</arg>
+                        <arg>-Xplugin:ErrorProne ${errorprone.extraArgs}</arg>
                         <arg>-Werror</arg>
                     </compilerArgs>
                     <annotationProcessorPaths>

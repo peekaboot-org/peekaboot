@@ -95,6 +95,7 @@ peekaboot/
 ├── peekaboot-frontend/                   # Static web resources
 ├── peekaboot-spring-boot-autoconfigure/  # Auto-configuration
 ├── peekaboot-spring-boot-starter/        # Dependency aggregator
+├── peekaboot-benchmarks/                 # JMH benchmarks and the overhead report tool (never published)
 ├── peekaboot-testing-app/                # Sample app + UI tests
 ├── peekaboot-coverage/                   # JaCoCo aggregate report + coverage floor
 ├── peekaboot-petclinic/                  # Upstream PetClinic with Peekaboot added (standalone build)

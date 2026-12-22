@@ -28,4 +28,5 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-gradle-plugin:$springBootVersion")
     implementation("com.gorylenko.gradle-git-properties:gradle-git-properties:4.0.1")
     implementation("com.github.node-gradle:gradle-node-plugin:7.1.0")
+    implementation("me.champeau.jmh:jmh-gradle-plugin:0.7.4")
 }

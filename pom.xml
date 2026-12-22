@@ -16,6 +16,7 @@
         <module>peekaboot-frontend</module>
         <module>peekaboot-spring-boot-autoconfigure</module>
         <module>peekaboot-spring-boot-starter</module>
+        <module>peekaboot-benchmarks</module>
         <module>peekaboot-testing-app</module>
         <module>peekaboot-coverage</module>
     </modules>
@@ -47,6 +48,8 @@
         <pmd.version>7.30.0</pmd.version>
         <!-- A property, so the Gradle build reads it instead of spelling a second copy. -->
         <errorprone.version>2.53.0</errorprone.version>
+        <!-- Error Prone takes its flags in the -Xplugin argument itself, so a module that needs one sets this. -->
+        <errorprone.extraArgs/>
         <checkstyle.version>14.5.0</checkstyle.version>
         <!-- surefire and failsafe ship as one release. -->
         <surefire.version>3.7.0</surefire.version>
@@ -390,7 +393,7 @@
                     <compilerArgs>
                         <arg>-XDcompilePolicy=simple</arg>
                         <arg>--should-stop=ifError=FLOW</arg>
-                        <arg>-Xplugin:ErrorProne</arg>
+                        <arg>-Xplugin:ErrorProne ${errorprone.extraArgs}</arg>
                         <arg>-Werror</arg>
                     </compilerArgs>
                     <!-- annotationProcessorPaths replaces classpath scanning, so the

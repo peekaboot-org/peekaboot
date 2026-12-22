@@ -610,6 +610,8 @@ thread and engine flags. What a test author needs on top of it:
   [Isolation in shared Spring contexts](#isolation-in-shared-spring-contexts)).
 - Write-path benchmark, excluded from the default suite:
   `./mvnw -pl peekaboot-backend test -Dtest=TraceWritePathBenchmark`
+  The JMH benchmarks and the production overhead report live in
+  [`peekaboot-benchmarks`](../peekaboot-benchmarks/README.md). They never run in CI.
 - The website's screenshots come from `ScreenshotCapture`. Its command, and what it may and may
   not reveal, are in
   [`peekaboot-testing-app/README.md`](../peekaboot-testing-app/README.md#screenshot-capture-screenshotcapture).

@@ -111,6 +111,7 @@ fraction of it.
 | `peekaboot-frontend` | jar | yes | `src/main/resources/META-INF/peekaboot/ui/**` only, outside every default static location, so a consumer with Peekaboot off serves none of it. Plain ES modules and CSS copied as-is: no build step. Its unit tests are Node tests under `src/test/js`. Empty `-javadoc` jar (below) |
 | `peekaboot-spring-boot-autoconfigure` | jar | yes | Auto-configuration classes, `AutoConfiguration.imports` and `spring.factories` |
 | `peekaboot-spring-boot-starter` | jar | yes | Dependency aggregator, no sources. Its jar holds the licence and the notice and nothing else. Empty `-sources` and `-javadoc` jars (below) |
+| `peekaboot-benchmarks` | jar (shaded) | **no** (`skipPublishing`) | JMH micro-benchmarks (`src/jmh/java`) and the overhead report tool (`src/main/java`). `package` writes the runnable JMH uber jar, `target/peekaboot-benchmarks.jar`; Gradle `jmhJar` writes the equivalent. The coverage gate leaves it out, and CI never runs JMH. See its [README](peekaboot-benchmarks/README.md) |
 | `peekaboot-testing-app` | jar (boot) | **no** (`maven.deploy.skip`) | Sample app + the Playwright UI suite. See its [README](peekaboot-testing-app/README.md) |
 | `peekaboot-coverage` | pom | **no** (`skipPublishing`) | No sources. Merges every module's coverage data, renders the aggregate report, enforces the floor. Builds last |
 
@@ -148,7 +149,9 @@ sample on a third-party version clash would buy nothing but two permanent exclus
 
 `spring-petclinic/` and `peekaboot-petclinic/` sit outside the reactor and the Gradle build. The first is
 the pinned upstream Spring PetClinic, the second wraps it for the PetClinic demo. See
-[`peekaboot-petclinic/README.md`](peekaboot-petclinic/README.md).
+[`peekaboot-petclinic/README.md`](peekaboot-petclinic/README.md). So does
+`peekaboot-benchmarks/overhead/`, the container-based overhead benchmark inside the
+`peekaboot-benchmarks` module directory. Its `app/pom.xml` is not a module.
 
 ## The parallel Gradle build
 
@@ -181,13 +184,15 @@ settles them in Maven, and the dependency-management plugin in a default Gradle 
 
 ### Lockstep
 
-The Gradle build copies nothing the poms declare. `settings.gradle.kts` reads the module
-list, the module `<version>` and every `<properties>` entry out of the root pom and each
-module's pom, a module's own properties over the root pom's. Scripts read one with
-`pomProperty("...")` from `buildSrc/src/main/kotlin/PomProperties.kt`; `buildSrc`, a build of
-its own, reads `spring-boot.version` for the Boot plugin directly. So datasource-micrometer,
-the coverage floors, the Node pin, Playwright, the JSON Schema validator and the IT defaults
-each live in one pom. The Spring Boot line, springdoc, JaCoCo, PMD, Error Prone, Checkstyle,
+The Gradle build copies nothing the poms declare. `settings.gradle.kts` reads the module list,
+the module `<version>` and every `<properties>` entry out of the root pom and each module's pom,
+a module's own properties over the root pom's. Scripts read one with `pomProperty("...")` from
+`buildSrc/src/main/kotlin/PomProperties.kt`; `buildSrc`, a build of its own, reads
+`spring-boot.version` for the Boot plugin directly. So datasource-micrometer, the coverage
+floors, the Node pin, Playwright, the JSON Schema validator and the IT defaults each live in one
+pom. `peekaboot-benchmarks/build.gradle.kts`, for one, reads `jmh.version` from the module's pom
+and passes it to the `me.champeau.jmh` plugin's `jmhVersion`. The plugin itself is pinned in
+`buildSrc/build.gradle.kts`. The Spring Boot line, springdoc, JaCoCo, PMD, Error Prone, Checkstyle,
 Surefire, the compiler release level and the build instant live in two, the root's and the
 testing-app's, and `BuildVersionLockstepTest` holds the two equal. Mockito's agent jar takes
 its version from the Boot BOM, as Maven does.
@@ -321,6 +326,11 @@ Each config file explains its own exclusions; the short version:
   collaborators, 26 are `@ConfigurationProperties` accessors and 3 are framework contracts.
   No store or service leaks a live collection. `DMI_HARDCODED_ABSOLUTE_FILENAME` is scoped
   to `ContainerRuntime$Signals`, the only class that raises it.
+- **Generated JMH code is out of every gate.** `peekaboot-benchmarks` skips the
+  `jmh_generated` packages in Checkstyle and PMD (module pom), in SpotBugs
+  (`config/spotbugs-exclude.xml`) and in Error Prone (`-XepExcludedPaths` on the module's
+  compiler args). Gradle compiles that code in a task of its own that no gate scans, so it
+  needs none.
 - **The frontend gate** runs ESLint, stylelint and html-validate, then the Node tests under
   `src/test/js` (`npm run test:js`, Gradle `testJs`), from `peekaboot-frontend/package.json`.
   `package.json` carries `"type": "module"` so Node loads the served `.js` sources as ES modules

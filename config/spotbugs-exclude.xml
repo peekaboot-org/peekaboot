@@ -45,4 +45,9 @@
         <Bug pattern="USO_UNSAFE_ACCESSIBLE_OBJECT_SYNCHRONIZATION"/>
     </Match>
 
+    <!-- JMH's annotation processor writes the benchmark harness classes; they are not ours to fix. -->
+    <Match>
+        <Package name="~org\.peekaboot\.benchmarks\.jmh\.jmh_generated.*"/>
+    </Match>
+
 </FindBugsFilter>
