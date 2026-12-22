@@ -1,7 +1,10 @@
 package org.peekaboot.backend.masking;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The masking rules themselves - pure data, no matching logic. {@link MaskingEngine} is
@@ -158,13 +161,15 @@ final class MaskingRules {
      * command line's {@code -Dname=value} options, a quoted {@code name="value"} option -
      * and carry no vocabulary of their own: {@link MaskingEngine} judges the captured key
      * with the key-name rules above, so a name that masks as a property masks as a query
-     * parameter too.
+     * parameter too. Each pattern's {@link Prefilter} names literals its regex cannot match
+     * without, so a value lacking one skips the regex.
      */
     static final List<ValuePattern> VALUE_PATTERNS = List.of(
             new ValuePattern(
-                    "JWT",
-                    Pattern.compile(
-                            "\\bey[A-Za-z0-9]{17,}\\.ey[A-Za-z0-9/\\\\_-]{17,}\\.(?:[A-Za-z0-9/\\\\_-]{10,}={0,2})?")),
+                            "JWT",
+                            Pattern.compile(
+                                    "\\bey[A-Za-z0-9]{17,}\\.ey[A-Za-z0-9/\\\\_-]{17,}\\.(?:[A-Za-z0-9/\\\\_-]{10,}={0,2})?"))
+                    .requiring(Prefilter.allOf(".ey")),
             // Header through footer, DOTALL so the base64 body's newlines are inside the match.
             // Both the ".*?" body and the "{0,100}?" header/footer quantifiers are reluctant: under
             // (?i) that charset also matches lowercase, so a greedy quantifier would let the
@@ -173,23 +178,31 @@ final class MaskingRules {
             // (a truncated log line, a value cut short) masks to the end of the value: there is
             // nothing left that could be safe to show after a BEGIN marker.
             new ValuePattern(
-                    "PEM private key",
-                    Pattern.compile("(?is)-----BEGIN[ A-Z0-9_-]{0,100}?PRIVATE KEY(?: BLOCK)?-----"
-                            + ".*?(?:-----END[ A-Z0-9_-]{0,100}?PRIVATE KEY(?: BLOCK)?-----|\\z)")),
-            new ValuePattern(
-                    "AWS access key", Pattern.compile("\\b(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16}\\b")),
-            new ValuePattern("GitHub token", Pattern.compile("\\b(?:ghp|gho|ghu|ghs|ghr)_[0-9A-Za-z]{36}\\b")),
-            new ValuePattern("GitHub fine-grained token", Pattern.compile("github_pat_[0-9A-Za-z_]{22,}")),
-            new ValuePattern("GCP API key", Pattern.compile("\\bAIza[\\w-]{35}\\b")),
-            new ValuePattern("Slack token", Pattern.compile("\\bxox[baprs]-[0-9A-Za-z-]{10,}\\b")),
-            new ValuePattern("Stripe key", Pattern.compile("\\b[sr]k_live_[0-9A-Za-z]{20,}\\b")),
-            new ValuePattern("OpenAI project key", Pattern.compile("\\bsk-proj-[A-Za-z0-9_-]{20,}\\b")),
-            new ValuePattern("Anthropic key", Pattern.compile("\\bsk-ant-[A-Za-z0-9_-]{20,}\\b")),
+                            "PEM private key",
+                            Pattern.compile("(?is)-----BEGIN[ A-Z0-9_-]{0,100}?PRIVATE KEY(?: BLOCK)?-----"
+                                    + ".*?(?:-----END[ A-Z0-9_-]{0,100}?PRIVATE KEY(?: BLOCK)?-----|\\z)"))
+                    .requiring(Prefilter.allOf("-----begin", "private key").ignoringCase()),
+            new ValuePattern("AWS access key", Pattern.compile("\\b(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16}\\b"))
+                    .requiring(Prefilter.anyOf("A3T", "AKIA", "ASIA", "ABIA", "ACCA")),
+            new ValuePattern("GitHub token", Pattern.compile("\\b(?:ghp|gho|ghu|ghs|ghr)_[0-9A-Za-z]{36}\\b"))
+                    .requiring(Prefilter.anyOf("ghp_", "gho_", "ghu_", "ghs_", "ghr_")),
+            new ValuePattern("GitHub fine-grained token", Pattern.compile("github_pat_[0-9A-Za-z_]{22,}"))
+                    .requiring(Prefilter.allOf("github_pat_")),
+            new ValuePattern("GCP API key", Pattern.compile("\\bAIza[\\w-]{35}\\b")).requiring(Prefilter.allOf("AIza")),
+            new ValuePattern("Slack token", Pattern.compile("\\bxox[baprs]-[0-9A-Za-z-]{10,}\\b"))
+                    .requiring(Prefilter.allOf("xox")),
+            new ValuePattern("Stripe key", Pattern.compile("\\b[sr]k_live_[0-9A-Za-z]{20,}\\b"))
+                    .requiring(Prefilter.allOf("k_live_")),
+            new ValuePattern("OpenAI project key", Pattern.compile("\\bsk-proj-[A-Za-z0-9_-]{20,}\\b"))
+                    .requiring(Prefilter.allOf("sk-proj-")),
+            new ValuePattern("Anthropic key", Pattern.compile("\\bsk-ant-[A-Za-z0-9_-]{20,}\\b"))
+                    .requiring(Prefilter.allOf("sk-ant-")),
             // Legacy OpenAI format: "sk-" plus an unbroken alphanumeric run (no "-"/"_"), so
             // an infra name like "sk-cluster-prod-..." breaks at its first hyphen and never
             // reaches the 20-character floor; "sk-proj-"/"sk-ant-" break at the same place
             // and are caught by their own rules above.
-            new ValuePattern("Legacy OpenAI key", Pattern.compile("\\bsk-[A-Za-z0-9]{20,}\\b")),
+            new ValuePattern("Legacy OpenAI key", Pattern.compile("\\bsk-[A-Za-z0-9]{20,}\\b"))
+                    .requiring(Prefilter.allOf("sk-")),
             // Group 1 is the userinfo, so MaskingEngine masks it alone and leaves
             // scheme://host:port/path intact. The scheme is a one-character lookbehind, since
             // consuming it makes a long alphanumeric run quadratic. It is case-insensitive
@@ -205,19 +218,21 @@ final class MaskingRules {
             // "x://a:" linear. A password of digits followed by "/" reads as a port, and a
             // password holding "@" before "/" is masked only up to that "@".
             new ValuePattern(
-                    "Credentials in a URL",
-                    1,
-                    Pattern.compile("(?i)(?<=[a-z0-9+.-])://([^/?#\\s:\\[\"]*+"
-                            + ":(?!\\d{1,5}+(?:[/\\s]|$|[?#,;\"'<>)\\]}][^/\\s:@]*+(?!@)))"
-                            + "(?:[^/?#\\s]*|[^\\s@]{0,512}+))@")),
+                            "Credentials in a URL",
+                            1,
+                            Pattern.compile("(?i)(?<=[a-z0-9+.-])://([^/?#\\s:\\[\"]*+"
+                                    + ":(?!\\d{1,5}+(?:[/\\s]|$|[?#,;\"'<>)\\]}][^/\\s:@]*+(?!@)))"
+                                    + "(?:[^/?#\\s]*|[^\\s@]{0,512}+))@"))
+                    .requiring(Prefilter.allOf("://", "@")),
             // Oracle's thin URL (jdbc:oracle:thin:user/password@host) has no "://" ahead of
             // the credentials, so the rule above never sees it. Group 2 is the password. The
             // user cannot hold ":" and the password is bounded at 1,024 characters, which
             // keeps a run of the prefix linear.
             new ValuePattern(
-                    "Credentials in an Oracle thin URL",
-                    2,
-                    Pattern.compile("(?i)jdbc:oracle:thin:([^/@\\s:]++/)([^@\\s]{1,1024}+)@")),
+                            "Credentials in an Oracle thin URL",
+                            2,
+                            Pattern.compile("(?i)jdbc:oracle:thin:([^/@\\s:]++/)([^@\\s]{1,1024}+)@"))
+                    .requiring(Prefilter.allOf("jdbc:oracle:thin:", "@").ignoringCase()),
             // Distinct from "Credentials in a URL" above and not subsumed by it: this is the
             // query-parameter shape (scheme://host/db?password=...), the more common of the
             // two for JDBC. Every pair is a candidate - group 1 is judged by the key-name
@@ -229,59 +244,76 @@ final class MaskingRules {
             // alternation here: each rule scans the text by itself, so the "password" in
             // "?user=a;password=" is still found inside the user's value.
             ValuePattern.urlParameter(
-                    "Credentials in a URL query", 1, 2, Pattern.compile("[?&]\\s*+([^=&;?\\s]++)=([^&\\s]+)")),
+                            "Credentials in a URL query", 1, 2, Pattern.compile("[?&]\\s*+([^=&;?\\s]++)=([^&\\s]+)"))
+                    .requiring(Prefilter.allOf("=").andAnyOf("?", "&")),
             // SQL Server's and H2's ";name=value" property, whose value may hold "&". A value
             // opening with "{" runs to its closing "}", with "}}" an escaped brace inside it, as
             // SQL Server reads it; one whose closing brace is missing masks to the end.
             ValuePattern.urlParameter(
-                    "Credentials in a connection-string property",
-                    1,
-                    2,
-                    Pattern.compile(";\\s*+([^=&;?\\s]++)=(\\{(?:[^}]++|}})*+(?:}|\\z)|[^;\\s]+)")),
+                            "Credentials in a connection-string property",
+                            1,
+                            2,
+                            Pattern.compile(";\\s*+([^=&;?\\s]++)=(\\{(?:[^}]++|}})*+(?:}|\\z)|[^;\\s]+)"))
+                    .requiring(Prefilter.allOf(";", "=")),
             // DB2 writes its first property after a ":" that follows the database name
             // (jdbc:db2://host:50000/db:name=value;), later ones after ";", which the rule above
             // reads. The prefix is the server form's authority or nothing (the local form), then
             // the database name. Anchored on the scheme, so ":name=value" elsewhere is left alone.
             ValuePattern.urlParameter(
-                    "Credentials in a DB2 first property",
-                    1,
-                    2,
-                    Pattern.compile("(?i)jdbc:db2:(?://[^/\\s]*+/)?+[^:;=/\\s]++:([^=;:\\s]++)=([^;\\s]+)")),
+                            "Credentials in a DB2 first property",
+                            1,
+                            2,
+                            Pattern.compile("(?i)jdbc:db2:(?://[^/\\s]*+/)?+[^:;=/\\s]++:([^=;:\\s]++)=([^;\\s]+)"))
+                    .requiring(Prefilter.allOf("jdbc:db2:", "=").ignoringCase()),
             // A path parameter whose ";" and "=" arrive percent-encoded (/x%3Bjsessionid%3Did), as a
             // nested or redirect URL carries it; the key rules judge the name, as for the plain form.
             ValuePattern.keyed(
-                    "Credentials in a percent-encoded path parameter",
-                    1,
-                    2,
-                    Pattern.compile("(?i)%3B([^=&;?\\s%]++)%3D((?:(?!%3B)[^&;\\s])+)")),
+                            "Credentials in a percent-encoded path parameter",
+                            1,
+                            2,
+                            Pattern.compile("(?i)%3B([^=&;?\\s%]++)%3D((?:(?!%3B)[^&;\\s])+)"))
+                    .requiring(Prefilter.allOf("%3b", "%3d").ignoringCase()),
             // The value of a -Dname=value / --name=value option, as JAVA_TOOL_OPTIONS,
             // JDK_JAVA_OPTIONS and their kin carry it: the property spring.datasource.password
             // is masked by its own key, but not the option string it was set from unless
             // the option's name is judged the same way. Starts on a word boundary so a
             // "-D" glued onto a preceding token is not mistaken for a flag.
             ValuePattern.keyed(
-                    "Credentials in a command-line option",
-                    1,
-                    2,
-                    Pattern.compile("(?<=\\s|^)(?:-D|--)([\\w.-]+)=(\\S+)")),
+                            "Credentials in a command-line option",
+                            1,
+                            2,
+                            Pattern.compile("(?<=\\s|^)(?:-D|--)([\\w.-]+)=(\\S+)"))
+                    .requiring(Prefilter.allOf("=").andAnyOf("-D", "--")),
             // A quoted name="value" option, as sasl.jaas.config carries password="...". The
             // value ends before the first quote no backslash escapes: one after an even run of
             // backslashes, each pair being an escaped backslash. A value whose closing quote is
             // missing (a value cut short) masks to the end of the text, as a PEM block does.
             ValuePattern.keyed(
-                    "Credentials in a quoted option",
-                    1,
-                    2,
-                    Pattern.compile("(?<=\\s|^)([\\w.-]+)=\"(.*?(?:(?<!\\\\)(?:\\\\\\\\)*(?=\")|\\z))")));
+                            "Credentials in a quoted option",
+                            1,
+                            2,
+                            Pattern.compile("(?<=\\s|^)([\\w.-]+)=\"(.*?(?:(?<!\\\\)(?:\\\\\\\\)*(?=\")|\\z))"))
+                    .requiring(Prefilter.allOf("=\"")));
 
     private MaskingRules() {}
+
+    /** {@link #VALUE_PATTERNS}, plus the session id path parameter when the application renames its session cookie. */
+    static List<ValuePattern> valuePatterns(@Nullable String sessionCookieName) {
+        if (sessionCookieName == null) {
+            return VALUE_PATTERNS;
+        }
+        List<ValuePattern> patterns = new ArrayList<>(VALUE_PATTERNS);
+        patterns.add(sessionIdPathParameter(sessionCookieName));
+        return List.copyOf(patterns);
+    }
 
     /** The servlet container writes the session id into a URL as {@code ;name=id}, whatever the cookie is called. */
     static ValuePattern sessionIdPathParameter(String sessionCookieName) {
         return new ValuePattern(
-                "Session id in a path parameter",
-                1,
-                Pattern.compile("(?i);\\s*+" + Pattern.quote(sessionCookieName) + "=([^;\\s]+)"));
+                        "Session id in a path parameter",
+                        1,
+                        Pattern.compile("(?i);\\s*+" + Pattern.quote(sessionCookieName) + "=([^;\\s]+)"))
+                .requiring(Prefilter.allOf(";", sessionCookieName + "=").ignoringCase());
     }
 
     /**
@@ -292,22 +324,101 @@ final class MaskingRules {
      * key-name rules - the pattern then finds candidate pairs and the key rules decide.
      * When {@code keyIsUrlParameter} is true, a property's value judges that key as a JDBC
      * connection param instead (see {@link MaskingEngine#maskPropertyValue(String)}).
+     * {@link MaskingEngine} runs {@code pattern} only on a value its {@code prefilter} admits.
      */
-    record ValuePattern(String name, int maskGroup, int keyGroup, boolean keyIsUrlParameter, Pattern pattern) {
+    record ValuePattern(
+            String name, int maskGroup, int keyGroup, boolean keyIsUrlParameter, Pattern pattern, Prefilter prefilter) {
         ValuePattern(String name, Pattern pattern) {
-            this(name, 0, 0, false, pattern);
+            this(name, 0, 0, false, pattern, Prefilter.NONE);
         }
 
         ValuePattern(String name, int maskGroup, Pattern pattern) {
-            this(name, maskGroup, 0, false, pattern);
+            this(name, maskGroup, 0, false, pattern, Prefilter.NONE);
         }
 
         static ValuePattern keyed(String name, int keyGroup, int maskGroup, Pattern pattern) {
-            return new ValuePattern(name, maskGroup, keyGroup, false, pattern);
+            return new ValuePattern(name, maskGroup, keyGroup, false, pattern, Prefilter.NONE);
         }
 
         static ValuePattern urlParameter(String name, int keyGroup, int maskGroup, Pattern pattern) {
-            return new ValuePattern(name, maskGroup, keyGroup, true, pattern);
+            return new ValuePattern(name, maskGroup, keyGroup, true, pattern, Prefilter.NONE);
+        }
+
+        ValuePattern requiring(Prefilter prefilter) {
+            return new ValuePattern(name, maskGroup, keyGroup, keyIsUrlParameter, pattern, prefilter);
+        }
+    }
+
+    /**
+     * Literals a value must hold before a {@link ValuePattern}'s regex can match it: every group must
+     * occur, each by any one of its literals. Only a literal the regex cannot match without belongs
+     * here; one it can do without hides a secret from masking. {@code ignoreCase} compares by
+     * {@link String#regionMatches(boolean, int, String, int, int)}, which admits every string an
+     * ASCII {@code (?i)} regex matches.
+     */
+    record Prefilter(boolean ignoreCase, List<List<String>> requiredLiterals) {
+
+        /** Admits every value: the regex always runs. */
+        static final Prefilter NONE = new Prefilter(false, List.of());
+
+        Prefilter {
+            if (requiredLiterals.stream().anyMatch(List::isEmpty)) {
+                throw new IllegalArgumentException("A literal group needs a literal: an empty group admits no value");
+            }
+            requiredLiterals = requiredLiterals.stream().map(List::copyOf).toList();
+        }
+
+        static Prefilter allOf(String... literals) {
+            return new Prefilter(false, Stream.of(literals).map(List::of).toList());
+        }
+
+        static Prefilter anyOf(String... literals) {
+            return new Prefilter(false, List.of(List.of(literals)));
+        }
+
+        /** This pre-filter, also requiring any one of {@code literals}. */
+        Prefilter andAnyOf(String... literals) {
+            List<List<String>> groups = new ArrayList<>(requiredLiterals);
+            groups.add(List.of(literals));
+            return new Prefilter(ignoreCase, groups);
+        }
+
+        Prefilter ignoringCase() {
+            return new Prefilter(true, requiredLiterals);
+        }
+
+        boolean admits(String value) {
+            for (List<String> group : requiredLiterals) {
+                if (!containsAny(value, group)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        List<String> literals() {
+            return requiredLiterals.stream().flatMap(List::stream).toList();
+        }
+
+        private boolean containsAny(String value, List<String> literals) {
+            for (String literal : literals) {
+                if (contains(value, literal)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean contains(String value, String literal) {
+            if (!ignoreCase) {
+                return value.contains(literal);
+            }
+            for (int start = 0; start <= value.length() - literal.length(); start++) {
+                if (value.regionMatches(true, start, literal, 0, literal.length())) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

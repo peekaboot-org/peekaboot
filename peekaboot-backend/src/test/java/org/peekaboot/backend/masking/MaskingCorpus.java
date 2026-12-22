@@ -107,6 +107,7 @@ final class MaskingCorpus {
                                 "jdbc:mysql://localhost:3306/mydb?user=root&password=hunter2",
                                 "https://api.example.com/v1/data?api_key=abc123&format=json",
                                 "https://example.com/login?PWD=hunter2",
+                                "user=root&password=hunter2",
                                 "/x?sessionid=PK1&sid=PK2",
                                 "jdbc:postgresql://db/shop?sslpassword=S3Cx&sslmode=require")),
                 Map.entry(
@@ -161,6 +162,18 @@ final class MaskingCorpus {
                 Map.entry("Anthropic key", List.of("sk-ant-" + NINETEEN_CHARACTERS)),
                 Map.entry("Legacy OpenAI key", List.of("sk-" + NINETEEN_CHARACTERS)),
                 Map.entry("Session id in a path parameter", List.of(";my-session=abc")));
+    }
+
+    /** The value patterns an engine for {@code sessionCookieName} checks, in its order. */
+    static List<MaskingRules.ValuePattern> patterns(String sessionCookieName) {
+        return MaskingRules.valuePatterns(sessionCookieName);
+    }
+
+    /** {@link #patterns(String)} with every regex run on every value. */
+    static List<MaskingRules.ValuePattern> withoutPrefilters(String sessionCookieName) {
+        return patterns(sessionCookieName).stream()
+                .map(rule -> rule.requiring(MaskingRules.Prefilter.NONE))
+                .toList();
     }
 
     /** (pattern, value) for every near miss. */

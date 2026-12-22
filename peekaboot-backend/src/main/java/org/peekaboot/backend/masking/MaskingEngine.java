@@ -64,7 +64,7 @@ public final class MaskingEngine {
     private final List<MaskingRules.ValuePattern> valuePatterns;
 
     public MaskingEngine() {
-        this(null);
+        this(MaskingRules.valuePatterns(null));
     }
 
     /**
@@ -72,13 +72,16 @@ public final class MaskingEngine {
      *     parameter ({@code ;name=id}) besides {@code jsessionid}, or null for the default
      */
     public MaskingEngine(@Nullable String sessionCookieName) {
-        if (sessionCookieName == null) {
-            valuePatterns = MaskingRules.VALUE_PATTERNS;
-        } else {
-            List<MaskingRules.ValuePattern> patterns = new ArrayList<>(MaskingRules.VALUE_PATTERNS);
-            patterns.add(MaskingRules.sessionIdPathParameter(sessionCookieName));
-            valuePatterns = List.copyOf(patterns);
-        }
+        this(MaskingRules.valuePatterns(sessionCookieName));
+    }
+
+    private MaskingEngine(List<MaskingRules.ValuePattern> valuePatterns) {
+        this.valuePatterns = List.copyOf(valuePatterns);
+    }
+
+    /** An engine checking {@code valuePatterns} in place of the ones {@link MaskingRules} assembles. */
+    static MaskingEngine withValuePatterns(List<MaskingRules.ValuePattern> valuePatterns) {
+        return new MaskingEngine(valuePatterns);
     }
 
     /**
@@ -347,6 +350,9 @@ public final class MaskingEngine {
     private List<int[]> sensitiveSpans(String value, boolean propertyValue) {
         List<int[]> spans = new ArrayList<>();
         for (MaskingRules.ValuePattern rule : valuePatterns) {
+            if (!rule.prefilter().admits(value)) {
+                continue;
+            }
             Matcher matcher = rule.pattern().matcher(value);
             while (matcher.find()) {
                 if (rule.keyGroup() > 0
