@@ -1402,4 +1402,33 @@ class MaskingEngineTest {
             assertThat(engineWithSessionCookie.maskValue(value)).isEqualTo(value);
         }
     }
+
+    @Nested
+    class KeyRuleMatching {
+
+        @Test
+        void aCompoundRuleMatchesAfterARepeatOfItsFirstToken() {
+            assertThat(engine.isSensitiveKey("app.api.api-key")).isTrue();
+        }
+
+        @Test
+        void aCompoundRuleAtTheEndOfACamelCaseKeyMatches() {
+            assertThat(engine.isSensitiveKey("spring.masterKey")).isTrue();
+        }
+
+        @Test
+        void aCompoundRuleSplitByAnotherTokenStaysReadable() {
+            assertThat(engine.isSensitiveKey("app.api.x.key")).isFalse();
+        }
+
+        @Test
+        void aCompoundRuleCutShortAtTheEndStaysReadable() {
+            assertThat(engine.isSensitiveKey("app.master")).isFalse();
+        }
+
+        @Test
+        void aCamelCaseBoundaryAfterTheFirstCharacterIsFound() {
+            assertThat(engine.isSensitiveKey("sEcret")).isTrue();
+        }
+    }
 }
