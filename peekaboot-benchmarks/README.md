@@ -31,6 +31,22 @@ java -jar peekaboot-benchmarks/build/libs/peekaboot-benchmarks-*-jmh.jar   # Gra
 
 JMH never runs in CI. Run it on an idle machine.
 
+The micro-benchmarks time each hook Peekaboot runs, at default settings:
+
+- `RequestCaptureBenchmark`: the request capture filter on a browser GET with 12 headers and
+  2 query parameters. The filter's cost is `withFilter` minus `chainOnly`.
+- `LogCaptureBenchmark`: the log appender per line, plain and with a 60-frame exception. It is
+  an upper bound, because every line opens a new trace, which costs about twice a line that
+  joins one.
+- `QueryMaskingBenchmark`: masking the literals of one SQL statement. It covers the statement
+  masking only.
+- `SpanExportBenchmark`: storing one exported span, and a trace of 20. This runs on the span
+  processor's thread, so it costs CPU, not request latency.
+
+Every request, line and exported trace starts a new trace, and the store is full, as in an
+application that has been running a while. `HotPathBenchmarksTest` checks that each benchmark
+leaves what the hook leaves in a real application.
+
 ## Report
 
 `overhead/bench.sh` writes a session directory. The report tool turns it into `summary.csv` and
