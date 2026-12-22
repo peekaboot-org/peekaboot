@@ -1,0 +1,22 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "org.peekaboot.benchmarks.jmh.SpanMapperBenchmark.mapTrace",
+        "mode" : "avgt",
+        "primaryMetric" : {
+            "score" : 1234.5678,
+            "scoreError" : 12.3456,
+            "scoreUnit" : "ns/op"
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "org.peekaboot.benchmarks.jmh.SpanMapperBenchmark.mapSpan",
+        "mode" : "avgt",
+        "primaryMetric" : {
+            "score" : 87.6543,
+            "scoreError" : "NaN",
+            "scoreUnit" : "ns/op"
+        }
+    }
+]

@@ -31,6 +31,25 @@ java -jar peekaboot-benchmarks/build/libs/peekaboot-benchmarks-*-jmh.jar   # Gra
 
 JMH never runs in CI. Run it on an idle machine.
 
+## Report
+
+`overhead/bench.sh` writes a session directory. The report tool turns it into `summary.csv` and
+`report.md`:
+
+```bash
+java -cp peekaboot-benchmarks/target/peekaboot-benchmarks.jar \
+    org.peekaboot.benchmarks.report.OverheadReport <sessionDir> <outDir>
+```
+
+The medians leave out invalid runs, and `n` counts the valid repeats. A figure from fewer than 3
+valid repeats is marked `incomplete`. A p99 or CPU figure whose repeats spread more than 10% is
+marked `noisy`. Each table compares V1, V3 and V4 with V0, and V3 with V2. A figure the session
+did not record shows as `-`. A run directory that lacks a result file, as an aborted run leaves
+it, is listed as incomplete and left out of every table.
+
+Two figures come from JFR samples. The allocation rate is a lower bound, and the thread count is
+the highest sample, not the true peak.
+
 ## Running a session on a remote host
 
 `overhead/bench.sh` runs on the host it measures. Its header lists every setting and its
