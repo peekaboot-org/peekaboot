@@ -8,9 +8,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -45,21 +48,25 @@ public final class MaskingEngine {
      */
     public static final String MASK_LITERAL = "******";
 
-    // Compiled once: tokenize runs twice per key for every property on every refresh, and
-    // neither expression takes String's single-character fast path. Declared ahead of the
-    // token rules below, whose static initialisation already tokenizes.
+    // Compiled once: tokenize runs once per matchable form of every key on every refresh (twice
+    // when the key has a camelCase boundary), and neither expression takes String's
+    // single-character fast path.
+    // Declared ahead of the token rules below, whose static initialisation already tokenizes.
     private static final Pattern CAMEL_CASE_BOUNDARY = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])");
     private static final Pattern KEY_SEPARATORS = Pattern.compile("[^a-z0-9]+");
     private static final Pattern MARK_AND_FORMAT_CHARACTERS = Pattern.compile("[\\p{M}\\p{Cf}]");
     private static final Pattern CONTROL_CHARACTERS = Pattern.compile("\\p{Cc}");
 
-    private static final List<List<String>> KEY_NAME_TOKEN_RULES = MaskingRules.KEY_NAME_RULES.stream()
-            .map(rule -> tokenize(rule, true))
-            .toList();
+    // Indexed by first token so one walk over a key's tokens finds every rule that can start there.
+    private static final Map<String, List<List<String>>> KEY_NAME_TOKEN_RULES_BY_FIRST_TOKEN =
+            Map.copyOf(MaskingRules.KEY_NAME_RULES.stream()
+                    .map(rule -> tokenize(rule, true))
+                    .filter(ruleTokens -> !ruleTokens.isEmpty())
+                    .collect(Collectors.groupingBy(List::getFirst, Collectors.toUnmodifiableList())));
 
-    private static final List<List<String>> WHOLE_KEY_NAME_TOKEN_RULES = MaskingRules.WHOLE_KEY_NAME_RULES.stream()
+    private static final Set<List<String>> WHOLE_KEY_NAME_TOKEN_RULES = MaskingRules.WHOLE_KEY_NAME_RULES.stream()
             .map(rule -> tokenize(rule, true))
-            .toList();
+            .collect(Collectors.toUnmodifiableSet());
 
     private final List<MaskingRules.ValuePattern> valuePatterns;
 
@@ -87,10 +94,11 @@ public final class MaskingEngine {
     /**
      * True if {@code key} names something structurally sensitive. Matched
      * case-insensitively on whole tokens of its {@linkplain MatchableKey matchable forms},
-     * never substrings, so "passwordless" stays distinct from "password". The key is tokenized twice (see {@link #tokenize}):
-     * camelCase-aware for "clientSecret", separator-only for an inconsistently cased
-     * "CredenTials". Order: exact-spelling exceptions ({@link MaskingRules#KEY_NAME_EXCEPTIONS},
-     * "PWD"), then {@link MaskingRules#KEY_NAME_RULES} tokens anywhere in the key, then
+     * never substrings, so "passwordless" stays distinct from "password". The key is
+     * tokenized camelCase-aware for "clientSecret" and, when it has a camelCase boundary,
+     * also separator-only (see {@link #tokenize}) for an inconsistently cased "CredenTials".
+     * Order: exact-spelling exceptions ({@link MaskingRules#KEY_NAME_EXCEPTIONS}, "PWD"),
+     * then {@link MaskingRules#KEY_NAME_RULES} tokens anywhere in the key, then
      * {@link MaskingRules#WHOLE_KEY_NAME_RULES} as the entire key ("cookie"), then
      * {@link MaskingRules#SPRING_SANITIZER_KEY_PATTERNS}. A key ending in
      * {@link MaskingRules#ENDPOINT_KEY_SUFFIXES} skips the two vocabularies.
@@ -165,13 +173,17 @@ public final class MaskingEngine {
      */
     private static boolean matchesKeyNameRules(String key) {
         List<String> camelAwareTokens = tokenize(key, true);
-        List<String> separatorOnlyTokens = tokenize(key, false);
         if (namesAnEndpoint(camelAwareTokens)) {
             return matchesAnySanitizerPattern(key);
         }
-        return matchesAnyRuleSubsequence(camelAwareTokens, separatorOnlyTokens)
-                || matchesAnyRuleExactly(WHOLE_KEY_NAME_TOKEN_RULES, camelAwareTokens, separatorOnlyTokens)
+        // Without a camelCase boundary both tokenizations are equal, so the second walk would repeat the first.
+        return matchesTokenRules(camelAwareTokens)
+                || (hasCamelCaseBoundary(key) && matchesTokenRules(tokenize(key, false)))
                 || matchesAnySanitizerPattern(key);
+    }
+
+    private static boolean matchesTokenRules(List<String> tokens) {
+        return containsAnyRule(tokens) || WHOLE_KEY_NAME_TOKEN_RULES.contains(tokens);
     }
 
     /**
@@ -184,24 +196,55 @@ public final class MaskingEngine {
         return !tokens.isEmpty() && MaskingRules.ENDPOINT_KEY_SUFFIXES.contains(tokens.getLast());
     }
 
-    private static boolean matchesAnyRuleExactly(
-            List<List<String>> rules, List<String> camelAwareTokens, List<String> separatorOnlyTokens) {
-        for (List<String> ruleTokens : rules) {
-            if (camelAwareTokens.equals(ruleTokens) || separatorOnlyTokens.equals(ruleTokens)) {
+    private static boolean containsAnyRule(List<String> tokens) {
+        for (int start = 0; start < tokens.size(); start++) {
+            List<List<String>> candidates = KEY_NAME_TOKEN_RULES_BY_FIRST_TOKEN.get(tokens.get(start));
+            if (candidates == null) {
+                continue;
+            }
+            for (List<String> ruleTokens : candidates) {
+                if (ruleMatchesAt(tokens, start, ruleTokens)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The first token is already known to match: the index looked the rule up by it. */
+    private static boolean ruleMatchesAt(List<String> tokens, int start, List<String> ruleTokens) {
+        if (ruleTokens.size() > tokens.size() - start) {
+            return false;
+        }
+        for (int offset = 1; offset < ruleTokens.size(); offset++) {
+            if (!tokens.get(start + offset).equals(ruleTokens.get(offset))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** True where {@link #CAMEL_CASE_BOUNDARY} would split: a lower-case letter or digit, then an upper-case letter. */
+    private static boolean hasCamelCaseBoundary(String key) {
+        for (int i = 1; i < key.length(); i++) {
+            if (isAsciiUpperCase(key.charAt(i))
+                    && (isAsciiLowerCase(key.charAt(i - 1)) || isAsciiDigit(key.charAt(i - 1)))) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean matchesAnyRuleSubsequence(List<String> camelAwareTokens, List<String> separatorOnlyTokens) {
-        for (List<String> ruleTokens : KEY_NAME_TOKEN_RULES) {
-            if (containsSubsequence(camelAwareTokens, ruleTokens)
-                    || containsSubsequence(separatorOnlyTokens, ruleTokens)) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean isAsciiUpperCase(char c) {
+        return c >= 'A' && c <= 'Z';
+    }
+
+    private static boolean isAsciiLowerCase(char c) {
+        return c >= 'a' && c <= 'z';
+    }
+
+    private static boolean isAsciiDigit(char c) {
+        return c >= '0' && c <= '9';
     }
 
     private static boolean matchesAnySanitizerPattern(String key) {
@@ -399,20 +442,5 @@ public final class MaskingEngine {
             }
         }
         return tokens;
-    }
-
-    /** True if {@code needle} occurs as a contiguous run somewhere in {@code haystack}. */
-    private static boolean containsSubsequence(List<String> haystack, List<String> needle) {
-        int haystackSize = haystack.size();
-        int needleSize = needle.size();
-        if (needleSize == 0 || needleSize > haystackSize) {
-            return false;
-        }
-        for (int start = 0; start <= haystackSize - needleSize; start++) {
-            if (haystack.subList(start, start + needleSize).equals(needle)) {
-                return true;
-            }
-        }
-        return false;
     }
 }
