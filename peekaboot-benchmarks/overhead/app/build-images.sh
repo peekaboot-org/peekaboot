@@ -20,7 +20,8 @@ build() {
   # The context is a scratch copy so each image holds only its own jar.
   context=$(mktemp -d)
   cp "$here/target/peekaboot-bench-app-0-SNAPSHOT.jar" "$context/app.jar"
-  "$cli" build -f "$here/Dockerfile" --build-arg JAR=app.jar -t "peekaboot-bench-app:$tag" "$context"
+  "$cli" build -f "$here/Dockerfile" --build-arg JAR=app.jar --label "org.peekaboot.bench.version=$peekaboot_version" \
+    -t "peekaboot-bench-app:$tag" "$context"
   rm -rf "$context"
 }
 

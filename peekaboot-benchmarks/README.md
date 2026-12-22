@@ -30,3 +30,62 @@ java -jar peekaboot-benchmarks/build/libs/peekaboot-benchmarks-*-jmh.jar   # Gra
 ```
 
 JMH never runs in CI. Run it on an idle machine.
+
+## Running a session on a remote host
+
+`overhead/bench.sh` runs on the host it measures. Its header lists every setting and its
+default. On rootless podman, cpuset must be delegated to the user; preflight checks it.
+
+1. Copy the whole `overhead/` directory with its layout and the JMH jar to the host. Build the
+   images with `overhead/app/build-images.sh` here, then `docker save` them and `podman load`
+   them there.
+2. Set the session up in the login shell that starts it:
+
+   ```bash
+   export BENCH_CLI=podman BENCH_OUT=$HOME/bench/<date> BENCH_COMMIT=<app commit>
+   export BENCH_JMH_JAR=$HOME/bench/peekaboot-benchmarks.jar
+   mkdir -p "$BENCH_OUT"
+   ```
+
+   `preflight`, `run`, `startup` and `jmh` refuse to start without `BENCH_COMMIT`.
+3. Start each step detached, so it outlives the login, or run it in tmux:
+
+   ```bash
+   nohup overhead/bench.sh preflight >"$BENCH_OUT/preflight.log" 2>&1 </dev/null &
+   echo $! >"$BENCH_OUT/bench.pid"
+   ```
+
+   Then `run`, `startup` and `jmh` the same way, one after the other.
+4. A detached script may have INT ignored, so Ctrl-C and `kill -INT` do nothing. Abort with
+   `kill -TERM "$(cat "$BENCH_OUT/bench.pid")"`, or run
+   `BENCH_CLI=podman overhead/bench.sh cleanup` from a second login. Cleanup removes the bench
+   containers, and the session ends at its next step. Every command from another shell needs
+   `BENCH_CLI=podman`, because `bench.sh` has no default CLI and aborts without one.
+5. End the session with these three commands, each with the settings of step 2, since a new
+   shell has none of them:
+
+   ```bash
+   BENCH_CLI=podman BENCH_OUT=$HOME/bench/<date> overhead/bench.sh cleanup
+   BENCH_CLI=podman BENCH_OUT=$HOME/bench/<date> overhead/bench.sh purge-images
+   BENCH_CLI=podman BENCH_OUT=$HOME/bench/<date> overhead/bench.sh verify
+   ```
+
+   Preflight pulls only the images the host does not have, and `purge-images` removes the
+   `peekaboot-bench-app` images and those pulled ones. `verify` compares the host's containers,
+   networks, volumes and images with the snapshot preflight took and exits 1 with a diff on any
+   difference. A production deploy during the session shows up there too, so read the diff
+   before acting on it.
+
+Every setting is checked before preflight touches the host. The three cpusets must name online
+CPUs and leave at least one CPU outside them for the noise samples.
+
+Preflight aborts when the CPUs outside the three bench cpusets are more than `BENCH_NOISE_MAX`
+(25) percent busy on average over 60 s, or when the CLI's storage or the session directory has
+less than `BENCH_DISK_MIN` (5g) free. Every run, every startup variant and JMH first take one
+10 s sample and abort above the same limit.
+
+To split a session over several nights, keep `BENCH_OUT` and split `BENCH_RATES`, for example
+`BENCH_RATES=50` on the first night and `BENCH_RATES="200 500"` on the second. Run preflight on
+the first night only, and purge and verify after the last. `run` replaces a run directory it
+runs again, so a rerun with narrowed `BENCH_VARIANTS` and `BENCH_RATES` replaces every repeat
+of those variants and rates and leaves the other runs alone.
