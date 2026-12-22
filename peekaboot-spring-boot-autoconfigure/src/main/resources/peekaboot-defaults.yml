@@ -10,6 +10,11 @@ spring:
       # Spring default: false
       "[hibernate.generate_statistics]": true
 
+jdbc:
+  datasource-proxy:
+    # datasource-micrometer default: SPRING_PROXY | We use PROXY, since SPRING_PROXY builds a Spring proxy per JDBC object, until https://github.com/jdbc-observations/datasource-micrometer/pull/136 is released
+    type: PROXY
+
 management:
   # No management.endpoint.* defaults here, deliberately. Peekaboot reads health, env,
   # configprops and the rest through endpoint instances it constructs itself (see

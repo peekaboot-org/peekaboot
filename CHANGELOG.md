@@ -16,6 +16,11 @@
   composite is `true` where any child is, and the key is `false` where Peekaboot did not time the
   checks. `/api/features` has a new `health` key, `true` where the health endpoints exist. A
   client that rejects unknown keys must accept both.
+- **JDBC objects get a plain JDK proxy.** While Peekaboot is on in a servlet application, it sets
+  `jdbc.datasource-proxy.type` to `PROXY`, so Spring AOP can no longer unwrap the DataSource. An
+  application that needs this, such as Spring Cloud's refresh of a Hikari DataSource
+  ([datasource-micrometer#99](https://github.com/jdbc-observations/datasource-micrometer/issues/99)),
+  sets `jdbc.datasource-proxy.type=SPRING_PROXY`. A non-servlet application keeps `SPRING_PROXY`.
 
 ### New
 

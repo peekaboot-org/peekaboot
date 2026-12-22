@@ -2,14 +2,19 @@ package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceStore;
 import org.peekaboot.fixtures.LiteralStatementsFixtureController;
 import org.peekaboot.fixtures.PlainStatementFixtureController;
+import org.springframework.aop.SpringProxy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.ClassUtils;
 import tools.jackson.databind.JsonNode;
@@ -38,6 +43,9 @@ class JdbcObservationModeIT extends TestingAppITBase {
     @Autowired
     private TraceStore traceStore;
 
+    @Autowired
+    private DataSource dataSource;
+
     @Test
     void theQuerySpansFollowTheModeOfThisRun() {
         assertThat(ClassUtils.isPresent(OPEN_TELEMETRY_CONVENTION, null))
@@ -53,6 +61,14 @@ class JdbcObservationModeIT extends TestingAppITBase {
             assertThat(tags).containsKey(PLAIN_STATEMENT_TAG).doesNotContainKey(OPEN_TELEMETRY_STATEMENT_TAG);
         } else {
             assertThat(tags).containsKey(OPEN_TELEMETRY_STATEMENT_TAG);
+        }
+    }
+
+    @Test
+    void aConnectionIsAPlainJdkProxy() throws SQLException {
+        try (Connection connection = dataSource.getConnection()) {
+            assertThat(Proxy.isProxyClass(connection.getClass())).isTrue();
+            assertThat(connection).isNotInstanceOf(SpringProxy.class);
         }
     }
 

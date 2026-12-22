@@ -203,6 +203,43 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty("jdbc.datasource-proxy.enabled")).isEqualTo(expected);
     }
 
+    /** datasource-micrometer's SPRING_PROXY builds a Spring proxy per JDBC object, so Peekaboot asks for plain JDK ones. */
+    @ParameterizedTest(name = "local={0} enabled={1}")
+    @CsvSource(
+            nullValues = "-",
+            value = {"true, -, PROXY", "false, -, -", "false, true, PROXY", "true, false, -"})
+    void theJdbcObjectsGetAPlainJdkProxyWhilePeekabootIsOn(boolean localDevelopment, Boolean enabled, String expected) {
+        MockEnvironment environment = new MockEnvironment();
+        setIfGiven(environment, "peekaboot.enabled", enabled);
+
+        postProcessor(localDevelopment).postProcessEnvironment(environment, servletApplication());
+
+        assertThat(environment.getProperty("jdbc.datasource-proxy.type")).isEqualTo(expected);
+    }
+
+    @Test
+    void anApplicationCanKeepTheSpringJdbcProxy() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setProperty("jdbc.datasource-proxy.type", "SPRING_PROXY");
+
+        postProcessor(true).postProcessEnvironment(environment, servletApplication());
+
+        assertThat(environment.getProperty("jdbc.datasource-proxy.type")).isEqualTo("SPRING_PROXY");
+    }
+
+    /** The boundary is deliberate: the plain JDK proxy comes with the servlet defaults only. */
+    @ParameterizedTest
+    @EnumSource(
+            value = WebApplicationType.class,
+            names = {"REACTIVE", "NONE"})
+    void anEnabledNonServletApplicationKeepsTheSpringJdbcProxyDefault(WebApplicationType webApplicationType) {
+        MockEnvironment environment = new MockEnvironment();
+
+        postProcessor(true).postProcessEnvironment(environment, application(webApplicationType));
+
+        assertThat(environment.getProperty("jdbc.datasource-proxy.type")).isNull();
+    }
+
     @Test
     void anApplicationCanKeepQueryCaptureOnWhilePeekabootIsOff() {
         MockEnvironment environment = new MockEnvironment();

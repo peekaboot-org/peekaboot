@@ -1480,7 +1480,10 @@ all overridable by an app's own `application.yml`:
   run. The dev-toolbar defaults sit behind the same check. The file also turns
   `hibernate.generate_statistics` on, which the `hibernate.*` insights panels need.
   `HibernateStatisticsMeterBinder` binds their meters unless `hibernate-micrometer` is on the
-  class path, where Boot's binder registers the same ones.
+  class path, where Boot's binder registers the same ones. It also sets
+  `jdbc.datasource-proxy.type` to `PROXY` (datasource-micrometer's default is `SPRING_PROXY`), so
+  each Connection, Statement and ResultSet gets a JDK proxy instead of a Spring proxy built per
+  object. An enabled non-servlet application keeps `SPRING_PROXY`, since the file is skipped there.
 - `peekaboot-no-push-defaults.yml`. Applies unconditionally, even when Peekaboot itself is
   disabled, to keep telemetry from leaving the process by default. It sets
   `management.otlp.metrics.export.enabled` to `false`, since the starter brings Micrometer's OTLP
