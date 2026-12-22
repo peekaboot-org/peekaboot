@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class MaskingEngineTest {
@@ -1386,6 +1387,19 @@ class MaskingEngineTest {
         @ValueSource(strings = {"jdbc:sqlserver://db:1433;\tpassword=S3Cx", "jdbc:sqlserver://db:1433; password=S3Cx"})
         void maskValueReadsAUrlParameterNamePastLeadingWhitespace(String value) {
             assertThat(engine.maskValue(value)).endsWith("password=******");
+        }
+    }
+
+    /** Values one step short of a pattern: a length floor, a prefix or a case each rule insists on. */
+    @Nested
+    class NearMisses {
+
+        private final MaskingEngine engineWithSessionCookie = new MaskingEngine(MaskingCorpus.SESSION_COOKIE);
+
+        @ParameterizedTest(name = "{0}: {1}")
+        @MethodSource("org.peekaboot.backend.masking.MaskingCorpus#nearMisses")
+        void aNearMissStaysReadable(String pattern, String value) {
+            assertThat(engineWithSessionCookie.maskValue(value)).isEqualTo(value);
         }
     }
 }
