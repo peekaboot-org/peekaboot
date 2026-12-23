@@ -484,9 +484,15 @@ Apply it with `sysctl --system`. Links that already exist keep their addresses. 
 with IPv6 enabled expects the kernel's link-local address on its bridge and is untested under this
 setting, so check `docker network inspect` for `EnableIPv6` first.
 Creating or removing a Docker network still adds or drops the bridge's IPv4 address, which
-Chromium also counts as a change; that happens far less often than a container start. Neither the
-Mac (Docker Desktop keeps its links inside a VM) nor CI (the suite's own containers are already
-isolated) needs the setting.
+Chromium also counts as a change; that happens far less often than a container start. The Mac
+(Docker Desktop keeps its links inside a VM) does not need the setting.
+
+CI sets it in the `prepare-build` action, before any container exists. `@StartsContainers` keeps
+other classes away from a class's containers, not the class's own browser tests, and the
+first of them starts about two seconds after its container. A GitHub runner gives `docker0` and
+every new veth a link-local address (`addr_gen_mode` is 0 there), so a first Testcontainers class
+that drives a browser lost a request there once. The action sets `docker0` too, since the bridge
+exists before the step runs and the `default` key only covers links created later.
 
 ## Geometry waits on the bundled webfont
 

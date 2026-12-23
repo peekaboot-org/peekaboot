@@ -79,6 +79,12 @@ runs:
         # letting the upload go out without credentials.
         mvn-server-repository-origins: ${{ inputs.server-origin != '' && format('{0}:{1}', inputs.server-id, inputs.server-origin) || '' }}
 
+    # Chromium drops requests in flight when a new container's veth or docker0 gets a link-local
+    # address, which failed a toolbar test on a runner; see docs/TESTING.md, Keeping container churn.
+    - name: no-ipv6-link-local-on-new-links
+      shell: bash
+      run: sudo sysctl -w net.ipv6.conf.default.addr_gen_mode=1 net.ipv6.conf.docker0.addr_gen_mode=1
+
     # A pom change restores the last cache instead of downloading everything; setup-java's own
     # key has no restore-keys, and the cold parallel jobs drew Central's 429.
     - name: Cache Maven repository
