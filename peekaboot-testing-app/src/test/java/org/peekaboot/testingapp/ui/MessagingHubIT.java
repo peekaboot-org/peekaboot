@@ -13,6 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -71,6 +72,11 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
 
     @Autowired
     private KafkaListenerEndpointRegistry listeners;
+
+    @BeforeEach
+    void captureBrowserConsole() {
+        captureBrowserSignals();
+    }
 
     @Test
     void theHubAddsTheMessagingCardsAfterTheAsyncOnes() {

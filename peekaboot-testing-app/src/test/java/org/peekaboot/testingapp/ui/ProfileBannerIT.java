@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.testingapp.TestingApp;
 import org.peekaboot.testingapp.integration.ProfileServiceSidecar;
@@ -24,6 +25,11 @@ class ProfileBannerIT extends SeededPersonTestBase implements ProfileServiceSide
                         : (span.children || []).map(walk).find(Boolean);
                 return trace.data.rootSpan ? walk(trace.data.rootSpan) : null;
             }""";
+
+    @BeforeEach
+    void captureBrowserConsole() {
+        captureBrowserSignals();
+    }
 
     /** The page's SERVER span carries http.url too, and its JDBC spans are CLIENT spans: neither may take the link. */
     @Test

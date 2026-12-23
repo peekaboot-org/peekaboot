@@ -54,6 +54,11 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
                         return null;
                     });
 
+    @BeforeEach
+    void captureBrowserConsole() {
+        captureBrowserSignals();
+    }
+
     @Autowired
     private ScheduledTaskHolder scheduledTasks;
 
