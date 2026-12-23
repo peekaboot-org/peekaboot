@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
+import io.opentelemetry.api.trace.TraceId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
@@ -138,6 +139,8 @@ class HotPathBenchmarksTest {
 
     private static TraceDataBundle onlyTrace(List<TraceDataBundle> traces) {
         assertThat(traces).hasSize(1);
+        // A no-op tracer's spans carry the all-zero id, and the hooks would capture under it all the same.
+        assertThat(TraceId.isValid(traces.getFirst().traceId())).isTrue();
         return traces.getFirst();
     }
 
