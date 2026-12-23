@@ -780,6 +780,68 @@ class RequestCaptureFilterTest {
     }
 
     @Test
+    void oddQueryPairsKeepTheirMaskingInTheQueryStringAndTheParameters() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        request.setQueryString("a=1&a=2&bad=%zz&password=hunter2&empty=&&%20=v&flag&=x");
+
+        filter.doFilter(request, response, chain);
+
+        RequestCompletedEvent event = publishedEvent();
+        assertThat(event.queryString()).isEqualTo("a=1&a=2&bad=******&password=******&empty=&&+=v&flag&=x");
+        assertThat(event.queryParams())
+                .containsOnly(
+                        Map.entry("a", List.of("1", "2")),
+                        Map.entry("bad", List.of("******")),
+                        Map.entry("password", List.of("******")),
+                        Map.entry("empty", List.of("")),
+                        Map.entry(" ", List.of("v")),
+                        Map.entry("flag", List.of("")));
+    }
+
+    @Test
+    void aBareQueryKeyNamedLikeASecretMasksAsAParameterOnly() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        request.setQueryString("password&q=widgets");
+
+        filter.doFilter(request, response, chain);
+
+        RequestCompletedEvent event = publishedEvent();
+        assertThat(event.queryString()).isEqualTo("password&q=widgets");
+        assertThat(event.queryParams()).containsEntry("password", List.of("******"));
+    }
+
+    @Test
+    void aSecretPastTheCapIsMaskedInTheQueryStringAndCutFromTheParameter() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        String jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+                + ".eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIn0"
+                + ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+        request.setQueryString("q=" + "word+".repeat(1000) + jwt);
+
+        filter.doFilter(request, response, chain);
+
+        RequestCompletedEvent event = publishedEvent();
+        assertThat(event.queryString()).endsWith("******").doesNotContain(jwt);
+        assertThat(event.queryParams().get("q"))
+                .singleElement(STRING)
+                .endsWith("characters omitted")
+                .doesNotContain(jwt)
+                .doesNotContain("******");
+    }
+
+    @Test
+    void aSensitiveKeysValuePastTheCapStaysMaskedAsAParameter() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        request.setQueryString("password=" + "word+".repeat(1000));
+
+        filter.doFilter(request, response, chain);
+
+        RequestCompletedEvent event = publishedEvent();
+        assertThat(event.queryString()).isEqualTo("password=******");
+        assertThat(event.queryParams()).isEqualTo(Map.of("password", List.of("******")));
+    }
+
+    @Test
     void capsQueryAndFormParameterValuesAndResponseHeaders() throws Exception {
         CurrentSpans.stub(tracer, "trace1");
         request.setMethod("POST");
