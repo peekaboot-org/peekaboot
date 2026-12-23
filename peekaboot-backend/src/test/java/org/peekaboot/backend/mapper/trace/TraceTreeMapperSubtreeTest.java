@@ -14,7 +14,6 @@ import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SubtreeView;
 import org.peekaboot.backend.domain.trace.TraceTree;
-import org.peekaboot.backend.stacktrace.StackTraceRules;
 import org.peekaboot.backend.testsupport.TraceDatas;
 import org.peekaboot.backend.tracing.tags.AsyncTaskMarker;
 
@@ -117,10 +116,7 @@ class TraceTreeMapperSubtreeTest extends TraceTreeMapperTestBase {
         var taskQuery =
                 jdbcQuery("q-task", "select 2").parent("async").at(50, 5).build();
 
-        mapSubtree(
-                mapperWith(recording, new StackTraceRules(List.of(), List.of())),
-                TraceDatas.of("trace1", root, requestQuery, async, taskQuery),
-                "async");
+        mapSubtree(mapperWith(recording), TraceDatas.of("trace1", root, requestQuery, async, taskQuery), "async");
 
         assertThat(formatted).containsExactly("select 2");
     }

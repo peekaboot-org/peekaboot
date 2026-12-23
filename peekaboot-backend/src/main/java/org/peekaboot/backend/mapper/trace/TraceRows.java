@@ -26,27 +26,32 @@ final class TraceRows {
     private final TraceLogMapper traceLogMapper;
     private final TraceSummaries traceSummaries;
     private final TraceDetails traceDetails;
+    private final WireStackTraces stackTraces;
 
     TraceRows(
             TraceTreeMapper traceTreeMapper,
             IssueDetector issueDetector,
             TraceLogMapper traceLogMapper,
             TraceSummaries traceSummaries,
-            TraceDetails traceDetails) {
+            TraceDetails traceDetails,
+            WireStackTraces stackTraces) {
         this.traceTreeMapper = traceTreeMapper;
         this.issueDetector = issueDetector;
         this.traceLogMapper = traceLogMapper;
         this.traceSummaries = traceSummaries;
         this.traceDetails = traceDetails;
+        this.stackTraces = stackTraces;
     }
 
     /** See {@link TraceResources#row}. */
     TraceResource of(TraceDataBundle bundle, @Nullable String subtreeRootSpanId, TraceView view) {
         TraceData traceData = bundle.snapshot();
         boolean full = view == TraceView.FULL;
+        // spans and logs repeat one stack trace, so a row folds each distinct text once
+        WireStackTraces rowStackTraces = stackTraces.forOneRow();
         // a summary serves no span, so its tree pays for no tag masked and no statement laid out
-        @Nullable ServedSpans served = full ? traceTreeMapper.served(traceData) : null;
-        SpanContent content = served != null ? served : traceTreeMapper.forSummary();
+        @Nullable ServedSpans served = full ? traceTreeMapper.served(traceData, rowStackTraces) : null;
+        SpanContent content = served != null ? served : traceTreeMapper.forSummary(rowStackTraces);
         TraceTree tree = issueDetector.detectIssues(
                 subtreeRootSpanId == null
                         ? traceTreeMapper.map(traceData, content)
@@ -59,7 +64,8 @@ final class TraceRows {
                 whole ? captured.logs() : TraceLogMapper.logsWithin(tree.rootSpan(), spanOf, captured.logs());
         List<TraceLog> mapped = traceLogMapper.map(
                 spanOf,
-                full ? logs : logs.stream().filter(LogCapturedEvent::isError).toList());
+                full ? logs : logs.stream().filter(LogCapturedEvent::isError).toList(),
+                rowStackTraces);
         TraceFacts facts = new TraceFacts(
                 // the store's flag covers the enclosing request, which a subtree row does not report
                 whole && traceData.failed(),

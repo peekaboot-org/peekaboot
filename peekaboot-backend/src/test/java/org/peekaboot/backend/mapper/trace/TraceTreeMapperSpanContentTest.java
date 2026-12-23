@@ -18,7 +18,6 @@ import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.stacktrace.StackTraceFolding.Range;
-import org.peekaboot.backend.stacktrace.StackTraceRules;
 import org.peekaboot.backend.testsupport.TraceDatas;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceData;
@@ -188,7 +187,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
     /** A failed span's message and trace can echo a credential, and the dashboard folds them as it folds a log's. */
     @Test
     void servesAFailedSpansExceptionMaskedAndFolded() {
-        SpanExceptionInfo exception = map(foldingMapper, TraceDatas.of("trace1", aRootThatFailedEchoingACredential()))
+        SpanExceptionInfo exception = mapFolding(TraceDatas.of("trace1", aRootThatFailedEchoingACredential()))
                 .rootSpan()
                 .exception();
 
@@ -204,14 +203,13 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
     void aSummaryMappingStillMasksAndFoldsAFailedSpansException() {
         TraceData traceData = TraceDatas.of("trace1", aRootThatFailedEchoingACredential());
 
-        SpanExceptionInfo exception = foldingMapper
-                .map(traceData, foldingMapper.forSummary())
+        SpanExceptionInfo exception = mapper.map(traceData, mapper.forSummary(foldingStackTraces))
                 .rootSpan()
                 .exception();
 
         assertThat(exception)
                 .isNotNull()
-                .isEqualTo(map(foldingMapper, traceData).rootSpan().exception());
+                .isEqualTo(mapFolding(traceData).rootSpan().exception());
     }
 
     /** String.lines() splits on a lone \r where the browser's split('\n') does not; the ranges must index what the wire carries. */
@@ -229,7 +227,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
                 .build();
 
         SpanExceptionInfo exception =
-                map(foldingMapper, TraceDatas.of("trace1", root)).rootSpan().exception();
+                mapFolding(TraceDatas.of("trace1", root)).rootSpan().exception();
 
         String[] wireLines = exception.stackTrace().split("\n", -1);
         assertThat(wireLines[exception.applicationFrames().getFirst().start()])
@@ -245,7 +243,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
                 .exception(null, "boom", null)
                 .build();
 
-        assertThat(map(foldingMapper, TraceDatas.of("trace1", root)).rootSpan().exception())
+        assertThat(mapFolding(TraceDatas.of("trace1", root)).rootSpan().exception())
                 .isEqualTo(new SpanExceptionInfo(null, "boom", null, List.of(), List.of()));
     }
 
@@ -254,7 +252,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
         var root =
                 span("root").named("GET /ok").kind(Span.Kind.SERVER).at(0, 100).build();
 
-        assertThat(map(foldingMapper, TraceDatas.of("trace1", root)).rootSpan().exception())
+        assertThat(mapFolding(TraceDatas.of("trace1", root)).rootSpan().exception())
                 .isNull();
     }
 
@@ -358,8 +356,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
 
     @Test
     void aQuerySpanCarriesItsStatementLaidOutByTheMappersFormatter() {
-        TraceTreeMapper formattingMapper =
-                mapperWith(new HibernateSqlFormatter(), new StackTraceRules(List.of(), List.of()));
+        TraceTreeMapper formattingMapper = mapperWith(new HibernateSqlFormatter());
 
         SpanNode node =
                 map(formattingMapper, personLookupTrace()).rootSpan().children().getFirst();
@@ -400,7 +397,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
                 .build();
         TraceData traceData = TraceDatas.of("trace1", root);
 
-        SpanNode node = mapper.map(traceData, mapper.forSummary()).rootSpan();
+        SpanNode node = mapper.map(traceData, mapper.forSummary(stackTraces)).rootSpan();
 
         assertThat(node.tags()).isSameAs(traceData.rootSpan().tags());
     }
@@ -408,8 +405,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
     /** A summary serves a statement only as a repeated query's text, so it lays none out and reads no parameter. */
     @Test
     void aSummaryMappingCarriesTheMaskedStatementTextAlone() {
-        TraceTreeMapper formattingMapper =
-                mapperWith(new HibernateSqlFormatter(), new StackTraceRules(List.of(), List.of()));
+        TraceTreeMapper formattingMapper = mapperWith(new HibernateSqlFormatter());
         var root = span("root").kind(Span.Kind.SERVER).at(0, 100).build();
         var query = jdbcQuery("q1", "SELECT 1 /* ;token=abc123 */")
                 .parent("root")
@@ -419,7 +415,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
                 .build();
 
         SqlStatement statement = formattingMapper
-                .map(TraceDatas.of("trace1", root, query), formattingMapper.forSummary())
+                .map(TraceDatas.of("trace1", root, query), formattingMapper.forSummary(stackTraces))
                 .rootSpan()
                 .children()
                 .getFirst()

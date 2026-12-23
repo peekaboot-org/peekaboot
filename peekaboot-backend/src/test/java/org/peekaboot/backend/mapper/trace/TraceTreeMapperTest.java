@@ -168,7 +168,7 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
 
         TraceTree result = map(mapper, traceData);
         int queriesListed = new QueryExtractor()
-                .extract(traceData, mapper.served(traceData).queries())
+                .extract(traceData, mapper.served(traceData, stackTraces).queries())
                 .size();
         long queryNodes =
                 result.rootSpan().children().stream().filter(DbSpans::isQuery).count();

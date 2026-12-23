@@ -42,11 +42,15 @@ class TraceResourcesTest {
 
     private static final int SPAN_CAP = new PeekabootTracingProperties().getMaxSpansPerTrace();
 
-    private final TraceResources resources = new TraceResources(
-            new MaskingEngine(),
-            SqlFormatter.NONE,
-            new PeekabootTracingProperties(),
-            new StackTraceRules(List.of(), List.of()));
+    private static final String JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+            + ".eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+
+    private static final MaskingEngine MASKING_ENGINE = new MaskingEngine();
+
+    private static final StackTraceRules NO_FOLDING = new StackTraceRules(List.of(), List.of());
+
+    private final TraceResources resources =
+            new TraceResources(MASKING_ENGINE, SqlFormatter.NONE, new PeekabootTracingProperties(), NO_FOLDING);
 
     private InMemoryTraceStore store = TraceStores.withDefaults();
 
@@ -66,13 +70,13 @@ class TraceResourcesTest {
 
     private static TraceResources recordingInto(List<String> formatted) {
         return new TraceResources(
-                new MaskingEngine(),
+                MASKING_ENGINE,
                 sql -> {
                     formatted.add(sql);
                     return sql;
                 },
                 new PeekabootTracingProperties(),
-                new StackTraceRules(List.of(), List.of()));
+                NO_FOLDING);
     }
 
     /**
@@ -156,6 +160,100 @@ class TraceResourcesTest {
             depth++;
         }
         return depth;
+    }
+
+    private static String stackTraceEchoing(String frame) {
+        return "java.lang.IllegalStateException: token " + JWT + "\n\tat " + frame;
+    }
+
+    /** Trace {@code t1} whose three failed spans and one ERROR log carry one stack trace as four separate strings. */
+    private void addAFailedTraceWhoseSpansAndLogShareOneStackTrace() {
+        String capturedText = stackTraceEchoing("org.peekaboot.app.OrderController.boom(OrderController.java:42)");
+        store.addLog(log("t1")
+                .inSpan("root")
+                .at("ERROR")
+                .saying("failed")
+                .withStackTrace(new String(capturedText))
+                .build());
+        for (int i = 0; i < 3; i++) {
+            store.addSpan(span("failed" + i)
+                    .in("t1")
+                    .named("failed" + i)
+                    .parent("root")
+                    .at(i * 10L, 10)
+                    .exception("java.lang.IllegalStateException", "boom", new String(capturedText))
+                    .order(i + 1)
+                    .build());
+        }
+        store.addSpan(
+                span("root").in("t1").kind(Span.Kind.SERVER).at(0, 100).order(4).build());
+    }
+
+    private TraceResource servedRow() {
+        return resources.trace(store.getTrace("t1").orElseThrow());
+    }
+
+    /** Each span's exception stack trace in tree order, then each log's. */
+    private static List<String> servedStackTraces(TraceResource row) {
+        List<String> served = new ArrayList<>();
+        collectExceptionStackTraces(row.data().rootSpan(), served);
+        row.data().logs().forEach(log -> served.add(log.stackTrace()));
+        return served;
+    }
+
+    private static void collectExceptionStackTraces(SpanNode node, List<String> into) {
+        if (node.exception() != null) {
+            into.add(node.exception().stackTrace());
+        }
+        node.children().forEach(child -> collectExceptionStackTraces(child, into));
+    }
+
+    @Test
+    void aStackTraceTheSpansAndTheLogShareIsMaskedAndFoldedOnce() {
+        addAFailedTraceWhoseSpansAndLogShareOneStackTrace();
+
+        List<String> served = servedStackTraces(servedRow());
+
+        assertThat(served).hasSize(4).allSatisfy(text -> assertThat(text).isSameAs(served.getFirst()));
+        assertThat(served.getFirst()).contains("******").doesNotContain(JWT);
+    }
+
+    @Test
+    void twoRowsOfOneTraceShareNoStackTrace() {
+        addAFailedTraceWhoseSpansAndLogShareOneStackTrace();
+
+        assertThat(servedStackTraces(servedRow()).getFirst())
+                .isNotSameAs(servedStackTraces(servedRow()).getFirst());
+    }
+
+    @Test
+    void differentStackTracesInOneRowStayApart() {
+        String first = stackTraceEchoing("a.A.m(A.java:1)");
+        String second = stackTraceEchoing("b.B.m(B.java:2)");
+        store.addLog(log("t1")
+                .inSpan("root")
+                .at("ERROR")
+                .saying("failed")
+                .withStackTrace(second)
+                .build());
+        store.addSpan(span("failed")
+                .in("t1")
+                .named("failed")
+                .parent("root")
+                .at(0, 10)
+                .exception("java.lang.IllegalStateException", "boom", first)
+                .order(1)
+                .build());
+        store.addSpan(
+                span("root").in("t1").kind(Span.Kind.SERVER).at(0, 100).order(2).build());
+        WireStackTraces unmemoized = new WireStackTraces(MASKING_ENGINE, NO_FOLDING);
+
+        List<String> served = servedStackTraces(servedRow());
+
+        assertThat(served)
+                .containsExactly(
+                        unmemoized.of(first).text(), unmemoized.of(second).text());
+        assertThat(served.getFirst()).isNotEqualTo(served.getLast());
     }
 
     @Test

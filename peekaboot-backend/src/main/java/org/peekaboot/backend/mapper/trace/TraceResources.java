@@ -29,12 +29,14 @@ public final class TraceResources {
             PeekabootTracingProperties tracingProperties,
             StackTraceRules stackTraceRules) {
         this.traceRequests = new TraceRequests(maskingEngine);
+        WireStackTraces stackTraces = new WireStackTraces(maskingEngine, stackTraceRules);
         this.traceRows = new TraceRows(
-                new TraceTreeMapper(maskingEngine, sqlFormatter, stackTraceRules, traceRequests),
+                new TraceTreeMapper(maskingEngine, sqlFormatter, traceRequests),
                 new IssueDetector(tracingProperties),
-                new TraceLogMapper(maskingEngine, stackTraceRules),
+                new TraceLogMapper(maskingEngine, stackTraces),
                 new TraceSummaries(tracingProperties),
-                new TraceDetails(new HttpExchangeMapper(maskingEngine)));
+                new TraceDetails(new HttpExchangeMapper(maskingEngine)),
+                stackTraces);
     }
 
     /** The request a root span answered as a summary names it, without mapping its trace. */

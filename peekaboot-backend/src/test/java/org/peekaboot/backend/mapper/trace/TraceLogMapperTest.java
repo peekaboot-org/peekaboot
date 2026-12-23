@@ -23,8 +23,11 @@ import org.peekaboot.backend.tracing.store.TraceDataBundle;
 
 class TraceLogMapperTest {
 
-    private final TraceLogMapper mapper =
-            new TraceLogMapper(new MaskingEngine(), new StackTraceRules(List.of(), List.of()));
+    private static final StackTraceRules NO_RULES = new StackTraceRules(List.of(), List.of());
+    private static final StackTraceRules FOLDING_RULES =
+            new StackTraceRules(List.of("org.springframework"), List.of("org.peekaboot.app"));
+
+    private final TraceLogMapper mapper = new TraceLogMapper(new MaskingEngine(), NO_RULES);
     private InMemoryTraceStore store;
 
     @BeforeEach
@@ -42,7 +45,7 @@ class TraceLogMapperTest {
     void aLogCarriesWhatWasCaptured() {
         store.addLog(log("t1").inSpan("root").at("WARN").saying("careful").build());
 
-        TraceLog result = mapped(mapper).getFirst();
+        TraceLog result = mapped(NO_RULES).getFirst();
 
         assertThat(result.spanId()).isEqualTo("root");
         assertThat(result.level()).isEqualTo("WARN");
@@ -57,7 +60,7 @@ class TraceLogMapperTest {
                 .onThread("http-nio-8080-exec-3")
                 .build());
 
-        TraceLog result = mapped(mapper).getFirst();
+        TraceLog result = mapped(NO_RULES).getFirst();
 
         assertThat(result.traceId()).isEqualTo("t1");
         assertThat(result.logger()).isEqualTo("org.acme.OrderService");
@@ -68,7 +71,7 @@ class TraceLogMapperTest {
     void aLogWithoutAThrowableCarriesNoStackTraceOrRanges() {
         store.addLog(log("t1").inSpan("root").saying("no trouble here").build());
 
-        TraceLog result = mapped(mapper).getFirst();
+        TraceLog result = mapped(NO_RULES).getFirst();
 
         assertThat(result.stackTrace()).isNull();
         assertThat(result.hiddenFrames()).isEmpty();
@@ -76,8 +79,8 @@ class TraceLogMapperTest {
     }
 
     /**
-     * The mapper folds with the rules it is given, the same way the error page does; this pins
-     * that wiring rather than {@link StackTraceFolding}'s own folding rules.
+     * The mapper folds with the {@link WireStackTraces} it is handed, the same way the error page
+     * does; this pins that hand-off rather than {@link StackTraceFolding}'s own folding rules.
      *
      * <p>The fixture's first line ends in a lone {@code \r}, which {@code String.lines()} (what
      * folding splits on) treats as a line terminator but JavaScript's {@code split('\n')} (what
@@ -92,7 +95,7 @@ class TraceLogMapperTest {
                 + "\tat org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1)\n";
         store.addLog(log("t1").inSpan("root").withStackTrace(trace).build());
 
-        TraceLog result = mapped(folding()).getFirst();
+        TraceLog result = mapped(FOLDING_RULES).getFirst();
 
         assertThat(result.stackTrace()).isEqualTo("""
                         java.lang.IllegalStateException: boom
@@ -116,7 +119,7 @@ class TraceLogMapperTest {
                 .withStackTrace(trace)
                 .build());
 
-        TraceLog result = mapped(folding()).getFirst();
+        TraceLog result = mapped(FOLDING_RULES).getFirst();
 
         assertThat(result.message()).isEqualTo("calling https://******@example.com/api");
         assertThat(result.stackTrace()).isEqualTo("""
@@ -139,7 +142,7 @@ class TraceLogMapperTest {
                 """;
         store.addLog(log("t1").inSpan("root").withStackTrace(trace).build());
 
-        TraceLog result = mapped(folding()).getFirst();
+        TraceLog result = mapped(FOLDING_RULES).getFirst();
 
         assertThat(result.stackTrace()).isEqualTo("""
                         java.lang.IllegalStateException: bad key ******
@@ -149,11 +152,31 @@ class TraceLogMapperTest {
         assertThat(result.hiddenFrames()).containsExactly(new StackTraceFolding.Range(2, 3));
     }
 
+    /** The log search maps single events through the mapper's own rules, with no row to borrow them from. */
+    @Test
+    void aSingleLogMappedForSearchIsFoldedByTheRulesTheMapperWasBuiltWith() {
+        String trace = """
+                java.lang.IllegalStateException: boom
+                \tat org.peekaboot.app.Thing.method(Thing.java:10)
+                \tat org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1)
+                """;
+        store.addLog(log("t1").inSpan("root").withStackTrace(trace).build());
+        TraceDataBundle bundle = bundle();
+
+        TraceLog result = new TraceLogMapper(new MaskingEngine(), FOLDING_RULES)
+                .map(
+                        TraceLogMapper.resolvingOnce(bundle),
+                        bundle.capturedLogs().logs().getFirst());
+
+        assertThat(result.applicationFrames()).containsExactly(new StackTraceFolding.Range(1, 2));
+        assertThat(result.hiddenFrames()).containsExactly(new StackTraceFolding.Range(2, 3));
+    }
+
     @Test
     void aLogWithoutASpanIdNamesNoSpan() {
         store.addLog(log("t1").inSpan(null).saying("spanless").build());
 
-        assertThat(mapped(mapper)).extracting(TraceLog::spanId).containsOnlyNulls();
+        assertThat(mapped(NO_RULES)).extracting(TraceLog::spanId).containsOnlyNulls();
     }
 
     @Test
@@ -172,7 +195,7 @@ class TraceLogMapperTest {
                 .build());
         store.addLog(log("t1").inSpan("grandchild").saying("deep").build());
 
-        assertThat(mapped(mapper)).extracting(TraceLog::spanId).containsExactly("grandchild");
+        assertThat(mapped(NO_RULES)).extracting(TraceLog::spanId).containsExactly("grandchild");
     }
 
     /** A log emitted inside a duplicate's MDC scope carries the duplicate's id, which folding removed. */
@@ -182,7 +205,7 @@ class TraceLogMapperTest {
         store.addSpan(jdbcQuery("db", "SELECT 1").in("t1").parent("root").build());
         store.addLog(log("t1").inSpan("db-dup").saying("Datasource log").build());
 
-        assertThat(mapped(mapper)).extracting(TraceLog::spanId).containsExactly("db");
+        assertThat(mapped(NO_RULES)).extracting(TraceLog::spanId).containsExactly("db");
     }
 
     @Test
@@ -200,13 +223,11 @@ class TraceLogMapperTest {
         store.addLog(log("t1").inSpan(null).saying("nowhere").build());
         TraceDataBundle bundle = bundle();
         MaskingEngine maskingEngine = new MaskingEngine();
-        TraceTreeMapper treeMapper = new TraceTreeMapper(
-                maskingEngine,
-                SqlFormatter.NONE,
-                new StackTraceRules(List.of(), List.of()),
-                new TraceRequests(maskingEngine));
+        TraceTreeMapper treeMapper =
+                new TraceTreeMapper(maskingEngine, SqlFormatter.NONE, new TraceRequests(maskingEngine));
         TraceData snapshot = bundle.snapshot();
-        TraceTree subtree = treeMapper.mapSubtree(snapshot, "async", treeMapper.served(snapshot));
+        TraceTree subtree = treeMapper.mapSubtree(
+                snapshot, "async", treeMapper.served(snapshot, new WireStackTraces(maskingEngine, NO_RULES)));
 
         assertThat(TraceLogMapper.logsWithin(
                         subtree.rootSpan(),
@@ -216,18 +237,15 @@ class TraceLogMapperTest {
                 .containsExactly("inside");
     }
 
-    private static TraceLogMapper folding() {
-        return new TraceLogMapper(
-                new MaskingEngine(), new StackTraceRules(List.of("org.springframework"), List.of("org.peekaboot.app")));
-    }
-
     private TraceDataBundle bundle() {
         return store.getTrace("t1").orElseThrow();
     }
 
-    private List<TraceLog> mapped(TraceLogMapper logMapper) {
+    private List<TraceLog> mapped(StackTraceRules rules) {
         TraceDataBundle bundle = bundle();
-        return logMapper.map(
-                TraceLogMapper.resolvingOnce(bundle), bundle.capturedLogs().logs());
+        return mapper.map(
+                TraceLogMapper.resolvingOnce(bundle),
+                bundle.capturedLogs().logs(),
+                new WireStackTraces(new MaskingEngine(), rules));
     }
 }

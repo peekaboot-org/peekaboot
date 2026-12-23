@@ -9,7 +9,6 @@ import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.TagMasker;
-import org.peekaboot.backend.stacktrace.StackTraceRules;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceData;
 
@@ -21,20 +20,20 @@ final class SpanContents {
     private final SpanExceptions spanExceptions;
 
     /** {@code sqlFormatter} is {@link SqlFormatter#NONE} where none is available. */
-    SpanContents(MaskingEngine maskingEngine, SqlFormatter sqlFormatter, StackTraceRules stackTraceRules) {
+    SpanContents(MaskingEngine maskingEngine, SqlFormatter sqlFormatter) {
         this.tagMasker = new TagMasker(maskingEngine);
         this.sqlStatements = new SqlStatements(maskingEngine, sqlFormatter);
-        this.spanExceptions = new SpanExceptions(maskingEngine, stackTraceRules);
+        this.spanExceptions = new SpanExceptions(maskingEngine);
     }
 
     /** The content of a trace's {@code data}, for the one snapshot {@code traceData}. */
-    ServedSpans served(TraceData traceData) {
-        return new ServedSpans(new TraceQueries(traceData, sqlStatements));
+    ServedSpans served(TraceData traceData, WireStackTraces stackTraces) {
+        return new ServedSpans(new TraceQueries(traceData, sqlStatements), stackTraces);
     }
 
     /** The content a {@link TraceSummary} is read off. The tree it gives is never served itself. */
-    SpanContent forSummary() {
-        return new SummarySpans();
+    SpanContent forSummary(WireStackTraces stackTraces) {
+        return new SummarySpans(stackTraces);
     }
 
     /** The content a trace's issues are judged on. Neither the tree it gives nor any part of it is served. */
@@ -69,9 +68,11 @@ final class SpanContents {
     final class ServedSpans implements SpanContent {
 
         private final TraceQueries queries;
+        private final WireStackTraces stackTraces;
 
-        private ServedSpans(TraceQueries queries) {
+        private ServedSpans(TraceQueries queries, WireStackTraces stackTraces) {
             this.queries = queries;
+            this.stackTraces = stackTraces;
         }
 
         /** The statements and row counts of the trace's query spans, to share with {@link QueryExtractor}. */
@@ -86,7 +87,7 @@ final class SpanContents {
 
         @Override
         public @Nullable SpanExceptionInfo exception(SpanData span) {
-            return spanExceptions.of(span.exception());
+            return spanExceptions.of(span.exception(), stackTraces);
         }
 
         @Override
@@ -106,6 +107,12 @@ final class SpanContents {
      */
     private final class SummarySpans implements SpanContent {
 
+        private final WireStackTraces stackTraces;
+
+        private SummarySpans(WireStackTraces stackTraces) {
+            this.stackTraces = stackTraces;
+        }
+
         @Override
         public Map<String, String> tags(SpanData span) {
             return span.tags();
@@ -113,7 +120,7 @@ final class SpanContents {
 
         @Override
         public @Nullable SpanExceptionInfo exception(SpanData span) {
-            return spanExceptions.of(span.exception());
+            return spanExceptions.of(span.exception(), stackTraces);
         }
 
         @Override

@@ -18,7 +18,6 @@ import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.mapper.trace.SpanContents.ServedSpans;
 import org.peekaboot.backend.masking.MaskingEngine;
-import org.peekaboot.backend.stacktrace.StackTraceRules;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceData;
 
@@ -28,23 +27,19 @@ public class TraceTreeMapper {
     private final TraceRequests traceRequests;
 
     /** {@code sqlFormatter} is {@link SqlFormatter#NONE} where none is available. */
-    TraceTreeMapper(
-            MaskingEngine maskingEngine,
-            SqlFormatter sqlFormatter,
-            StackTraceRules stackTraceRules,
-            TraceRequests traceRequests) {
-        this.spanContents = new SpanContents(maskingEngine, sqlFormatter, stackTraceRules);
+    TraceTreeMapper(MaskingEngine maskingEngine, SqlFormatter sqlFormatter, TraceRequests traceRequests) {
+        this.spanContents = new SpanContents(maskingEngine, sqlFormatter);
         this.traceRequests = traceRequests;
     }
 
     /** See {@link SpanContents#served}. */
-    ServedSpans served(TraceData traceData) {
-        return spanContents.served(traceData);
+    ServedSpans served(TraceData traceData, WireStackTraces stackTraces) {
+        return spanContents.served(traceData, stackTraces);
     }
 
     /** See {@link SpanContents#forSummary}. */
-    SpanContent forSummary() {
-        return spanContents.forSummary();
+    SpanContent forSummary(WireStackTraces stackTraces) {
+        return spanContents.forSummary(stackTraces);
     }
 
     /** See {@link SpanContents#forIssues}. */

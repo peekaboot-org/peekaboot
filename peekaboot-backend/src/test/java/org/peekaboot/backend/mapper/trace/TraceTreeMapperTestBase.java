@@ -9,21 +9,28 @@ import org.peekaboot.backend.tracing.store.TraceData;
 /** The mappers and the calls on them that the {@link TraceTreeMapper} test classes share. */
 abstract class TraceTreeMapperTestBase {
 
-    protected final TraceTreeMapper mapper = mapperWith(SqlFormatter.NONE, new StackTraceRules(List.of(), List.of()));
+    protected static final TraceTreeMapper mapper = mapperWith(SqlFormatter.NONE);
 
-    protected final TraceTreeMapper foldingMapper = mapperWith(
-            SqlFormatter.NONE, new StackTraceRules(List.of("org.springframework"), List.of("org.peekaboot.app")));
+    protected static final WireStackTraces stackTraces =
+            new WireStackTraces(new MaskingEngine(), new StackTraceRules(List.of(), List.of()));
 
-    protected static TraceTreeMapper mapperWith(SqlFormatter sqlFormatter, StackTraceRules stackTraceRules) {
+    protected static final WireStackTraces foldingStackTraces = new WireStackTraces(
+            new MaskingEngine(), new StackTraceRules(List.of("org.springframework"), List.of("org.peekaboot.app")));
+
+    protected static TraceTreeMapper mapperWith(SqlFormatter sqlFormatter) {
         MaskingEngine maskingEngine = new MaskingEngine();
-        return new TraceTreeMapper(maskingEngine, sqlFormatter, stackTraceRules, new TraceRequests(maskingEngine));
+        return new TraceTreeMapper(maskingEngine, sqlFormatter, new TraceRequests(maskingEngine));
     }
 
     protected static TraceTree map(TraceTreeMapper treeMapper, TraceData traceData) {
-        return treeMapper.map(traceData, treeMapper.served(traceData));
+        return treeMapper.map(traceData, treeMapper.served(traceData, stackTraces));
+    }
+
+    protected static TraceTree mapFolding(TraceData traceData) {
+        return mapper.map(traceData, mapper.served(traceData, foldingStackTraces));
     }
 
     protected static TraceTree mapSubtree(TraceTreeMapper treeMapper, TraceData traceData, String subtreeRootSpanId) {
-        return treeMapper.mapSubtree(traceData, subtreeRootSpanId, treeMapper.served(traceData));
+        return treeMapper.mapSubtree(traceData, subtreeRootSpanId, treeMapper.served(traceData, stackTraces));
     }
 }

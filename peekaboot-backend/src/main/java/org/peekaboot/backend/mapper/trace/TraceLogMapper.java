@@ -25,8 +25,12 @@ public final class TraceLogMapper {
     private final WireStackTraces stackTraces;
 
     public TraceLogMapper(MaskingEngine maskingEngine, StackTraceRules stackTraceRules) {
+        this(maskingEngine, new WireStackTraces(maskingEngine, stackTraceRules));
+    }
+
+    TraceLogMapper(MaskingEngine maskingEngine, WireStackTraces stackTraces) {
         this.maskingEngine = maskingEngine;
-        this.stackTraces = new WireStackTraces(maskingEngine, stackTraceRules);
+        this.stackTraces = stackTraces;
     }
 
     /**
@@ -40,10 +44,11 @@ public final class TraceLogMapper {
 
     /**
      * {@code logs} is one read of the bundle's {@code capturedLogs()}, so the caller can count the same
-     * list it maps. {@code spanOf} is the row's {@link #resolvingOnce}.
+     * list it maps. {@code spanOf} is the row's {@link #resolvingOnce}. {@code stackTraces} is the
+     * row's {@link WireStackTraces#forOneRow()}, so each distinct trace text folds once per row.
      */
-    List<TraceLog> map(UnaryOperator<String> spanOf, List<LogCapturedEvent> logs) {
-        return logs.stream().map(e -> map(spanOf, e)).toList();
+    List<TraceLog> map(UnaryOperator<String> spanOf, List<LogCapturedEvent> logs, WireStackTraces stackTraces) {
+        return logs.stream().map(e -> map(spanOf, e, stackTraces)).toList();
     }
 
     /**
@@ -89,6 +94,10 @@ public final class TraceLogMapper {
      * same in its trace and in the search.
      */
     public TraceLog map(UnaryOperator<String> spanOf, LogCapturedEvent e) {
+        return map(spanOf, e, stackTraces);
+    }
+
+    private TraceLog map(UnaryOperator<String> spanOf, LogCapturedEvent e, WireStackTraces stackTraces) {
         WireStackTraces.WireStackTrace trace = stackTraces.of(e.stackTrace());
         return new TraceLog(
                 e.traceId(),
