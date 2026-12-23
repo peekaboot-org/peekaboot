@@ -308,34 +308,68 @@ public final class MaskingEngine {
      * carries no value to mask. A pair whose percent-encoding cannot be decoded cannot be
      * judged either, so its value is masked and the pair kept.
      */
-    public String maskQueryString(String queryString) {
+    public @Nullable String maskQueryString(@Nullable String queryString) {
+        return maskQueryString(queryString, (rawKey, decoded) -> {});
+    }
+
+    /** Receives each pair of a query string as {@link #maskQueryString(String, QueryPairs)} masks it. */
+    @FunctionalInterface
+    public interface QueryPairs {
+
+        /**
+         * A bare flag arrives with an empty value; {@code decoded} is null for a pair or flag whose
+         * percent-encoding cannot be decoded.
+         */
+        void pair(String rawKey, @Nullable DecodedPair decoded);
+    }
+
+    /** A query pair decoded, with its value as {@link #mask(String, String)} masks it. */
+    public record DecodedPair(String key, String value, String maskedValue) {}
+
+    /**
+     * {@link #maskQueryString(String)}, handing each pair to {@code pairs} in order so a
+     * caller that needs the decoded pairs too does not mask the string a second time.
+     */
+    public @Nullable String maskQueryString(@Nullable String queryString, QueryPairs pairs) {
         if (queryString == null || queryString.isBlank()) {
             return queryString;
         }
-        String[] pairs = queryString.split("&", -1);
+        String[] parts = queryString.split("&", -1);
         StringBuilder result = new StringBuilder();
-        for (int i = 0; i < pairs.length; i++) {
+        for (int i = 0; i < parts.length; i++) {
             if (i > 0) {
                 result.append('&');
             }
-            String pair = pairs[i];
+            String pair = parts[i];
             int equalsIndex = pair.indexOf('=');
             if (equalsIndex < 0) {
                 result.append(pair);
+                pairs.pair(pair, decodeAndMask(pair, ""));
                 continue;
             }
             String rawKey = pair.substring(0, equalsIndex);
-            try {
-                String key = URLDecoder.decode(rawKey, StandardCharsets.UTF_8);
-                String value = URLDecoder.decode(pair.substring(equalsIndex + 1), StandardCharsets.UTF_8);
-                result.append(URLEncoder.encode(key, StandardCharsets.UTF_8))
-                        .append('=')
-                        .append(URLEncoder.encode(mask(key, value), StandardCharsets.UTF_8));
-            } catch (IllegalArgumentException malformedEncoding) {
+            String rawValue = pair.substring(equalsIndex + 1);
+            DecodedPair decoded = decodeAndMask(rawKey, rawValue);
+            if (decoded == null) {
                 result.append(rawKey).append('=').append(MASK_LITERAL);
+            } else {
+                result.append(URLEncoder.encode(decoded.key(), StandardCharsets.UTF_8))
+                        .append('=')
+                        .append(URLEncoder.encode(decoded.maskedValue(), StandardCharsets.UTF_8));
             }
+            pairs.pair(rawKey, decoded);
         }
         return result.toString();
+    }
+
+    private @Nullable DecodedPair decodeAndMask(String rawKey, String rawValue) {
+        try {
+            String key = URLDecoder.decode(rawKey, StandardCharsets.UTF_8);
+            String value = URLDecoder.decode(rawValue, StandardCharsets.UTF_8);
+            return new DecodedPair(key, value, mask(key, value));
+        } catch (IllegalArgumentException malformedEncoding) {
+            return null;
+        }
     }
 
     /**

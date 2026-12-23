@@ -2,6 +2,8 @@ package org.peekaboot.backend.masking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -1055,6 +1057,22 @@ class MaskingEngineTest {
         void maskQueryStringToleratesAMalformedPercentSequence() {
             assertThat(engine.maskQueryString("q=100%")).isEqualTo("q=******");
             assertThat(engine.maskQueryString("a=%zz&password=x")).isEqualTo("a=******&password=******");
+        }
+
+        @Test
+        void maskQueryStringHandsEachPairToTheListenerDecodedAndMasked() {
+            List<String> seen = new ArrayList<>();
+
+            engine.maskQueryString(
+                    "api%5Fkey=xyz&debug&%zz&q=100%&n=a%20b",
+                    (rawKey, decoded) -> seen.add(rawKey + "|"
+                            + (decoded == null
+                                    ? null
+                                    : decoded.key() + "|" + decoded.value() + "|" + decoded.maskedValue())));
+
+            assertThat(seen)
+                    .containsExactly(
+                            "api%5Fkey|api_key|xyz|******", "debug|debug||", "%zz|null", "q|null", "n|n|a b|a b");
         }
     }
 

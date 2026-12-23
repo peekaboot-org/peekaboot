@@ -2,8 +2,6 @@ package org.peekaboot.backend.tracing.capture;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -13,7 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.masking.MaskingEngine;
+import org.peekaboot.backend.masking.MaskingEngine.DecodedPair;
 import org.peekaboot.backend.masking.TagMasker;
 import org.peekaboot.backend.text.CountFormat;
 import org.peekaboot.backend.tracing.event.RequestCompletedEvent;
@@ -46,7 +46,13 @@ final class RequestDetails {
     RequestCompletedEvent event(ParameterReads request, HttpServletResponse response, String traceId, int status) {
         Map<String, String> requestHeaders = requestHeaders(request);
         Map<String, String> responseHeaders = responseHeaders(response);
-        Parameters parameters = parameters(request);
+        Map<String, List<String>> queryParameters = new HashMap<>();
+        String queryString = maskingEngine.maskQueryString(request.getQueryString(), (rawKey, decoded) -> {
+            if (!rawKey.isBlank()) {
+                addQueryParameter(queryParameters, rawKey, decoded);
+            }
+        });
+        Parameters parameters = parameters(request, queryParameters);
 
         String controllerClass = null;
         String controllerMethod = null;
@@ -60,7 +66,7 @@ final class RequestDetails {
                 traceId,
                 request.getMethod(),
                 request.getRequestURI(),
-                maskingEngine.maskQueryString(request.getQueryString()),
+                queryString,
                 requestHeaders,
                 controllerClass,
                 controllerMethod,
@@ -74,8 +80,16 @@ final class RequestDetails {
         Map<String, String> headers = new HashMap<>();
         Collections.list(request.getHeaderNames())
                 .forEach(name -> headers.put(capped(name), cappedHeader(Collections.list(request.getHeaders(name)))));
-        Map<String, String> masked = new HashMap<>(tagMasker.mask(headers));
-        masked.replaceAll((name, value) -> maskedRequestHeaders.contains(name) ? MaskingEngine.MASK_LITERAL : value);
+        Map<String, String> unmasked = new HashMap<>();
+        Map<String, String> masked = new HashMap<>();
+        headers.forEach((name, value) -> {
+            if (maskedRequestHeaders.contains(name)) {
+                masked.put(name, MaskingEngine.MASK_LITERAL);
+            } else {
+                unmasked.put(name, value);
+            }
+        });
+        masked.putAll(tagMasker.mask(unmasked));
         return masked;
     }
 
@@ -91,38 +105,24 @@ final class RequestDetails {
      * parameters are read only when the application read them. Query parameters come from the
      * query string, which costs no container call.
      */
-    private Parameters parameters(ParameterReads request) {
-        Map<String, List<String>> query = queryParameters(request.getQueryString());
+    private Parameters parameters(ParameterReads request, Map<String, List<String>> query) {
         Map<String, List<String>> form = request.parametersRead() ? formParameters(request, query.keySet()) : Map.of();
         return new Parameters(query, form);
     }
 
-    private Map<String, List<String>> queryParameters(String queryString) {
-        Map<String, List<String>> parameters = new HashMap<>();
-        if (queryString == null || queryString.isBlank()) {
-            return parameters;
-        }
-        for (String pair : queryString.split("&", -1)) {
-            int equalsIndex = pair.indexOf('=');
-            String rawKey = equalsIndex >= 0 ? pair.substring(0, equalsIndex) : pair;
-            if (!rawKey.isBlank()) {
-                String rawValue = equalsIndex >= 0 ? pair.substring(equalsIndex + 1) : "";
-                addQueryParameter(parameters, rawKey, rawValue);
-            }
-        }
-        return parameters;
-    }
-
-    private void addQueryParameter(Map<String, List<String>> parameters, String rawKey, String rawValue) {
+    private void addQueryParameter(Map<String, List<String>> parameters, String rawKey, @Nullable DecodedPair decoded) {
         String key;
         String value;
-        try {
-            key = capped(URLDecoder.decode(rawKey, StandardCharsets.UTF_8));
-            value = maskingEngine.mask(key, capped(URLDecoder.decode(rawValue, StandardCharsets.UTF_8)));
-        } catch (IllegalArgumentException malformedEncoding) {
-            // cannot be judged, so it is masked under its raw key, as maskQueryString masks it
+        if (decoded == null) {
+            // cannot be judged, so its value is masked under its raw key
             key = capped(rawKey);
             value = MaskingEngine.MASK_LITERAL;
+        } else if (decoded.key().length() <= MAX_VALUE_LENGTH && decoded.value().length() <= MAX_VALUE_LENGTH) {
+            key = decoded.key();
+            value = decoded.maskedValue();
+        } else {
+            key = capped(decoded.key());
+            value = maskingEngine.mask(key, capped(decoded.value()));
         }
         parameters.computeIfAbsent(key, absent -> new ArrayList<>()).add(value);
     }
