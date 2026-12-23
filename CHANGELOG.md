@@ -42,6 +42,14 @@
   `traced`, in any case: `true` lists only lines inside a trace and `false` only the lines outside
   any. Without it both are listed, as before. Sent together with `traceId` it answers `400`.
 
+### Fixed
+
+- **A parameter or header with a very long name is masked by its whole name.** When a name was
+  longer than 4096 characters and its sensitive word, `password` for one, came after the point
+  where Peekaboot cuts it, the captured query and form parameters, and the request and response
+  headers, could show its value unmasked under the shortened name. The value is now masked as
+  the captured query string already did.
+
 ## 1.7.0 - 2026-12-19
 
 ### Upgrading from 1.6.0

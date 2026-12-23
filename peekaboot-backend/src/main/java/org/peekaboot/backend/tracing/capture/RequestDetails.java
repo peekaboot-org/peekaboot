@@ -14,13 +14,15 @@ import java.util.TreeSet;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.MaskingEngine.DecodedPair;
-import org.peekaboot.backend.masking.TagMasker;
 import org.peekaboot.backend.text.CountFormat;
 import org.peekaboot.backend.tracing.event.RequestCompletedEvent;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 
-/** A finished request as a trace carries it, each header and parameter name and value capped and then masked. */
+/**
+ * A finished request as a trace carries it. A value is capped and then masked. A name is judged
+ * in full, so a sensitive word past the cut still masks the value, and is stored capped.
+ */
 final class RequestDetails {
 
     /** A key sent in both the query string and the body lists its query values and is absent from {@code form}. */
@@ -28,17 +30,15 @@ final class RequestDetails {
 
     /**
      * Holds a Content-Security-Policy or a Referer whole. The masking patterns run on the
-     * request thread, so a header or parameter reaches them no longer than this.
+     * request thread, so this bounds what they see of a value.
      */
     static final int MAX_VALUE_LENGTH = 4_096;
 
     private final MaskingEngine maskingEngine;
-    private final TagMasker tagMasker;
     private final Set<String> maskedRequestHeaders = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
     RequestDetails(MaskingEngine maskingEngine, Collection<String> maskedRequestHeaders) {
         this.maskingEngine = maskingEngine;
-        this.tagMasker = new TagMasker(maskingEngine);
         this.maskedRequestHeaders.addAll(maskedRequestHeaders);
     }
 
@@ -78,26 +78,22 @@ final class RequestDetails {
 
     private Map<String, String> requestHeaders(HttpServletRequest request) {
         Map<String, String> headers = new HashMap<>();
-        Collections.list(request.getHeaderNames())
-                .forEach(name -> headers.put(capped(name), cappedHeader(Collections.list(request.getHeaders(name)))));
-        Map<String, String> unmasked = new HashMap<>();
-        Map<String, String> masked = new HashMap<>();
-        headers.forEach((name, value) -> {
-            if (maskedRequestHeaders.contains(name)) {
-                masked.put(name, MaskingEngine.MASK_LITERAL);
-            } else {
-                unmasked.put(name, value);
-            }
+        Collections.list(request.getHeaderNames()).forEach(name -> {
+            String value = cappedHeader(Collections.list(request.getHeaders(name)));
+            headers.put(
+                    capped(name),
+                    maskedRequestHeaders.contains(name) ? MaskingEngine.MASK_LITERAL : maskingEngine.mask(name, value));
         });
-        masked.putAll(tagMasker.mask(unmasked));
-        return masked;
+        return headers;
     }
 
     /** A header sent more than once (Set-Cookie, typically) is captured as one comma-joined value. */
     private Map<String, String> responseHeaders(HttpServletResponse response) {
         Map<String, String> headers = new HashMap<>();
-        response.getHeaderNames().forEach(name -> headers.put(capped(name), cappedHeader(response.getHeaders(name))));
-        return tagMasker.mask(headers);
+        response.getHeaderNames()
+                .forEach(name ->
+                        headers.put(capped(name), maskingEngine.mask(name, cappedHeader(response.getHeaders(name)))));
+        return headers;
     }
 
     /**
@@ -122,7 +118,7 @@ final class RequestDetails {
             value = decoded.maskedValue();
         } else {
             key = capped(decoded.key());
-            value = maskingEngine.mask(key, capped(decoded.value()));
+            value = maskingEngine.mask(decoded.key(), capped(decoded.value()));
         }
         parameters.computeIfAbsent(key, absent -> new ArrayList<>()).add(value);
     }
@@ -139,7 +135,7 @@ final class RequestDetails {
                 return;
             }
             List<String> maskedValues = Arrays.stream(values)
-                    .map(v -> maskingEngine.mask(key, capped(v)))
+                    .map(v -> maskingEngine.mask(name, capped(v)))
                     .toList();
             parameters.put(key, maskedValues);
         });

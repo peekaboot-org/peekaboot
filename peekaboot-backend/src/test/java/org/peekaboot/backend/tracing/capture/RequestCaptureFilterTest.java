@@ -65,6 +65,9 @@ import org.springframework.web.servlet.HandlerMapping;
 @ExtendWith(MockitoExtension.class)
 class RequestCaptureFilterTest {
 
+    /** Its sensitive word lies past the cap, so the capped name no longer shows it. */
+    private static final String LONG_SENSITIVE_NAME = "x ".repeat(2_100) + "password";
+
     @Mock
     Tracer tracer;
 
@@ -839,6 +842,49 @@ class RequestCaptureFilterTest {
         RequestCompletedEvent event = publishedEvent();
         assertThat(event.queryString()).isEqualTo("password=******");
         assertThat(event.queryParams()).isEqualTo(Map.of("password", List.of("******")));
+    }
+
+    @Test
+    void aSensitiveNamePastTheCapMasksTheQueryParameterUnderTheCappedName() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        request.setQueryString(LONG_SENSITIVE_NAME.replace(' ', '+') + "=plain");
+
+        filter.doFilter(request, response, chain);
+
+        RequestCompletedEvent event = publishedEvent();
+        assertThat(event.queryString()).endsWith("=******");
+        assertThat(event.queryParams()).hasSize(1).containsValue(List.of("******"));
+        assertThat(event.queryParams().keySet()).singleElement(STRING).endsWith("characters omitted");
+    }
+
+    @Test
+    void aSensitiveNamePastTheCapMasksTheFormParameterUnderTheCappedName() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        request.setMethod("POST");
+        request.setContentType("application/x-www-form-urlencoded");
+        request.setParameter(LONG_SENSITIVE_NAME, "plain");
+        applicationReads(HttpServletRequest::getParameterMap);
+
+        filter.doFilter(request, response, chain);
+
+        RequestCompletedEvent event = publishedEvent();
+        assertThat(event.formParams()).hasSize(1).containsValue(List.of("******"));
+        assertThat(event.formParams().keySet()).singleElement(STRING).endsWith("characters omitted");
+    }
+
+    @Test
+    void aSensitiveNamePastTheCapMasksTheHeadersUnderTheCappedName() throws Exception {
+        CurrentSpans.stub(tracer, "trace1");
+        request.addHeader(LONG_SENSITIVE_NAME, "plain");
+        response.addHeader(LONG_SENSITIVE_NAME, "plain");
+
+        filter.doFilter(request, response, chain);
+
+        RequestCompletedEvent event = publishedEvent();
+        assertThat(event.requestHeaders()).hasSize(1).containsValue("******");
+        assertThat(event.requestHeaders().keySet()).singleElement(STRING).endsWith("characters omitted");
+        assertThat(event.responseHeaders()).hasSize(1).containsValue("******");
+        assertThat(event.responseHeaders().keySet()).singleElement(STRING).endsWith("characters omitted");
     }
 
     @Test
