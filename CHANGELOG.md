@@ -57,6 +57,10 @@
   where Peekaboot cuts it, the captured query and form parameters, and the request and response
   headers, could show its value unmasked under the shortened name. The value is now masked as
   the captured query string already did.
+- **A date or time bound with a `Calendar` shows in the `Calendar`'s time zone.** A query's bind
+  parameters showed it in the JVM's. Where the two offsets differ, the value names its own, as in
+  `'2026-09-29T09:00' /* UTC+00:00 */`. Hibernate binds this way when `hibernate.jdbc.time_zone` is
+  set. A `java.sql.Time` now also shows its milliseconds.
 
 ## 1.7.0 - 2026-12-19
 

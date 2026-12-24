@@ -4,6 +4,7 @@ import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationFilter;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Comparator;
 import java.util.List;
 import net.ttddyy.dsproxy.proxy.ParameterSetOperation;
@@ -121,8 +122,11 @@ public final class QueryParameterObservationFilter implements ObservationFilter 
     }
 
     private static String literal(ParameterSetOperation operation) {
-        return ParameterSetOperation.isSetNullParameterOperation(operation)
-                ? SqlLiterals.NULL
-                : SqlLiterals.render(operation.getArgs()[1]);
+        if (ParameterSetOperation.isSetNullParameterOperation(operation)) {
+            return SqlLiterals.NULL;
+        }
+        Object[] args = operation.getArgs();
+        Calendar calendar = args.length > 2 && args[2] instanceof Calendar bound ? bound : null;
+        return SqlLiterals.render(args[1], calendar);
     }
 }

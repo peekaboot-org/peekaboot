@@ -2386,6 +2386,12 @@ an array of SQL literals (`SqlLiterals`).
 Values bound by name are skipped, and a statement without parameters gets no key. A filter runs in
 `Observation.stop()` before any handler's `onStop`, so the tracing handler tags the span with it.
 
+A date, time or timestamp bound with a `Calendar` is written as the clock of that `Calendar`'s zone
+shows it. Where that zone's offset at that moment is not the JVM's, the literal ends with it, as in
+`'2026-09-29T09:00' /* UTC+00:00 */`. The bare literal is what a `timestamp` column holds, but
+PostgreSQL's driver sends the instant, and a `timestamptz` column reads the bare literal in the
+session's zone (`CalendarBoundTimesIT`).
+
 The key sits on the real span, unmasked. An application that also exports its traces, over OTLP
 say, exports the bind values with them; masking applies only where Peekaboot serves a trace.
 

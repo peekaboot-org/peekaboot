@@ -6,9 +6,13 @@ import java.math.BigDecimal;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Calendar;
 import java.util.List;
+import java.util.SimpleTimeZone;
+import java.util.TimeZone;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -34,7 +38,10 @@ class SqlLiteralsTest {
                 Arguments.of(DayOfWeek.MONDAY, "'MONDAY'"),
                 Arguments.of(Timestamp.valueOf("2026-09-29 10:15:30"), "'2026-09-29T10:15:30'"),
                 Arguments.of(java.sql.Date.valueOf("2026-09-29"), "'2026-09-29'"),
+                Arguments.of(Timestamp.valueOf("0001-01-01 00:00:00"), "'0001-01-01T00:00'"),
+                Arguments.of(Timestamp.valueOf("2026-09-29 10:15:30.123456789"), "'2026-09-29T10:15:30.123456789'"),
                 Arguments.of(Time.valueOf("10:15:30"), "'10:15:30'"),
+                Arguments.of(new Time(Time.valueOf("10:15:30").getTime() + 120), "'10:15:30.120'"),
                 Arguments.of(LocalDate.of(2026, 9, 29), "'2026-09-29'"),
                 Arguments.of(Instant.parse("2026-09-29T08:15:30Z"), "'2026-09-29T08:15:30Z'"),
                 Arguments.of(new byte[] {0x0A, (byte) 0xFF}, "X'0AFF'"),
@@ -44,7 +51,24 @@ class SqlLiteralsTest {
     @ParameterizedTest
     @MethodSource("literals")
     void rendersEachValueAsTheLiteralAReaderWouldType(Object value, String literal) {
-        assertThat(SqlLiterals.render(value)).isEqualTo(literal);
+        assertThat(SqlLiterals.render(value, null)).isEqualTo(literal);
+    }
+
+    /** Another zone with the JVM's offset at that moment changes nothing. The id is the application's and is never written. */
+    @Test
+    void namesTheOffsetOfACalendarOnlyWhereItDiffersFromTheJvms() {
+        Timestamp value = Timestamp.valueOf("2026-09-29 10:15:30");
+        int jvmOffset = TimeZone.getDefault().getOffset(value.getTime());
+        int hour = (int) Duration.ofHours(1).toMillis();
+
+        assertThat(SqlLiterals.render(value, inZone(jvmOffset))).isEqualTo("'2026-09-29T10:15:30'");
+        assertThat(SqlLiterals.render(value, inZone(jvmOffset + hour)))
+                .matches("'2026-09-29T11:15:30' /\\* UTC[+-]\\d\\d:\\d\\d \\*/");
+        assertThat(SqlLiterals.render("text", inZone(jvmOffset + hour))).isEqualTo("'text'");
+    }
+
+    private static Calendar inZone(int offset) {
+        return Calendar.getInstance(new SimpleTimeZone(offset, "*/ or 1 = 1 --"));
     }
 
     /**
@@ -56,7 +80,7 @@ class SqlLiteralsTest {
     void capsALongStringAtTheSourceLengthAndMarksWhatWasDroppedAsATrailingComment() {
         String value = "x".repeat(SqlLiterals.MAX_LITERAL_LENGTH + 7);
 
-        String literal = SqlLiterals.render(value);
+        String literal = SqlLiterals.render(value, null);
 
         assertThat(literal)
                 .isEqualTo("'" + "x".repeat(SqlLiterals.MAX_LITERAL_LENGTH) + "' /* 7 characters omitted */");
@@ -71,14 +95,14 @@ class SqlLiteralsTest {
     void capsLongBytesBeforeHexEncodingAndMarksWhatWasDroppedAsATrailingComment() {
         byte[] value = new byte[SqlLiterals.MAX_LITERAL_LENGTH + 3];
 
-        String literal = SqlLiterals.render(value);
+        String literal = SqlLiterals.render(value, null);
 
         assertThat(literal).isEqualTo("X'" + "00".repeat(SqlLiterals.MAX_LITERAL_LENGTH) + "' /* 3 bytes omitted */");
     }
 
     @Test
     void countsASingleDroppedCharacterInTheSingular() {
-        String literal = SqlLiterals.render("x".repeat(SqlLiterals.MAX_LITERAL_LENGTH + 1));
+        String literal = SqlLiterals.render("x".repeat(SqlLiterals.MAX_LITERAL_LENGTH + 1), null);
 
         assertThat(literal).endsWith("' /* 1 character omitted */");
     }
@@ -86,7 +110,7 @@ class SqlLiteralsTest {
     /** The emoji is two chars, the last within the cap and the first past it; both go, and both are counted. */
     @Test
     void aCutNeverSplitsASurrogatePair() {
-        String literal = SqlLiterals.render("x".repeat(SqlLiterals.MAX_LITERAL_LENGTH - 1) + "😀");
+        String literal = SqlLiterals.render("x".repeat(SqlLiterals.MAX_LITERAL_LENGTH - 1) + "😀", null);
 
         assertThat(literal)
                 .isEqualTo("'" + "x".repeat(SqlLiterals.MAX_LITERAL_LENGTH - 1) + "' /* 2 characters omitted */");
@@ -94,7 +118,7 @@ class SqlLiteralsTest {
 
     @Test
     void countsASingleDroppedByteInTheSingular() {
-        String literal = SqlLiterals.render(new byte[SqlLiterals.MAX_LITERAL_LENGTH + 1]);
+        String literal = SqlLiterals.render(new byte[SqlLiterals.MAX_LITERAL_LENGTH + 1], null);
 
         assertThat(literal).endsWith("' /* 1 byte omitted */");
     }

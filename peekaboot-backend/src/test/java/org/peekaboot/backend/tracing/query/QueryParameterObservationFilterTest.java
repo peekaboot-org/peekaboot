@@ -8,13 +8,23 @@ import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.sql.CallableStatement;
 import java.sql.Connection;
+import java.sql.Date;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Time;
+import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
+import java.util.TimeZone;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import javax.sql.DataSource;
@@ -26,6 +36,8 @@ import net.ttddyy.observation.tracing.QueryContext;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.testsupport.RecordingObservations;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
@@ -191,6 +203,38 @@ class QueryParameterObservationFilterTest {
         }
 
         assertThat(parametersTag()).isEqualTo("[[\"3\",\"NULL\"]]");
+    }
+
+    /**
+     * The driver writes the value as the clock of the Calendar's zone shows it, which is what Hibernate asks for with
+     * hibernate.jdbc.time_zone. The literal must be what the database got, so the database says it here. It names the
+     * offset, since a database that got the instant as well reads the bare literal in another zone.
+     */
+    @ParameterizedTest
+    @CsvSource({"Pacific/Kiritimati, +14:00", "Pacific/Pago_Pago, -11:00", "Asia/Kolkata, +05:30"})
+    void rendersAValueBoundWithACalendarInTheCalendarsZone(String zone, String offset) throws SQLException {
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone(zone));
+        long instant = Instant.parse("2026-09-29T11:15:30.120Z").toEpochMilli();
+        String note = "' /* UTC" + offset + " */";
+        List<String> stored;
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement select = connection.prepareStatement(
+                        "SELECT CAST(? AS TIMESTAMP), CAST(? AS DATE), CAST(? AS TIME(3)), CAST(? AS TIMESTAMP)")) {
+            select.setTimestamp(1, new Timestamp(instant), calendar);
+            select.setDate(2, new Date(instant), calendar);
+            select.setTime(3, new Time(instant), calendar);
+            select.setTimestamp(4, null, calendar);
+            try (ResultSet row = select.executeQuery()) {
+                row.next();
+                stored = List.of(
+                        "'" + row.getObject(1, LocalDateTime.class) + note,
+                        "'" + row.getObject(2, LocalDate.class) + note,
+                        "'" + row.getObject(3, LocalTime.class) + note,
+                        "NULL");
+            }
+        }
+
+        assertThat(parameterSets()).containsExactly(stored);
     }
 
     @Test

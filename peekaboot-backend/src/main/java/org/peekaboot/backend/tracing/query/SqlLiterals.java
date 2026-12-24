@@ -4,7 +4,16 @@ import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
 import java.util.HexFormat;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.text.CountFormat;
 import org.peekaboot.backend.tracing.event.CapturedText;
 
@@ -26,16 +35,23 @@ final class SqlLiterals {
 
     private static final HexFormat HEX = HexFormat.of().withUpperCase();
 
+    private static final DateTimeFormatter OFFSET = DateTimeFormatter.ofPattern("xxxxx", Locale.ROOT);
+
     private SqlLiterals() {}
 
-    static String render(Object value) {
+    /** {@code calendar} is the one a date, time or timestamp was bound with, null for the JVM's own zone. */
+    static String render(@Nullable Object value, @Nullable Calendar calendar) {
+        return literal(value, calendar) + offsetNote(value, calendar);
+    }
+
+    private static String literal(@Nullable Object value, @Nullable Calendar calendar) {
         return switch (value) {
             case null -> NULL;
             case BigDecimal decimal -> decimal.toPlainString();
             case Number number -> number.toString();
             case Boolean bool -> bool.toString();
             case byte[] bytes -> hex(bytes);
-            default -> quoted(text(value));
+            default -> quoted(text(value, calendar));
         };
     }
 
@@ -45,14 +61,47 @@ final class SqlLiterals {
     }
 
     /** Dates and times as ISO-8601; the JDBC types' own toString is the JDBC escape format. */
-    @SuppressWarnings("JavaUtilDate") // the driver hands these types in; converting them to java.time is the point
-    private static String text(Object value) {
+    private static String text(Object value, @Nullable Calendar calendar) {
         return switch (value) {
-            case Timestamp timestamp -> timestamp.toLocalDateTime().toString();
-            case Date date -> date.toLocalDate().toString();
-            case Time time -> time.toLocalTime().toString();
+            case Timestamp timestamp ->
+                wallClock(timestamp, calendar).withNano(timestamp.getNanos()).toString();
+            case Date date -> wallClock(date, calendar).toLocalDate().toString();
+            case Time time -> wallClock(time, calendar).toLocalTime().toString();
             default -> value.toString();
         };
+    }
+
+    /** What a driver writes: the clock of the bound zone, by field, since java.time dates the years before 1582 differently. */
+    @SuppressWarnings("JavaUtilDate") // the driver hands these types in; converting them to java.time is the point
+    private static LocalDateTime wallClock(java.util.Date value, @Nullable Calendar calendar) {
+        Calendar clock = new GregorianCalendar(calendar == null ? TimeZone.getDefault() : calendar.getTimeZone());
+        clock.setTime(value);
+        return LocalDateTime.of(
+                clock.get(Calendar.YEAR),
+                clock.get(Calendar.MONTH) + 1,
+                clock.get(Calendar.DAY_OF_MONTH),
+                clock.get(Calendar.HOUR_OF_DAY),
+                clock.get(Calendar.MINUTE),
+                clock.get(Calendar.SECOND),
+                (int) TimeUnit.MILLISECONDS.toNanos(clock.get(Calendar.MILLISECOND)));
+    }
+
+    /**
+     * The offset of the bound zone where it is not the JVM's, as a comment: PostgreSQL's driver sends the instant, and
+     * a {@code timestamptz} column would read the bare literal in the session's zone. An offset rather than the zone's
+     * id, which is any text the application likes.
+     */
+    @SuppressWarnings("JavaUtilDate") // the driver hands these types in
+    private static String offsetNote(@Nullable Object value, @Nullable Calendar calendar) {
+        if (calendar == null || !(value instanceof java.util.Date date)) {
+            return "";
+        }
+        int offset = calendar.getTimeZone().getOffset(date.getTime());
+        if (offset == TimeZone.getDefault().getOffset(date.getTime())) {
+            return "";
+        }
+        ZoneOffset zone = ZoneOffset.ofTotalSeconds((int) TimeUnit.MILLISECONDS.toSeconds(offset));
+        return " /* UTC" + OFFSET.format(zone) + " */";
     }
 
     /**
