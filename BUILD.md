@@ -402,7 +402,7 @@ The others cannot be banned, because the starter's own dependencies bring them: 
 `spring-boot-starter-logging`, `spring-boot-health` and `micrometer-observation` through
 `spring-boot-starter-actuator`, the OpenTelemetry SDK and
 `spring-boot-micrometer-observation` through `spring-boot-starter-opentelemetry`, and
-`datasource-micrometer` through `datasource-micrometer-spring-boot`.
+`datasource-micrometer` and `spring-jdbc` through `datasource-micrometer-spring-boot`.
 
 `StarterOptionalDependencyContractTest` fails when an `<optional>` dependency is in neither
 list, and when the Gradle list differs from the pom's. Re-check the split after a dependency

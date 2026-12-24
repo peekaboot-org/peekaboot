@@ -23,6 +23,8 @@ dependencies {
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     compileOnly("ch.qos.logback:logback-classic")
     compileOnly("com.zaxxer:HikariCP")
+    // StudioConnections looks behind Spring's connection proxies where the host application has them
+    compileOnly("org.springframework:spring-jdbc")
     compileOnly("org.hibernate.orm:hibernate-core")
     compileOnly("io.opentelemetry:opentelemetry-sdk-trace")
     // QueryParameterObservationFilter reads datasource-micrometer's QueryContext; the starter

@@ -3,7 +3,7 @@
 Shared test helpers for the sibling modules' test suites. It builds with the rest of the
 reactor and is never published, so nothing an application depends on comes from here.
 
-It holds three classes (`org.peekaboot.testsupport`):
+It holds five classes (`org.peekaboot.testsupport`):
 
 - `LogCapture`, the logback `ListAppender` wrapper that `peekaboot-backend`,
   `peekaboot-spring-boot-autoconfigure` and `peekaboot-testing-app` tests use to assert on
@@ -16,6 +16,11 @@ It holds three classes (`org.peekaboot.testsupport`):
   `compose.yml` or another file of the build use it, so they do not depend on the working
   directory. `Checkout.ancestorHolding(anchor, entry)` walks up from where `anchor` was loaded
   to the nearest directory that holds `entry`. `.mvn` marks the reactor root.
+- `ReducedClassPath`, a class loader over the test class path without the jars a test names. The
+  tests of `peekaboot-backend` and `peekaboot-spring-boot-autoconfigure` that run without an
+  optional library use it.
+- `SettledHikariDataSource`, a Hikari pool for tests that evict a connection and close the pool
+  right after. The plain pool can lock itself up for ten seconds there and then prints a WARN.
 
 ## Why it is a module of its own
 
@@ -41,7 +46,8 @@ test-scope dependency that always resolves in the reactor.
   `<scope>test</scope>` / `testImplementation`; it must never leak into a published compile
   or runtime classpath.
 - **Never published.** No release step uploads this jar. Keep `skipPublishing` set.
-- **No dependency on the sibling modules.** Only logback, slf4j and AssertJ. The backend's own
+- **No dependency on the sibling modules.** Only logback, slf4j and AssertJ, and
+  Hikari as an optional one. The backend's own
   fixture builders (`Spans`, `SpanNodes`, `TraceTrees`, `RequestCompletedEvents`, `TraceStores`)
   construct backend domain types and therefore stay in `peekaboot-backend`'s test tree.
   Moving them here would create a dependency cycle.

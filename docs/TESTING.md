@@ -136,8 +136,8 @@ contextRunner
 
 A `FilteredClassLoader` hides a class from the conditions and still links it through its
 parent, so it cannot show a configuration that fails to load without a jar.
-`SpringMvcAbsentTest` starts `SpringMvcAbsentLaunch` through a `URLClassLoader` over the test
-class path without the Spring MVC jars.
+`SpringMvcAbsentTest` starts `SpringMvcAbsentLaunch` through `ReducedClassPath`, a class loader
+over the test class path without the Spring MVC jars.
 
 For ordering, use a real OpenTelemetry stack rather than a mock `Tracer`:
 `DevToolbarAutoConfigurationIT` is a `@SpringBootTest(classes = TestApplication.class,

@@ -37,7 +37,9 @@ class StarterOptionalDependencyContractTest {
             // spring-boot-starter-opentelemetry, through micrometer-tracing-bridge-otel
             "io.opentelemetry:opentelemetry-sdk-trace",
             // datasource-micrometer-spring-boot
-            "net.ttddyy.observation:datasource-micrometer");
+            "net.ttddyy.observation:datasource-micrometer",
+            // datasource-micrometer-spring-boot, through spring-boot-jdbc
+            "org.springframework:spring-jdbc");
 
     private static final Pattern GRADLE_BAN_LIST = Pattern.compile("bannedFromConsumers = setOf\\(([^)]*)\\)");
 

@@ -56,6 +56,13 @@
             <artifactId>HikariCP</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- compile-only: StudioConnections looks behind Spring's connection proxies where the
+             host application has them -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- compile-only: HibernateSqlFormatter, which the auto-configuration creates only
              when the host application brings Hibernate -->
         <dependency>
