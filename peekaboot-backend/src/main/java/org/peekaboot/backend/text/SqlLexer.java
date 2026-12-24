@@ -63,6 +63,14 @@ public final class SqlLexer {
     private static final Set<DatabaseProduct> SUBSCRIPTS_AND_PLAIN_BACKSLASHES =
             EnumSet.of(DatabaseProduct.POSTGRESQL, DatabaseProduct.H2);
 
+    /** The escape character where a backslash is a plain character. With a quote behind it, the literal runs on. */
+    private static final Pattern PLAIN_ESCAPE_CLAUSE =
+            Pattern.compile("ESCAPE\\s+'\\\\'(?!')", Pattern.CASE_INSENSITIVE);
+
+    /** MySQL's and MariaDB's, which ends at the same quote with NO_BACKSLASH_ESCAPES on. */
+    private static final Pattern DOUBLED_ESCAPE_CLAUSE =
+            Pattern.compile("ESCAPE\\s+'\\\\\\\\'(?!')", Pattern.CASE_INSENSITIVE);
+
     private final String sql;
     private final DatabaseProduct product;
     private final boolean commentsMayExecute;
@@ -99,6 +107,54 @@ public final class SqlLexer {
             return endOfLineComment(start);
         }
         return sql.startsWith("/*", start) ? endOfBlockComment(start) : start;
+    }
+
+    /**
+     * The end of {@code escape '\'}, the escape character of a LIKE, when the word at {@code start} opens it as the
+     * product spells a single backslash, else {@code start} itself. Not part of {@link #tokenAt}, so what a caller
+     * admits by its tokens does not widen.
+     */
+    public int endOfEscapeClause(int start) {
+        Pattern clause =
+                switch (product) {
+                    case POSTGRESQL, H2, HSQLDB, SQLITE, ORACLE, SQLSERVER, DERBY -> PLAIN_ESCAPE_CLAUSE;
+                    case MYSQL, MARIADB -> DOUBLED_ESCAPE_CLAUSE;
+                    default -> null;
+                };
+        if (clause == null || followsNonAscii(start)) {
+            return start;
+        }
+        Matcher matcher = clause.matcher(sql).region(start, sql.length());
+        return matcher.lookingAt() ? matcher.end() : start;
+    }
+
+    /**
+     * Whether PostgreSQL may take a backslash in an ordinary string for an escape, as
+     * {@code standard_conforming_strings} off has it. Only a string that then never ends rules it out.
+     */
+    public boolean mayEscapeWithBackslashes() {
+        if (product != DatabaseProduct.POSTGRESQL || sql.indexOf('\\') < 0) {
+            return false;
+        }
+        int position = 0;
+        while (position < sql.length()) {
+            boolean string = sql.charAt(position) == '\'';
+            position = string ? endOfLiteral(position, '\'', true) : endOfPostgresqlToken(position);
+            if (position == UNREADABLE) {
+                return !string;
+            }
+        }
+        return true;
+    }
+
+    /** Leaves a quote behind a prefix to the caller, and passes the operators {@link #tokenAt} fails closed at. */
+    private int endOfPostgresqlToken(int start) {
+        char c = sql.charAt(start);
+        if (isWordStart(c)) {
+            return endOfWord(start);
+        }
+        boolean operator = c == '#' || c == '[' || sql.startsWith("//", start);
+        return operator ? start + 1 : tokenAt(start).end();
     }
 
     public boolean opensExecutableComment(int start) {

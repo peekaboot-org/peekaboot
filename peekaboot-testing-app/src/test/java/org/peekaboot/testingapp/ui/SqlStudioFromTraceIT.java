@@ -47,8 +47,6 @@ import tools.jackson.databind.node.ObjectNode;
  */
 class SqlStudioFromTraceIT extends TraceOverlayTestBase {
 
-    private static final boolean PLAIN_JDBC = "plain".equals(System.getProperty("peekaboot.it.jdbc-mode"));
-
     private static final String LINK = ".pk-sql__actions a";
 
     private static final String SQL = "select * from person where name = ? and age > ? and token = ?";
@@ -100,10 +98,7 @@ class SqlStudioFromTraceIT extends TraceOverlayTestBase {
         assertThat(page.inputValue(SOURCE)).isEqualTo(ORDERS);
     }
 
-    /**
-     * Spring Data writes {@code escape '\'} behind each LIKE. In plain JDBC mode the span has the statement with its
-     * literals masked, and the masker reads no further than such a backslash.
-     */
+    /** Spring Data writes {@code escape '\'} behind each LIKE. With a real capture, in both ways to instrument JDBC. */
     @Test
     void aSpringDataSearchOpensWithItsValues() {
         String traceId = traceIdOf(
@@ -114,15 +109,10 @@ class SqlStudioFromTraceIT extends TraceOverlayTestBase {
         overlay.click(LINK);
         awaitOpened();
 
-        if (PLAIN_JDBC) {
-            assertThat(page.inputValue(EDITOR)).endsWith(" like ? escape ?");
-            assertThat(page.textContent(NOTE)).contains("The recorded statement is incomplete");
-        } else {
-            assertThat(page.inputValue(EDITOR))
-                    .contains(" like 'O''Neil%' escape '\\' ")
-                    .endsWith(" like '%example%' escape '\\'");
-            assertThat(page.textContent(NOTE)).isEqualTo("Opened from a trace. Nothing has run.");
-        }
+        assertThat(page.inputValue(EDITOR))
+                .contains(" like 'O''Neil%' escape '\\' ")
+                .endsWith(" like '%example%' escape '\\'");
+        assertThat(page.textContent(NOTE)).isEqualTo("Opened from a trace. Nothing has run.");
     }
 
     /** Connector/J can send the clock of the connection's zone, and the trace has the one of the JVM. */

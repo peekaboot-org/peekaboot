@@ -103,6 +103,11 @@
 - **The dashboard's tab bar scrolls to the open tab.** In a window too narrow for all tabs, a link to
   one further right, or moving there with the keyboard, could leave its name outside the bar or cut
   off.
+- **A search with LIKE shows its whole statement.** Spring Data ends each LIKE of a derived query
+  such as `findByNameContaining` with `escape '\'`. In plain JDBC mode, and where the OpenTelemetry
+  instrumentation could not parse the statement, everything from the first such backslash on showed as
+  one `?`. The statement now shows to its end, with the backslash as written and every other literal as
+  `?`, and it counts toward a REPEATED_QUERY issue.
 
 ## 1.7.0 - 2026-12-19
 

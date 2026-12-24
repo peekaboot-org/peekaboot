@@ -27,6 +27,15 @@ class SqlNormalizerTest {
         assertThat(SqlNormalizer.normalize(sql)).isEqualTo(normalized);
     }
 
+    /** The masker keeps a LIKE's escape character, and what stands between two of them still counts. */
+    @Test
+    void anEscapeCharacterHidesNothingOfTheStatement() {
+        assertThat(SqlNormalizer.normalize("select a from t where b like ? escape '\\' and c like ? escape '\\'"))
+                .isEqualTo("select a from t where b like ? escape ? and c like ? escape ?");
+        assertThat(SqlNormalizer.normalize("select a from t where b like ? escape '\\\\' and c = ? order by d"))
+                .isEqualTo("select a from t where b like ? escape ? and c = ? order by d");
+    }
+
     /** A seed row or an inlined JSON body can carry a literal far longer than a stack has frames. */
     @Test
     void replacesALiteralOfAHundredThousandCharacters() {

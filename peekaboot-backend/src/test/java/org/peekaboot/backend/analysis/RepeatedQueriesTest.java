@@ -218,6 +218,18 @@ class RepeatedQueriesTest {
         assertThat(RepeatedQueries.under(parent, 2)).isEmpty();
     }
 
+    @Test
+    void searchesWithAnEscapeCharacterCount() {
+        String search = "SELECT a FROM orders WHERE b LIKE 'x%' ESCAPE '\\'";
+        SpanNode parent = node("handler")
+                .children(List.of(unparsedQuery("q1", search), unparsedQuery("q2", search)))
+                .build();
+
+        assertThat(RepeatedQueries.under(parent, 2))
+                .extracting(RepeatedQueryIssue::statement)
+                .containsExactly("SELECT a FROM orders WHERE b LIKE ? ESCAPE ?");
+    }
+
     /** The query span as Peekaboot's own filter tags a statement the OpenTelemetry convention could not parse. */
     private static SpanNode unparsedQuery(String spanId, String sql) {
         QueryContext context = new QueryContext();

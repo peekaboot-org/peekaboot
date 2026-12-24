@@ -57,7 +57,9 @@ final class MaskerFuzzStatements {
         "$.99",
         ":a(",
         "@::a(",
-        "'secret1'"
+        "'secret1'",
+        " escape '\\'",
+        " ESCAPE '\\\\'"
     };
 
     private static final DatabaseProduct[] KNOWN = {
@@ -69,8 +71,10 @@ final class MaskerFuzzStatements {
     private final SplittableRandom random;
     private int secrets;
 
-    /** MySQL and MariaDB read a backslash in every string as an escape. */
+    /** MySQL and MariaDB read a backslash in every string as an escape, PostgreSQL on request in all but a few. */
     private boolean backslashEscapes;
+
+    private boolean doubleQuotedStrings;
 
     MaskerFuzzStatements(SplittableRandom random) {
         this.random = random;
@@ -107,7 +111,20 @@ final class MaskerFuzzStatements {
         if (product == DatabaseProduct.UNKNOWN) {
             product = KNOWN[random.nextInt(KNOWN.length)];
         }
-        backslashEscapes = product == DatabaseProduct.MYSQL || product == DatabaseProduct.MARIADB;
+        doubleQuotedStrings = product == DatabaseProduct.MYSQL || product == DatabaseProduct.MARIADB;
+        backslashEscapes = doubleQuotedStrings;
+        return statement(product);
+    }
+
+    /** As {@link #balanced} for PostgreSQL with {@code standard_conforming_strings} off. */
+    String balancedForEscapingPostgresql() {
+        secrets = 0;
+        doubleQuotedStrings = false;
+        backslashEscapes = true;
+        return statement(DatabaseProduct.POSTGRESQL);
+    }
+
+    private String statement(DatabaseProduct product) {
         StringBuilder sql = new StringBuilder("SELECT ");
         int fragments = random.nextInt(2, 22);
         for (int i = 0; i < fragments; i++) {
@@ -138,6 +155,10 @@ final class MaskerFuzzStatements {
             secret(sql);
             return;
         }
+        if (random.nextInt(12) == 0) {
+            escapeClause(sql);
+            return;
+        }
         switch (product) {
             case POSTGRESQL -> postgresql(sql);
             case MYSQL, MARIADB -> mysql(sql);
@@ -150,6 +171,21 @@ final class MaskerFuzzStatements {
         }
     }
 
+    /** The backslash of a LIKE as the product spells it, or a longer literal that starts with it. */
+    private void escapeClause(StringBuilder sql) {
+        sql.append(pick("escape", "ESCAPE", "Escape")).append(pick(" ", "\n", " \t"));
+        String backslash = backslashEscapes ? "\\\\" : "\\";
+        sql.append('\'');
+        if (random.nextInt(3) > 0) {
+            sql.append(backslash);
+        } else if (backslashEscapes && random.nextBoolean()) {
+            sql.append("\\' ").append(STRING_MARKER);
+        } else {
+            sql.append(backslash).append(pick("''", "a", "'' ")).append(STRING_MARKER);
+        }
+        sql.append('\'');
+    }
+
     /** Standard SQL every product reads the same way. */
     private void common(StringBuilder sql, boolean carriageReturnEndsALine) {
         switch (random.nextInt(7)) {
@@ -157,7 +193,7 @@ final class MaskerFuzzStatements {
             case 1 -> sql.append(decimal());
             case 2 -> standardString(sql);
             case 3 -> {
-                if (backslashEscapes) {
+                if (doubleQuotedStrings) {
                     backslashString(sql, '"');
                 } else {
                     quotedName(sql, '"', '"');
@@ -216,12 +252,14 @@ final class MaskerFuzzStatements {
                     escapeString(sql, "E");
                 }
             }
-            case 9 -> prefixedString(sql, pick("N", "X", "B", "n", "x", "b"));
+            // a backslash never escapes in the others
+            case 9 -> prefixedString(sql, backslashEscapes ? pick("N", "n") : pick("N", "X", "B", "n", "x", "b"));
             case 10 -> lineComment(sql, true, true, false);
             case 11 -> blockComment(sql, true);
             case 12 -> quotedName(sql, '"', '"');
             case 13 -> {
-                sql.append("U&");
+                // refused where a backslash escapes
+                sql.append(backslashEscapes ? "" : "U&");
                 standardString(sql);
             }
             case 14 -> sql.append(pick("::", "#", "@", "||", "[1]", "~", "!=", "^", "&", "|"));

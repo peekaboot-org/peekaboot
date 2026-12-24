@@ -22,14 +22,18 @@ const WORD = /[\p{L}_][\p{L}\p{N}_$]*|\p{N}[\p{L}\p{N}_]*/uy;
 const SYMBOL = /[-+*/%=<>!~|&^:;,.()@]/y;
 
 const ORACLE_QUOTE = /n?q'/iy;
-/** The escape character that Spring Data writes behind each LIKE, as each database spells a single backslash. */
-const PLAIN_BACKSLASH = /'\\'(?!')/y;
-const DOUBLED_BACKSLASH = /'\\\\'(?!')/y;
+/**
+ * The escape character that Spring Data writes behind each LIKE, as each database spells a single backslash. The
+ * backend's SqlLiteralMasker keeps it by the same rule.
+ */
+const PLAIN_BACKSLASH = /[ \t\n\v\f\r]+'\\'(?!')/y;
+const DOUBLED_BACKSLASH = /[ \t\n\v\f\r]+'\\\\'(?!')/y;
 const BACKSLASHES = {
     POSTGRESQL: PLAIN_BACKSLASH, H2: PLAIN_BACKSLASH, HSQLDB: PLAIN_BACKSLASH, SQLITE: PLAIN_BACKSLASH,
     ORACLE: PLAIN_BACKSLASH, SQLSERVER: PLAIN_BACKSLASH, DERBY: PLAIN_BACKSLASH,
     MYSQL: DOUBLED_BACKSLASH, MARIADB: DOUBLED_BACKSLASH
 };
+const BEFORE_A_NAME = /^[.:@]$/;
 const JOINS_A_PLACEHOLDER = /[\p{L}\p{N}_?'"`$@#.\\]$/u;
 
 /** Both are read off a word and the one before it. Behind a dot the word is a column. */
@@ -123,9 +127,7 @@ function findPlaceholders(sql, dbSystem) {
         if (sql.startsWith('--', start) || sql.startsWith('/*', start) || sql.startsWith('//', start) || take(ORACLE_QUOTE)) return null;
 
         let token;
-        if (/^escape$/i.test(previous.text) && BACKSLASHES[dbSystem] && take(BACKSLASHES[dbSystem])) {
-            token = {quoted: true};
-        } else if (take(QUOTED)) {
+        if (take(QUOTED)) {
             token = {quoted: true};
         } else if (take(BRACKETED)) {
             token = {};
@@ -144,6 +146,11 @@ function findPlaceholders(sql, dbSystem) {
             if (STARTS_A_LIST.test(phrase)) inList[inList.length - 1] = true;
             if (ENDS_A_LIST.test(phrase)) inList[inList.length - 1] = false;
             token = {text};
+            const escapes = /^escape$/i.test(text) && !BEFORE_A_NAME.test(previous.text) && BACKSLASHES[dbSystem];
+            if (escapes && take(escapes)) {
+                previous = token;
+                token = {quoted: true};
+            }
         }
         // two texts side by side are one text
         if ((token.quoted && previous.placeholder) || (token.placeholder && (previous.quoted || previous.placeholder))) return null;

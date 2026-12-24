@@ -186,6 +186,18 @@ class StatementCheckTest {
         assertRefused("select 1 /*! ; delete from t */", DatabaseProduct.MYSQL, "cannot tell");
     }
 
+    /** The masker reads past a LIKE's escape character. Here that reading would let the text behind it through. */
+    @Test
+    void anEscapeCharacterMakesNoSeparatorBehindItCertain() {
+        String sql = "select 1 where a like 'x' escape '\\' || '; commit; '";
+        assertRefused(sql, DatabaseProduct.POSTGRESQL, "cannot tell");
+        assertRefused(sql, DatabaseProduct.H2, "cannot tell");
+        assertRefused(sql, DatabaseProduct.UNKNOWN, "cannot tell");
+        assertRefused(sql.replace("\\", "\\\\"), DatabaseProduct.MYSQL, "cannot tell");
+        assertRefused("select 1 where a like 'x' escape '\\'; commit", DatabaseProduct.POSTGRESQL, "cannot tell");
+        assertRefused("select 1 where a like 'x' escape '\\' commit", DatabaseProduct.SQLSERVER, "transaction");
+    }
+
     @Test
     void textWithoutAnInnerSeparatorNeedsNoCertainReading() {
         String sql = "select 'a\\' drop table t --'";

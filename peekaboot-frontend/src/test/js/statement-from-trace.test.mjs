@@ -234,7 +234,14 @@ test('a backslash that is the escape character of a LIKE does not end the readin
         [String.raw`'\''`, 'H2'], [String.raw`'\a'`, 'H2']]) {
         assert.deepEqual(filled(like('?', escape), ["'x%'", '5'], {dbSystem}), [like('?', escape), null], `${escape} on ${dbSystem}`);
     }
-    assert.deepEqual(filled(`select ${plain}, ?`, ['5']), [`select ${plain}, ?`, null]);
+    // SqlLiteralMasker masks behind each of these
+    for (const before of ['', 'escape || ', 'escape /* x */ ', 'escape', 'escaped ', 'x_escape ', '€escape ', 'escape\u2003',
+        ':escape ', '@escape ', '"escape" ', 't.escape ', 't. /* x */ escape ']) {
+        const sql = `select a ${before}${plain}, ?`;
+        assert.deepEqual(filled(sql, ['5']), [sql, null], sql);
+    }
+    assert.deepEqual(filled(`select a from t where b like "t"."c" ESCAPE\t\n ${plain} and d = ?`, ['5']),
+        [`select a from t where b like "t"."c" ESCAPE\t\n ${plain} and d = 5`, 0]);
 });
 
 test('names and subscripts in brackets or backticks leave the placeholders beside them', () => {

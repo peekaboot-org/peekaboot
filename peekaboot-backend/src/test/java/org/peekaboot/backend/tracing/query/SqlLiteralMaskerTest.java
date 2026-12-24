@@ -326,6 +326,183 @@ class SqlLiteralMaskerTest {
         assertThat(masked("SELECT 'C:\\', 'secret' FROM t")).isEqualTo("SELECT ?");
     }
 
+    /** Spring Data writes it behind every LIKE. A {@code ?} there would count as a placeholder. */
+    @ParameterizedTest
+    @EnumSource(
+            value = DatabaseProduct.class,
+            mode = EnumSource.Mode.EXCLUDE,
+            names = {"MYSQL", "MARIADB", "UNKNOWN"})
+    void theBackslashOfAnEscapeClauseStaysAndTheRestIsRead(DatabaseProduct product) {
+        assertThat(SqlLiteralMasker.mask(
+                        "SELECT a FROM t WHERE b LIKE ? escape '\\' AND c LIKE 'x%' ESCAPE\t\n '\\' AND d = 'secret'",
+                        product))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql(
+                        "SELECT a FROM t WHERE b LIKE ? escape '\\' AND c LIKE ? ESCAPE\t\n '\\' AND d = ?", false));
+        assertThat(SqlLiteralMasker.mask("SELECT a FROM t WHERE {fn lcase(b)} LIKE ? {escape '\\'}", product))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql(
+                        "SELECT a FROM t WHERE {fn lcase(b)} LIKE ? {escape '\\'}", false));
+    }
+
+    /** With or without NO_BACKSLASH_ESCAPES, {@code '\\'} ends at its second quote. */
+    @ParameterizedTest
+    @EnumSource(
+            value = DatabaseProduct.class,
+            names = {"MYSQL", "MARIADB"})
+    void theDoubledBackslashOfAnEscapeClauseStaysOnMySql(DatabaseProduct product) {
+        assertThat(SqlLiteralMasker.mask("SELECT a FROM t WHERE b LIKE ? Escape '\\\\' AND d = 'secret'", product))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql(
+                        "SELECT a FROM t WHERE b LIKE ? Escape '\\\\' AND d = ?", false));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            quoteCharacter = '"',
+            value = {
+                "UNKNOWN | escape '\\'",
+                "UNKNOWN | escape '\\\\'",
+                "MYSQL | escape '\\'",
+                "MARIADB | escape '\\'",
+                "POSTGRESQL | escape '\\\\'",
+                "SQLITE | escape '\\\\'",
+                "POSTGRESQL | escape '\\''",
+                "MYSQL | escape '\\\\''",
+                "H2 | escape '\\a'",
+                "H2 | escape 'a\\'",
+                "MYSQL | escape '\\\\a'",
+                "POSTGRESQL | escape + '\\'",
+                "POSTGRESQL | escape ('\\'",
+                "POSTGRESQL | escape /* x */ '\\'",
+                "POSTGRESQL | escape'\\'",
+                "POSTGRESQL | escaped '\\'",
+                "POSTGRESQL | xescape '\\'",
+                "POSTGRESQL | x_escape '\\'",
+                "POSTGRESQL | x$escape '\\'",
+                "POSTGRESQL | €escape '\\'",
+                "POSTGRESQL | 𝒳escape '\\'",
+                "POSTGRESQL | escape€ '\\'",
+                "POSTGRESQL | escape\u2003'\\'",
+                "POSTGRESQL | e\u017Fcape '\\'",
+                "POSTGRESQL | :escape '\\'",
+                "POSTGRESQL | @escape '\\'",
+                "SQLSERVER | [escape] '\\'",
+                "MYSQL | `escape` '\\\\'",
+                "POSTGRESQL | t.escape '\\'",
+                "POSTGRESQL | t. /* x */ escape '\\'",
+                "MYSQL | t.escape '\\\\'",
+                "POSTGRESQL | '\\'"
+            })
+    void aBackslashAnywhereElseFailsClosed(DatabaseProduct product, String backslash) {
+        SqlLiteralMasker.MaskedSql masked =
+                SqlLiteralMasker.mask("SELECT a " + backslash + ", 'pk-secret' FROM t", product);
+
+        assertThat(masked.maskedToTheEnd()).isTrue();
+        assertThat(masked.text()).endsWith("?").doesNotContain("\\").doesNotContain("pk-secret");
+    }
+
+    @Test
+    void aQuotedNameEscapeFailsClosed() {
+        assertMaskedToTheEnd("SELECT \"escape\" '\\', 'pk-secret'", "SELECT \"escape\" ", DatabaseProduct.POSTGRESQL);
+    }
+
+    /** What the cut took could have shown that the backslash was read wrongly. */
+    @Test
+    void anEscapeClauseInACutStatementFailsClosed() {
+        String sql =
+                "SELECT a FROM t WHERE b LIKE ? escape '\\' AND " + "c = 1 OR ".repeat(CapturedText.MAX_LENGTH / 9);
+
+        assertThat(SqlLiteralMasker.mask(sql, DatabaseProduct.POSTGRESQL))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql("SELECT a FROM t WHERE b LIKE ? escape ?", true));
+    }
+
+    /** Read on, the backslash may not have ended its literal, so the statement is masked from the first one kept. */
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            quoteCharacter = '"',
+            value = {
+                "POSTGRESQL | '\\'",
+                "H2 | '\\'",
+                "MYSQL | '\\\\'",
+            })
+    void textThatCannotBeReadBehindAnEscapeClauseMasksFromIt(DatabaseProduct product, String backslash) {
+        assertThat(SqlLiteralMasker.mask(
+                        "SELECT 'x' FROM t WHERE b LIKE ? escape " + backslash + " AND c LIKE ? escape " + backslash
+                                + " AND d = 'unterminated, pk-secret",
+                        product))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql("SELECT ? FROM t WHERE b LIKE ? escape ?", true));
+    }
+
+    /**
+     * With {@code standard_conforming_strings} off, PostgreSQL reads {@code \'} as an escaped quote. What it can run
+     * that way shows nothing behind the ESCAPE, also where an apostrophe in a comment balances the quotes.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "a like a escape '\\' x' and name = 'pk-secret'",
+                "a like a escape '\\' pk-secret'",
+                "escape '\\' pk-secret'",
+                "a like a escape '\\' x' and name = 'pk-secret' -- it's",
+                "a like a escape '\\' x' and name = 'pk-secret' /* it's */",
+                "a like a escape '\\' x' and tags[1] = 'pk-secret' -- it's",
+                "a like a escape '\\' x' and name = $$pk-secret'$$",
+                "a like a escape '\\' x' and name = N'\\'pk-secret'"
+            })
+    void aBackslashThatEscapesOnPostgreSqlNeverLeaks(String condition) {
+        String sql = "select a from t where false and " + condition;
+        SqlLiteralMasker.MaskedSql masked = SqlLiteralMasker.mask(sql, DatabaseProduct.POSTGRESQL);
+
+        assertThat(masked)
+                .isEqualTo(new SqlLiteralMasker.MaskedSql(sql.substring(0, sql.indexOf("'\\' ")) + "?", true));
+    }
+
+    /** What Spring Data and Hibernate write, with the comments and tags that go around it. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "select p1_0.id from person p1_0 where p1_0.last_name like ? escape '\\'",
+                "select a from t where b like ? escape '\\' and c like ? escape '\\' order by d fetch first ? rows only",
+                "select a from t where b like ? escape '\\' or upper(c) like upper(?) escape '\\' or d like ? escape '\\'",
+                "/* it's findByName */ select a from t where b like ? escape '\\' and c in (?,?)",
+                "select \"t\".\"a\" from t where t.b like ? escape '\\' and t.c->>? = ? and t.d::text=?",
+                "select a from t where b like ? escape '\\' /*action='find',framework='spring'*/"
+            })
+    void anOrdinaryLikeOnPostgreSqlStaysWhole(String sql) {
+        assertThat(SqlLiteralMasker.mask(sql, DatabaseProduct.POSTGRESQL))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql(sql, false));
+    }
+
+    /** Read the other way, these look like the start of another string or like a token no dialect agrees on. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "c = 'N'",
+                "c = 'E'",
+                "c = 'X' and d = 'B'",
+                "c in ('A','B')",
+                "c = 'size x'",
+                "c = 'a[1]'",
+                "c = 'x#y'",
+                "c = 'https://x'"
+            })
+    void aLiteralBehindALikeOnPostgreSqlLeavesTheStatementWhole(String condition) {
+        String like = "select a from t where b like ? escape '\\' and ";
+
+        assertThat(SqlLiteralMasker.mask(like + condition, DatabaseProduct.POSTGRESQL))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql(like + condition.replaceAll("'[^']*'", "?"), false));
+    }
+
+    @Test
+    void literalsBetweenTwoLikesOnPostgreSqlAreMasked() {
+        assertThat(SqlLiteralMasker.mask(
+                        "select a from t where b like 'x%' escape '\\' and c = 'pk-secret' and d like '%y' escape '\\' and e = 5",
+                        DatabaseProduct.POSTGRESQL))
+                .isEqualTo(new SqlLiteralMasker.MaskedSql(
+                        "select a from t where b like ? escape '\\' and c = ? and d like ? escape '\\' and e = ?",
+                        false));
+    }
+
     /** PostgreSQL's escape string is the one literal where a backslash means the same in every dialect. */
     @Test
     void anEscapeStringReadsItsBackslashEscapes() {
@@ -471,6 +648,10 @@ class SqlLiteralMaskerTest {
                 .isEqualTo("MERGE");
         assertThat(SqlLiteralMasker.firstKeyword("TRUNCATE TABLE t RESTART IDENTITY", DatabaseProduct.POSTGRESQL))
                 .isEqualTo("TRUNCATE");
+        assertThat(SqlLiteralMasker.firstKeyword(
+                        "/* a like ? escape '\\' */ update t set b = ? where c like ? escape '\\'",
+                        DatabaseProduct.POSTGRESQL))
+                .isEqualTo("UPDATE");
     }
 
     @Test

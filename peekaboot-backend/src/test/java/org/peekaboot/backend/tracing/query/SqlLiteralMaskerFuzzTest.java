@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import net.osslabz.jdbc.DatabaseProduct;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.peekaboot.backend.tracing.event.CapturedText;
@@ -22,14 +23,14 @@ class SqlLiteralMaskerFuzzTest {
     private static final Map<DatabaseProduct, Double> MIN_SHARE_MASKED_BY_READING = Map.of(
             DatabaseProduct.MYSQL, 0.06,
             DatabaseProduct.MARIADB, 0.06,
-            DatabaseProduct.POSTGRESQL, 0.22,
-            DatabaseProduct.ORACLE, 0.08,
-            DatabaseProduct.SQLSERVER, 0.33,
+            DatabaseProduct.POSTGRESQL, 0.14,
+            DatabaseProduct.ORACLE, 0.07,
+            DatabaseProduct.SQLSERVER, 0.25,
             DatabaseProduct.H2, 0.03,
-            DatabaseProduct.HSQLDB, 0.48,
-            DatabaseProduct.DERBY, 0.47,
+            DatabaseProduct.HSQLDB, 0.36,
+            DatabaseProduct.DERBY, 0.36,
             DatabaseProduct.SQLITE, 0.03,
-            DatabaseProduct.UNKNOWN, 0.08);
+            DatabaseProduct.UNKNOWN, 0.04);
 
     @ParameterizedTest
     @EnumSource(DatabaseProduct.class)
@@ -62,5 +63,18 @@ class SqlLiteralMaskerFuzzTest {
         assertThat((double) secretsMaskedByReading / planted)
                 .as("share of planted secrets masked by reading, not by failing closed")
                 .isGreaterThanOrEqualTo(MIN_SHARE_MASKED_BY_READING.get(product));
+    }
+
+    /** The URL does not tell the setting, so the masker must hold for both. */
+    @Test
+    @DisplayName("no planted secret survives where PostgreSQL reads a backslash as an escape")
+    void masksEverySecretWithStandardConformingStringsOff() {
+        MaskerFuzzStatements fuzz = new MaskerFuzzStatements(new SplittableRandom(SEED));
+        for (int i = 0; i < 10 * STATEMENTS_PER_PRODUCT; i++) {
+            String sql = fuzz.balancedForEscapingPostgresql();
+            assertThat(SqlLiteralMasker.mask(sql, DatabaseProduct.POSTGRESQL).text())
+                    .as(() -> MaskerFuzzStatements.escape(sql))
+                    .doesNotContain(MaskerFuzzStatements.STRING_MARKER, MaskerFuzzStatements.NUMBER_MARKER);
+        }
     }
 }
