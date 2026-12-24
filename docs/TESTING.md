@@ -275,9 +275,10 @@ Peekaboot's to answer for.
 ## Backend to frontend contracts
 The frontend is plain ES modules, so a Java enum and its JS mirror drift silently.
 `SharedModuleIT`'s `*MirrorTheBackend*` tests pin `ROOT_ACTION_TYPES`, `TASK_TYPES`,
-`MIGRATION_STATES`, `CHANGE_SET_EXEC_TYPES`, `ISSUE_SEVERITIES` and `LOG_LEVELS` to
-`RootActionType`, `TaskType`, `MigrationState`, `ChangeSetExecType`, `IssueSeverity` (its wire
-words) and Logback's levels. `featureKeysReadByTheFrontendMirrorTheBackendRecord` collects every
+`MIGRATION_STATES`, `CHANGE_SET_EXEC_TYPES`, `ISSUE_SEVERITIES`, `LOG_LEVELS`, `IDLE_LEVELS`,
+`FINDING_SEVERITIES` and `FINDING_TYPES` to `RootActionType`, `TaskType`, `MigrationState`,
+`ChangeSetExecType`, `IssueSeverity` (its wire words), Logback's levels, `IdleLevel`, `Severity` and
+`FindingType`. `featureKeysReadByTheFrontendMirrorTheBackendRecord` collects every
 `features.<key>` read from the served modules outside `vendor/` and fails on one the `Features`
 record does not publish. `ToolbarDataProviderTest` pins the toolbar blob's `features` names to
 the same record. A vocabulary that gains a JS mirror gets a row there.
@@ -296,10 +297,20 @@ stays in `SharedModuleIT`.
 What needs no browser is pinned by the Node tests in `peekaboot-frontend/src/test/js`:
 `format.js`'s unit ladder, its decimals in a locale and `formatMeasurementValue` in
 `format.test.mjs`, each call with its locale named, `markup.js`'s `highlightParts` in
-`markup.test.mjs`, and `url-filter.js`'s `urlState` in `url-filter.test.mjs`.
+`markup.test.mjs`, and `url-filter.js`'s `urlState` in `url-filter.test.mjs`. SQL Studio's modules
+have theirs there too: the requests in `studio-api.test.mjs`, the bind values put into a captured
+query in `statement-from-trace.test.mjs`, the plan tree in `plan-view.test.mjs`, the history in
+`sql-history.test.mjs`, the CSV copy in `result-csv.test.mjs`, and in `sql-studio.test.mjs` which
+statements the explain buttons turn down and which one a captured query replaces only on request.
 
-`SqlStatement`'s JSON (`text`, `formatted`, `parameters`) has no mirror to pin;
-`SqlStatementViewIT` renders a real one from the testing app's person lookup, and
+The tab's plan view is tested on recorded answers of PostgreSQL and MySQL
+([`peekaboot-test-support`](../peekaboot-test-support/README.md) has them). Two ITs run the real
+databases in containers: `SqlStudioDatabasesIT` drives the statement and plan classes without the
+app, and `SqlStudioPlansIT` the whole tab. `CalendarBoundTimesIT` binds times against a real
+PostgreSQL, whose driver sends the instant where H2's sends the clock.
+
+`SqlStatement`'s JSON (`text`, `formatted`, `parameters`, `omittedParameterSets`, `incomplete`) has no
+mirror to pin; `SqlStatementViewIT` renders a real one from the testing app's person lookup, and
 `SqlViewModuleIT` covers the view's branches against hand-built statements.
 
 ## Real collaborators over mocks

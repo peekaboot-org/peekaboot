@@ -2,20 +2,29 @@
 
 ### Upgrading from 1.7.0
 
-- **Six public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
-  as its last constructor argument, and `HealthController` takes a `HealthHistoryService` as its
-  second. `Features` gains `health` after `lifecycle`, `LogSearchParameters` gains `traced` after
-  `traceId`, and `HealthReport.Component` and `HealthResponse.ComponentDescriptor` each gain
-  `timedOut` after `durationMs`. An application
+- **Eight public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
+  as its last constructor argument, `HealthController` takes a `HealthHistoryService` as its
+  second, and `ToolbarDataProvider` takes `boolean sqlStudio` as its last. `Features` gains
+  `health` and `sqlStudio` after `lifecycle`, `LogSearchParameters` gains `traced` after
+  `traceId`, `SqlStatement` gains `incomplete` as its last component, and `HealthReport.Component`
+  and `HealthResponse.ComponentDescriptor` each gain `timedOut` after `durationMs`. An application
   that creates any of these itself must change its call and pass the starter's beans. One that
   declares its own `HealthReportService` must pass the context's `HealthCallHistory` bean, or the
-  history endpoints and the Health tab stay empty.
+  history endpoints and the Health tab stay empty. For `sqlStudio`, pass `true` where the application
+  serves SQL Studio.
 - **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
   component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
   `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
   composite is `true` where any child is, and the key is `false` where Peekaboot did not time the
   checks. `/api/features` has a new `health` key, `true` where the health endpoints exist. A
   client that rejects unknown keys must accept both.
+- **Every recorded SQL statement carries `incomplete`, and `/api/features` carries `sqlStudio`.**
+  `incomplete` is `true` where a part of the statement's `text` is missing, because its literals
+  could not be told apart or because it is longer than 16,000 characters. `sqlStudio` is `true` where
+  the dashboard has its SQL Studio tab. A client that rejects unknown keys must accept both.
+- **A bind value without a literal form says so.** The trace view and `parameters` show an array, a
+  LOB, a stream or a driver's own object as its class's text in quotes. That text now ends with
+  `/* not a literal */`. A client that compares such values must expect the comment.
 - **The dashboard's access check covers the application's own handler mappings.** An application
   that declares a `RequestMappingHandlerMapping` of its own serves Peekaboot's API through it too,
   for example under a path prefix. Those answers came without the guard's sign-in on a deployment,
@@ -32,6 +41,28 @@
 
 ### New
 
+- **The SQL Studio tab runs SQL on the application's data sources.** It is there on a local run of a
+  servlet application with a `DataSource`, and off on a test or a deployment unless
+  `peekaboot.sql-studio.enabled` is `true`. It runs one statement at a time per data source on the
+  application's own connection pool and shows up to 1,000 rows. Each statement gets a transaction of
+  its own, whatever the pool's auto-commit setting, and is rolled back unless "Commit changes" is
+  ticked. A change to a table without transactions, such as a MyISAM table, stays, and the tab says
+  so. `peekaboot.sql-studio.timeout`, `30s` by default, cancels a statement that takes longer, and a
+  shutdown cancels one that still runs. Each run closes the HikariCP connection it used, and the pool
+  opens a new one. Results are not masked, so whoever may open the dashboard can read and change the
+  data. On a local run, where the dashboard asks for no password by default, that is every program and
+  every user on the machine. Set `peekaboot.sql-studio.enabled=false` to turn SQL Studio off, on a
+  shared machine for example.
+- **SQL Studio explains a statement.** "Explain" shows the plan of a statement on PostgreSQL and MySQL
+  as a tree with findings, such as a scan that discards most rows, and on H2 and MariaDB as the
+  database's own text. "Explain with real timings" runs a query on PostgreSQL, or on MySQL from 8.3,
+  and adds the measured rows and times.
+- **A captured query opens in SQL Studio.** The Queries tab of a trace and the query panel of a span
+  have a link "Open in SQL Studio", which puts the statement and its bind values into the editor and
+  runs nothing. It asks before it replaces another statement you entered. A value that is masked,
+  cut or not certain stays a `?`, such as a time on MySQL where the JDBC URL or the pool's data
+  source properties name a time zone other than the JVM's, or where the pool is not HikariCP. The
+  values need `peekaboot.tracing.bind-parameters.enabled`, the default on a local run.
 - **The Health tab charts the calls to `/peekaboot/api/health`.** It plots every call of the last 24
   hours by its duration and lists them newest first with the time, duration, status, HTTP code and the
   checks that ran slow. "Slow from" sets the slow threshold to 500 ms, 1 s or 5 s, and "Show" keeps all

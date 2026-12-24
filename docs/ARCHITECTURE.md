@@ -442,7 +442,7 @@ org.peekaboot.backend/
 ├── analysis/         # how a trace is judged; mapper.trace and service call in, it imports neither
 ├── config/           # properties, application identity, MVC wiring, the JSON mapper, the URL space
 ├── controller/       # the controllers of /peekaboot/api and the checks on query parameters
-├── datasource/       # what each DataSource connects to, read off the startup path
+├── datasource/       # what each DataSource connects to, read off the startup path, and Hikari's pool state
 ├── devtoolbar/       # the filter that renders the toolbar into HTML responses
 ├── domain/           # the records the API serves, one sub-package per dashboard concern
 ├── errorpage/        # the error page and the two resolvers of peekaboot.error-page.override
@@ -459,9 +459,12 @@ org.peekaboot.backend/
 ├── problem/          # the RFC 9457 errors of /peekaboot/api/**
 ├── security/         # the dashboard guard, the loopback rule and the credentials they check
 ├── service/          # what the controllers call: insights, traces, routes, log search, error digest, health history
+├── sqlstudio/        # the statements SQL Studio runs: what may run, the borrowed connection, cancel, the result
+│   ├── plan/         # each database's explain read into one plan tree, and the findings on it
+│   └── web/          # /peekaboot/api/sql-studio/*, the dashboard's own endpoints
 ├── stacktrace/       # how every surface folds a stack trace
 ├── storage/          # the directory, its one-writer lock, owner-only writes (see Persisted state)
-├── text/             # count, byte and uptime formats, the banner frame, lenient enum lookup
+├── text/             # count, byte and uptime formats, the banner frame, lenient enum lookup, the SQL lexer
 ├── tracing/          # RecordedTraces, which forgets what the store and the digest hold
 │   ├── async/        # the span around a task handed to an executor
 │   ├── bridge/otel/  # finished OpenTelemetry spans into the store
@@ -786,6 +789,9 @@ request's prefix with its operation's `summary` as its purpose, and the document
 endpoint reaches the index when it reaches the document, and `OpenApiContractIT` fails until it
 does.
 
+SQL Studio's endpoints are in neither. They serve the dashboard's tab alone and may change
+with it (see *SQL Studio*).
+
 The schemas are named after the Java types they describe. Every object schema lists every
 property as required and allows no other, which is the wire convention that a missing value is
 `null` and never an absent key. The `404` of a feature that is off, a `405`, a `406` and an
@@ -909,6 +915,99 @@ before it masked.
 
 The dashboard's requests stay untraced and untimed (see *Tracing Integration*), so the opt-in
 cannot hold itself at `503` through its own request.
+
+### SQL Studio
+
+The dashboard's SQL Studio tab runs SQL on the application's DataSources through
+`SqlStudioController`, under `/peekaboot/api/sql-studio`:
+
+| Endpoint | Answers |
+|---|---|
+| `GET /data-sources` | Each DataSource with its pool's name and state, its product, what the database can explain and whether the driver keeps the JVM's clock |
+| `GET /csrf` | The application's CSRF token, for the tab's POSTs |
+| `POST /run`, `/count`, `/explain` | Up to 1,000 rows or an update count, a query's row count, a plan |
+| `POST /format` | The statement laid out, or none where the layout would change it |
+| `POST /cancel` | Whether the running statement could still be cancelled |
+
+They are the only endpoints of Peekaboot that change the application's data, so they are no part of
+the published API: the index, `openapi.json` and the agent skill leave them out, and
+`OpenApiContractIT` holds the document to the rest. `/api/features` publishes `sqlStudio` from
+whether the controller bean exists. `SqlStudioAutoConfiguration` registers it for a servlet
+application with a DataSource, `defaultCandidate = false` ones included, while
+`peekaboot.sql-studio.enabled` is on. It also asks for the access interceptor and Spring MVC's own
+configuration, because the endpoints must not exist where nothing checks access.
+
+*Requests from another site.* A signed-in user's browser would send another site's request with
+their credentials. `OwnPageOnly` therefore admits a request only at the dashboard's own path, with
+the header `X-Peekaboot-Sql-Studio: 1`, which another origin cannot send without a preflight, and
+from the same origin. `Sec-Fetch-Site` says so, or, on plain HTTP to another host, an `Origin`
+whose host and port match `Host`. A POST must be `application/json`. Everything else gets a `403`
+or a `415`. The check does not tell which page asked, so a script on any page of the application
+passes, and so does a client that sets the headers itself. `OwnPageController` asks from inside the
+controller, before a body is read, because Spring MVC silently leaves out an interceptor caught in a
+circular creation. On plain HTTP the tab does not work behind a proxy that rewrites `Host`.
+
+That check does not satisfy Spring Security's `CsrfFilter`, which turns a POST away before
+Peekaboot sees it. Peekaboot does not exempt its own path, because that would change the
+application's security configuration. The tab asks `/csrf` for the token once, before its first POST,
+and sends it under the name the application gave it. Reading the token can create an HTTP session.
+Where a POST is still refused, the tab tries once more with the `XSRF-TOKEN` cookie.
+
+*The connection.* `StudioConnections` borrows through the DataSource bean, so a proxy, a lazy or a
+routing DataSource does its work, and then peels the wrappers off, because a lazy proxy swallows a
+change to read-only and Hikari ignores an eviction through a wrapper. `StudioConnection` turns
+auto-commit off and rolls back unless the statement was committed. Closing it restores auto-commit
+and read-only and evicts the connection from the pool. A statement can change the session in ways
+JDBC cannot undo, such as `SET`, a temporary table or an advisory lock, and the application's next
+borrower would inherit them. The price is one reconnect per run.
+
+Only the pool that owns a connection may evict it, since evicting through another loses the slot for
+good. `HikariPoolInfo` reads the owner from Hikari's internals. Where it cannot, behind a wrapper the
+peeling does not know, such as P6Spy's, and on every other pool, the connection goes back as it is
+and the session's other changes stay.
+
+*What may run.* `StatementCheck` reads the text with `SqlLexer` and admits one statement. Where the
+pool's JDBC URL tells the product, it does so before a connection is borrowed. It always refuses
+transaction control. Without "Commit changes" it admits only what a rollback undoes, which
+takes DDL out on a database that commits it. The check guards against accidents and is no security
+boundary: a function that commits by itself, a sequence and a MyISAM table keep their changes, and
+whoever may use the tab may tick the box. MySQL and MariaDB say after a rollback that a table took no
+part in it. SQL Studio asks them after every statement it does not commit, and then answers
+`NOT_ROLLED_BACK`, or adds to the error that the change stayed. A warning that was there before the
+rollback does not count, because MariaDB can still hold one of the application's own. No other
+database is asked.
+
+*Running.* `RunningStatements` holds one claim per DataSource, so a second statement gets a `409`
+before it borrows a connection. The timeout is `peekaboot.sql-studio.timeout`, and a statement past
+it answers `504`. A cancelled or timed out statement has two more seconds before its connection is
+aborted, because a driver's cancel does nothing while a result is read. When the application's
+context starts to close, every statement is cancelled and no new one accepted, before the web
+server's graceful shutdown waits for the open requests. A commit under way goes on, so the answer
+stays true. A client that goes away cancels nothing. `AcceptedIds` runs each
+statement id once: Chromium sends a POST again on a dropped connection, and one click could commit
+twice. It holds the last 1,000 ids of one instance in memory, so a repeat that reaches a restarted
+or another instance runs again. A commit whose answer is lost is reported as unknown. A driver may
+apply a query's changes row by row as they are read, so with "Commit changes" the statement has no row
+limit and is read to its end, while the answer keeps no more rows than without.
+
+*Explain.* `StatementExplainer` asks the `PlanReader` of the product and rolls back. The product comes
+from the JDBC URL, or from the driver's metadata where the URL's prefix is unknown. The tab learns it
+without a connection, which works for a HikariCP pool with a JDBC URL. Elsewhere it offers both
+explains, and the server refuses what the database cannot do. The connection
+is read-only, which is why MySQL and MariaDB explain no change. PostgreSQL's and MySQL's JSON become
+one `PlanNode` tree, and `PlanFindings` judges it without knowing the database. H2 and MariaDB give
+their raw text. A plain explain may still run functions the planner evaluates, and with timings it
+runs the statement.
+
+*What is recorded.* SQL Studio's requests and statements leave no trace and no `jdbc.query` sample
+(`SqlStudioApiIT.aRunLeavesNoTraceAndNoQuerySample`), and `Unlogged` keeps SQL and results out of
+Spring MVC's DEBUG log. A query logger the application put around its DataSource, such as
+datasource-proxy's, still logs the statements.
+
+*From a trace.* The link in the Queries and Spans tabs carries the trace and span id, never SQL or a
+value. The tab reads the trace again and puts in only the values whose literal is certain. Over another
+statement it asks first, and until the answer the editor, the data source and the tick stay as they
+are. The rules are in [`peekaboot-frontend/README.md`](../peekaboot-frontend/README.md).
 
 ### In-Process Actuator Invocation
 
@@ -1390,13 +1489,16 @@ toolbar keys on the same local-development detection as `peekaboot.enabled`, not
 `peekaboot.enabled`'s resolved value, so turning Peekaboot on deliberately in a shared
 environment does not inject the toolbar into every page as a side effect.
 
-The detection derives six switches: `peekaboot.enabled`, `peekaboot.dev-toolbar.enabled`,
-`peekaboot.storage.enabled` (see *Persisted state*), `peekaboot.error-page.enabled` and
-`peekaboot.security.enabled`. The first four are on for a detected local run and off otherwise.
+The detection derives seven switches: `peekaboot.enabled`, `peekaboot.dev-toolbar.enabled`,
+`peekaboot.storage.enabled` (see *Persisted state*), `peekaboot.error-page.enabled`,
+`peekaboot.sql-studio.enabled`, `peekaboot.security.enabled` and
+`peekaboot.tracing.bind-parameters.enabled`. The first five are on for a detected local run and off
+otherwise. SQL Studio follows the launch because it changes data: a deployment that turns Peekaboot
+on must ask for it by name.
 An explicit setting always wins. `peekaboot.stack-trace.fold` is not among them: folding only
 decides what a trace shows first, so it defaults to `true` on every launch.
 
-`peekaboot.tracing.bind-parameters.enabled` is the sixth. It follows the deployment reading like
+`peekaboot.tracing.bind-parameters.enabled` follows the deployment reading like
 `peekaboot.security.enabled`, inverted: on for `LOCAL_DEV` and `TEST`, off for `DEPLOYMENT`. Bind
 values leave the process with any trace export, and a test exercises the capture and the export
 nowhere, so only a deployment turns it off. The switch gates the parameter filter only. The
@@ -1475,7 +1577,7 @@ all overridable by an app's own `application.yml`:
 
 - `peekaboot-detected-local-dev.yml`, `peekaboot-detected-test.yml` and
   `peekaboot-detected-deployment.yml`. Applied unconditionally, one per launch kind. Each holds the
-  six launch-detected switches with that launch kind's values.
+  seven launch-detected switches with that launch kind's values.
 - `peekaboot-defaults.yml`. Enables full observability, but only when Peekaboot is enabled
   *and* the application is a servlet web application, since everything that would read it is
   servlet-only. The web type is `spring.main.web-application-type` where the environment
@@ -1540,19 +1642,19 @@ Peekaboot is off, or `peekabootDefaults` and `peekabootDevToolbarDefaults` while
 more source, `peekabootDetectedLaunch`, sits first. It answers no property, so its place gives it
 no precedence.
 
-`peekabootDetection` is where all six launch-context-detected values land, read from the launch
-kind's detection file (see *Conditional Loading*). Four follow a local run:
-`peekaboot.enabled`, `peekaboot.dev-toolbar.enabled`, `peekaboot.storage.enabled` and
-`peekaboot.error-page.enabled`. Two follow the deployment launch instead:
-`peekaboot.security.enabled` (see *Automatic Dashboard Security*) and, inverted,
+`peekabootDetection` is where all seven launch-context-detected values land, read from the launch
+kind's detection file (see *Conditional Loading*). Five follow a local run:
+`peekaboot.enabled`, `peekaboot.dev-toolbar.enabled`, `peekaboot.storage.enabled`,
+`peekaboot.error-page.enabled` and `peekaboot.sql-studio.enabled`. Two follow the deployment launch
+instead: `peekaboot.security.enabled` (see *Automatic Dashboard Security*) and, inverted,
 `peekaboot.tracing.bind-parameters.enabled`. `PeekabootDefaultsEnvironmentPostProcessorTest` pins both halves.
 
 ### Automatic Dashboard Security
 
 `peekaboot.security.enabled` follows the same idiom as the other launch-context switches:
 `PeekabootDefaultsEnvironmentPostProcessor` publishes a detected default at lowest precedence,
-and any explicit setting wins over it. Unlike `peekaboot.enabled`, the toolbar, storage and the error page, the default does not follow
-`LOCAL_DEV`; it is `true` on a `DEPLOYMENT` launch and `false` on both `LOCAL_DEV` and `TEST`,
+and any explicit setting wins over it. Unlike the five that follow a local run, the default does
+not follow `LOCAL_DEV`; it is `true` on a `DEPLOYMENT` launch and `false` on both `LOCAL_DEV` and `TEST`,
 the third value `LocalDevDetector.LaunchKind` grows for this. `TEST` is matched against
 `SKIPPED_STACK_ELEMENTS` before the local-dev checks run at all, not folded into them: several
 of those checks reject on thread name or class loader alone, so a test that fails one of them
@@ -1597,7 +1699,8 @@ Peekaboot's error page is registered and the guard's own `DashboardAccess` decid
 block carries one INFO line saying the page shows visitors the status and path only, and, while
 tracing is on, that the exception is in the request's trace. An application's own `DashboardAccess`
 may permit the detail, so it gets no line. The WARN about a deployment's error page stays only
-without the guard, where nothing withholds the exception. A rejected sign-in logs at DEBUG.
+without the guard, where nothing withholds the exception. There the block also warns that SQL
+Studio is served. A rejected sign-in logs at DEBUG.
 
 *Guard sign-in path.* A browser signs in only at `<base>/`, where `<base>` is the dashboard base
 the toolbar receives (context path, servlet prefix, `/peekaboot`). Chrome scopes a sign-in to the
@@ -2397,7 +2500,12 @@ shows it. Where that zone's offset at that moment is not the JVM's, the literal 
 `'2026-09-29T09:00' /* UTC+00:00 */`. The bare literal is what a `timestamp` column holds, but
 PostgreSQL's driver sends the instant, and a `timestamptz` column reads the bare literal in the
 session's zone (`CalendarBoundTimesIT`). SQL Studio fills such a value, without the comment, only on
-H2, MySQL and MariaDB, whose drivers send the clock alone.
+H2, MySQL and MariaDB, whose drivers send the clock alone. One bound without a `Calendar` is the
+JVM's clock, but Connector/J sends another where `connectionTimeZone` or `serverTimezone` names
+another zone. `DriverClock` therefore reads the pool's JDBC URL and its data source properties, and
+`GET /data-sources` answers `keepsJvmClock` for each DataSource, never the zone itself. SQL Studio
+fills no time on MySQL, on MariaDB or on a product the trace does not name unless that is `true`. It
+is `false` where nobody knows, as for a pool other than HikariCP.
 
 The key sits on the real span, unmasked. An application that also exports its traces, over OTLP
 say, exports the bind values with them; masking applies only where Peekaboot serves a trace.

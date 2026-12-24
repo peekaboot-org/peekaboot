@@ -60,6 +60,8 @@ counts as a local run and how to override the detection are in
   with its bind parameters on request, on a local run. From 1.1.0 each one is labelled with
   the DataSource it ran on. The starter brings the JDBC instrumentation, so there is none to
   wire up yourself.
+- SQL Studio (from 1.8.0), a dashboard tab on a local run that runs SQL on the app's data sources and
+  shows a statement's plan. Every change is rolled back unless you tick "Commit changes".
 - Charts that mark every application start and stop, with metric history surviving a
   restart.
 - An error page on a local run, in place of the whitelabel page, carrying the exception,
@@ -77,6 +79,7 @@ Full docs live at [www.peekaboot.org](https://www.peekaboot.org).
 - [The dashboard](https://www.peekaboot.org/docs/dashboard/)
 - [Traces](https://www.peekaboot.org/docs/traces/)
 - [Insights](https://www.peekaboot.org/docs/insights/)
+- [SQL Studio](https://www.peekaboot.org/docs/sql-studio/)
 - [Configuration](https://www.peekaboot.org/docs/configuration/)
 - [HTTP API](https://www.peekaboot.org/docs/api/)
 - [Agents](https://www.peekaboot.org/docs/agents/)

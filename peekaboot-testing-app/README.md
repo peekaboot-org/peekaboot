@@ -148,11 +148,13 @@ the poison message's gate, `DemoProfileSecretsTest` and `DemoLogFileTest` the de
 passwords and log rolling, and `PetClinicPlaywrightVersionTest` that the PetClinic demo pins the
 same Playwright version.
 The ITs activate the `test` profile, which swaps PostgreSQL for in-memory H2 and disables
-Docker Compose, so the suite needs neither Docker nor network access, except in ten classes.
+Docker Compose, so the suite needs neither Docker nor network access, except in eleven classes.
 It also sets `app.messaging.enabled=false`, so no Kafka or mail bean exists and the hub leaves
 the messaging cards out.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
-need Docker, `SqlStudioDatabasesIT` starts PostgreSQL and MySQL without the app, `SqlStudioPlansIT` with it and its dashboard, and `ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
+need Docker. `SqlStudioDatabasesIT` starts PostgreSQL and MySQL without the app, `SqlStudioPlansIT`
+with it and its dashboard, and `CalendarBoundTimesIT` a PostgreSQL without the app.
+`ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
 `MessagingIT` and `MessagingHubIT` switch messaging on against Kafka and Mailpit, which they
 share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six
 sidecars. The test profile leaves
@@ -284,11 +286,16 @@ captured last, once its ring holds a dozen level-0 samples, about two minutes at
 default 10s interval, so a chart shows a real line instead of a first point. Expect a run
 to take a few minutes.
 
+SQL Studio has a test method of its own after the others. It adds 4,992 orders so that the plan
+has a finding, and removes them when its images are taken. Orders that a killed run left behind
+are removed before the first image. `-Dtest='ScreenshotCapture#captureSqlStudio'` takes these
+images alone.
+
 The output directory is required (the tool refuses to guess) and is created if missing. A
-successful run writes every surface in light and dark: one shot per dashboard tab, the
-trace-detail overlay's Spans and Queries views, the Spans view of a request that hands work
-to an `@Async` task, the collapsed toolbar, the error page for `/boom`, and a revealed
-counterpart of the Environment and Config tab shots. The revealed pair shows the
+successful run writes every surface in light and dark: one shot per dashboard tab, the plan of a
+query in SQL Studio, the trace-detail overlay's Spans and Queries views, the Spans view of a
+request that hands work to an `@Async` task, the collapsed toolbar, the error page for `/boom`,
+and a revealed counterpart of the Environment and Config tab shots. The revealed pair shows the
 `spring.datasource.password` fixture after the "Show secrets" control is clicked. See
 `ScreenshotCapture.MASKED_GROUP_HEADER_SELECTOR`'s doc comment for exactly which group that
 is and is not, and why.
@@ -312,7 +319,8 @@ not in a note asking the next person to remember.
 
 The tool's file names are canonical and follow the dashboard's own tab ids:
 `dashboard-<tab>-<theme>.png` (`overview`, `insights`, `lifecycle`, `traces`, `meters`,
-`environment`, `flyway`, `liquibase`, `loggers`, `config`, `scheduled-tasks`),
+`sql-studio`, `environment`, `flyway`, `liquibase`, `loggers`, `config`, `scheduled-tasks`),
+`dashboard-sql-studio-plan-<theme>.png` (the tab scrolled to the plan of a query),
 `dashboard-<environment|config>-revealed-<theme>.png`, `trace-detail-<theme>.png`,
 `trace-detail-queries-<theme>.png`, `trace-detail-sql-<theme>.png` (the Spans tab with one
 query opened, formatted and with its parameters substituted), `trace-detail-async-<theme>.png`,

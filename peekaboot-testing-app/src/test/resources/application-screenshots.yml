@@ -50,6 +50,8 @@ peekaboot:
   # served for /boom.
   error-page:
     enabled: true
+  sql-studio:
+    enabled: true
 
 management:
   endpoint:

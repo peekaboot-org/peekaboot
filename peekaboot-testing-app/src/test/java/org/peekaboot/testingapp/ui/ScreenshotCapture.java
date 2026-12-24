@@ -7,13 +7,23 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.Clip;
 import com.microsoft.playwright.options.ScreenshotAnimations;
 import com.microsoft.playwright.options.ScreenshotScale;
+import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -47,6 +57,7 @@ import org.springframework.test.context.DynamicPropertySource;
 // last-profile-wins rule applies to the *resolved* order rather than declaration order,
 // so "test"'s H2/Flyway-disabled settings would override this profile's Postgres config.
 @ActiveProfiles(profiles = "screenshots", inheritProfiles = false)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ScreenshotCapture extends PlaywrightTestBase {
 
     private static final String OUTPUT_PROPERTY = "peekaboot.screenshots.out";
@@ -76,6 +87,40 @@ class ScreenshotCapture extends PlaywrightTestBase {
             "scheduled-tasks");
 
     private static final String INSIGHTS_TAB = "insights";
+
+    private static final String SQL_STUDIO_TAB = "sql-studio";
+
+    /** Reads one of 40 products without an index, so over {@link #ADD_ORDERS} its plan has a finding. */
+    private static final String STUDIO_QUERY = """
+            select o.reference, o.status, sum(l.quantity * l.unit_price) as total
+            from customer_order o
+            join order_line l on l.order_id = o.id
+            where l.sku = 'GADGET-2'
+            group by o.reference, o.status
+            order by total desc""";
+
+    /** The references continue the ones of the module's own migrations, and an order placed in the app never has one. */
+    private static final String ADD_ORDERS = """
+            with added as (
+                insert into customer_order (reference, customer_id, status, placed_at)
+                select 'PK-' || n, 1 + n % 3, (array['PLACED', 'SHIPPED', 'DELIVERED', 'DELIVERED'])[1 + n % 4],
+                       timestamptz '2026-08-21 12:15:00+00' + (n - 1008) * interval '17 minutes'
+                from generate_series(1009, 6000) n
+                returning id, substr(reference, 4)::int as n
+            )
+            insert into order_line (order_id, sku, quantity, unit_price)
+            select id, case when k < 20 then 'WIDGET-' || (k + 1) else 'GADGET-' || (k - 19) end,
+                   1 + (n + line) % 3, 19.99 + k
+            from (select id, n, line, (n * 7 + line * 13 + n / 40) % 40 as k
+                  from added cross join generate_series(1, 4) line) lines""";
+
+    private static final String REMOVE_ORDERS = """
+            with removed as (
+                delete from order_line using customer_order o
+                where order_id = o.id and o.reference in (select 'PK-' || n from generate_series(1009, 6000) n)
+            )
+            delete from customer_order
+            where reference in (select 'PK-' || n from generate_series(1009, 6000) n)""";
 
     /**
      * The header of one property group per tab that carries a masked value, keyed by tab
@@ -163,6 +208,10 @@ class ScreenshotCapture extends PlaywrightTestBase {
     /** The traceId of the /orders/enrich request whose {@code @Async} task {@link #generateTraffic()} dispatched. */
     private String asyncTraceId;
 
+    @Autowired
+    @Qualifier("dataSource")
+    private DataSource dataSource;
+
     @TempDir
     static Path storageDir;
 
@@ -184,8 +233,15 @@ class ScreenshotCapture extends PlaywrightTestBase {
                 .newPage();
     }
 
+    /** A killed run leaves its orders behind, and they would show in the images of the next one. */
+    @BeforeEach
+    void removeOrdersOfAnEarlierRun() throws SQLException {
+        untracedDatabase().sql(REMOVE_ORDERS).update();
+    }
+
     @Test
-    void captureEverySurfaceInBothThemes() throws Exception {
+    @Order(1)
+    void captureEverySurfaceButSqlStudio() throws Exception {
         Path outputDir = resolveOutputDir();
 
         List<String> themes = List.of("light", "dark");
@@ -201,7 +257,40 @@ class ScreenshotCapture extends PlaywrightTestBase {
             captureInsights(outputDir, theme);
         }
 
-        for (String name : expectedFileNames(themes)) {
+        assertWritten(outputDir, expectedFileNames(themes));
+    }
+
+    /** Last, as the orders it adds must not show in any other image. */
+    @Test
+    @Order(2)
+    void captureSqlStudio() throws Exception {
+        Path outputDir = resolveOutputDir();
+        JdbcClient database = untracedDatabase();
+
+        try {
+            database.sql(ADD_ORDERS).update();
+            database.sql("analyze customer_order, order_line").update();
+            captureStudioPlan(outputDir);
+        } finally {
+            database.sql(REMOVE_ORDERS).update();
+        }
+
+        assertWritten(
+                outputDir,
+                List.of(
+                        "dashboard-sql-studio-light",
+                        "dashboard-sql-studio-dark",
+                        "dashboard-sql-studio-plan-light",
+                        "dashboard-sql-studio-plan-dark"));
+    }
+
+    /** The pool itself, so the statements of this tool are no traces for the images to show. */
+    private JdbcClient untracedDatabase() throws SQLException {
+        return JdbcClient.create(dataSource.unwrap(HikariDataSource.class));
+    }
+
+    private static void assertWritten(Path outputDir, List<String> names) {
+        for (String name : names) {
             assertThat(outputDir.resolve(name + ".png")).as(name).isRegularFile();
         }
     }
@@ -298,6 +387,33 @@ class ScreenshotCapture extends PlaywrightTestBase {
     }
 
     /**
+     * The tab, and the plan of {@link #STUDIO_QUERY}, whose tree stays below the fold of the tab's own shot. The query
+     * runs once for both themes, so their images show the same times.
+     */
+    private void captureStudioPlan(Path outputDir) {
+        newThemedPage("light");
+        openDashboard();
+        dashboard.openTab(SQL_STUDIO_TAB);
+        SqlStudioPage studio = new SqlStudioPage(page);
+        studio.selectSource(SqlStudioPage.ORDERS);
+        studio.explain(SqlStudioPage.TIMINGS, STUDIO_QUERY);
+        page.waitForSelector(SqlStudioPage.STEPS);
+        studio.awaitRunnable();
+        shootStudio(outputDir, "light");
+        page.click("#theme-toggle");
+        shootStudio(outputDir, "dark");
+    }
+
+    private void shootStudio(Path outputDir, String theme) {
+        // or the button just clicked shows its hover colour in both shots
+        page.mouse().move(0, 0);
+        page.evaluate("label => document.querySelector(label).scrollIntoView()", "label[for='sql-studio-editor']");
+        shoot(outputDir, "dashboard-" + SQL_STUDIO_TAB + "-plan-" + theme);
+        page.evaluate("() => window.scrollTo(0, 0)");
+        shoot(outputDir, "dashboard-" + SQL_STUDIO_TAB + "-" + theme);
+    }
+
+    /**
      * Opens the first span's query panel whose statement has exactly one parameter set that fits
      * its placeholders (the Substitute toggle only exists then), else the first one, presses
      * Formatted and Substitute where offered, and returns the panel.
@@ -343,6 +459,7 @@ class ScreenshotCapture extends PlaywrightTestBase {
         List<String> missing = new ArrayList<>();
         List<String> expected = new ArrayList<>(DASHBOARD_TABS);
         expected.add(INSIGHTS_TAB);
+        expected.add(SQL_STUDIO_TAB);
         for (String tabId : expected) {
             if (!page.isVisible(Dashboard.tabButton(tabId))) {
                 missing.add(tabId);

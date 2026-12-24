@@ -191,8 +191,9 @@ Each row is a place a grep for the UI's word will not find the code, or the reve
 | tab module id `scheduled-tasks` | payload key `scheduledTasks` | Two spellings of the same tab, one in the hash, one in `ActuatorInsightsResponse`. |
 
 `SharedModuleIT` pins the vocabularies that do line up (`ROOT_ACTION_TYPES`, `ISSUE_SEVERITIES`,
-`TASK_TYPES`, `MIGRATION_STATES`, `CHANGE_SET_EXEC_TYPES`, `LOG_LEVELS`, the `Features` keys) so they cannot drift apart
-silently. A new mirrored vocabulary belongs there too.
+`TASK_TYPES`, `MIGRATION_STATES`, `CHANGE_SET_EXEC_TYPES`, `LOG_LEVELS`, `IDLE_LEVELS`,
+`FINDING_TYPES`, `FINDING_SEVERITIES`, the `Features` keys) so they cannot drift apart silently.
+A new mirrored vocabulary belongs there too.
 
 ## Internal representations
 
@@ -428,8 +429,9 @@ one that did not.
 
 ### Dashboard
 The standalone UI at `/peekaboot/`. "Dashboard" always names the whole thing, never one tab. Its
-tab modules register in strip order: Overview, Insights, Lifecycle, Traces, Meters,
-Environment, Flyway, Liquibase, Loggers, Config, Scheduled Tasks. Each exports `id`, `label` and `render`,
+tab modules register in strip order: Overview, Insights, Lifecycle, Health, Traces, Meters,
+SQL Studio, Environment, Flyway, Liquibase, Loggers, Config, Scheduled Tasks. Each exports `id`,
+`label` and `render`,
 and optionally `isAvailable` to hide its own strip button.
 
 ### Overview Tab
@@ -439,6 +441,27 @@ the memory and storage meters, and the health banner with its component grid. Th
 holds CPU count and model, total memory, max heap (`memory.heapMax`, the heap meter's figure), the
 detected container runtime, and the machine's non-local addresses with reverse-resolved
 hostnames. Distinct from the Insights tab.
+
+### SQL Studio Tab
+Runs SQL on the application's DataSources, through endpoints that are no part of the published API.
+*SQL Studio* in [`ARCHITECTURE.md`](ARCHITECTURE.md) has the mechanics. Its own words:
+
+- **Data source** is a DataSource bean, named by its bean name. The card below the select is the
+  Overview's datasource card, collapsed until its "Details" button opens it.
+- **Pool auto-commit** is the pool's setting for the application. It does not apply to a statement run
+  here, which always gets a transaction of its own.
+- **Idle level** (`IdleLevel`) is the badge on the Idle tile. Exhausted: a thread waits, or nothing is
+  idle and the pool is at its maximum. Low: one connection or none is idle, and either the pool is set to
+  keep more (`minimumIdle`), or connections are in use and fewer than two are still to be had. OK otherwise.
+- **Plan** (`StatementPlan`) is what the database answered to an explain: a tree of `PlanNode`, or the
+  raw text alone where Peekaboot reads no tree.
+- **Did not run here** marks a step without a loop in a plan with real timings. The step was not
+  needed, or MySQL ran it elsewhere in the plan or while it was planned.
+- **Not rolled back** (`RunResult.Outcome.NOT_ROLLED_BACK`) is a change without "Commit changes" that
+  stayed, because its table does not take part in transactions.
+- **Finding** (`Finding`) is one judgement on a plan, with a type and a severity, warning or note. A
+  temporary table is either, by the rows it collects. A finding is no [Issue](#issue): it belongs to the
+  plan on screen and is never stored.
 
 ### Trace Detail (the overlay)
 The overlay over a single trace, `trace-detail/trace-detail.js`, not the `TraceDetail` record it
