@@ -109,3 +109,12 @@ export const CHANGE_SET_EXEC_TYPES = Object.keys(CHANGE_SET_EXEC_TYPE_VARIANTS);
 export function changeSetExecTypeVariant(execType) {
     return CHANGE_SET_EXEC_TYPE_VARIANTS[execType] || 'muted';
 }
+
+const IDLE_LEVEL_VARIANTS = Object.freeze({OK: 'ok', LOW: 'warn', EXHAUSTED: 'error'});
+
+export const IDLE_LEVELS = Object.keys(IDLE_LEVEL_VARIANTS);
+
+/** How close a connection pool is to making a borrower wait, as a badge variant. */
+export function idleLevelVariant(level) {
+    return IDLE_LEVEL_VARIANTS[level] || 'muted';
+}

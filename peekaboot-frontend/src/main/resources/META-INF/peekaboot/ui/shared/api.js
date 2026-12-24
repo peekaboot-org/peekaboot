@@ -24,7 +24,7 @@ export const BASE_PATH = new URL('../..', import.meta.url).pathname.replace(/\/$
 export function createClient({basePath = BASE_PATH} = {}) {
     const generations = new Map();
 
-    async function get(path, {params, dedupeKey = path} = {}) {
+    async function get(path, {params, headers, dedupeKey = path} = {}) {
         const generation = (generations.get(dedupeKey) || 0) + 1;
         generations.set(dedupeKey, generation);
         const overtaken = () => generations.get(dedupeKey) !== generation;
@@ -37,11 +37,10 @@ export function createClient({basePath = BASE_PATH} = {}) {
         }
 
         try {
-            const response = await fetch(url);
+            const response = await fetch(url, {headers});
 
             if (overtaken()) return null;
-            // the status rides along, so a caller can tell a 404 from a failure
-            if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), {status: response.status});
+            if (!response.ok) throw await failureOf(response);
 
             const body = await response.json();
             // checked again: a newer request can win while this body is still being parsed
@@ -53,7 +52,24 @@ export function createClient({basePath = BASE_PATH} = {}) {
         }
     }
 
+    /** Every call is answered: a post does something, so a later one never replaces it. */
+    async function post(path, body, {headers} = {}) {
+        const response = await fetch(new URL(basePath + path, window.location.origin), {
+            method: 'POST',
+            headers: {...headers, 'Content-Type': 'application/json'},
+            body: JSON.stringify(body)
+        });
+        if (!response.ok) throw await failureOf(response);
+        return response.json();
+    }
+
     // basePath is exposed for callers that cannot go through get(), e.g. the
     // insights tab's EventSource
-    return {get, basePath};
+    return {get, post, basePath};
+}
+
+/** `status` lets a caller tell a 404 from a failure; `problem` is the body, null when it is no JSON. */
+async function failureOf(response) {
+    const problem = await response.json().catch(() => null);
+    return Object.assign(new Error(`HTTP ${response.status}`), {status: response.status, problem});
 }

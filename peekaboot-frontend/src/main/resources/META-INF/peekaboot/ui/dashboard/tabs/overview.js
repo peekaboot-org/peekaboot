@@ -7,16 +7,15 @@ import {kvRow, badge, meter, tabStrip, emptyState} from '../../shared/components
 import {el, button, svgIcon} from '../../shared/dom.js';
 import {keyedChildren, renderIfChanged} from '../../shared/keyed.js';
 import {healthSeverity} from '../../shared/severity.js';
-import {formatBytes, formatDateTime, formatDateTimeWith, formatHosts, formatMetricValue, formatNumber, formatPlainValue, formatTileValue} from '../../shared/format.js';
+import {formatBytes, formatDateTime, formatDateTimeWith, formatMetricValue, formatNumber, formatPlainValue, formatTileValue} from '../../shared/format.js';
 import {selfFetchingTab} from '../../shared/self-fetching-tab.js';
+import {dataSourceCard} from '../data-source-card.js';
 
 export const id = 'overview';
 
 export function create(container) {
     const tileRow = insightTileRow();
     wireHealthBanner(container);
-    let paramsSequence = 0;
-    const nextParamsId = () => `datasource-params-${++paramsSequence}`;
 
     function render(data, context = {}) {
         const {locale, timeZone} = context;
@@ -31,7 +30,7 @@ export function create(container) {
         renderOsInfo(container, runtime, formats);
         renderMachineInfo(container, runtime, formats);
         renderJvmDefaults(container, data.server, formats);
-        renderDataSourcesInfo(container, dataSources, nextParamsId);
+        renderDataSourcesInfo(container, dataSources);
         renderMemoryInfo(container, runtime, formats);
         renderHealthBanner(container, health, locale);
         renderHealthComponents(container, health?.components, locale);
@@ -295,54 +294,11 @@ function renderJvmDefaults(container, server, formats) {
  * own (dashboard.css). Their parent takes no box of its own (pk-contents), and is there for the
  * cards to be keyed in: one whose datasource did not change keeps its open params.
  */
-function renderDataSourcesInfo(container, dataSources, nextParamsId) {
+function renderDataSourcesInfo(container, dataSources) {
     keyedChildren(container.querySelector('#datasource-cards'), dataSources ?? [], {
         key: ds => ds.name || 'DataSource',
-        build: ds => renderDataSourceCard(ds, nextParamsId)
+        build: dataSourceCard
     });
-}
-
-function renderDataSourceCard(ds, nextParamsId) {
-    const name = ds.name || 'DataSource';
-    const header = el('div', {className: 'pk-card__header pk-label'},
-        el('span', {className: 'pk-card__icon', text: '\u{1F5C2}', attrs: {'aria-hidden': 'true'}}),
-        el('h2', {className: 'pk-card__title', text: name}),
-        ds.health ? badge(ds.health, healthSeverity(ds.health)) : null);
-
-    const body = el('div', {className: 'pk-card__body'},
-        kvRow('Database', ds.databaseName),
-        kvRow('Host', formatHosts(ds.hosts), {mono: true}),
-        kvRow('User', ds.username),
-        kvRow('Product', ds.databaseProduct),
-        kvRow('Driver', ds.driver));
-
-    const card = el('div', {className: 'pk-card', attrs: {'data-datasource': name}}, header, body);
-
-    const params = Object.entries(ds.properties || {});
-    if (params.length > 0) {
-        // The backend (MaskingEngine) already masked sensitive connection params -
-        // this just renders whatever value it sent, same as every other tab.
-        const paramsId = nextParamsId();
-        const paramsEl = el('div', {className: 'pk-datasources__params', attrs: {id: paramsId, hidden: ''}},
-            el('div', {className: 'pk-datasources__params-list'},
-                ...params.map(([key, value]) => kvRow(key, value, {tight: true, mono: true}))));
-
-        const toggleBtn = button({
-            className: 'pk-btn pk-btn--small pk-btn--expand',
-            text: 'Connection Params',
-            attrs: {'aria-expanded': 'false', 'aria-controls': paramsId}
-        });
-        body.appendChild(el('div', {className: 'pk-datasources__toggle'}, toggleBtn));
-        card.appendChild(paramsEl);
-
-        toggleBtn.addEventListener('click', () => {
-            const willExpand = toggleBtn.getAttribute('aria-expanded') !== 'true';
-            toggleBtn.setAttribute('aria-expanded', String(willExpand));
-            paramsEl.hidden = !willExpand;
-        });
-    }
-
-    return card;
 }
 
 /** A usage meter with its caption row. */

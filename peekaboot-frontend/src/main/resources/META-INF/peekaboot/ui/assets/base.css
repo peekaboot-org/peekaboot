@@ -30,7 +30,7 @@ mark {
    background and the fill green is 2.6:1 there. A control that sits flush inside a bordered
    box overrides only the offset (-2px keeps the ring inside the box); the one control on a
    saturated fill overrides the colour (see .pk-logs-filter-span-clear). */
-:is(button, a, select, input, [tabindex]):focus-visible {
+:is(button, a, select, input, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--pk-primary-text);
     outline-offset: 1px;
 }

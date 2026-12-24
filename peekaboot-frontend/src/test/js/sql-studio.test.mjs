@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {explainRefusal} from '../../main/resources/META-INF/peekaboot/ui/dashboard/tabs/sql-studio.js';
+
+const MYSQL = {product: 'MYSQL', explain: 'TREE', timings: true, explainsChanges: false};
+const MYSQL_ONLY_SELECT = 'MySQL explains only SELECT here, because Explain runs read-only.';
+
+['INSERT into a values (1)', '  update a set b = 1', '\nDelete from a', 'replace into a values (1)'].forEach(sql =>
+    test(`a database that explains no changes refuses: ${sql.trim()}`, () => {
+        assert.equal(explainRefusal(MYSQL, sql), MYSQL_ONLY_SELECT);
+        assert.equal(explainRefusal({...MYSQL, product: 'MARIADB'}, sql), MYSQL_ONLY_SELECT.replace('MySQL', 'MariaDB'));
+        assert.equal(explainRefusal({...MYSQL, product: 'POSTGRESQL', explainsChanges: true}, sql), null);
+    }));
+
+['', 'select 1', 'updated', '/* x */ delete from a', 'with a as (select 1) select * from a'].forEach(sql =>
+    test(`the server decides: '${sql}'`, () => assert.equal(explainRefusal(MYSQL, sql), null)));
+
+test('a database without an explain says so for every statement', () => {
+    const oracle = {product: 'ORACLE', explain: 'NONE', timings: false, explainsChanges: false};
+
+    assert.equal(explainRefusal(oracle, 'select 1'), 'Explain is not available for Oracle.');
+    assert.equal(explainRefusal(oracle, 'delete from a'), 'Explain is not available for Oracle.');
+});

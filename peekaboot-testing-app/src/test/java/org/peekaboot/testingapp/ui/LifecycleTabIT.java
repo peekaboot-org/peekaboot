@@ -77,7 +77,7 @@ class LifecycleTabIT extends PlaywrightTestBase {
 
     /** The pager's buttons by their accessible name; their order in the pager is not a contract. */
     private Locator pagerButton(String name) {
-        return page.locator(".pk-lifecycle-pager")
+        return page.locator(".pk-pager")
                 .getByRole(
                         AriaRole.BUTTON,
                         new Locator.GetByRoleOptions().setName(name).setExact(true));
@@ -102,7 +102,7 @@ class LifecycleTabIT extends PlaywrightTestBase {
         openLifecycle();
 
         assertThat(page.querySelectorAll(ROWS)).hasSize(20);
-        assertThat(page.textContent(".pk-lifecycle-pager__readout")).isEqualTo("Page 1 of 3");
+        assertThat(page.textContent(".pk-pager__readout")).isEqualTo("Page 1 of 3");
         assertThat(pagerButton("Previous").isDisabled())
                 .as("Previous on page 1")
                 .isTrue();
@@ -114,8 +114,7 @@ class LifecycleTabIT extends PlaywrightTestBase {
         openLifecycle();
 
         pagerButton("Next").click();
-        page.waitForFunction(
-                "() => document.querySelector('.pk-lifecycle-pager__readout')?.textContent === 'Page 2 of 3'");
+        page.waitForFunction("() => document.querySelector('.pk-pager__readout')?.textContent === 'Page 2 of 3'");
         assertThat(page.querySelectorAll(ROWS)).hasSize(20);
         assertThat(pagerButton("Previous").isDisabled())
                 .as("Previous on page 2")
@@ -123,8 +122,7 @@ class LifecycleTabIT extends PlaywrightTestBase {
         assertThat(pagerButton("Next").isDisabled()).as("Next on page 2").isFalse();
 
         pagerButton("Next").click();
-        page.waitForFunction(
-                "() => document.querySelector('.pk-lifecycle-pager__readout')?.textContent === 'Page 3 of 3'");
+        page.waitForFunction("() => document.querySelector('.pk-pager__readout')?.textContent === 'Page 3 of 3'");
         assertThat(page.querySelectorAll(ROWS)).as("the remaining 6 of 46 runs").hasSize(6);
         assertThat(pagerButton("Previous").isDisabled())
                 .as("Previous on page 3")
@@ -141,8 +139,7 @@ class LifecycleTabIT extends PlaywrightTestBase {
         next.evaluate("button => { button.dataset.probe = '1'; }");
 
         page.keyboard().press("Enter");
-        page.waitForFunction(
-                "() => document.querySelector('.pk-lifecycle-pager__readout')?.textContent === 'Page 2 of 3'");
+        page.waitForFunction("() => document.querySelector('.pk-pager__readout')?.textContent === 'Page 2 of 3'");
 
         assertThat(page.evaluate("() => document.activeElement.dataset.probe"))
                 .as("the focused element is still the Next button")
@@ -173,8 +170,7 @@ class LifecycleTabIT extends PlaywrightTestBase {
     @Test
     void deepLinkRestoresThePagerPage() {
         page.navigate(dashboardUrl("#lifecycle?page=2"));
-        page.waitForFunction(
-                "() => document.querySelector('.pk-lifecycle-pager__readout')?.textContent === 'Page 2 of 3'");
+        page.waitForFunction("() => document.querySelector('.pk-pager__readout')?.textContent === 'Page 2 of 3'");
 
         assertThat(page.querySelectorAll(ROWS)).hasSize(20);
     }
@@ -197,8 +193,7 @@ class LifecycleTabIT extends PlaywrightTestBase {
         assertThat(historyLengthAfter).isEqualTo(historyLengthBefore);
 
         pagerButton("Previous").click();
-        page.waitForFunction(
-                "() => document.querySelector('.pk-lifecycle-pager__readout')?.textContent === 'Page 1 of 3'");
+        page.waitForFunction("() => document.querySelector('.pk-pager__readout')?.textContent === 'Page 1 of 3'");
         assertThat(page.url()).endsWith("#lifecycle");
     }
 
@@ -211,8 +206,7 @@ class LifecycleTabIT extends PlaywrightTestBase {
     @Test
     void overflowingPageInTheUrlClampsToTheLastPageAndCorrectsTheUrl() {
         page.navigate(dashboardUrl("#lifecycle?page=99"));
-        page.waitForFunction(
-                "() => document.querySelector('.pk-lifecycle-pager__readout')?.textContent === 'Page 3 of 3'");
+        page.waitForFunction("() => document.querySelector('.pk-pager__readout')?.textContent === 'Page 3 of 3'");
 
         page.waitForFunction("() => window.location.hash.includes('page=3')");
     }

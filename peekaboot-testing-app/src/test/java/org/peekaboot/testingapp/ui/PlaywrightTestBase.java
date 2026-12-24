@@ -353,11 +353,16 @@ abstract class PlaywrightTestBase {
 
     /** Serves every insights answer changed by {@code rewrite}. */
     protected void serveInsightsRewrittenBy(Consumer<ObjectNode> rewrite) {
-        page.route("**/peekaboot/api/actuator/all/insights**", route -> {
+        serveJsonRewrittenBy("**/peekaboot/api/actuator/all/insights**", rewrite);
+    }
+
+    /** Serves every JSON answer for {@code urlGlob} changed by {@code rewrite}. */
+    protected void serveJsonRewrittenBy(String urlGlob, Consumer<ObjectNode> rewrite) {
+        page.route(urlGlob, route -> {
             APIResponse response = route.fetch();
-            ObjectNode insights = (ObjectNode) readJson(response.text());
-            rewrite.accept(insights);
-            route.fulfill(new Route.FulfillOptions().setResponse(response).setBody(insights.toString()));
+            ObjectNode answer = (ObjectNode) readJson(response.text());
+            rewrite.accept(answer);
+            route.fulfill(new Route.FulfillOptions().setResponse(response).setBody(answer.toString()));
         });
     }
 

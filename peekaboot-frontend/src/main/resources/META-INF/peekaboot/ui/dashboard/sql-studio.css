@@ -1,0 +1,43 @@
+/* The SQL Studio tab. Its card, tiles, filter row and table are the dashboard's own; only what no
+   other tab has is here. */
+#sql-studio-card { margin-bottom: var(--pk-space-md); }
+
+.pk-sql-pool { display: flex; flex-wrap: wrap; gap: var(--pk-space-sm); margin-bottom: var(--pk-space-md); }
+
+.pk-sql-editor-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--pk-space-md); margin-bottom: var(--pk-space-xs); font-size: var(--pk-text-xs); }
+/* Empty, they take no room but stay rendered: a live region that appears with its text can go unannounced. */
+.pk-sql-note { margin: 0; font-size: var(--pk-text-sm); }
+.pk-sql-note:not(:empty) { margin: var(--pk-space-sm) 0; }
+.pk-sql-actions { margin-top: var(--pk-space-sm); }
+.pk-sql-commit-note { font-size: var(--pk-text-sm); }
+/* As a disabled .pk-btn, for the moment Run waits after a statement. */
+#sql-studio-run[aria-disabled="true"] { opacity: 0.65; cursor: not-allowed; }
+
+.pk-sql-history { list-style: none; margin: 0 0 var(--pk-space-md); padding: 0; border: 1px solid var(--pk-border); border-radius: var(--pk-radius); }
+.pk-sql-history > li + li { border-top: 1px solid var(--pk-border); }
+.pk-sql-history__entry { display: block; width: 100%; min-height: 24px; padding: var(--pk-space-xs) var(--pk-space-md); font-family: var(--pk-font-mono); font-size: var(--pk-text-xs); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-sql-history__entry:hover { background: var(--pk-bg-hover); }
+.pk-sql-history__entry:focus-visible { outline-offset: -2px; }
+
+/* The driver's own lines stay lines. */
+.pk-sql-failure__detail { margin: 0; color: var(--pk-text-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pk-sql-failure__codes { margin: var(--pk-space-xs) 0 0; color: var(--pk-text-muted); font-family: var(--pk-font-mono); font-size: var(--pk-text-xs); }
+
+.pk-sql-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-xs) var(--pk-space-md); margin-bottom: var(--pk-space-sm); }
+.pk-sql-summary__count { font-weight: 600; color: var(--pk-text-strong); }
+.pk-sql-summary__facts { color: var(--pk-text-muted); }
+.pk-sql-consequence { margin: 0 0 var(--pk-space-sm); font-size: var(--pk-text-sm); }
+.pk-sql-consequence--warning { color: var(--pk-warning-text); }
+.pk-sql-warnings { margin: 0 0 var(--pk-space-sm); padding-left: var(--pk-space-lg); color: var(--pk-warning-text); font-size: var(--pk-text-sm); overflow-wrap: anywhere; }
+
+/* A label keeps the case the database gave it, so its header is no .pk-label. */
+.pk-sql-grid th, .pk-sql-grid td { vertical-align: top; }
+.pk-sql-column__name { display: block; font-family: var(--pk-font-mono); color: var(--pk-text-strong); white-space: pre; }
+.pk-sql-column__type { display: block; font-weight: 400; color: var(--pk-text-muted); }
+.pk-sql-grid td { font-family: var(--pk-font-mono); }
+.pk-sql-grid .pk-note { white-space: nowrap; }
+/* As wide as its text up to a limit, so many columns scroll in their box and never squeeze each other. */
+.pk-sql-cell { width: max-content; max-width: min(60ch, 75vw); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pk-sql-cell__toggle { min-height: 24px; color: var(--pk-primary-text); text-decoration: underline; }
+
+.pk-sql-raw-plan { margin: 0; padding: var(--pk-space-md); overflow-x: auto; background: var(--pk-bg-alt); border: 1px solid var(--pk-border); border-radius: var(--pk-radius); font-family: var(--pk-font-mono); font-size: var(--pk-text-xs); }

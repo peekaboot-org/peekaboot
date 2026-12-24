@@ -151,8 +151,14 @@ class ComponentPrimitiveIT extends PlaywrightTestBase {
 
         for (String theme : List.of("light", "dark")) {
             page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme);
-            for (String badge :
-                    List.of("badge-ok", "badge-warn", "badge-error", "badge-error-soft", "badge-info", "badge-muted")) {
+            for (String badge : List.of(
+                    "badge-ok",
+                    "badge-warn",
+                    "badge-error",
+                    "badge-error-soft",
+                    "badge-info",
+                    "badge-strong",
+                    "badge-muted")) {
                 assertThat(contrastRatio("#" + badge))
                         .as("%s ink/fill contrast (%s theme)", badge, theme)
                         .isGreaterThanOrEqualTo(4.5);

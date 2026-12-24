@@ -11,9 +11,9 @@
  * 1 every refresh. It only moves when the refreshed run list no longer has that many
  * pages (renderTable clamps it to the new last page).
  */
-import {badge, cardTable, cell, emptyState} from '../../shared/components.js';
-import {el, button} from '../../shared/dom.js';
-import {formatDateTime, formatLongDuration, formatNumber} from '../../shared/format.js';
+import {badge, cardTable, cell, emptyState, pager} from '../../shared/components.js';
+import {el} from '../../shared/dom.js';
+import {formatDateTime, formatLongDuration} from '../../shared/format.js';
 import {urlState} from '../../shared/url-filter.js';
 import {selfFetchingTab} from '../../shared/self-fetching-tab.js';
 
@@ -67,7 +67,11 @@ export function create(container) {
         params: () => (currentPage === 0 ? {} : {page: String(currentPage + 1)})
     });
 
-    const pager = createPager();
+    const pages = pager(delta => {
+        currentPage += delta;
+        pageState.save(tab.context());
+        renderTable(tab.context());
+    });
 
     function render(data, context) {
         pageState.reconcile(context);
@@ -102,38 +106,8 @@ export function create(container) {
         });
         // Rendered whenever there is at least one run, even for a single page, so the
         // control is discoverable and its presence is stable to test.
-        if (pager.element.parentElement !== target) target.append(pager.element);
-        pager.show(totalPages, locale);
-    }
-
-    /**
-     * The pager, built once: a page step changes what its buttons and readout say, never the
-     * nodes, so the button that was pressed keeps the focus. `show` brings it up to date with
-     * the current page.
-     */
-    function createPager() {
-        function pagerButton(label, delta) {
-            const btn = button({className: 'pk-btn pk-btn--small', text: label});
-            btn.addEventListener('click', () => {
-                currentPage += delta;
-                pageState.save(tab.context());
-                renderTable(tab.context());
-            });
-            return btn;
-        }
-
-        const previous = pagerButton('Previous', -1);
-        const next = pagerButton('Next', 1);
-        const readout = el('span', {className: 'pk-lifecycle-pager__readout'});
-
-        return {
-            element: el('div', {className: 'pk-lifecycle-pager'}, previous, readout, next),
-            show(totalPages, locale) {
-                previous.disabled = currentPage === 0;
-                next.disabled = currentPage >= totalPages - 1;
-                readout.textContent = `Page ${formatNumber(currentPage + 1, {locale})} of ${formatNumber(totalPages, {locale})}`;
-            }
-        };
+        if (pages.element.parentElement !== target) target.append(pages.element);
+        pages.show(currentPage, totalPages, locale);
     }
 
     return {show: render, update: render, hide: tab.stop};

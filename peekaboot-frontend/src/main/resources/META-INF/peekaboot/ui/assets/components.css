@@ -1,7 +1,7 @@
 /* Shared Peekaboot UI primitives. Consumed by the dashboard document and by
    the toolbar and trace-detail shadow roots. */
 
-/* Badge — one pill, six semantic variants. Each variant uses its own --pk-on-* ink:
+/* Badge — one pill, seven semantic variants. Each variant uses its own --pk-on-* ink:
    the fills are fill-tuned, not text-tuned, so neither white nor --pk-text-strong
    clears WCAG AA on all of them (see tokens.css for the pairs and for why --pk-info
    is its own hue). */
@@ -26,6 +26,8 @@
 .pk-badge--error-soft { background: var(--pk-danger-soft); color: var(--pk-on-danger-soft);
                         box-shadow: inset 0 0 0 1px var(--pk-danger); }
 .pk-badge--info    { background: var(--pk-info); color: var(--pk-on-info); }
+/* A fact to notice that is neither good nor bad. */
+.pk-badge--strong  { background: var(--pk-text-strong); color: var(--pk-bg); }
 .pk-badge--muted   { background: var(--pk-bg-hover); color: var(--pk-text); }
 
 /* A duration coloured by its severity (severity.js's severityClass): the text-tuned amber
@@ -203,12 +205,12 @@
     cursor: pointer;
     transition: background-color var(--pk-transition), filter var(--pk-transition);
 }
-/* Pressed buttons are excluded: their fill IS their state (the green selection fill
+/* Pressed and primary buttons are excluded: their fill IS their state (the green selection fill
    below, the unmask toggle's danger fill in dashboard.css), each paired with its own
    --pk-on-* ink. This rule outranks those pairings by specificity, so without the
    guard a hover swaps the fill for the neutral --pk-bg-hover under ink tuned for a
    saturated fill - white on near-white light, dark-on-dark dark. */
-.pk-btn:not(:disabled):not([aria-pressed="true"]):hover { background: var(--pk-bg-hover); }
+.pk-btn:not(:disabled):not([aria-pressed="true"], .pk-btn--primary):hover { background: var(--pk-bg-hover); }
 /* The pressed-button hover cue: a brightness() filter shifts fill and ink together, so
    the pairing above survives instead of the fill being swapped out from under its ink.
    Direction follows each theme's own hover polarity (--pk-bg-hover sits darker than
@@ -217,9 +219,9 @@
    toggle's danger/on-danger 5.31:1 -> 5.07:1; dark 1.12 improves both outright
    (9.89:1 -> 12.29:1, 5.65:1 -> 6.08:1). Pinned in ComponentPrimitiveIT's rendered
    pressed+hover sweep. */
-.pk-btn:not(:disabled)[aria-pressed="true"]:hover { filter: brightness(0.92); }
-[data-theme="dark"] .pk-btn:not(:disabled)[aria-pressed="true"]:hover,
-:host([data-theme="dark"]) .pk-btn:not(:disabled)[aria-pressed="true"]:hover { filter: brightness(1.12); }
+.pk-btn:not(:disabled):is([aria-pressed="true"], .pk-btn--primary):hover { filter: brightness(0.92); }
+[data-theme="dark"] .pk-btn:not(:disabled):is([aria-pressed="true"], .pk-btn--primary):hover,
+:host([data-theme="dark"]) .pk-btn:not(:disabled):is([aria-pressed="true"], .pk-btn--primary):hover { filter: brightness(1.12); }
 /* 0.65, not 0.5: the dimmed label still clears 4.5:1 on --pk-bg/--pk-bg-alt, so it
    reads as off rather than as maybe-clickable. */
 .pk-btn:disabled { opacity: 0.65; cursor: not-allowed; }
@@ -232,6 +234,8 @@
    .pk-group__header draws) points down and flips up while the region is open. */
 .pk-btn--expand::after { content: '\25BE'; transition: transform var(--pk-transition); }
 .pk-btn--expand[aria-expanded="true"]::after { transform: rotate(180deg); }
+/* The one action a view is there for. */
+.pk-btn--primary { border-color: var(--pk-primary); background: var(--pk-primary); color: var(--pk-on-primary); font-weight: 600; }
 /* Primary bucket/segment selector - a top-level filter, so it carries more weight
    and a comfortable hit area rather than the compact --small treatment. */
 .pk-btn--bucket { padding: var(--pk-space-sm) var(--pk-space-md); font-size: var(--pk-text-sm); font-weight: 600; }
@@ -268,8 +272,8 @@
 .pk-copy--copied .pk-copy__icon { opacity: 1; }
 .pk-copy--failed { color: var(--pk-danger); }
 .pk-copy--empty { color: var(--pk-text-muted); font-family: var(--pk-font-mono); font-size: var(--pk-text-xs); }
-/* Announced to screen readers on copy; never shown. */
-.pk-copy__status {
+/* For screen readers alone, such as a live region: the result of a copy, or of a statement. */
+.pk-copy__status, .pk-sr-only {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -370,6 +374,45 @@
     font-family: var(--pk-font-mono);
     font-style: normal;
 }
+
+/* A message in a box of its own, in the body ink: the stripe says how serious it is, and the
+   words have to say it too. */
+.pk-callout {
+    margin: 0 0 var(--pk-space-md);
+    padding: var(--pk-space-sm) var(--pk-space-md);
+    background: var(--pk-bg-alt);
+    border: 1px solid var(--pk-border);
+    border-left: 4px solid var(--pk-text-muted);
+    border-radius: var(--pk-radius);
+    font-size: var(--pk-text-sm);
+}
+.pk-callout--warning { border-left-color: var(--pk-warning-text); }
+.pk-callout--danger { border-left-color: var(--pk-danger); }
+
+/* A text of several lines to type in, such as a statement: monospace, and as wide as its container. */
+.pk-textarea {
+    display: block;
+    width: 100%;
+    padding: var(--pk-space-sm) var(--pk-space-md);
+    border: 1px solid var(--pk-border);
+    border-radius: var(--pk-radius);
+    background: var(--pk-bg);
+    color: var(--pk-text-strong);
+    font-family: var(--pk-font-mono);
+    font-size: var(--pk-text-sm);
+    line-height: 1.5;
+    resize: vertical;
+}
+
+/* Previous and Next around the page readout (components.js's pager). */
+.pk-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pk-space-md);
+    padding: var(--pk-space-md);
+}
+.pk-pager__readout { color: var(--pk-text-muted); font-size: var(--pk-text-sm); font-variant-numeric: tabular-nums; }
 
 /* Loading state (components.js's loadingBlock, and the dashboard's static boot placeholder):
    the spinner with its caption. */

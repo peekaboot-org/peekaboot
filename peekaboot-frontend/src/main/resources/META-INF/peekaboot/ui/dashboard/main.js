@@ -21,6 +21,7 @@ import * as lifecycle from './tabs/lifecycle.js';
 import * as health from './tabs/health.js';
 import * as traces from './tabs/traces.js';
 import * as meters from './tabs/meters.js';
+import * as sqlStudio from './tabs/sql-studio.js';
 import * as environment from './tabs/environment.js';
 import * as flyway from './tabs/flyway.js';
 import * as liquibase from './tabs/liquibase.js';
@@ -30,7 +31,7 @@ import * as scheduledTasks from './tabs/scheduled-tasks.js';
 
 const API_PATH = '/api/actuator/all/insights';
 const REFRESH_INTERVAL_MS = 30000;
-const TABS = [overview, insights, lifecycle, health, traces, meters, environment, flyway, liquibase, loggers, config, scheduledTasks];
+const TABS = [overview, insights, lifecycle, health, traces, meters, sqlStudio, environment, flyway, liquibase, loggers, config, scheduledTasks];
 const TAB_IDS = TABS.map(tab => tab.id);
 // the note runHook() leaves in a tab's own panel, never one a tab rendered further down
 const TAB_FAILURE = ':scope > .pk-tab-failure';

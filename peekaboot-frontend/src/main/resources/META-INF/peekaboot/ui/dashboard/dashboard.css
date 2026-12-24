@@ -107,6 +107,9 @@
     background: var(--pk-bg-alt);
     border-bottom: 1px solid var(--pk-border);
 }
+.pk-card__toggle { margin-left: auto; }
+/* Closed, the header ends on the card's own border. */
+.pk-card__header:has(+ [hidden]) { border-bottom: none; }
 .pk-card__icon { font-size: var(--pk-text-sm); }
 .pk-card__body { padding: var(--pk-space-md); }
 
@@ -428,6 +431,10 @@
 /* --pk-text-base, not --pk-text-lg: the longest value in the row is a formatted
    date, and at the larger size it wraps and leaves the row visibly ragged. */
 .pk-insight-tile__value { font-size: var(--pk-text-base); font-weight: 600; color: var(--pk-text-strong); }
+/* One line, as wide as its text: numbers beside something else that is the point of the tab. */
+.pk-insight-tile--compact { padding: 2px var(--pk-space-sm); }
+.pk-insight-tile--compact .pk-insight-tile__text { display: flex; align-items: baseline; gap: var(--pk-space-sm); }
+.pk-insight-tile--compact .pk-insight-tile__value { font-size: var(--pk-text-sm); }
 
 /* Insights tab: toolbar and panel cards. uPlot mounts into .pk-insight-chart and
    brings its own stylesheet (vendor/uplot/uplot.min.css, lazy-loaded with the
@@ -502,14 +509,6 @@
 /* Branch and commit, muted beneath the version - same demotion .pk-group__count uses
    for secondary metadata beside a primary name. */
 .pk-lifecycle-row__meta { color: var(--pk-text-muted); font-size: var(--pk-text-xs); font-family: var(--pk-font-mono); }
-.pk-lifecycle-pager {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--pk-space-md);
-    padding: var(--pk-space-md);
-}
-.pk-lifecycle-pager__readout { color: var(--pk-text-muted); font-size: var(--pk-text-sm); font-variant-numeric: tabular-nums; }
 
 /* Health chart - uPlot mounts here (see health-chart.js); the height is held before the library
    loads, so the table below does not jump. The legend dots match the points. */

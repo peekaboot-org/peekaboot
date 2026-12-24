@@ -18,6 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.datasource.IdleLevel;
 import org.peekaboot.backend.domain.api.IssueSeverity;
 import org.peekaboot.backend.domain.features.Features;
 import org.peekaboot.backend.domain.flyway.MigrationState;
@@ -168,6 +169,11 @@ class SharedModuleIT extends PlaywrightTestBase {
     @Test
     void migrationStatesMirrorTheBackendEnum() {
         assertThat(evalModule("severity.js", "m.MIGRATION_STATES")).isEqualTo(names(MigrationState.values()));
+    }
+
+    @Test
+    void idleLevelsMirrorTheBackendEnum() {
+        assertThat(evalModule("severity.js", "m.IDLE_LEVELS")).isEqualTo(names(IdleLevel.values()));
     }
 
     @Test

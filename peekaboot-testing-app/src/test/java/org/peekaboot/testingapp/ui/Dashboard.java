@@ -27,6 +27,7 @@ final class Dashboard {
             Map.entry("health", "#health-calls tbody, #no-health-calls:not([hidden])"),
             Map.entry("traces", TRACE_ITEM + ", #no-traces:not(.hidden)"),
             Map.entry("meters", "#meters-list .pk-group"),
+            Map.entry("sql-studio", "#sql-studio-pool .pk-insight-tile"),
             Map.entry("environment", "#property-sources .pk-group__header"),
             Map.entry("flyway", "#flyway-timeline .pk-table tbody tr"),
             Map.entry("liquibase", "#liquibase-changesets .pk-table tbody tr"),

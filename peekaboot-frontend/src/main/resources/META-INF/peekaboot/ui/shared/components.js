@@ -11,7 +11,7 @@ const groupParts = new WeakMap();
 /** A cardTable target -> the <tbody> of the table it holds. */
 const cardTableBodies = new WeakMap();
 
-/** A semantic pill. Variant is one of ok, warn, error, error-soft, info, muted (components.css). */
+/** A semantic pill. Variant is one of ok, warn, error, error-soft, info, strong, muted (components.css). */
 export function badge(text, variant = 'muted', {title} = {}) {
     return el('span', {className: `pk-badge pk-badge--${variant}`, text: text == null ? '' : String(text), title: title || undefined});
 }
@@ -59,6 +59,36 @@ export function loadMoreFooter({more, shown, button}, {olderExist, canLoadMore =
     if (olderExist) shown.textContent = text;
     // A button that hides drops focus to the top of the page. The reader was at the end of the list.
     if (buttonHadFocus && (!olderExist || !canLoadMore)) lastItemToFocus()?.focus();
+}
+
+/**
+ * Previous and Next around a "Page 1 of 3", under a list the browser holds whole. Built once: a
+ * step changes what the controls say, never the nodes, so the button that was pressed keeps the
+ * focus. `onStep(delta)` moves the caller's page, and the caller's `show(page, totalPages, locale)`,
+ * with a 0-based page, brings the pager in line.
+ */
+export function pager(onStep) {
+    const step = (label, delta) => {
+        const control = button({className: 'pk-btn pk-btn--small', text: label});
+        control.addEventListener('click', () => {
+            onStep(delta);
+            // at either end the pressed button goes dead, and focus with it
+            if (control.disabled) (control === next ? previous : next).focus();
+        });
+        return control;
+    };
+    const previous = step('Previous', -1);
+    const next = step('Next', 1);
+    const readout = el('span', {className: 'pk-pager__readout'});
+
+    return {
+        element: el('div', {className: 'pk-pager'}, previous, readout, next),
+        show(page, totalPages, locale) {
+            previous.disabled = page === 0;
+            next.disabled = page >= totalPages - 1;
+            readout.textContent = `Page ${formatNumber(page + 1, {locale})} of ${formatNumber(totalPages, {locale})}`;
+        }
+    };
 }
 
 /**

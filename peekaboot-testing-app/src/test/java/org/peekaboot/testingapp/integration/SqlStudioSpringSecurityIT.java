@@ -8,18 +8,13 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.peekaboot.testingapp.CsrfChains;
+import org.peekaboot.testingapp.CsrfChains.TokenKept;
 import org.peekaboot.testingapp.TestingApp;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.config.Customizer;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 
@@ -28,7 +23,7 @@ import tools.jackson.databind.JsonNode;
  * loosens. One application holds a chain for each way to keep that token, and a header picks the chain.
  */
 @SpringBootTest(
-        classes = {TestingApp.class, SqlStudioSpringSecurityIT.Chains.class},
+        classes = {TestingApp.class, CsrfChains.class},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "peekaboot.sql-studio.enabled=true",
@@ -37,14 +32,6 @@ import tools.jackson.databind.JsonNode;
         })
 @ActiveProfiles("security")
 class SqlStudioSpringSecurityIT {
-
-    private static final String CHAIN = "X-Test-Chain";
-
-    enum TokenKept {
-        IN_THE_SESSION,
-        IN_A_COOKIE,
-        FOR_A_SINGLE_PAGE_APPLICATION
-    }
 
     @LocalServerPort
     private int port;
@@ -102,7 +89,7 @@ class SqlStudioSpringSecurityIT {
     }
 
     private PeekabootApi behind(TokenKept kept) {
-        return new PeekabootApi(port).withHeader(CHAIN, kept.name());
+        return new PeekabootApi(port).withHeader(CsrfChains.HEADER, kept.name());
     }
 
     private static List<String> cookies(ResponseEntity<String> answer) {
@@ -117,33 +104,5 @@ class SqlStudioSpringSecurityIT {
                 .map(cookie -> cookie.substring(name.length() + 1))
                 .findFirst()
                 .orElseThrow();
-    }
-
-    @Configuration(proxyBeanMethods = false)
-    static class Chains {
-
-        @Bean
-        SecurityFilterChain sessionChain(HttpSecurity http) throws Exception {
-            return chain(http, TokenKept.IN_THE_SESSION, Customizer.withDefaults());
-        }
-
-        @Bean
-        SecurityFilterChain cookieChain(HttpSecurity http) throws Exception {
-            return chain(
-                    http, TokenKept.IN_A_COOKIE, csrf -> csrf.csrfTokenRepository(new CookieCsrfTokenRepository()));
-        }
-
-        @Bean
-        SecurityFilterChain singlePageChain(HttpSecurity http) throws Exception {
-            return chain(http, TokenKept.FOR_A_SINGLE_PAGE_APPLICATION, CsrfConfigurer::spa);
-        }
-
-        private static SecurityFilterChain chain(
-                HttpSecurity http, TokenKept kept, Customizer<CsrfConfigurer<HttpSecurity>> csrf) throws Exception {
-            return http.securityMatcher(request -> kept.name().equals(request.getHeader(CHAIN)))
-                    .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-                    .csrf(csrf)
-                    .build();
-        }
     }
 }
