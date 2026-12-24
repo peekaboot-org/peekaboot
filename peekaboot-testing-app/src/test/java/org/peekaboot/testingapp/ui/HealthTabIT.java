@@ -75,6 +75,9 @@ class HealthTabIT extends PlaywrightTestBase {
 
     private static final int PAGE = 50;
 
+    /** Draws the DOWN call's mark clear of the fast ones, which a warm JVM all answers within a millisecond. */
+    private static final Duration BRIEF = Duration.ofMillis(100);
+
     private static final Duration SLOW = Duration.ofSeconds(1);
 
     /** Above every call and check of a seeding that went to plan; a test derives what a stalled one changes. */
@@ -195,7 +198,7 @@ class HealthTabIT extends PlaywrightTestBase {
             for (int i = 0; i < FAST_CALLS; i++) {
                 get(client, HEALTH);
             }
-            answerOnce(client, Duration.ZERO, Status.DOWN);
+            answerOnce(client, BRIEF, Status.DOWN);
             answerOnce(client, SLOW, Status.UP);
             answerOnce(client, HUNG, Status.UP);
             await().atMost(SEED_TIMEOUT).until(() -> !tabCheckLines(ANSWERED_UP).isEmpty());
