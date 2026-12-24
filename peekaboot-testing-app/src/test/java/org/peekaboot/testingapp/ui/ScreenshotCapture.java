@@ -405,8 +405,6 @@ class ScreenshotCapture extends PlaywrightTestBase {
     }
 
     private void shootStudio(Path outputDir, String theme) {
-        // or the button just clicked shows its hover colour in both shots
-        page.mouse().move(0, 0);
         page.evaluate("label => document.querySelector(label).scrollIntoView()", "label[for='sql-studio-editor']");
         shoot(outputDir, "dashboard-" + SQL_STUDIO_TAB + "-plan-" + theme);
         page.evaluate("() => window.scrollTo(0, 0)");
@@ -650,6 +648,8 @@ class ScreenshotCapture extends PlaywrightTestBase {
         if (clip != null) {
             options.setClip(clip);
         }
+        // or what was clicked last shows its hover colour
+        page.mouse().move(0, 0);
         page.screenshot(options);
     }
 
