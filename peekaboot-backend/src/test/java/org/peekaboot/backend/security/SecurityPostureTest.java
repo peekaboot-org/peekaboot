@@ -263,4 +263,15 @@ class SecurityPostureTest {
         assertThat(report.level()).isEqualTo(SecurityPosture.Level.WARN);
         assertThat(report.text()).hasLineCount(2).contains("peekaboot.error-page.enabled=true");
     }
+
+    @Test
+    void disabledOnADeploymentAddsTheSqlStudioWarningAsALastLine() {
+        var report = SecurityPosture.disabledOnADeployment(DASHBOARD, false)
+                .withSqlStudioExposed()
+                .report()
+                .orElseThrow();
+
+        assertThat(report.level()).isEqualTo(SecurityPosture.Level.WARN);
+        assertThat(report.text()).hasLineCount(2).contains("\npeekaboot.sql-studio.enabled=true on a deployment");
+    }
 }

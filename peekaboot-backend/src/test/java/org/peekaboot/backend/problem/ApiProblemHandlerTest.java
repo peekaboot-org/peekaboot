@@ -1,6 +1,7 @@
 package org.peekaboot.backend.problem;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,6 +16,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -34,6 +37,11 @@ class ApiProblemHandlerTest {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Too many streams.");
             }
             return "ok";
+        }
+
+        @PostMapping("/peekaboot/api/test")
+        String post(@RequestBody String body) {
+            return body;
         }
     }
 
@@ -69,6 +77,14 @@ class ApiProblemHandlerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.parameter").value("limit"))
                 .andExpect(jsonPath("$.detail").value("limit is required."));
+    }
+
+    @Test
+    void answersAnUnreadableBodyWithoutNamingThisCode() throws Exception {
+        mvc.perform(post("/peekaboot/api/test"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("The request body is not the JSON this endpoint takes."));
     }
 
     @Test

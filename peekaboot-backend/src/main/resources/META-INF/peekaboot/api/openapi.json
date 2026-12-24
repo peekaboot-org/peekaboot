@@ -613,7 +613,7 @@
         "additionalProperties": false,
         "required": [
           "tracing", "tracingSpansPossible", "metrics", "unmaskingEnabled", "insights", "lifecycle", "health",
-          "slowSpanThresholdMs", "verySlowSpanThresholdMs", "slowQueryThresholdMs", "maskLiteral"
+          "sqlStudio", "slowSpanThresholdMs", "verySlowSpanThresholdMs", "slowQueryThresholdMs", "maskLiteral"
         ],
         "properties": {
           "tracing": {
@@ -629,6 +629,7 @@
           "insights": {"type": "boolean", "description": "The `/peekaboot/api/insights/*` endpoints exist."},
           "lifecycle": {"type": "boolean", "description": "The `/peekaboot/api/lifecycle/*` endpoints exist."},
           "health": {"type": "boolean", "description": "The `/peekaboot/api/health` endpoints exist."},
+          "sqlStudio": {"type": "boolean", "description": "The dashboard has its SQL Studio tab."},
           "slowSpanThresholdMs": {"type": "integer", "format": "int64"},
           "verySlowSpanThresholdMs": {"type": "integer", "format": "int64"},
           "slowQueryThresholdMs": {"type": "integer", "format": "int64"},

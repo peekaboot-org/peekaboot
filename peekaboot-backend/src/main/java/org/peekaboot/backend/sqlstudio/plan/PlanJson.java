@@ -25,7 +25,9 @@ final class PlanJson {
         try {
             return MAPPER.readTree(raw);
         } catch (JacksonException e) {
-            log.debug("The database's plan is not the JSON it should be", e);
+            log.debug(
+                    "The database's plan is not the JSON it should be: {}",
+                    e.getClass().getName());
             return MissingNode.getInstance();
         }
     }

@@ -45,6 +45,9 @@ final class PeekabootPropertyKeys {
     /** Makes the error page outrank the application's own, where the page is already enabled. */
     static final String ERROR_PAGE_OVERRIDE = "peekaboot.error-page.override";
 
+    /** The SQL Studio switch; defaulted from the launch context like {@link #ENABLED}. */
+    static final String SQL_STUDIO_ENABLED = "peekaboot.sql-studio.enabled";
+
     /**
      * Every key an auto-configuration is gated on with {@code @ConditionalOnBooleanProperty}.
      * Those conditions match only {@code true}, while the binder also reads {@code yes},
@@ -63,7 +66,8 @@ final class PeekabootPropertyKeys {
             INSIGHTS_ENABLED,
             SECURITY_ENABLED,
             ERROR_PAGE_ENABLED,
-            ERROR_PAGE_OVERRIDE);
+            ERROR_PAGE_OVERRIDE,
+            SQL_STUDIO_ENABLED);
 
     /**
      * The switches some condition also gates on with {@code havingValue = false}, which matches

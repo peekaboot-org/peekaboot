@@ -20,7 +20,7 @@ dependencies {
     api("net.ttddyy.observation:datasource-micrometer-opentelemetry:$datasourceMicrometerVersion")
 }
 
-// The servlet stack, the web server, the connection pool, the ORM, the migration tools and the
+// The servlet stack, the web server, the connection pool, the ORM, Spring Security, the migration tools and the
 // Redis and mail clients are compileOnly in the modules that use them, so the host application
 // supplies them and the auto-configuration conditions stay meaningful. Handing a consumer one of
 // them would fire those conditions in an application that never asked for it. Mirrors the Maven
@@ -31,6 +31,7 @@ val bannedFromConsumers = setOf(
     "org.springframework.boot:spring-boot-web-server",
     "com.zaxxer:HikariCP",
     "org.hibernate.orm:hibernate-core",
+    "org.springframework.security:spring-security-web",
     "org.flywaydb:flyway-core",
     "org.liquibase:liquibase-core",
     "org.springframework.boot:spring-boot-flyway",
@@ -47,7 +48,7 @@ val bannedFromConsumers = setOf(
 
 val checkOptionalDependencyContract = tasks.register("checkOptionalDependencyContract") {
     description = "Fails if the starter would hand a consumer a servlet stack, a web server, " +
-        "a connection pool, an ORM, a migration tool or a Redis or mail client."
+        "a connection pool, an ORM, Spring Security, a migration tool or a Redis or mail client."
     group = "verification"
     val resolved = configurations.runtimeClasspath.map { conf ->
         conf.incoming.artifacts.artifacts.mapNotNull {

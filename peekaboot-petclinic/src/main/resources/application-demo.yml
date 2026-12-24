@@ -47,6 +47,9 @@ peekaboot:
     enabled: true
     # PetClinic's own error.html would hide the stack trace the demo is there to show.
     override: true
+  # A public demo must not run a visitor's SQL, whatever launch is detected.
+  sql-studio:
+    enabled: false
   unmasking:
     enabled: false
   insights:

@@ -21,12 +21,12 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
 /**
- * Derives the defaults for the six launch-detected switches from the launch context: a local
+ * Derives the defaults for the seven launch-detected switches from the launch context: a local
  * run in an IDE or via spring-boot:run/bootRun, a test, or a deployment. Each launch kind has its
  * own file, {@code peekaboot-detected-local-dev.yml}, {@code peekaboot-detected-test.yml} or
- * {@code peekaboot-detected-deployment.yml}, which holds the six values. Peekaboot's defaults
+ * {@code peekaboot-detected-deployment.yml}, which holds the seven values. Peekaboot's defaults
  * apply at the lowest precedence, so any application property wins - {@code
- * SpringApplication.setDefaultProperties} included. An explicit setting for any of the six
+ * SpringApplication.setDefaultProperties} included. An explicit setting for any of the seven
  * always overrides the detection. The launch itself travels in {@link DetectedLaunch}, which no
  * setting reaches.
  *

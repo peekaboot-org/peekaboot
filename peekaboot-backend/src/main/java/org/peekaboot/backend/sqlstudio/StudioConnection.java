@@ -157,7 +157,7 @@ public final class StudioConnection implements AutoCloseable {
         try {
             action.close();
         } catch (SQLException | RuntimeException e) {
-            log.warn("SQL Studio could not {}: {}", step, e.toString());
+            log.warn("SQL Studio could not {}: {}", step, DriverFailure.describe(e));
         }
     }
 

@@ -389,6 +389,7 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
                         PeekabootPropertyKeys.STORAGE_ENABLED,
                         PeekabootPropertyKeys.SECURITY_ENABLED,
                         PeekabootPropertyKeys.ERROR_PAGE_ENABLED,
+                        PeekabootPropertyKeys.SQL_STUDIO_ENABLED,
                         PeekabootPropertyKeys.TRACING_BIND_PARAMETERS_ENABLED);
         assertThat(environment.getProperty("management.endpoint.env.show-values"))
                 .isNull();
@@ -416,9 +417,9 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-        "LOCAL_DEV, true,  true,  true,  true,  false, true",
-        "DEPLOYMENT, false, false, false, false, true,  false",
-        "TEST,       false, false, false, false, false, true"
+        "LOCAL_DEV, true,  true,  true,  true,  false, true,  true",
+        "DEPLOYMENT, false, false, false, false, true,  false, false",
+        "TEST,       false, false, false, false, false, true,  false"
     })
     void eachDetectedSwitchTakesItsLaunchKindsValue(
             LocalDevDetector.LaunchKind launchKind,
@@ -427,7 +428,8 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
             boolean storage,
             boolean errorPage,
             boolean security,
-            boolean bindParameters) {
+            boolean bindParameters,
+            boolean sqlStudio) {
         MockEnvironment environment = new MockEnvironment();
 
         postProcessor(launchKind).postProcessEnvironment(environment, servletApplication());
@@ -438,7 +440,8 @@ class PeekabootDefaultsEnvironmentPostProcessorTest {
                         PeekabootPropertyKeys.STORAGE_ENABLED, storage,
                         PeekabootPropertyKeys.ERROR_PAGE_ENABLED, errorPage,
                         PeekabootPropertyKeys.SECURITY_ENABLED, security,
-                        PeekabootPropertyKeys.TRACING_BIND_PARAMETERS_ENABLED, bindParameters))
+                        PeekabootPropertyKeys.TRACING_BIND_PARAMETERS_ENABLED, bindParameters,
+                        PeekabootPropertyKeys.SQL_STUDIO_ENABLED, sqlStudio))
                 .allSatisfy((key, expected) -> assertThat(environment.getProperty(key, Boolean.class))
                         .as(key)
                         .isEqualTo(expected));

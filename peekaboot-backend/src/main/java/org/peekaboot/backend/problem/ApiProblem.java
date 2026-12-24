@@ -17,7 +17,7 @@ public record ApiProblem(
         String title,
         int status,
         String detail,
-        @Nullable String parameter) {
+        @Nullable String parameter) implements Problem {
 
     private static final String NO_TYPE = "about:blank";
 

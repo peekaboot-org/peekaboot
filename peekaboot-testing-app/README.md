@@ -148,11 +148,11 @@ the poison message's gate, `DemoProfileSecretsTest` and `DemoLogFileTest` the de
 passwords and log rolling, and `PetClinicPlaywrightVersionTest` that the PetClinic demo pins the
 same Playwright version.
 The ITs activate the `test` profile, which swaps PostgreSQL for in-memory H2 and disables
-Docker Compose, so the suite needs neither Docker nor network access, except in nine classes.
+Docker Compose, so the suite needs neither Docker nor network access, except in ten classes.
 It also sets `app.messaging.enabled=false`, so no Kafka or mail bean exists and the hub leaves
 the messaging cards out.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
-need Docker, `SqlStudioDatabasesIT` starts PostgreSQL and MySQL without the app, and `ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
+need Docker, `SqlStudioDatabasesIT` starts PostgreSQL and MySQL without the app, `SqlStudioPlansIT` with it, and `ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
 `MessagingIT` and `MessagingHubIT` switch messaging on against Kafka and Mailpit, which they
 share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six
 sidecars. The test profile leaves

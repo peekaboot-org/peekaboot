@@ -8,6 +8,7 @@ import java.sql.Statement;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.sqlstudio.CheckedStatement;
+import org.peekaboot.backend.sqlstudio.DriverFailure;
 import org.peekaboot.backend.sqlstudio.StatementKind;
 import org.peekaboot.backend.sqlstudio.StatementRefusedException;
 import org.slf4j.Logger;
@@ -82,7 +83,10 @@ public final class MySqlPlanReader implements PlanReader {
         try (Statement restore = connection.createStatement()) {
             restore.execute(SET_FORMAT_VERSION + version);
         } catch (SQLException | RuntimeException e) {
-            log.warn("SQL Studio could not restore {} and drops the connection: {}", FORMAT_VERSION, e.toString());
+            log.warn(
+                    "SQL Studio could not restore {} and drops the connection: {}",
+                    FORMAT_VERSION,
+                    DriverFailure.describe(e));
             drop(connection);
         }
     }
@@ -92,7 +96,7 @@ public final class MySqlPlanReader implements PlanReader {
         try {
             connection.abort(Runnable::run);
         } catch (SQLException | RuntimeException e) {
-            log.warn("SQL Studio could not abort the connection: {}", e.toString());
+            log.warn("SQL Studio could not abort the connection: {}", DriverFailure.describe(e));
         }
     }
 }

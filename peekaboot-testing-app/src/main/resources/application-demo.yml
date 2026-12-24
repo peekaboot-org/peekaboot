@@ -56,6 +56,9 @@ peekaboot:
     enabled: true
   error-page:
     enabled: true
+  # A public demo must not run a visitor's SQL, whatever launch is detected.
+  sql-studio:
+    enabled: false
   unmasking:
     enabled: false
   insights:

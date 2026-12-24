@@ -43,6 +43,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -140,6 +141,9 @@ class DemoProfileIT {
 
     @Autowired
     private DemoDataReset reset;
+
+    @Autowired
+    private ConfigurableEnvironment environment;
 
     private PeekabootApi api;
 
@@ -266,6 +270,18 @@ class DemoProfileIT {
         JsonNode password = ActuatorInsightsJson.findConfigInfoProperty(config, "spring.datasource", "password");
         assertThat(password).as("spring.datasource.password in /configprops").isNotNull();
         assertThat(password.path("value").asString()).isEqualTo("******");
+    }
+
+    @Test
+    void theDemoServesNoSqlStudio() {
+        assertThat(api.getJson("/peekaboot/api/features").path("sqlStudio").asBoolean(true))
+                .isFalse();
+        assertThat(api.statusOf("/peekaboot/api/sql-studio/data-sources")).isEqualTo(HttpStatus.NOT_FOUND);
+        // said in the profile itself, since a local run would switch it on
+        assertThat(environment.getPropertySources())
+                .filteredOn(source -> source.getName().contains("application-demo.yml"))
+                .extracting(source -> source.getProperty("peekaboot.sql-studio.enabled"))
+                .containsExactly(false);
     }
 
     @Test

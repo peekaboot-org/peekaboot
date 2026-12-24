@@ -33,6 +33,8 @@ public class PeekabootProperties {
 
     private Health health = new Health();
 
+    private SqlStudio sqlStudio = new SqlStudio();
+
     public boolean isEnabled() {
         return Boolean.TRUE.equals(enabled);
     }
@@ -111,6 +113,14 @@ public class PeekabootProperties {
 
     public void setHealth(Health health) {
         this.health = health;
+    }
+
+    public SqlStudio getSqlStudio() {
+        return sqlStudio;
+    }
+
+    public void setSqlStudio(SqlStudio sqlStudio) {
+        this.sqlStudio = sqlStudio;
     }
 
     public static class DevToolbar {
@@ -503,6 +513,40 @@ public class PeekabootProperties {
             if (timeout == null || timeout.isZero() || timeout.isNegative()) {
                 throw new IllegalArgumentException(
                         "peekaboot.health.timeout must be positive (" + timeout + " configured)");
+            }
+            this.timeout = timeout;
+        }
+    }
+
+    /** The dashboard's tab that runs SQL. Defaulted from the launch context like {@code peekaboot.enabled}. */
+    public static class SqlStudio {
+
+        /**
+         * Lets whoever reaches the dashboard run SQL on the application's data sources and see the results unmasked.
+         * On for a local run, off on a deployment or in a test.
+         */
+        private Boolean enabled;
+
+        /** How long one statement may run before it is cancelled. */
+        private Duration timeout = Duration.ofSeconds(30);
+
+        public boolean isEnabled() {
+            return Boolean.TRUE.equals(enabled);
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public Duration getTimeout() {
+            return timeout;
+        }
+
+        /** Rejected unless positive while binding, since a driver reads zero as no timeout at all. */
+        public void setTimeout(Duration timeout) {
+            if (timeout == null || timeout.isZero() || timeout.isNegative()) {
+                throw new IllegalArgumentException(
+                        "peekaboot.sql-studio.timeout must be positive (" + timeout + " configured)");
             }
             this.timeout = timeout;
         }

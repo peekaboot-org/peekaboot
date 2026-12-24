@@ -152,6 +152,20 @@ class HikariPoolInfoTest {
         assertThat(poolInfo.poolNameOf(new TenantRoutingDataSource())).isEmpty();
     }
 
+    /** jTDS has neither of the Wrapper methods, and calling one throws an Error. */
+    @Test
+    void aDataSourceOlderThanWrapperHasNoStateAndNoPoolName() {
+        DataSource old = new DelegatingDataSource() {
+            @Override
+            public boolean isWrapperFor(Class<?> type) {
+                throw new AbstractMethodError("isWrapperFor");
+            }
+        };
+
+        assertThat(poolInfo.stateOf(old)).isEmpty();
+        assertThat(poolInfo.poolNameOf(old)).isEmpty();
+    }
+
     @ParameterizedTest
     @MethodSource("wrappings")
     void poolNameOfReadsTheNameThroughAWrapper(UnaryOperator<DataSource> wrapping) {

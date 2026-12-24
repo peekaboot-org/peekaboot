@@ -6,11 +6,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.peekaboot.backend.config.ApiSecurityHeaders;
 import org.peekaboot.backend.config.PeekabootJson;
-import org.peekaboot.backend.problem.ApiProblem;
+import org.peekaboot.backend.problem.Problem;
 import org.springframework.http.MediaType;
 
-/** Writes the answer to a request a {@link DashboardAccess} turns away. */
-final class Refusals {
+/** Writes the answer to a request turned away before Peekaboot's handler, by a {@link DashboardAccess} for one. */
+public final class Refusals {
 
     private Refusals() {}
 
@@ -22,7 +22,7 @@ final class Refusals {
      * land inside the including page. A committed response gets no body either, since its status
      * is already sent and it would only gain trailing bytes.
      */
-    static void answer(HttpServletRequest request, HttpServletResponse response, ApiProblem problem)
+    public static void answer(HttpServletRequest request, HttpServletResponse response, Problem problem)
             throws IOException {
         response.setStatus(problem.status());
         ApiSecurityHeaders.apply(response);

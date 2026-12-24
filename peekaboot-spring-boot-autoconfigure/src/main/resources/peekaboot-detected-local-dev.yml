@@ -2,13 +2,15 @@
 # An explicit setting always wins.
 
 peekaboot:
-  # The toolbar, storage and error page follow the launch, so a shared host gets none of them.
+  # The toolbar, storage, error page and SQL Studio follow the launch, so a shared host gets none of them.
   enabled: true
   dev-toolbar:
     enabled: true
   storage:
     enabled: true
   error-page:
+    enabled: true
+  sql-studio:
     enabled: true
   security:
     enabled: false

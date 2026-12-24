@@ -61,6 +61,7 @@ class ConfigurationMetadataTest {
                 "peekaboot.storage.enabled",
                 "peekaboot.error-page.enabled",
                 "peekaboot.security.enabled",
+                "peekaboot.sql-studio.enabled",
                 "peekaboot.tracing.bind-parameters.enabled"
             })
     void aDetectedSwitchCarriesNoDefault(String name) throws IOException, URISyntaxException {

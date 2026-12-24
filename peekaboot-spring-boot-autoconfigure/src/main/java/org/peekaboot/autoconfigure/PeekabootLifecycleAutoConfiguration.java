@@ -24,7 +24,6 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.info.ProjectInfoAutoConfiguration;
@@ -47,7 +46,11 @@ import org.springframework.core.env.Environment;
 @ConditionalOnBooleanProperty(PeekabootPropertyKeys.ENABLED)
 @ConditionalOnBooleanProperty(name = PeekabootPropertyKeys.LIFECYCLE_ENABLED, matchIfMissing = true)
 @EnableConfigurationProperties(InsightsProperties.class)
-@Import({MaskingConfiguration.class, ApplicationIdentityConfiguration.class, ApplicationGitPropertiesConfiguration.class
+@Import({
+    MaskingConfiguration.class,
+    ApplicationIdentityConfiguration.class,
+    ApplicationGitPropertiesConfiguration.class,
+    HikariPoolInfoConfiguration.class
 })
 public class PeekabootLifecycleAutoConfiguration {
 
@@ -96,23 +99,6 @@ public class PeekabootLifecycleAutoConfiguration {
                 maskingEngine,
                 applicationContext,
                 insightsProperties.getHostDetails().isEnabled());
-    }
-
-    /**
-     * HikariCP is optional for Peekaboot; an application on another pool has no
-     * HikariDataSource class, and the ready listener must then log its banner without the
-     * pool lines instead of failing the ApplicationReadyEvent. Named by string so this
-     * module needs no compile dependency on HikariCP either.
-     */
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = "com.zaxxer.hikari.HikariDataSource")
-    static class HikariPoolInfoConfiguration {
-
-        @Bean
-        @ConditionalOnMissingBean
-        public HikariPoolInfo peekabootHikariPoolInfo() {
-            return new HikariPoolInfo();
-        }
     }
 
     @Bean

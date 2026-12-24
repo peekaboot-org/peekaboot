@@ -35,6 +35,7 @@ import org.peekaboot.backend.tracing.bridge.otel.OtelSpanExporter;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.digest.ErrorDigest;
 import org.peekaboot.backend.tracing.store.TraceStore;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.actuate.autoconfigure.info.ConditionalOnEnabledInfoContributor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -157,7 +158,8 @@ public class PeekabootAutoConfiguration {
             ObjectProvider<InsightsService> insightsService,
             ObjectProvider<OtelSpanExporter> otelSpanExporter,
             ObjectProvider<LifecycleController> lifecycleController,
-            ObjectProvider<HealthController> healthController) {
+            ObjectProvider<HealthController> healthController,
+            ListableBeanFactory beanFactory) {
         Features features = new Features(
                 traceInsightsService.isTracingAvailable(),
                 otelSpanExporter.getIfAvailable() != null,
@@ -166,6 +168,7 @@ public class PeekabootAutoConfiguration {
                 insightsService.getIfAvailable() != null,
                 lifecycleController.getIfAvailable() != null,
                 healthController.getIfAvailable() != null,
+                SqlStudioAutoConfiguration.registered(beanFactory),
                 tracingProperties.getSlowSpanThreshold().toMillis(),
                 tracingProperties.getVerySlowSpanThreshold().toMillis(),
                 tracingProperties.getSlowQueryThreshold().toMillis(),

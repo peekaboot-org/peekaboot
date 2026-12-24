@@ -46,9 +46,18 @@ public final class StudioConnections {
     }
 
     /** A connection with auto-commit off, borrowed through the DataSource and all its wrappers. */
+    public StudioConnection open(DataSource dataSource, boolean readOnly) throws SQLException {
+        try {
+            return borrow(dataSource, readOnly);
+        } catch (RuntimeException e) {
+            // Hikari's when its first connection fails, and a routing DataSource's that has no target
+            throw new SQLException(e.getMessage(), e);
+        }
+    }
+
     // whatever goes wrong, an Error included, must not keep the pool's connection
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    public StudioConnection open(DataSource dataSource, boolean readOnly) throws SQLException {
+    private StudioConnection borrow(DataSource dataSource, boolean readOnly) throws SQLException {
         Connection connection = dataSource.getConnection();
         StudioConnection studioConnection;
         try {

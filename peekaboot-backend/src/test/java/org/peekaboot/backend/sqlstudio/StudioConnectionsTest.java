@@ -33,6 +33,7 @@ import org.peekaboot.backend.datasource.HikariPoolInfo;
 import org.peekaboot.testsupport.LogCapture;
 import org.peekaboot.testsupport.ReducedClassPath;
 import org.peekaboot.testsupport.SettledHikariDataSource;
+import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.LazyConnectionDataSourceProxy;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 import org.springframework.util.ClassUtils;
@@ -328,6 +329,23 @@ class StudioConnectionsTest {
         assertThat(recording.calls()).endsWith("close").containsOnlyOnce("close");
     }
 
+    /** As Hikari does when its first connection fails, with the driver's reason inside. */
+    @Test
+    void anUncheckedFailureToBorrowArrivesAsAnSqlException() {
+        RuntimeException failure = new IllegalStateException("Failed to initialize pool: refused");
+        DataSource broken = new DelegatingDataSource(database) {
+            @Override
+            public Connection getConnection() {
+                throw failure;
+            }
+        };
+
+        assertThatThrownBy(() -> connections.open(broken, false))
+                .isInstanceOf(SQLException.class)
+                .hasMessage("Failed to initialize pool: refused")
+                .hasCause(failure);
+    }
+
     @Test
     void aSettingThatCannotBeRestoredSkipsNoLaterStep() throws SQLException {
         RecordingDataSource recording = new RecordingDataSource(database, true, false);
@@ -451,7 +469,9 @@ class StudioConnectionsTest {
 
     private static void assertWarning(ILoggingEvent event, String step) {
         assertThat(event.getLevel()).isEqualTo(Level.WARN);
-        assertThat(event.getFormattedMessage()).startsWith("SQL Studio could not " + step);
+        assertThat(event.getFormattedMessage())
+                .startsWith("SQL Studio could not " + step)
+                .matches(DriverFailureTest.NO_MESSAGE);
     }
 
     private void createTable() throws SQLException {

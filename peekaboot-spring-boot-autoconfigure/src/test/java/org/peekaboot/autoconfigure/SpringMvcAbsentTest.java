@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
 import java.net.URLClassLoader;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.testsupport.ReducedClassPath;
@@ -26,23 +25,8 @@ class SpringMvcAbsentTest {
                     .as("the launch must run without Spring MVC, or it shows nothing")
                     .isFalse();
 
-            assertThatCode(() -> launchOn(withoutSpringMvc)).doesNotThrowAnyException();
-        }
-    }
-
-    private static void launchOn(ClassLoader classLoader) throws Throwable {
-        Thread thread = Thread.currentThread();
-        ClassLoader original = thread.getContextClassLoader();
-        thread.setContextClassLoader(classLoader);
-        try {
-            classLoader
-                    .loadClass(SpringMvcAbsentLaunch.class.getName())
-                    .getMethod("run")
-                    .invoke(null);
-        } catch (InvocationTargetException e) {
-            throw e.getCause();
-        } finally {
-            thread.setContextClassLoader(original);
+            assertThatCode(() -> ReducedLaunch.run(SpringMvcAbsentLaunch.class, withoutSpringMvc))
+                    .doesNotThrowAnyException();
         }
     }
 }

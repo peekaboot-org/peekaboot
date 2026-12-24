@@ -25,6 +25,9 @@ public final class PeekabootHandlers {
     private static final HandlerTypePredicate PEEKABOOTS_CONTROLLERS =
             HandlerTypePredicate.forBasePackage("org.peekaboot.backend");
 
+    private static final HandlerTypePredicate SQL_STUDIOS =
+            HandlerTypePredicate.forBasePackage("org.peekaboot.backend.sqlstudio");
+
     /** {@link PeekabootPaths#CLASSPATH_ROOT} as a {@link ClassPathResource} spells it, without the leading slash. */
     private static final String CLASSPATH_PREFIX = PeekabootPaths.CLASSPATH_ROOT.substring(1) + "/";
 
@@ -40,10 +43,14 @@ public final class PeekabootHandlers {
                         .anyMatch(PEEKABOOTS_CONTROLLERS);
     }
 
-    /** The API that the document names, which leaves out an application's subclass, whose parameters are its own. */
+    /**
+     * The API that the document names, which leaves out SQL Studio's own endpoints and an application's subclass, whose
+     * parameters are its own.
+     */
     static boolean isPublishedApi(Object handler) {
         return handler instanceof HandlerMethod handlerMethod
-                && PEEKABOOTS_CONTROLLERS.test(handlerMethod.getBeanType());
+                && PEEKABOOTS_CONTROLLERS.test(handlerMethod.getBeanType())
+                && !SQL_STUDIOS.test(handlerMethod.getBeanType());
     }
 
     /** A resource handler that serves Peekaboot's UI off the class path. */

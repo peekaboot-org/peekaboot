@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -16,6 +17,8 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
 
 /**
  * A host's own Spring MVC configuration can serve Peekaboot's handlers at a path the guard's
@@ -75,17 +78,43 @@ class GuardBehindHostMvcConfigIT {
         }
     }
 
+    /** Signing in does not open the other path, since only the dashboard's own page may run SQL. */
+    @Test
+    void runsNoSqlBehindASecondHandlerMapping() {
+        try (ConfigurableApplicationContext app =
+                boot(SecondHandlerMappingConfig.class, "--peekaboot.sql-studio.enabled=true")) {
+            PeekabootApi anonymous = SqlStudioApi.fromThePage(apiOf(app));
+            PeekabootApi signedIn = SqlStudioApi.fromThePage(signedIn(app));
+
+            assertThat(run(anonymous, "").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(run(anonymous, SecondHandlerMappingConfig.PREFIX).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(run(signedIn, "").getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(SqlStudioApi.problem(run(signedIn, SecondHandlerMappingConfig.PREFIX), 403)
+                            .path("reason")
+                            .asString())
+                    .isEqualTo("own-page-only");
+        }
+    }
+
+    private static ResponseEntity<String> run(PeekabootApi api, String prefix) {
+        return api.postJson(
+                prefix + SqlStudioApi.PATH + "/run",
+                Map.of("id", "a", "dataSource", "dataSource", "sql", "select 1", "commit", false));
+    }
+
     private static void assertChallengedUntilSignedIn(ConfigurableApplicationContext app, String path) {
         assertThat(apiOf(app).statusOf(path)).as("anonymous " + path).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(signedIn(app).statusOf(path)).as("signed in " + path).isEqualTo(HttpStatus.OK);
     }
 
-    private ConfigurableApplicationContext boot(Class<?> hostConfiguration) {
+    private ConfigurableApplicationContext boot(Class<?> hostConfiguration, String... arguments) {
         return new SpringApplicationBuilder(TestingApp.class, hostConfiguration)
                 .profiles("auto-security")
-                .run(
-                        "--server.port=0",
-                        "--peekaboot.security.credentials-file=" + credentialsDir.resolve("security.properties"));
+                .run(StringUtils.concatenateStringArrays(arguments, new String[] {
+                    "--server.port=0",
+                    "--peekaboot.security.credentials-file=" + credentialsDir.resolve("security.properties")
+                }));
     }
 
     private static PeekabootApi apiOf(ConfigurableApplicationContext app) {

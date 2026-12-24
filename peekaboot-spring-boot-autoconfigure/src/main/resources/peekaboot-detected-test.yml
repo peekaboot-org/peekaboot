@@ -8,6 +8,8 @@ peekaboot:
     enabled: false
   error-page:
     enabled: false
+  sql-studio:
+    enabled: false
   # A consumer's own @SpringBootTest is not made to authenticate.
   security:
     enabled: false

@@ -34,6 +34,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 
@@ -78,6 +79,18 @@ class OpenApiContractIT extends TestingAppITBase {
     void theDocumentDescribesEveryEndpointTheApplicationMapsAndNoOther() {
         assertThat(contract.document().path("paths").propertyNames())
                 .containsExactlyInAnyOrderElementsOf(ApiMappings.paths(mappings));
+    }
+
+    /** It is served by this application, or the first assertion would fail. */
+    @Test
+    void neitherTheDocumentNorTheIndexNamesSqlStudio() {
+        assertThat(mappings.getHandlerMethods().keySet())
+                .flatExtracting(RequestMappingInfo::getPatternValues)
+                .anyMatch(path -> path.startsWith(ApiMappings.SQL_STUDIO_PREFIX));
+
+        assertThat(contract.document().path("paths").propertyNames())
+                .noneMatch(path -> path.startsWith(ApiMappings.SQL_STUDIO_PREFIX));
+        assertThat(api.get("/peekaboot/api")).doesNotContain("sql-studio");
     }
 
     @Test

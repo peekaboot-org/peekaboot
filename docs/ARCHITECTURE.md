@@ -747,7 +747,8 @@ A parameter an endpoint does not take is refused before its handler runs, so a m
 than once, such as `limit=1&limit=2`. `QueryParameterGuard`, an interceptor bound to the published
 API's handlers (`PeekabootHandlers.isPublishedApi`) and registered after the security headers, reads
 what an endpoint takes off its handler method: a named `@RequestParam`, the components of a
-`@ModelAttribute` record. Spring Security's `continue`,
+`@ModelAttribute` record. SQL Studio's endpoints are left out, because their controller refuses a
+request from another page before anything reads its body. Spring Security's `continue`,
 which its request cache adds to the URL a login sends a browser back to, is let through on every
 endpoint. A handler argument of any other kind fails the request, since the guard cannot tell what
 it reads, and `ApiProblemIT` sends an unknown parameter to every endpoint the application maps.

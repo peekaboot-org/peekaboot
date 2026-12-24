@@ -90,6 +90,7 @@ public class PeekabootWebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(
                 PeekabootHandlers.whereHandler(PeekabootHandlers::isApi, new ApiSecurityHeadersInterceptor()));
+        // SQL Studio's controller turns requests away first, and the guard would read a form's body before that
         registry.addInterceptor(
                 PeekabootHandlers.whereHandler(PeekabootHandlers::isPublishedApi, new QueryParameterGuard()));
         registry.addInterceptor(

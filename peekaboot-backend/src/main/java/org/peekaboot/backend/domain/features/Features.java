@@ -17,6 +17,7 @@ package org.peekaboot.backend.domain.features;
  * @param lifecycle whether the run history behind the Lifecycle tab is served, which
  *                  {@code peekaboot.lifecycle.enabled} decides
  * @param health whether the health report and its call history behind the Health tab are served
+ * @param sqlStudio whether SQL Studio's endpoints are served, which {@code peekaboot.sql-studio.enabled} decides
  * @param maskLiteral the exact literal masked values are replaced with ({@code MaskingEngine.MASK_LITERAL});
  *                             the Request tab highlights masked headers by comparing against it
  */
@@ -28,6 +29,7 @@ public record Features(
         boolean insights,
         boolean lifecycle,
         boolean health,
+        boolean sqlStudio,
         long slowSpanThresholdMs,
         long verySlowSpanThresholdMs,
         long slowQueryThresholdMs,

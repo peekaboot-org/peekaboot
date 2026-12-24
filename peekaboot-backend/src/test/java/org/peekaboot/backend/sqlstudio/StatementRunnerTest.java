@@ -15,6 +15,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLRecoverableException;
 import java.sql.SQLTransientConnectionException;
+import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -86,6 +87,17 @@ class StatementRunnerTest {
         assertThat(result.updateCount()).isNull();
         assertThat(result.outcome()).isEqualTo(Outcome.READ);
         assertThat(result.warnings()).isEmpty();
+    }
+
+    /** A database link names the other database's URL. */
+    @Test
+    void aWarningHidesThePasswordOfAUrl() throws SQLException {
+        SQLWarning warning = new SQLWarning("link to jdbc:postgresql://db/x?password=hush-1 is slow");
+        warning.setNextWarning(new SQLWarning("null value eliminated"));
+        DataSource warns = interceptingStatements((name, answer) -> name.equals("getWarnings") ? warning : answer);
+
+        assertThat(runner.run("a", "db", warns, "select 1", false).warnings())
+                .containsExactly("link to jdbc:postgresql://db/x?password=****** is slow", "null value eliminated");
     }
 
     @Test
@@ -636,19 +648,24 @@ class StatementRunnerTest {
     }
 
     private DataSource failingAfterQuery(String sqlState) {
+        return interceptingStatements((name, answer) -> {
+            if (name.equals("execute")) {
+                throw new SQLException("lost", sqlState);
+            }
+            return answer;
+        });
+    }
+
+    private DataSource interceptingStatements(Interceptor interceptor) {
         return new DelegatingDataSource(pool) {
             @Override
             public Connection getConnection() throws SQLException {
-                return intercepting(Connection.class, super.getConnection(), (method, answer) -> {
-                    return method.equals("createStatement")
-                            ? intercepting(Statement.class, (Statement) answer, (name, result) -> {
-                                if (name.equals("execute")) {
-                                    throw new SQLException("lost", sqlState);
-                                }
-                                return result;
-                            })
-                            : answer;
-                });
+                return intercepting(
+                        Connection.class,
+                        super.getConnection(),
+                        (method, answer) -> method.equals("createStatement")
+                                ? intercepting(Statement.class, (Statement) answer, interceptor)
+                                : answer);
             }
         };
     }
@@ -710,40 +727,6 @@ class StatementRunnerTest {
                 ResultSet result = statement.executeQuery("select count(*) from t")) {
             result.next();
             return result.getInt(1);
-        }
-    }
-
-    /** Called from SQL: holds the statement until the test opens it. */
-    public static final class Gate {
-
-        private static volatile CountDownLatch entered = new CountDownLatch(1);
-        private static volatile CountDownLatch opened = new CountDownLatch(1);
-
-        private Gate() {}
-
-        public static int pause() throws InterruptedException {
-            entered.countDown();
-            if (!opened.await(10, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("never opened");
-            }
-            return 1;
-        }
-
-        static void reset() {
-            entered = new CountDownLatch(1);
-            opened = new CountDownLatch(1);
-        }
-
-        static void awaitEntered() throws InterruptedException {
-            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
-        }
-
-        static boolean wasEntered() {
-            return entered.getCount() == 0;
-        }
-
-        static void open() {
-            opened.countDown();
         }
     }
 }

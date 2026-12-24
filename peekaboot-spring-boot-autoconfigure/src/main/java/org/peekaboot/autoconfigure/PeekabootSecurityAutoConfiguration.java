@@ -98,7 +98,8 @@ public class PeekabootSecurityAutoConfiguration {
             return errorPage && !withheld && deploymentLaunch(environment) ? armed.withErrorPageExposed() : armed;
         }
         if (deploymentLaunch(environment)) {
-            return SecurityPosture.disabledOnADeployment(paths.dashboardPath(), errorPage);
+            SecurityPosture disabled = SecurityPosture.disabledOnADeployment(paths.dashboardPath(), errorPage);
+            return SqlStudioAutoConfiguration.registered(beanFactory) ? disabled.withSqlStudioExposed() : disabled;
         }
         return SecurityPosture.quiet();
     }

@@ -98,6 +98,7 @@
                                         <exclude>org.springframework.boot:spring-boot-web-server</exclude>
                                         <exclude>com.zaxxer:HikariCP</exclude>
                                         <exclude>org.hibernate.orm:hibernate-core</exclude>
+                                        <exclude>org.springframework.security:spring-security-web</exclude>
                                         <exclude>org.flywaydb:flyway-core</exclude>
                                         <exclude>org.liquibase:liquibase-core</exclude>
                                         <exclude>org.springframework.boot:spring-boot-flyway</exclude>
@@ -111,7 +112,7 @@
                                         <exclude>org.springframework.boot:spring-boot-mail</exclude>
                                         <exclude>org.springdoc:springdoc-openapi-starter-common</exclude>
                                     </excludes>
-                                    <message>The starter must not hand a consumer a servlet stack, a web server, a connection pool, an ORM, a migration tool or a Redis or mail client: peekaboot marks those dependencies &lt;optional&gt; so the host application supplies them and the auto-configuration conditions stay meaningful. One of them now reaches the starter transitively - look for an &lt;optional&gt; flag lost in peekaboot-backend or peekaboot-spring-boot-autoconfigure.</message>
+                                    <message>The starter must not hand a consumer a servlet stack, a web server, a connection pool, an ORM, Spring Security, a migration tool or a Redis or mail client: peekaboot marks those dependencies &lt;optional&gt; so the host application supplies them and the auto-configuration conditions stay meaningful. One of them now reaches the starter transitively - look for an &lt;optional&gt; flag lost in peekaboot-backend or peekaboot-spring-boot-autoconfigure.</message>
                                 </bannedDependencies>
                             </rules>
                         </configuration>

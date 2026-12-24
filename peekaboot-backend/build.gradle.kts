@@ -26,6 +26,8 @@ dependencies {
     // StudioConnections looks behind Spring's connection proxies where the host application has them
     compileOnly("org.springframework:spring-jdbc")
     compileOnly("org.hibernate.orm:hibernate-core")
+    // SpringSecurityCsrfTokenReader, which the auto-configuration creates only where the host brings Spring Security
+    compileOnly("org.springframework.security:spring-security-web")
     compileOnly("io.opentelemetry:opentelemetry-sdk-trace")
     // QueryParameterObservationFilter reads datasource-micrometer's QueryContext; the starter
     // brings the library, and the filter's auto-configuration stays away without it
@@ -46,6 +48,7 @@ dependencies {
     testImplementation("io.micrometer:micrometer-observation-test")
     // the SDK's own SpanData fixture for the exporter tests; versioned by the BOM
     testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
+    testImplementation("org.springframework.security:spring-security-web")
     testImplementation("com.h2database:h2")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa")
     testImplementation("org.springframework.boot:spring-boot-starter-thymeleaf")

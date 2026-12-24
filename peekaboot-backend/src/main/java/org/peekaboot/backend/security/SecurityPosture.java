@@ -23,6 +23,10 @@ public final class SecurityPosture {
             "peekaboot.error-page.enabled=true on a deployment: any client that asks for HTML"
                     + " gets full stack traces, and no guard covers the error page.";
 
+    private static final String SQL_STUDIO_ON_A_DEPLOYMENT =
+            "peekaboot.sql-studio.enabled=true on a deployment: whoever your security lets through to the dashboard"
+                    + " can run SQL on the application's databases.";
+
     private static final String ERROR_PAGE_BEHIND_THE_GUARD = "The error page shows visitors the status and path only.";
 
     private static final String EXCEPTION_IN_THE_TRACE = " The exception is in the request's trace.";
@@ -103,6 +107,12 @@ public final class SecurityPosture {
     public SecurityPosture withErrorPageExposed() {
         Report armed = Objects.requireNonNull(report);
         return new SecurityPosture(new Report(Level.WARN, armed.text() + "\n" + ERROR_PAGE_ON_A_DEPLOYMENT));
+    }
+
+    /** SQL Studio is served on a deployment that has switched the guard off. */
+    public SecurityPosture withSqlStudioExposed() {
+        Report disabled = Objects.requireNonNull(report);
+        return new SecurityPosture(new Report(Level.WARN, disabled.text() + "\n" + SQL_STUDIO_ON_A_DEPLOYMENT));
     }
 
     private static String passwordLine(DashboardCredentials credentials, @Nullable Path credentialsFile, ZoneId zone) {

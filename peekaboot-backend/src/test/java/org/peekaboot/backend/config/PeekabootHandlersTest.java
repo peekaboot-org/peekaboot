@@ -5,15 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.controller.PeekabootApiController;
 import org.peekaboot.backend.domain.api.ApiDocument;
+import org.peekaboot.backend.sqlstudio.web.SqlStudioController;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -28,8 +31,22 @@ class PeekabootHandlersTest {
                 new PeekabootApiController(ApiDocument.bundled(), PeekabootPaths.defaults()), "index");
 
         assertThat(PeekabootHandlers.isApi(handler)).isTrue();
+        assertThat(PeekabootHandlers.isPublishedApi(handler)).isTrue();
         assertThat(PeekabootHandlers.isUi(handler)).isFalse();
         assertThat(PeekabootHandlers.isPeekaboots(handler)).isTrue();
+    }
+
+    @Test
+    void sqlStudioIsNoPartOfThePublishedApi() throws Exception {
+        Object handler = new HandlerMethod(
+                new SqlStudioController(null, null),
+                Arrays.stream(SqlStudioController.class.getDeclaredMethods())
+                        .filter(method -> method.isAnnotationPresent(PostMapping.class))
+                        .findFirst()
+                        .orElseThrow());
+
+        assertThat(PeekabootHandlers.isApi(handler)).isTrue();
+        assertThat(PeekabootHandlers.isPublishedApi(handler)).isFalse();
     }
 
     @Test

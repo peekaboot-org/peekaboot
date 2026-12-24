@@ -2,8 +2,10 @@ package org.peekaboot.backend.problem;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.Ordered;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -14,7 +16,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Answers a bad or missing parameter, an {@link ApiProblemException} such as the 404 for an
+ * Answers a bad or missing parameter, an unreadable body, an {@link ApiProblemException} such as the 404 for an
  * unknown trace id, and a {@link ResponseStatusException} such as the insights stream's 503
  * with an {@link ApiProblem}. It runs ahead of any advice the application registers: an
  * application-wide handler must not reshape Peekaboot's errors, and the package scope keeps
@@ -57,6 +59,11 @@ public class ApiProblemHandler implements Ordered {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     ResponseEntity<ApiProblem> missing(MissingServletRequestParameterException e) {
         return respond(ApiProblem.badParameter(e.getParameterName(), e.getParameterName() + " is required."));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiProblem> unreadable() {
+        return respond(ApiProblem.of(HttpStatus.BAD_REQUEST, "The request body is not the JSON this endpoint takes."));
     }
 
     /** The insights stream's 503 past its subscriber cap, and any other status a controller throws. */

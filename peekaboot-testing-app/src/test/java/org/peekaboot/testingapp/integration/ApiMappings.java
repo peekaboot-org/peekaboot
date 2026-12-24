@@ -14,12 +14,15 @@ final class ApiMappings {
 
     private static final String API = "/peekaboot/api";
 
+    /** The dashboard's alone and no part of the published API, which answers GET only. */
+    static final String SQL_STUDIO_PREFIX = API + "/sql-studio/";
+
     private static final Pattern TEMPLATE_VARIABLE = Pattern.compile("\\{([^}]+)}");
 
     private ApiMappings() {}
 
     /**
-     * Every path pattern mapped under {@code /peekaboot/api}, the index included. The event stream
+     * Every path pattern of the published API, the index included. The event stream
      * goes last, since a request it does not refuse would wait on a stream that never ends.
      */
     static List<String> paths(RequestMappingHandlerMapping mappings) {
@@ -58,6 +61,6 @@ final class ApiMappings {
     }
 
     private static boolean isApiPath(String pattern) {
-        return pattern.equals(API) || pattern.startsWith(API + "/");
+        return pattern.equals(API) || (pattern.startsWith(API + "/") && !pattern.startsWith(SQL_STUDIO_PREFIX));
     }
 }

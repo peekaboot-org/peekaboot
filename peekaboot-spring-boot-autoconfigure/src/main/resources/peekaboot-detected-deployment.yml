@@ -9,6 +9,8 @@ peekaboot:
     enabled: false
   error-page:
     enabled: false
+  sql-studio:
+    enabled: false
   # Others can reach a deployment's dashboard.
   security:
     enabled: true

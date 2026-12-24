@@ -310,7 +310,7 @@ public final class RunningStatements {
             try {
                 action.run();
             } catch (SQLException | RuntimeException | AbstractMethodError e) {
-                log.warn("The driver could not {}: {}", what, e.toString());
+                log.warn("The driver could not {}: {}", what, DriverFailure.describe(e));
             } finally {
                 synchronized (lock) {
                     execution.actionsUnderway--;

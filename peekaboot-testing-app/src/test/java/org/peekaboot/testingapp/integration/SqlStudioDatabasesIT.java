@@ -24,7 +24,6 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
-import net.osslabz.jdbc.DatabaseProduct;
 import net.ttddyy.dsproxy.support.ProxyDataSourceBuilder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +58,7 @@ import org.peekaboot.backend.sqlstudio.plan.PostgresPlanReader;
 import org.peekaboot.backend.sqlstudio.plan.RawPlanReader;
 import org.peekaboot.backend.sqlstudio.plan.StatementExplainer;
 import org.peekaboot.backend.sqlstudio.plan.StatementPlan;
+import org.peekaboot.backend.sqlstudio.web.StudioDataSources;
 import org.peekaboot.testsupport.LogCapture;
 import org.peekaboot.testsupport.SettledHikariDataSource;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
@@ -182,6 +182,9 @@ class SqlStudioDatabasesIT {
 
     private final Map<Engine, HikariDataSource> pools = new EnumMap<>(Engine.class);
     private final RunningStatements running = new RunningStatements();
+    private final HikariPoolInfo hikari = new HikariPoolInfo();
+    private final StudioConnections connections =
+            new StudioConnections(hikari::evict, new StudioDataSources(Map.of(), hikari)::productOf);
     private final StatementRunner runner = runner(Duration.ofSeconds(30));
 
     @BeforeEach
@@ -359,6 +362,20 @@ class SqlStudioDatabasesIT {
         assertThat(tablesNamedU(Engine.MYSQL)).isEqualTo(1);
     }
 
+    /** With the pool's only slot taken, a refusal that borrowed would be the pool's own. */
+    @ParameterizedTest
+    @CsvSource({
+        "POSTGRESQL, select 1; select 2",
+        "MYSQL, select 1; select 2",
+        "MYSQL, create table u (id int)",
+    })
+    void aRefusedStatementAsksForNoConnection(Engine engine, String sql) throws SQLException {
+        try (Connection _ = pool(engine).getConnection()) {
+            assertThatThrownBy(() -> run(engine, sql, false)).isInstanceOf(StatementRefusedException.class);
+        }
+        assertNoSlotIsLost(engine);
+    }
+
     /** PostgreSQL alone would run both. */
     @ParameterizedTest
     @EnumSource
@@ -456,7 +473,8 @@ class SqlStudioDatabasesIT {
             assertThat(warnings(runningLog))
                     .singleElement()
                     .asString()
-                    .contains("could not cancel a statement", "Too many connections");
+                    .contains("could not cancel a statement", "SQLSTATE 08004")
+                    .doesNotContain("Too many connections");
             assertThat(warnings(studioLog)).anyMatch(message -> message.startsWith("SQL Studio could not roll back"));
             assertThat(warnings(hikariLog)).allMatch(message -> message.contains("marked as broken"));
         }
@@ -1044,7 +1062,7 @@ class SqlStudioDatabasesIT {
             assertThat(failure).isInstanceOf(SQLException.class);
             assertThat(warnings(log))
                     .containsExactly("SQL Studio could not restore explain_json_format_version and drops the"
-                            + " connection: java.lang.IllegalStateException: not restored");
+                            + " connection: java.lang.IllegalStateException");
             assertThat(warnings(studioLog)).isNotEmpty();
         }
     }
@@ -1156,7 +1174,7 @@ class SqlStudioDatabasesIT {
 
     private StatementExplainer explainer(Duration timeout) {
         return new StatementExplainer(
-                new StudioConnections(new HikariPoolInfo()::evict, _ -> DatabaseProduct.UNKNOWN),
+                connections,
                 running,
                 new PlanReaders(List.of(new PostgresPlanReader(), new MySqlPlanReader(), new RawPlanReader())),
                 timeout);
@@ -1184,8 +1202,7 @@ class SqlStudioDatabasesIT {
     }
 
     private StatementRunner runner(Duration timeout) {
-        return new StatementRunner(
-                new StudioConnections(new HikariPoolInfo()::evict, _ -> DatabaseProduct.UNKNOWN), running, timeout);
+        return new StatementRunner(connections, running, timeout);
     }
 
     /** One slot, so a lost one fails the next run. */

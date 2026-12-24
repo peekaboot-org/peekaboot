@@ -31,6 +31,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTask;
@@ -90,6 +91,9 @@ class PetClinicDemoIT {
 
 	@Autowired
 	private DataSource dataSource;
+
+	@Autowired
+	private ConfigurableEnvironment environment;
 
 	@Autowired
 	private List<ScheduledTaskHolder> scheduledTaskHolders;
@@ -184,6 +188,16 @@ class PetClinicDemoIT {
 		// Identities restart after the seed.
 		assertThat(jdbc.sql(insertOwner).query(Integer.class).single()).isEqualTo(11);
 		reset.reset();
+	}
+
+	@Test
+	void theDemoServesNoSqlStudio() {
+		assertThat(getJson("/peekaboot/api/features").path("sqlStudio").asBoolean()).isFalse();
+		assertThat(get("/peekaboot/api/sql-studio/data-sources").statusCode()).isEqualTo(404);
+		// said in the profile itself, since a local run would switch it on
+		assertThat(environment.getPropertySources()).filteredOn(source -> source.getName().contains("application-demo.yml"))
+			.extracting(source -> source.getProperty("peekaboot.sql-studio.enabled"))
+			.containsExactly(false);
 	}
 
 	@Test

@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.tracing.Tracer;
+import java.util.function.Consumer;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
@@ -27,18 +28,28 @@ public final class SpringMvcAbsentLaunch {
     private SpringMvcAbsentLaunch() {}
 
     public static void run() {
+        run(context -> {}, context -> {}, "peekaboot.enabled=true");
+    }
+
+    /** Also for the launches that lack other jars and check more. */
+    static void run(
+            Consumer<GenericWebApplicationContext> application,
+            Consumer<GenericWebApplicationContext> check,
+            String... properties) {
         try (GenericWebApplicationContext context = new GenericWebApplicationContext(new MockServletContext())) {
             AnnotationConfigUtils.registerAnnotationConfigProcessors(context);
-            TestPropertyValues.of("peekaboot.enabled=true").applyTo(context);
+            TestPropertyValues.of(properties).applyTo(context);
             // the beans the conditional halves look for, so nothing is off for lack of them
             context.registerBean(Tracer.class, () -> Tracer.NOOP);
             context.registerBean(ObservationRegistry.class, ObservationRegistry::create);
             context.registerBean(MeterRegistry.class, SimpleMeterRegistry::new);
+            application.accept(context);
             context.registerBean(Application.class);
             context.refresh();
             Assert.state(
                     context.getBeanNamesForType(PeekabootPaths.class).length > 0,
                     "Peekaboot stayed off, so this launch shows nothing");
+            check.accept(context);
         }
     }
 

@@ -70,6 +70,13 @@
             <artifactId>hibernate-core</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- compile-only: SpringSecurityCsrfTokenReader, which the auto-configuration creates only
+             when the host application brings Spring Security -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-web</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!-- Micrometer -->
         <dependency>

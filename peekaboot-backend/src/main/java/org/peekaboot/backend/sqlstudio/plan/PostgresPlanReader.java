@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import org.peekaboot.backend.sqlstudio.CheckedStatement;
+import org.peekaboot.backend.sqlstudio.DriverFailure;
 import org.peekaboot.backend.sqlstudio.StatementTimedOutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,7 +74,7 @@ public final class PostgresPlanReader implements PlanReader {
             }
             return call.run(lookup, () -> readSizes(lookup));
         } catch (SQLException | StatementTimedOutException e) {
-            log.debug("The sizes of the tables in a plan could not be read", e);
+            log.debug("The sizes of the tables in a plan could not be read: {}", DriverFailure.describe(e));
             return Map.of();
         }
     }

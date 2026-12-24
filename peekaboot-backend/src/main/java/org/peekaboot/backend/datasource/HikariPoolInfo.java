@@ -8,6 +8,7 @@ import java.lang.reflect.Method;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
@@ -18,7 +19,7 @@ import org.springframework.util.ReflectionUtils;
 /**
  * Reads a Hikari pool's sizing for the ready banner, its configured JDBC URL for the health
  * endpoint and its live state for SQL Studio, and evicts the connections SQL Studio used. The only
- * backend class that names a HikariCP type: PeekabootLifecycleAutoConfiguration and
+ * backend class that names a HikariCP type: HikariPoolInfoConfiguration and
  * DataSourceHealthConnectionsConfiguration create it under a HikariDataSource class condition
  * only, so an application on another pool never loads it and {@code ApplicationReadyListener} stays
  * free of Hikari references.
@@ -51,6 +52,16 @@ public final class HikariPoolInfo {
      */
     public Optional<String> jdbcUrlOf(DataSource dataSource) {
         return poolOf(dataSource).map(HikariDataSource::getJdbcUrl);
+    }
+
+    /**
+     * What the pool hands its driver beside the JDBC URL, through any proxy. Empty where it connects through a
+     * DataSource instead, and so without the URL. The values can hold a password.
+     */
+    public Optional<Properties> driverPropertiesOf(DataSource dataSource) {
+        return poolOf(dataSource)
+                .filter(pool -> pool.getDataSource() == null && pool.getDataSourceClassName() == null)
+                .map(HikariDataSource::getDataSourceProperties);
     }
 
     /** The pool's name, through any proxy. Empty for no Hikari pool and for one neither named nor started yet. */
@@ -142,8 +153,8 @@ public final class HikariPoolInfo {
             if (dataSource.isWrapperFor(HikariDataSource.class)) {
                 return Optional.of(dataSource.unwrap(HikariDataSource.class));
             }
-        } catch (SQLException | RuntimeException e) {
-            // a routing DataSource without a default target throws outside a routing context
+        } catch (SQLException | RuntimeException | AbstractMethodError e) {
+            // a routing DataSource without a default target throws outside a routing context, and jTDS lacks the method
             return Optional.empty();
         }
         return Optional.empty();

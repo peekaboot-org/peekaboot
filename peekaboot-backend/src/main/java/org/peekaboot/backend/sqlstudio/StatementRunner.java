@@ -278,7 +278,7 @@ public final class StatementRunner {
     private static List<String> warningsOf(Statement statement) throws SQLException {
         List<String> warnings = new ArrayList<>();
         for (SQLWarning warning = statement.getWarnings(); warning != null; warning = warning.getNextWarning()) {
-            warnings.add(warning.getMessage());
+            warnings.add(DriverFailure.masked(warning.getMessage()));
         }
         return warnings;
     }

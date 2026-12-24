@@ -246,7 +246,9 @@ class RunningStatementsTest {
 
             assertThat(log.events()).singleElement().satisfies(event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.WARN);
-                assertThat(event.getFormattedMessage()).startsWith("The driver could not cancel a statement");
+                assertThat(event.getFormattedMessage())
+                        .isEqualTo("The driver could not cancel a statement:"
+                                + " org.h2.jdbc.JdbcSQLNonTransientException, SQLSTATE 90007");
             });
         }
     }

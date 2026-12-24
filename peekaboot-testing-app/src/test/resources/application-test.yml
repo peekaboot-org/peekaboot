@@ -28,6 +28,9 @@ peekaboot:
   # deployment, so ErrorPageIT needs it turned on explicitly.
   error-page:
     enabled: true
+  # Off in a test launch too; OpenApiContractIT holds the document to what is served.
+  sql-studio:
+    enabled: true
   insights:
     config-location: classpath:insights-test-panels.yml
     levels:

@@ -8,10 +8,12 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.convert.DurationStyle;
 import org.springframework.util.unit.DataSize;
 
 class PeekabootPropertiesTest {
@@ -200,5 +202,29 @@ class PeekabootPropertiesTest {
                 .isInstanceOf(BindException.class)
                 .rootCause()
                 .hasMessage("peekaboot.health.timeout must be positive (PT-1S configured)");
+    }
+
+    @Test
+    void aStatementOfSqlStudioMayRunThirtySecondsByDefault() {
+        assertThat(new PeekabootProperties().getSqlStudio().getTimeout()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(new PeekabootProperties().getSqlStudio().isEnabled()).isFalse();
+    }
+
+    @Test
+    void bindsSqlStudio() {
+        assertThat(bind("sql-studio.timeout", "5s").getSqlStudio().getTimeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(bind("sql-studio.enabled", "true").getSqlStudio().isEnabled())
+                .isTrue();
+    }
+
+    /** A driver takes zero for no timeout at all. */
+    @ParameterizedTest
+    @ValueSource(strings = {"0s", "-1s"})
+    void refusesANonPositiveSqlStudioTimeout(String timeout) {
+        assertThatThrownBy(() -> bind("sql-studio.timeout", timeout))
+                .isInstanceOf(BindException.class)
+                .rootCause()
+                .hasMessage("peekaboot.sql-studio.timeout must be positive (" + DurationStyle.detectAndParse(timeout)
+                        + " configured)");
     }
 }
