@@ -1,0 +1,86 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Nested Loop",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Join Type": "Inner",
+      "Startup Cost": 0.00,
+      "Total Cost": 0.23,
+      "Plan Rows": 6,
+      "Plan Width": 8,
+      "Disabled": false,
+      "Output": ["(1)", "((s.v + (1)))"],
+      "Inner Unique": false,
+      "Plans": [
+        {
+          "Node Type": "Append",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.00,
+          "Total Cost": 0.03,
+          "Plan Rows": 2,
+          "Plan Width": 4,
+          "Disabled": false,
+          "Subplans Removed": 0,
+          "Plans": [
+            {
+              "Node Type": "Result",
+              "Parent Relationship": "Member",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 0.00,
+              "Total Cost": 0.01,
+              "Plan Rows": 1,
+              "Plan Width": 4,
+              "Disabled": false,
+              "Output": ["1"]
+            },
+            {
+              "Node Type": "Result",
+              "Parent Relationship": "Member",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 0.00,
+              "Total Cost": 0.01,
+              "Plan Rows": 1,
+              "Plan Width": 4,
+              "Disabled": false,
+              "Output": ["2"]
+            }
+          ]
+        },
+        {
+          "Node Type": "Limit",
+          "Parent Relationship": "Inner",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.00,
+          "Total Cost": 0.07,
+          "Plan Rows": 3,
+          "Plan Width": 4,
+          "Disabled": false,
+          "Output": ["((s.v + (1)))"],
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "small",
+              "Schema": "public",
+              "Alias": "s",
+              "Startup Cost": 0.00,
+              "Total Cost": 2.25,
+              "Plan Rows": 100,
+              "Plan Width": 4,
+              "Disabled": false,
+              "Output": ["(s.v + (1))"]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

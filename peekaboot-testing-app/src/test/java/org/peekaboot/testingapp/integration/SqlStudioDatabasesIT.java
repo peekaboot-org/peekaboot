@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
@@ -10,6 +11,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -33,18 +35,28 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
 import org.peekaboot.backend.sqlstudio.ChangeStayedException;
+import org.peekaboot.backend.sqlstudio.CheckedStatement;
 import org.peekaboot.backend.sqlstudio.OutcomeUnknownException;
 import org.peekaboot.backend.sqlstudio.RunResult;
 import org.peekaboot.backend.sqlstudio.RunResult.Cell;
 import org.peekaboot.backend.sqlstudio.RunResult.Column;
 import org.peekaboot.backend.sqlstudio.RunResult.Outcome;
 import org.peekaboot.backend.sqlstudio.RunningStatements;
+import org.peekaboot.backend.sqlstudio.SqlCall;
 import org.peekaboot.backend.sqlstudio.StatementCancelledException;
+import org.peekaboot.backend.sqlstudio.StatementKind;
 import org.peekaboot.backend.sqlstudio.StatementRefusedException;
 import org.peekaboot.backend.sqlstudio.StatementRunner;
 import org.peekaboot.backend.sqlstudio.StatementTimedOutException;
 import org.peekaboot.backend.sqlstudio.StudioConnection;
 import org.peekaboot.backend.sqlstudio.StudioConnections;
+import org.peekaboot.backend.sqlstudio.plan.Finding;
+import org.peekaboot.backend.sqlstudio.plan.FindingType;
+import org.peekaboot.backend.sqlstudio.plan.PlanCall;
+import org.peekaboot.backend.sqlstudio.plan.PlanReaders;
+import org.peekaboot.backend.sqlstudio.plan.PostgresPlanReader;
+import org.peekaboot.backend.sqlstudio.plan.StatementExplainer;
+import org.peekaboot.backend.sqlstudio.plan.StatementPlan;
 import org.peekaboot.testsupport.LogCapture;
 import org.peekaboot.testsupport.SettledHikariDataSource;
 import org.testcontainers.containers.JdbcDatabaseContainer;
@@ -53,7 +65,7 @@ import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/** SQL Studio's runner on the engines whose drivers cancel, time out, roll back and name types in their own ways. */
+/** SQL Studio on the engines whose drivers cancel, time out, roll back and name types in their own ways. */
 @StartsContainers
 class SqlStudioDatabasesIT {
 
@@ -730,6 +742,177 @@ class SqlStudioDatabasesIT {
         assertThat(run(Engine.POSTGRESQL, "with x as (select * from t for update) select * from x", false)
                         .outcome())
                 .isEqualTo(Outcome.READ);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"delete from t", "insert into t values (2)", "update t set id = 2"})
+    void explainingAChangeLeavesTheRows(String sql) throws SQLException {
+        execute(Engine.POSTGRESQL, "insert into t values (1)");
+
+        StatementPlan plan = explain(sql, false);
+
+        assertThat(plan.root()).isNotNull();
+        assertThat(count(Engine.POSTGRESQL, "select count(*) from t where id = 1"))
+                .isEqualTo(1);
+        assertThat(count(Engine.POSTGRESQL, "select count(*) from t")).isEqualTo(1);
+        assertNoSlotIsLost(Engine.POSTGRESQL);
+    }
+
+    /** The first two would run behind the word EXPLAIN. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "analyze delete from t",
+                "(analyze) insert into t values (2)",
+                "select 1; insert into t values (2)",
+                "explain select 1; insert into t values (2)"
+            })
+    void whatWouldRunBehindAnExplainIsRefused(String sql) throws SQLException {
+        execute(Engine.POSTGRESQL, "insert into t values (1)");
+
+        assertThatThrownBy(() -> explain(sql, false)).isInstanceOf(StatementRefusedException.class);
+
+        assertThat(count(Engine.POSTGRESQL, "select count(*) from t")).isEqualTo(1);
+    }
+
+    /** PostgreSQL calls it while it plans, and lets an immutable function write only through another one. */
+    @Test
+    void aFunctionThatWritesWhilePlanningIsStopped() throws SQLException {
+        execute(
+                Engine.POSTGRESQL,
+                "create or replace function writes() returns int language plpgsql"
+                        + " as $$ begin insert into t values (1); return 1; end $$");
+        execute(
+                Engine.POSTGRESQL,
+                "create or replace function claims_to_be_immutable() returns int language plpgsql immutable"
+                        + " as $$ begin return writes(); end $$");
+
+        assertThatThrownBy(() -> explain("select claims_to_be_immutable()", false))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("read-only transaction");
+
+        assertThat(count(Engine.POSTGRESQL, "select count(*) from t")).isZero();
+        assertNoSlotIsLost(Engine.POSTGRESQL);
+    }
+
+    @Test
+    void anExplainThatPlansTooLongTimesOut() throws SQLException {
+        execute(
+                Engine.POSTGRESQL,
+                "create or replace function sleeps() returns int language plpgsql immutable"
+                        + " as $$ begin perform pg_sleep(5); return 1; end $$");
+
+        assertThatThrownBy(() -> explainer(Duration.ofSeconds(1))
+                        .explain("a", "db", pool(Engine.POSTGRESQL), "select sleeps()", false))
+                .isInstanceOf(StatementTimedOutException.class);
+
+        assertNoSlotIsLost(Engine.POSTGRESQL);
+    }
+
+    @Test
+    void anInsertInAWithIsNotRunForItsTimings() throws SQLException {
+        assertThatThrownBy(() -> explain("with r as (insert into t values (1) returning id) select id from r", true))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("read-only transaction");
+
+        assertThat(count(Engine.POSTGRESQL, "select count(*) from t")).isZero();
+    }
+
+    /** The plan holds the 1 row that is left, and the size comes from the statistics. */
+    @Test
+    void theSizeOfAScannedTableIsLookedUp() throws SQLException {
+        execute(Engine.POSTGRESQL, "create table u (id int) with (autovacuum_enabled = off)");
+        execute(Engine.POSTGRESQL, "insert into u select x from generate_series(1, 20000) x");
+        assertThat(explain("select id from u where id = 5", false).findings()).isEmpty();
+        execute(Engine.POSTGRESQL, "analyze u");
+
+        assertThat(explain("select id from u where id = 5", false).findings())
+                .extracting(Finding::type, Finding::text)
+                .containsExactly(
+                        tuple(
+                                FindingType.DISCARDING_SCAN,
+                                "Expected to read 20,000 rows of public.u and keep 1."
+                                        + " An index usually helps where the condition compares a column itself with a value."));
+        assertThat(explain("select id from u where id = 5", true).findings())
+                .extracting(Finding::type)
+                // whether a step takes 10 ms is up to the host
+                .filteredOn(type -> type != FindingType.SLOWEST_STEP)
+                .containsExactly(FindingType.DISCARDING_SCAN);
+    }
+
+    /** On twice the pages it had when it was analyzed. */
+    @Test
+    void aTableThatHasGrownIsReckonedAsThePlannerDoes() throws SQLException {
+        execute(Engine.POSTGRESQL, "create table u (id int) with (autovacuum_enabled = off)");
+        execute(Engine.POSTGRESQL, "insert into u select x from generate_series(1, 20000) x");
+        execute(Engine.POSTGRESQL, "analyze u");
+        execute(Engine.POSTGRESQL, "insert into u select x from generate_series(20001, 40000) x");
+
+        assertThat(explain("select id from u where id = 5", false).findings())
+                .singleElement()
+                .extracting(Finding::text)
+                .asString()
+                .matches("Expected to read (39|40),\\d{3} rows of public\\.u and keep \\d\\. .*");
+    }
+
+    /** A read-only transaction lets it through, and only the rollback takes the table away. */
+    @Test
+    void aSelectIntoLeavesNoTableBehindItsTimings() throws SQLException {
+        execute(Engine.POSTGRESQL, "insert into t values (1)");
+
+        assertThat(explain("select * into u from t", true).root()).isNotNull();
+
+        assertThat(tablesNamedU(Engine.POSTGRESQL)).isZero();
+        assertNoSlotIsLost(Engine.POSTGRESQL);
+    }
+
+    /** With a timeout for one, which must not hide the plan that is there already. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aPlanIsShownThoughItsTablesSizesAreNot(boolean timedOut) throws SQLException {
+        PlanCall failingLookup = new PlanCall() {
+            @Override
+            public <T> T run(Statement statement, SqlCall<T> call) throws SQLException {
+                if (statement instanceof PreparedStatement) {
+                    if (timedOut) {
+                        throw new StatementTimedOutException(1, false, null);
+                    }
+                    throw new SQLException("permission denied for table pg_class");
+                }
+                return call.call();
+            }
+        };
+
+        try (Connection connection = Engine.POSTGRESQL.connect()) {
+            StatementPlan plan = new PostgresPlanReader()
+                    .explain(
+                            connection,
+                            new CheckedStatement("select id from t where id = 5", "SELECT", StatementKind.QUERY, false),
+                            false,
+                            failingLookup);
+
+            assertThat(plan.root()).isNotNull();
+            assertThat(plan.findings()).isEmpty();
+        }
+    }
+
+    @Test
+    void aPlaceholderFailsWithTheDatabasesOwnError() {
+        assertThatThrownBy(() -> explain("select id from t where id = ?", false))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("syntax error");
+    }
+
+    private StatementPlan explain(String sql, boolean timings) throws SQLException {
+        return explainer(Duration.ofSeconds(30)).explain("a", "db", pool(Engine.POSTGRESQL), sql, timings);
+    }
+
+    private StatementExplainer explainer(Duration timeout) {
+        return new StatementExplainer(
+                new StudioConnections(new HikariPoolInfo()::evict, _ -> DatabaseProduct.UNKNOWN),
+                running,
+                new PlanReaders(List.of(new PostgresPlanReader())),
+                timeout);
     }
 
     private CompletableFuture<Throwable> failureOf(StatementRunner runner, Engine engine, String sql) {

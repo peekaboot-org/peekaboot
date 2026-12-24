@@ -1,0 +1,19 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Seq Scan",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Relation Name": "big",
+      "Schema": "public",
+      "Alias": "big",
+      "Startup Cost": 0.00,
+      "Total Cost": 3774.00,
+      "Plan Rows": 199,
+      "Plan Width": 23,
+      "Disabled": false,
+      "Output": ["id", "small_id", "name", "amount"],
+      "Filter": "(big.amount = 5)"
+    }
+  }
+]

@@ -1,0 +1,104 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Nested Loop",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Join Type": "Inner",
+      "Startup Cost": 4227.49,
+      "Total Cost": 11263.21,
+      "Plan Rows": 222222,
+      "Plan Width": 17,
+      "Disabled": false,
+      "Output": ["(count(*))", "s.id", "s.label"],
+      "Inner Unique": false,
+      "Plans": [
+        {
+          "Node Type": "Aggregate",
+          "Strategy": "Hashed",
+          "Partial Mode": "Finalize",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 4227.21,
+          "Total Cost": 4237.21,
+          "Plan Rows": 1000,
+          "Plan Width": 12,
+          "Disabled": false,
+          "Output": ["count(*)", "big.amount"],
+          "Group Key": ["big.amount"],
+          "Planned Partitions": 0,
+          "Plans": [
+            {
+              "Node Type": "Gather",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 4038.71,
+              "Total Cost": 4218.71,
+              "Plan Rows": 1700,
+              "Plan Width": 12,
+              "Disabled": false,
+              "Output": ["big.amount", "(PARTIAL count(*))"],
+              "Workers Planned": 1,
+              "Single Copy": false,
+              "Plans": [
+                {
+                  "Node Type": "Aggregate",
+                  "Strategy": "Hashed",
+                  "Partial Mode": "Partial",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Startup Cost": 3038.71,
+                  "Total Cost": 3048.71,
+                  "Plan Rows": 1000,
+                  "Plan Width": 12,
+                  "Disabled": false,
+                  "Output": ["big.amount", "PARTIAL count(*)"],
+                  "Group Key": ["big.amount"],
+                  "Planned Partitions": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Seq Scan",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": true,
+                      "Async Capable": false,
+                      "Relation Name": "big",
+                      "Schema": "public",
+                      "Alias": "big",
+                      "Startup Cost": 0.00,
+                      "Total Cost": 2450.47,
+                      "Plan Rows": 117647,
+                      "Plan Width": 4,
+                      "Disabled": false,
+                      "Output": ["big.id", "big.small_id", "big.name", "big.amount"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Node Type": "Index Scan",
+          "Parent Relationship": "Inner",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Scan Direction": "Forward",
+          "Index Name": "small_pkey",
+          "Relation Name": "small",
+          "Schema": "public",
+          "Alias": "s",
+          "Startup Cost": 0.28,
+          "Total Cost": 4.80,
+          "Plan Rows": 222,
+          "Plan Width": 9,
+          "Disabled": false,
+          "Output": ["s.id", "s.label"],
+          "Index Cond": "((s.id >= (count(*))) AND (s.id <= ((count(*)) + 1)))"
+        }
+      ]
+    }
+  }
+]

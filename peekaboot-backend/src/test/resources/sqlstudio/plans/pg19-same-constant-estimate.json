@@ -1,0 +1,65 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Nested Loop",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Join Type": "Inner",
+      "Startup Cost": 0.00,
+      "Total Cost": 815.10,
+      "Plan Rows": 1600,
+      "Plan Width": 58,
+      "Disabled": false,
+      "Output": ["o.id", "o.customer_id", "o.a", "o.b", "o.k", "o.amount", "o.active", "o.note", "i.id", "i.order_id", "i.customer_id", "i.active", "i.note"],
+      "Inner Unique": false,
+      "Plans": [
+        {
+          "Node Type": "Seq Scan",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Relation Name": "orders",
+          "Schema": "public",
+          "Alias": "o",
+          "Startup Cost": 0.00,
+          "Total Cost": 417.00,
+          "Plan Rows": 40,
+          "Plan Width": 35,
+          "Disabled": false,
+          "Output": ["o.id", "o.customer_id", "o.a", "o.b", "o.k", "o.amount", "o.active", "o.note"],
+          "Filter": "(o.customer_id = 5)"
+        },
+        {
+          "Node Type": "Materialize",
+          "Parent Relationship": "Inner",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.00,
+          "Total Cost": 378.20,
+          "Plan Rows": 40,
+          "Plan Width": 23,
+          "Disabled": false,
+          "Output": ["i.id", "i.order_id", "i.customer_id", "i.active", "i.note"],
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "items",
+              "Schema": "public",
+              "Alias": "i",
+              "Startup Cost": 0.00,
+              "Total Cost": 378.00,
+              "Plan Rows": 40,
+              "Plan Width": 23,
+              "Disabled": false,
+              "Output": ["i.id", "i.order_id", "i.customer_id", "i.active", "i.note"],
+              "Filter": "(i.customer_id = 5)"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

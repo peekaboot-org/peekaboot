@@ -1,0 +1,63 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 3745.18,
+      "Total Cost": 3745.30,
+      "Plan Rows": 1,
+      "Plan Width": 23,
+      "Disabled": false,
+      "Output": ["id", "small_id", "name", "amount"],
+      "Plans": [
+        {
+          "Node Type": "Gather Merge",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 3745.18,
+          "Total Cost": 3767.86,
+          "Plan Rows": 199,
+          "Plan Width": 23,
+          "Disabled": false,
+          "Output": ["id", "small_id", "name", "amount"],
+          "Workers Planned": 1,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 2745.17,
+              "Total Cost": 2745.47,
+              "Plan Rows": 117,
+              "Plan Width": 23,
+              "Disabled": false,
+              "Output": ["id", "small_id", "name", "amount"],
+              "Sort Key": ["big.name"],
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": true,
+                  "Async Capable": false,
+                  "Relation Name": "big",
+                  "Schema": "public",
+                  "Alias": "big",
+                  "Startup Cost": 0.00,
+                  "Total Cost": 2744.59,
+                  "Plan Rows": 117,
+                  "Plan Width": 23,
+                  "Disabled": false,
+                  "Output": ["id", "small_id", "name", "amount"],
+                  "Filter": "(big.amount = 5)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

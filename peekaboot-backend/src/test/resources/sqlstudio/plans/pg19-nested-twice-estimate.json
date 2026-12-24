@@ -1,0 +1,85 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Nested Loop",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Join Type": "Left",
+      "Startup Cost": 0.28,
+      "Total Cost": 10677.67,
+      "Plan Rows": 111332,
+      "Plan Width": 13,
+      "Disabled": false,
+      "Output": ["s.id", "s.label", "i.small_id"],
+      "Inner Unique": false,
+      "Plans": [
+        {
+          "Node Type": "Index Scan",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Scan Direction": "Forward",
+          "Index Name": "small_pkey",
+          "Relation Name": "small",
+          "Schema": "public",
+          "Alias": "s",
+          "Startup Cost": 0.28,
+          "Total Cost": 8.35,
+          "Plan Rows": 4,
+          "Plan Width": 9,
+          "Disabled": false,
+          "Output": ["s.id", "s.label"],
+          "Index Cond": "(s.id < 5)"
+        },
+        {
+          "Node Type": "Nested Loop",
+          "Parent Relationship": "Inner",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Join Type": "Inner",
+          "Startup Cost": 0.00,
+          "Total Cost": 2389.00,
+          "Plan Rows": 27833,
+          "Plan Width": 4,
+          "Disabled": false,
+          "Output": ["i.small_id"],
+          "Inner Unique": false,
+          "Join Filter": "(j.id > i.id)",
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "item",
+              "Schema": "public",
+              "Alias": "i",
+              "Startup Cost": 0.00,
+              "Total Cost": 9.25,
+              "Plan Rows": 167,
+              "Plan Width": 8,
+              "Disabled": false,
+              "Output": ["i.id", "i.small_id"],
+              "Filter": "(i.small_id > s.id)"
+            },
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Inner",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "item",
+              "Schema": "public",
+              "Alias": "j",
+              "Startup Cost": 0.00,
+              "Total Cost": 8.00,
+              "Plan Rows": 500,
+              "Plan Width": 4,
+              "Disabled": false,
+              "Output": ["j.id", "j.small_id"]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

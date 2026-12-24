@@ -1,0 +1,67 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Nested Loop",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Join Type": "Inner",
+      "Startup Cost": 0.28,
+      "Total Cost": 4030.52,
+      "Plan Rows": 19701,
+      "Plan Width": 32,
+      "Disabled": false,
+      "Output": ["b.id", "b.small_id", "b.name", "b.amount", "s.id", "s.label"],
+      "Inner Unique": false,
+      "Plans": [
+        {
+          "Node Type": "Seq Scan",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Relation Name": "big",
+          "Schema": "public",
+          "Alias": "b",
+          "Startup Cost": 0.00,
+          "Total Cost": 3774.00,
+          "Plan Rows": 199,
+          "Plan Width": 23,
+          "Disabled": false,
+          "Output": ["b.id", "b.small_id", "b.name", "b.amount"],
+          "Filter": "(b.amount = 3)"
+        },
+        {
+          "Node Type": "Materialize",
+          "Parent Relationship": "Inner",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.28,
+          "Total Cost": 10.50,
+          "Plan Rows": 99,
+          "Plan Width": 9,
+          "Disabled": false,
+          "Output": ["s.id", "s.label"],
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "small_pkey",
+              "Relation Name": "small",
+              "Schema": "public",
+              "Alias": "s",
+              "Startup Cost": 0.28,
+              "Total Cost": 10.01,
+              "Plan Rows": 99,
+              "Plan Width": 9,
+              "Disabled": false,
+              "Output": ["s.id", "s.label"],
+              "Index Cond": "(s.id < 100)"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]
