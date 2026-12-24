@@ -28,7 +28,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * A repeated product lookup is served by Redis. Lettuce's detached upkeep commands are pinned as
- * maintenance; the rest of the dashboard's handling of its spans is logged, not pinned.
+ * maintenance, and the tag the Queries tab names a command by is pinned too; the rest of the
+ * dashboard's handling of its spans is logged, not pinned.
  */
 @StartsContainers
 @SpringBootTest(
@@ -104,6 +105,13 @@ class RedisTraceIT {
         assertThat(SpanTree.names(trace))
                 .as("the lookup's get and the write after the miss")
                 .contains("get", "set");
+        assertThat(SpanTree.tagValuesOfSpansNamed(trace, "get", "db.operation"))
+                .as("what the Queries tab shows, as a command has no statement")
+                .containsExactly("GET");
+        assertThat(trace.path("data").path("queries").valueStream())
+                .filteredOn(query -> "redis".equals(query.path("dbSystem").asString("")))
+                .isNotEmpty()
+                .allMatch(query -> query.path("statement").isNull());
     }
 
     @Test

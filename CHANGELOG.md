@@ -61,6 +61,10 @@
   parameters showed it in the JVM's. Where the two offsets differ, the value names its own, as in
   `'2026-09-29T09:00' /* UTC+00:00 */`. Hibernate binds this way when `hibernate.jdbc.time_zone` is
   set. A `java.sql.Time` now also shows its milliseconds.
+- **The Queries tab names a Redis command.** A trace listed each Redis call as "Unknown query". It
+  now shows the command, such as `GET` or `SET`, read from the span's `db.operation.name` or
+  `db.operation` tag, for any call that records a command and no statement. A Redis statement, which
+  Lettuce records with its command arguments on, no longer offers the SQL controls such as "Copy SQL".
 
 ## 1.7.0 - 2026-12-19
 

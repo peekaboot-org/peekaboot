@@ -2,9 +2,11 @@ package org.peekaboot.testingapp.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.tracing.Span;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.testingapp.integration.TestSpans;
 import org.peekaboot.testingapp.integration.TraceShapes;
 
 /** The trace-detail overlay's Queries tab, and the links from its entries back to the span tree. */
@@ -207,5 +209,67 @@ class QueriesTabIT extends TraceOverlayTestBase {
             """);
 
         assertThat(duration).isEqualTo("1,50s");
+    }
+
+    /**
+     * A client such as Lettuce records its command and no statement. The row names the command and
+     * offers nothing that only fits SQL, and neither does a Redis statement, which Lettuce records
+     * with its command arguments on. The SQL query proves the controls are there to leave out.
+     */
+    @Test
+    void aQueryWithoutAStatementShowsItsCommand() {
+        String traceId = stored(traceOf -> List.of(
+                TestSpans.span(traceOf, "root")
+                        .named("http get")
+                        .kind(Span.Kind.SERVER)
+                        .at(0, 20)
+                        .build(),
+                command(traceOf, "micrometer", 1)
+                        .tag("db.system", "redis")
+                        .tag("db.operation", "GET")
+                        .build(),
+                command(traceOf, "otel", 2)
+                        .tag("db.system.name", "redis")
+                        .tag("db.operation.name", "SET")
+                        .build(),
+                command(traceOf, "unnamed", 3).tag("db.system", "redis").build(),
+                command(traceOf, "sql", 4)
+                        .tag("db.system", "h2")
+                        .tag("db.operation", "SELECT")
+                        .tag("db.statement", "SELECT 1")
+                        .build(),
+                command(traceOf, "arguments", 5)
+                        .tag("db.system", "redis")
+                        .tag("db.operation", "GET")
+                        .tag("db.statement", "GET key<k>")
+                        .build()));
+        String trace =
+                awaitTrace(traceId, "trace => trace.data.queries.length === 5").toString();
+
+        Object rows = importModule("trace-detail/tabs/queries.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                return Array.from(container.querySelectorAll('.pk-query-item')).map(row =>
+                    row.querySelector('.pk-query-system').textContent
+                        + '|' + row.querySelector('.pk-code-block').textContent
+                        + '|' + row.querySelectorAll('button, a').length);
+            })()
+            """, trace);
+
+        assertThat(rows)
+                .isEqualTo(List.of(
+                        "1. REDIS|GET|0",
+                        "2. REDIS|SET|0",
+                        "3. REDIS|Unknown query|0",
+                        "4. H2|SELECT 1|2",
+                        "5. REDIS|GET key<k>|0"));
+    }
+
+    private static TestSpans.SpanBuilder command(String traceId, String spanId, long startMs) {
+        return TestSpans.span(traceId, spanId)
+                .parent("root")
+                .kind(Span.Kind.CLIENT)
+                .at(startMs, 1);
     }
 }

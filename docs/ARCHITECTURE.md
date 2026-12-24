@@ -2427,7 +2427,8 @@ on any OTLP export.
 Two pipelines render a query and only one depends on `QueryExtractor`. The Spans tab names each
 row by `span.name`, OpenTelemetry's own span-name summary such as `SELECT customer_order`, and
 shows the statement in the span's query panel. The Queries tab lists each query with its own
-`statement`, the one its span carries. Both render it through `shared/sql-view.js`, which
+`statement`, the one its span carries. Both render it through `trace-detail/statement-view.js`,
+which shows a Redis statement as plain text and SQL through `shared/sql-view.js`, which
 substitutes the parameters in the browser. The overlay opens on Spans, so `ScreenshotCapture`
 clicks across to Queries for the one shipped image of `QueryExtractor`'s output.
 

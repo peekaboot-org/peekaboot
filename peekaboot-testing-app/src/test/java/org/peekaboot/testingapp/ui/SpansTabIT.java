@@ -730,6 +730,50 @@ class SpansTabIT extends TraceOverlayTestBase {
         assertThat(note).isEqualTo("1.234 parameter sets omitted");
     }
 
+    /** Under either name of the system tag a Redis statement is plain text; the SQL one keeps its controls. */
+    @Test
+    void theQueryPanelOffersNoSqlControlsForARedisStatement() {
+        String queries = trace(span("root")
+                        .children(
+                                span("micrometer").tag("db.system", "redis").statement(statement("GET key<a>")),
+                                span("otel").tag("db.system.name", "redis").statement(statement("GET key<b>")),
+                                span("sql").tag("db.system", "h2").statement(statement("SELECT 1"))))
+                .json();
+
+        Object panels = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                container.querySelector('.pk-gantt-all-details').click();
+                return Array.from(container.querySelectorAll('.pk-span-panel--query')).map(panel =>
+                    panel.querySelector('.pk-code-block').textContent + '|' + panel.querySelectorAll('button, a').length);
+            })()
+            """, queries);
+
+        assertThat(panels).isEqualTo(List.of("GET key<a>|0", "GET key<b>|0", "SELECT 1|1"));
+    }
+
+    @Test
+    void aRedisStatementIsAsWideAsASqlOne() {
+        openTraceDeepLink(stored(id -> List.of(
+                TraceShapes.httpRoot(id, "/orders").at(0, 20).build(),
+                TraceShapes.query(id, "sql", "root", "h2", "SELECT 1").at(1, 1).build(),
+                TraceShapes.query(id, "redis", "root", "redis", "GET key<k>")
+                        .at(3, 1)
+                        .build())));
+        overlay.waitFor("#pk-gantt-rows");
+        for (String span : List.of("sql", "redis")) {
+            overlay.click(".pk-gantt-row[data-span-id='" + span + "'] .pk-span-query-toggle");
+        }
+
+        Object widths = overlay.evaluate("root => ['sql', 'redis'].map(id =>"
+                + " root.querySelector(`#pk-span-query-${id} .pk-code-block`).getBoundingClientRect().width)");
+
+        assertThat((List<?>) widths)
+                .hasSize(2)
+                .satisfies(both -> assertThat(both.get(1)).isEqualTo(both.get(0)));
+    }
+
     /**
      * The Spans tab renders the facts the backend serves rather than re-deriving them from
      * tags and names: the query row's row count is {@code span.rowCount}, which the backend

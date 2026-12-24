@@ -388,7 +388,7 @@ carries, served as `SpanNode.statement` and `QueryInfo.statement` and null on ev
 `text` is the SQL as captured, `formatted` the same SQL laid out by `SqlFormatter` (null when
 none is available or it could not lay the SQL out), and `parameters` the bind values as SQL
 literals, one list per parameter set. `omittedParameterSets` counts the sets a capped batch
-left out of that list. The Spans and Queries tabs both render it through `shared/sql-view.js`.
+left out of that list. The Spans and Queries tabs both render it through `trace-detail/statement-view.js`: SQL with the controls of `shared/sql-view.js`, a Redis statement as plain text.
 
 ## The word "insights"
 

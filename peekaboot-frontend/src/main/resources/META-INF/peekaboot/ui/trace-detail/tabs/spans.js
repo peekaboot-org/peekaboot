@@ -24,8 +24,8 @@ import {byKey, formatCount, formatDurationMs, formatTimelineTicks, instantMs} fr
 import {ISSUE_SEVERITIES, issueBadgeVariant, issueSeverity, severityClass} from '../../shared/severity.js';
 import {badge} from '../../shared/components.js';
 import {copyableId} from '../../shared/copyable.js';
-import {sqlView} from '../../shared/sql-view.js';
 import {logEntry, stackTraceParts} from '../../shared/log-entry.js';
+import {statementView} from '../statement-view.js';
 
 const KIND_LABELS = {server: 'Server', client: 'Client', producer: 'Producer', consumer: 'Consumer', internal: 'Internal'};
 
@@ -447,11 +447,11 @@ function errorSection(span) {
     return el('div', {className: 'pk-span-details__exception'}, heading, ...stackTraceParts(exception));
 }
 
-/** The statement (shared/sql-view.js), plus the row count of the result-set span RowCounts paired to it - opened by the row's query toggle. */
+/** The statement (statement-view.js), plus the row count of the result-set span RowCounts paired to it - opened by the row's query toggle. */
 function queryPanel(span, queryId, locale) {
     return el('div', {className: 'pk-span-panel pk-span-panel--query', attrs: {id: queryId}},
         span.rowCount != null ? el('span', {className: 'pk-span-row-count', text: formatCount(span.rowCount, 'row', {locale})}) : null,
-        sqlView(span.statement, {locale}));
+        statementView(span.statement, span.tags, {locale}));
 }
 
 /** The span's logs as the Logs tab shows them, stack trace included, from the trace's flat list the row's toggle counts. Opened by that toggle. */

@@ -31,6 +31,7 @@ META-INF/peekaboot/ui/
 │                    boot-recovery.js: reloads once, then says so, when main.js never loads
 ├── trace-detail/    trace-detail.css, trace-detail.js, tabs/*.js   (4 tabs)
 │                    span-tree-link.js: the Queries and Logs tabs' link back to a span
+│                    statement-view.js: a query's statement on both, plain text for Redis
 ├── toolbar/         toolbar.css, toolbar.js
 ├── error-page/      error-page.css: the page Peekaboot renders in place of Boot's
 │                    whitelabel page
@@ -342,7 +343,7 @@ keeps the param in the URL. It does nothing for a span the tab does not hold (a 
 excludes the rest of the trace) or on another overlay tab.
 
 A span's row carries its own query and logs as two more panels, not cross-links: a "1 query"
-button opens the statement (`shared/sql-view.js`) and its row count, an "N logs" button opens
+button opens the statement (`statement-view.js`) and its row count, an "N logs" button opens
 that span's own logs as the Logs tab renders them (`log-entry.js`). Both open in place, beside the
 attributes panel the span's name/track opens (`trace-detail/tabs/spans.js`). Each panel is
 built the first time it opens.

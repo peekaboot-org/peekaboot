@@ -96,8 +96,8 @@ what it does with Lettuce's spans today, for a decision on whether it should.
   (`get`, the product `SELECT`, `set`, the stock `UPDATE`, two inserts), the second 4 (`get`
   in place of the `SELECT` and `set`). `GET /orders` counts its PostgreSQL, MySQL and Redis
   queries alike.
-- Queries tab: each Redis entry is labelled `REDIS`, without a pool name, and reads
-  "Unknown query", since there is no statement to show.
+- Queries tab: each Redis entry is labelled `REDIS`, without a pool name, and reads the
+  command (`GET`), since there is no statement to show. `RedisTraceIT` pins the tag it reads.
 - Issues: none on a Redis span; the slowest took 20 ms against the 50 ms `SLOW_QUERY`
   threshold. A slower one would be flagged with no statement to show for it.
 - Trace category: the cached order stays `HTTP_REQUEST`; its Traces-tab row reads
