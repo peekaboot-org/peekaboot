@@ -326,7 +326,11 @@ function renderData() {
     const visibleTab = tabById(visibleTabId);
     // not shown yet on the first payload, and no longer available once its feature is gone
     if (shownTabId === visibleTabId && isAvailable(visibleTab)) runHook(visibleTab, 'update', data, currentContext());
-    else enterTab(visibleTabId);
+    else {
+        // its button may have been hidden until now, where the strip could not scroll to it
+        mainTabs.select(visibleTabId, {silent: true});
+        enterTab(visibleTabId);
+    }
 }
 
 async function fetchData() {

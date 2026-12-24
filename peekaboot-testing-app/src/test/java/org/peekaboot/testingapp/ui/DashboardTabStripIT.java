@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.options.BoundingBox;
 import org.junit.jupiter.api.Test;
 
 class DashboardTabStripIT extends PlaywrightTestBase {
@@ -134,6 +135,63 @@ class DashboardTabStripIT extends PlaywrightTestBase {
                 "() => { const strip = document.getElementById('main-tabs'); return strip.scrollHeight - strip.clientHeight; }");
 
         assertThat(overflow).isEqualTo(0);
+    }
+
+    /** On a phone most tabs are outside the strip, and the features unhide some only after the hash is read. */
+    @Test
+    void aLinkedTabIsInViewOnANarrowScreen() {
+        page.setViewportSize(390, 844);
+        openDashboard("#scheduled-tasks", Dashboard.tabReadySelector("scheduled-tasks"));
+        assertSelectedTabInView("scheduled-tasks");
+
+        page.evaluate("() => { location.hash = '#overview'; }");
+        page.waitForSelector("#overview-tab.active");
+        assertSelectedTabInView("overview");
+
+        page.evaluate("() => { location.hash = '#loggers'; }");
+        page.waitForSelector("#loggers-tab.active");
+        assertSelectedTabInView("loggers");
+    }
+
+    @Test
+    void theKeyboardBringsATabIntoViewOnANarrowScreen() {
+        page.setViewportSize(390, 844);
+        openDashboard();
+        page.focus(Dashboard.tabButton("overview"));
+
+        page.keyboard().press("End");
+        assertSelectedTabInView(dashboard.visibleTabs().getLast());
+        page.keyboard().press("ArrowLeft");
+        page.keyboard().press("ArrowLeft");
+        page.keyboard().press("ArrowLeft");
+        assertSelectedTabInView(
+                dashboard.visibleTabs().get(dashboard.visibleTabs().size() - 4));
+        page.keyboard().press("Home");
+        assertSelectedTabInView("overview");
+    }
+
+    /** The dashboard refreshes by itself every few seconds, while someone looks for another tab. */
+    @Test
+    void aRefreshLeavesTheStripWhereItWasScrolled() {
+        page.setViewportSize(390, 844);
+        openDashboard();
+        page.evaluate("() => { document.getElementById('main-tabs').scrollLeft = 300; }");
+
+        refreshLeavingFocusInPlace("**/peekaboot/api/actuator/all/insights*");
+
+        assertThat(page.evaluate("() => document.getElementById('main-tabs').scrollLeft"))
+                .isEqualTo(300);
+    }
+
+    private void assertSelectedTabInView(String tabId) {
+        assertThat(dashboard.selectedTab()).isEqualTo(tabId);
+        BoundingBox strip = page.locator("#main-tabs").boundingBox();
+        BoundingBox tab = page.locator(Dashboard.tabButton(tabId)).boundingBox();
+        assertThat(tab.x).as("left edge of " + tabId).isGreaterThanOrEqualTo(strip.x - 1);
+        assertThat(tab.x + tab.width).as("right edge of " + tabId).isLessThanOrEqualTo(strip.x + strip.width + 1);
+        assertThat(page.evaluate("() => window.scrollY"))
+                .as("the page stays at its top")
+                .isEqualTo(0);
     }
 
     /**

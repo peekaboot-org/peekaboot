@@ -221,6 +221,15 @@ export function groupList(container, groups, {key, header, items, revision = ''}
     });
 }
 
+/** The strip alone: scrollIntoView() would move the page too, and focus() stops at a tab half in view. */
+function scrollIntoStrip(strip, tabButton) {
+    if (tabButton.offsetParent === null) return;
+    const outer = strip.getBoundingClientRect();
+    const inner = tabButton.getBoundingClientRect();
+    if (inner.left < outer.left) strip.scrollLeft -= outer.left - inner.left;
+    else if (inner.right > outer.right) strip.scrollLeft += inner.right - outer.right;
+}
+
 /**
  * tabStrip(container, tabs, {onSelect, initial, panel}) -> {select(id, {focus, silent})}
  *
@@ -238,10 +247,11 @@ export function groupList(container, groups, {key, header, items, revision = ''}
  * `count` is already display text (grouped, in whatever locale the caller formatted
  * it for) - this module renders it verbatim, never reformats it.
  *
- * `select(id)` (also returned to the caller) always updates the DOM; it invokes
- * `onSelect` too unless called with `{silent: true}` - the escape hatch a caller
- * needs to sync the strip's visual selection (e.g. from hash-driven routing)
- * without re-triggering the side effects `onSelect` runs for real user activation.
+ * `select(id)` (also returned to the caller) always updates the DOM and scrolls a strip
+ * its tabs outgrow to that tab; it invokes `onSelect` too unless called with
+ * `{silent: true}` - the escape hatch a caller needs to sync the strip's visual
+ * selection (e.g. from hash-driven routing) without re-triggering the side effects
+ * `onSelect` runs for real user activation.
  * `onSelect(id, {keyboard})` gets `keyboard: true` for an Arrow, Home or End move, so
  * a caller that records the selection can tell a walk along the strip from a click.
  */
@@ -273,6 +283,7 @@ export function tabStrip(container, tabs, {onSelect, initial, panel} = {}) {
             tabButton.setAttribute('aria-selected', String(active));
             tabButton.tabIndex = active ? 0 : -1;
             if (active && focus) tabButton.focus();
+            if (active) scrollIntoStrip(container, tabButton);
             if (active && panel && tabButton.id) panel.setAttribute('aria-labelledby', tabButton.id);
         });
         if (onSelect && !silent) onSelect(id, {keyboard});

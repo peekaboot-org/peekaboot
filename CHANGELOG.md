@@ -69,6 +69,9 @@
   one before, so Queries could open in the middle of its list. A tab now starts at its top and comes
   back where you left it, with the details you opened. The Logs tab, when left with a filter on, and
   the Spans tab, when it shows only one background task, come back unfiltered at the top.
+- **The dashboard's tab bar scrolls to the open tab.** In a window too narrow for all tabs, a link to
+  one further right, or moving there with the keyboard, could leave its name outside the bar or cut
+  off.
 
 ## 1.7.0 - 2026-12-19
 
