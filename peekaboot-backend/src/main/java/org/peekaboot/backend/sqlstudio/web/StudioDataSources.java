@@ -33,6 +33,12 @@ public final class StudioDataSources {
         return Optional.ofNullable(dataSources.get(name));
     }
 
+    /** Unknown as well for a name that is no data source. */
+    DatabaseProduct productOf(@Nullable String name) {
+        DataSource named = name == null ? null : dataSources.get(name);
+        return named == null ? DatabaseProduct.UNKNOWN : productOf(named);
+    }
+
     /** Unknown where the pool does not say it. Opens no connection. */
     public DatabaseProduct productOf(DataSource dataSource) {
         return urlInUse(dataSource).map(JdbcUrlParser::detectDatabaseProduct).orElse(DatabaseProduct.UNKNOWN);

@@ -34,6 +34,7 @@ import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.config.PeekabootWebConfig;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
+import org.peekaboot.backend.mapper.trace.HibernateSqlFormatter;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.problem.ApiProblemHandler;
 import org.peekaboot.backend.sqlstudio.Gate;
@@ -236,12 +237,34 @@ class SqlStudioControllerTest {
 
     @Test
     void formatsWithTheApplicationsFormatter() throws Exception {
-        MockMvc formatting = mvc(Duration.ofSeconds(30), sql -> sql.toUpperCase(Locale.ROOT));
+        MockMvc formatting = mvc(Duration.ofSeconds(30), new HibernateSqlFormatter());
 
         assertThat(json(get(formatting, "/data-sources")).path("formatter").asBoolean())
                 .isTrue();
-        assertThat(post(formatting, "/format", "{\"sql\": \"select 1\"}").getContentAsString())
-                .isEqualTo("{\"sql\":\"SELECT 1\"}");
+        assertThat(post(formatting, "/format", "{\"sql\": \"select 'a -- b' from t\"}")
+                        .getContentAsString())
+                .isEqualTo("{\"sql\":\"    select\\n        'a -- b' \\n    from\\n        t\"}");
+    }
+
+    /** A backtick quotes a name on MySQL and nothing elsewhere. */
+    @Test
+    void theDataSourcesProductDecidesHowTheSqlIsRead() throws Exception {
+        MockMvc formatting = mvc(Duration.ofSeconds(30), new HibernateSqlFormatter());
+        String sql = "\"sql\": \"select `a` from t\"";
+
+        assertThat(json(post(formatting, "/format", "{" + sql + "}"))
+                        .path("sql")
+                        .isNull())
+                .isTrue();
+        pool.setJdbcUrl("jdbc:mysql://localhost/orders");
+        assertThat(json(post(formatting, "/format", "{\"dataSource\": \"orders\", " + sql + "}"))
+                        .path("sql")
+                        .asString())
+                .contains("\n");
+        assertThat(json(post(formatting, "/format", "{\"dataSource\": \"gone\", " + sql + "}"))
+                        .path("sql")
+                        .isNull())
+                .isTrue();
     }
 
     @Test
@@ -257,6 +280,15 @@ class SqlStudioControllerTest {
             throw new IllegalStateException("odd SQL");
         });
         assertThat(post(choking, "/format", body).getContentAsString()).isEqualTo(nothing);
+    }
+
+    @Test
+    void sqlTheFormatterChangedFormatsToNull() throws Exception {
+        MockMvc formatting = mvc(Duration.ofSeconds(30), new HibernateSqlFormatter());
+
+        assertThat(post(formatting, "/format", "{\"sql\": \"delete from t -- where id = 1 and x = 2\"}")
+                        .getContentAsString())
+                .isEqualTo("{\"sql\":null}");
     }
 
     @ParameterizedTest
