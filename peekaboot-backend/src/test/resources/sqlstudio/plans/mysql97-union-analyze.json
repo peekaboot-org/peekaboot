@@ -1,0 +1,84 @@
+{
+  "query": "/* select#1 */ select `spike`.`big`.`amount` AS `amount` from `spike`.`big` union /* select#2 */ select `spike`.`small`.`v` AS `v` from `spike`.`small` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "union": true,
+            "inputs": [
+              {
+                "heading": "Limit table size: 5 unique row(s)",
+                "operation": "Table scan on big",
+                "table_name": "big",
+                "access_type": "table",
+                "actual_rows": 5.0,
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "amount"
+                ],
+                "estimated_rows": 200355.0,
+                "actual_last_row_ms": 0.060043,
+                "actual_first_row_ms": 0.058668,
+                "estimated_total_cost": 20171.75
+              },
+              {
+                "heading": "Limit table size: 5 unique row(s)",
+                "operation": "Table scan on small",
+                "table_name": "small",
+                "access_type": "table",
+                "actual_rows": null,
+                "schema_name": "spike",
+                "actual_loops": null,
+                "used_columns": [
+                  "v"
+                ],
+                "estimated_rows": 100.0,
+                "actual_last_row_ms": null,
+                "actual_first_row_ms": null,
+                "estimated_total_cost": 10.25
+              }
+            ],
+            "operation": "Union materialize with deduplication",
+            "access_type": "materialize",
+            "actual_rows": 5.0,
+            "actual_loops": 1,
+            "deduplication": true,
+            "estimated_rows": 200455.0,
+            "actual_last_row_ms": 0.089291,
+            "actual_first_row_ms": 0.089291,
+            "estimated_total_cost": 66369.78801843317,
+            "estimated_first_row_cost": 66369.78801843317
+          }
+        ],
+        "operation": "Table scan on <union temporary>",
+        "table_name": "<union temporary>",
+        "access_type": "table",
+        "actual_rows": 5.0,
+        "actual_loops": 1,
+        "used_columns": [
+          "amount"
+        ],
+        "estimated_rows": 200455.0,
+        "actual_last_row_ms": 0.09050100000000001,
+        "actual_first_row_ms": 0.090208,
+        "estimated_total_cost": 68877.97551843317,
+        "estimated_first_row_cost": 66369.8005309048
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "actual_rows": 5.0,
+    "actual_loops": 1,
+    "limit_offset": 0,
+    "estimated_rows": 5.0,
+    "actual_last_row_ms": 0.091458,
+    "actual_first_row_ms": 0.090875,
+    "estimated_total_cost": 66369.8505807913,
+    "estimated_first_row_cost": 66369.8005309048
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

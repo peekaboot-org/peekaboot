@@ -1,5 +1,9 @@
 package org.peekaboot.backend.sqlstudio.plan;
 
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.elements;
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.number;
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.text;
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.times;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.CTE_NAME;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.CTE_SCAN;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.FILTER;
@@ -11,12 +15,9 @@ import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.SUB_PLAN;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.childOf;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.children;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.commonTableOf;
-import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.elements;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.isGather;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.loopsOf;
-import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.number;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.relationshipOf;
-import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.text;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.typeOf;
 
 import java.util.ArrayList;
@@ -224,26 +225,31 @@ final class PostgresPlanTree {
         // parallel processes share one pass, and each counts as a loop
         Double passes = isParallel(json) ? above.gathers() : loops;
         if (passes == null || passes == 0) {
-            return new FullScan(null, null, null);
+            return new FullScan(null, null, null, null);
         }
         Double removed = number(json, "Rows Removed by Filter");
         double kept = rows * loops / passes;
         double read = kept + (removed == null ? 0 : removed) * loops / passes;
-        return new FullScan(read, kept, above.repeated() ? passes : null);
+        return new FullScan(read, null, kept, above.repeated() ? passes : null);
     }
 
     private FullScan expectedScan(JsonNode json, Above above) {
         Double kept = expectedRows(json, above);
+        Double size = json.has(FILTER) ? sizeOf(json) : kept;
         Double read = kept;
         if (above.mayStopEarly()) {
             read = null;
         } else if (json.has(FILTER)) {
-            Table table = tableOf(json);
-            Double size = table == null ? null : tableSizes.get(table);
             // a table smaller than what is kept of it has old statistics
             read = size == null || kept == null || size <= kept ? null : size;
         }
-        return new FullScan(read, kept, above.expectedPasses());
+        Double atMost = size == null || kept == null || size < kept ? null : size;
+        return new FullScan(read, atMost, kept, above.expectedPasses());
+    }
+
+    private @Nullable Double sizeOf(JsonNode json) {
+        Table table = tableOf(json);
+        return table == null ? null : tableSizes.get(table);
     }
 
     /** PostgreSQL estimates the rows of one process where several share a table. */
@@ -350,9 +356,5 @@ final class PostgresPlanTree {
 
     private static boolean moreThanOne(@Nullable Double value) {
         return value != null && value > 1;
-    }
-
-    private static @Nullable Double times(@Nullable Double value, @Nullable Double factor) {
-        return value == null || factor == null ? null : Double.valueOf(value * factor);
     }
 }

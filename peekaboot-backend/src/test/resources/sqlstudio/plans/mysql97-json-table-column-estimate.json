@@ -1,0 +1,74 @@
+{
+  "query": "/* select#1 */ select `j`.`n` AS `n`,(/* select#2 */ select count(0) AS `c` from `spike`.`h` where (`spike`.`h`.`a` <> `j`.`n`) group by `spike`.`h`.`b` order by `c` desc limit 1) AS `x` from json_table(concat('[1',repeat(',2',999),']'), '$[*]' columns (`n` int path '$')) `j`",
+  "query_plan": {
+    "operation": "Materialize table function",
+    "access_type": "materialized_table_function",
+    "estimated_rows": 2.0,
+    "estimated_total_cost": 2.725,
+    "inputs_from_select_list": [
+      {
+        "limit": 1,
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "operation": "Table scan on h",
+                            "table_name": "h",
+                            "access_type": "table",
+                            "schema_name": "spike",
+                            "used_columns": [
+                              "id",
+                              "a",
+                              "b"
+                            ],
+                            "estimated_rows": 100.0,
+                            "estimated_total_cost": 9.249999761581421
+                          }
+                        ],
+                        "condition": "(h.a <> j.n)",
+                        "operation": "Filter: (h.a <> j.n)",
+                        "access_type": "filter",
+                        "estimated_rows": 89.99999761581421,
+                        "filter_columns": [
+                          "j.n",
+                          "spike.h.a"
+                        ],
+                        "estimated_total_cost": 9.249999761581421
+                      }
+                    ],
+                    "operation": "Aggregate using temporary table",
+                    "access_type": "temp_table_aggregate"
+                  }
+                ],
+                "operation": "Table scan on <temporary>",
+                "table_name": "<temporary>",
+                "access_type": "table"
+              }
+            ],
+            "operation": "Sort: c DESC, limit input to 1 row(s) per chunk",
+            "access_type": "sort",
+            "sort_fields": [
+              "c DESC"
+            ],
+            "per_chunk_limit": 1
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "operation": "Limit: 1 row(s)",
+        "access_type": "limit",
+        "limit_offset": 0,
+        "subquery_location": "projection"
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

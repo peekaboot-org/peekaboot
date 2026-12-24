@@ -1,0 +1,100 @@
+{
+  "query": "/* select#1 */ select `m`.`id` AS `id` from `spike`.`md` `m` where exists(/* select#2 */ select 1 from `spike`.`h` where (`spike`.`h`.`a` <> `m`.`b`) group by `spike`.`h`.`b` having (count(0) > 1000)) order by `m`.`id` limit 50",
+  "query_plan": {
+    "limit": 50,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "m",
+            "covering": false,
+            "operation": "Index scan on m using PRIMARY",
+            "index_name": "PRIMARY",
+            "table_name": "md",
+            "access_type": "index",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "b"
+            ],
+            "estimated_rows": 50.0,
+            "index_access_type": "index_scan",
+            "estimated_total_cost": 0.085
+          },
+          {
+            "limit": 1,
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "inputs": [
+                              {
+                                "operation": "Table scan on h",
+                                "table_name": "h",
+                                "access_type": "table",
+                                "schema_name": "spike",
+                                "used_columns": [
+                                  "id",
+                                  "a",
+                                  "b"
+                                ],
+                                "estimated_rows": 100.0,
+                                "estimated_total_cost": 9.249999761581421
+                              }
+                            ],
+                            "condition": "(h.a <> m.b)",
+                            "operation": "Filter: (h.a <> m.b)",
+                            "access_type": "filter",
+                            "estimated_rows": 89.99999761581421,
+                            "filter_columns": [
+                              "m.b",
+                              "spike.h.a"
+                            ],
+                            "estimated_total_cost": 9.249999761581421
+                          }
+                        ],
+                        "operation": "Aggregate using temporary table",
+                        "access_type": "temp_table_aggregate"
+                      }
+                    ],
+                    "operation": "Table scan on <temporary>",
+                    "table_name": "<temporary>",
+                    "access_type": "table"
+                  }
+                ],
+                "condition": "(count(0) > 1000)",
+                "operation": "Filter: (count(0) > 1000)",
+                "access_type": "filter",
+                "filter_columns": []
+              }
+            ],
+            "heading": "Select #2 (subquery in condition; dependent)",
+            "subquery": true,
+            "dependent": true,
+            "operation": "Limit: 1 row(s)",
+            "access_type": "limit",
+            "limit_offset": 0,
+            "subquery_location": "condition"
+          }
+        ],
+        "condition": "exists(select #2)",
+        "operation": "Filter: exists(select #2)",
+        "access_type": "filter",
+        "estimated_rows": 50.0,
+        "filter_columns": [],
+        "estimated_total_cost": 0.085
+      }
+    ],
+    "operation": "Limit: 50 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 50.0,
+    "estimated_total_cost": 0.085
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

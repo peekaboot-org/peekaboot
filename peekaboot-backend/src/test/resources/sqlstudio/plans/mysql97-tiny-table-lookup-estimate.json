@@ -1,0 +1,52 @@
+{
+  "query": "/* select#1 */ select `c`.`id` AS `id`,(/* select#2 */ select `b`.`lo` from `spike`.`brackets` `b` where (`b`.`hi` = `c`.`id`)) AS `lo` from `spike`.`customers` `c`",
+  "query_plan": {
+    "alias": "c",
+    "covering": true,
+    "operation": "Covering index scan on c using PRIMARY",
+    "index_name": "PRIMARY",
+    "table_name": "customers",
+    "access_type": "index",
+    "schema_name": "spike",
+    "used_columns": [
+      "id"
+    ],
+    "estimated_rows": 2000.0,
+    "index_access_type": "index_scan",
+    "estimated_total_cost": 201.5,
+    "inputs_from_select_list": [
+      {
+        "inputs": [
+          {
+            "alias": "b",
+            "operation": "Table scan on b",
+            "table_name": "brackets",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "lo",
+              "hi"
+            ],
+            "estimated_rows": 3.0,
+            "estimated_total_cost": 0.35000000298023226
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "condition": "(b.hi = c.id)",
+        "dependent": true,
+        "operation": "Filter: (b.hi = c.id)",
+        "access_type": "filter",
+        "estimated_rows": 1.0000000298023224,
+        "filter_columns": [
+          "b.hi",
+          "c.id"
+        ],
+        "subquery_location": "projection",
+        "estimated_total_cost": 0.35000000298023226
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

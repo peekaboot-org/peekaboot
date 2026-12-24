@@ -1,0 +1,108 @@
+{
+  "query": "/* select#1 */ select `i`.`id` AS `id`,`i`.`order_id` AS `order_id`,`i`.`customer_id` AS `customer_id`,`i`.`qty` AS `qty`,`i`.`note` AS `note`,`d`.`qty` AS `qty` from `spike`.`items` `i` left join (/* select#2 */ select distinct `spike`.`items`.`qty` AS `qty` from `spike`.`items` limit 5000) `d` on((`d`.`qty` = `i`.`id`)) where true",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "i",
+        "operation": "Table scan on i",
+        "table_name": "items",
+        "access_type": "table",
+        "schema_name": "spike",
+        "used_columns": [
+          "id",
+          "order_id",
+          "customer_id",
+          "qty",
+          "note"
+        ],
+        "estimated_rows": 2000.0,
+        "estimated_total_cost": 202.0
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "limit": 5000,
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "heading": "Limit table size: 5000 unique row(s)",
+                            "operation": "Table scan on items",
+                            "table_name": "items",
+                            "access_type": "table",
+                            "schema_name": "spike",
+                            "used_columns": [
+                              "id",
+                              "qty"
+                            ],
+                            "estimated_rows": 2000.0,
+                            "estimated_total_cost": 202.0
+                          }
+                        ],
+                        "operation": "Temporary table with deduplication",
+                        "temp_table": true,
+                        "access_type": "materialize",
+                        "deduplication": true,
+                        "estimated_rows": 2000.0,
+                        "estimated_total_cost": 662.8294930875576,
+                        "estimated_first_row_cost": 662.8294930875576
+                      }
+                    ],
+                    "operation": "Table scan on <temporary>",
+                    "table_name": "<temporary>",
+                    "access_type": "table",
+                    "estimated_rows": 2000.0,
+                    "estimated_total_cost": 690.3294930875576,
+                    "estimated_first_row_cost": 662.8432430875575
+                  }
+                ],
+                "operation": "Limit: 5000 row(s)",
+                "access_type": "limit",
+                "limit_offset": 0,
+                "estimated_rows": 2000.0,
+                "estimated_total_cost": 690.3294930875576,
+                "estimated_first_row_cost": 662.8432430875575
+              }
+            ],
+            "operation": "Materialize",
+            "access_type": "materialize",
+            "estimated_rows": 2000.0,
+            "estimated_total_cost": 1151.1589861751152,
+            "estimated_first_row_cost": 1151.1589861751152
+          }
+        ],
+        "covering": true,
+        "operation": "Covering index lookup on d using <auto_key0> (qty = i.id)",
+        "index_name": "<auto_key0>",
+        "table_name": "d",
+        "access_type": "index",
+        "key_columns": [
+          "qty"
+        ],
+        "used_columns": [
+          "qty"
+        ],
+        "estimated_rows": 10.0,
+        "lookup_condition": "qty = i.id",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "spike.i.id"
+        ],
+        "estimated_total_cost": 1153.6594861751153,
+        "estimated_first_row_cost": 1151.4090361751153
+      }
+    ],
+    "join_type": "left join",
+    "operation": "Nested loop left join",
+    "access_type": "join",
+    "estimated_rows": 4000000.0,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 405202.0
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

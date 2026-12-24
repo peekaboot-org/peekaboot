@@ -22,6 +22,9 @@ final class TestImages {
 
     static final String MYSQL = image("mysql");
 
+    /** The oldest MySQL with real timings; the demo runs the newest. */
+    static final String MYSQL_8_4 = "mysql:8.4.13";
+
     /** Not in the demo. */
     static final String MARIADB = "mariadb:13.1.2";
 

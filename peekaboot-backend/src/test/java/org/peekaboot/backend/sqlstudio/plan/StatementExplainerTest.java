@@ -192,15 +192,16 @@ class StatementExplainerTest {
     /** MySQL's driver connects to MariaDB as well and calls it MySQL. */
     @ParameterizedTest
     @CsvSource({
-        "H2, 2.4.240 (2025-09-22), true",
-        "MariaDB, 11.8.3-MariaDB, true",
-        "MySQL, 5.5.5-10.11.6-MariaDB-1:10.11.6+maria~ubu2204, true",
-        "MySQL, 9.7.0, false",
-        "PostgreSQL, 19.0, false"
+        "H2, 2.4.240 (2025-09-22), true, false",
+        "MariaDB, 11.8.3-MariaDB, true, false",
+        "MySQL, 5.5.5-10.11.6-MariaDB-1:10.11.6+maria~ubu2204, true, false",
+        "MySQL, 9.7.0, false, true",
+        "PostgreSQL, 19.0, false, false"
     })
-    void theRawReaderKnowsItsDatabasesByTheServer(String product, String version, boolean supported)
+    void theReadersKnowTheirDatabasesByTheServer(String product, String version, boolean raw, boolean mySql)
             throws SQLException {
-        assertThat(new RawPlanReader().supports(server(product, version))).isEqualTo(supported);
+        assertThat(new RawPlanReader().supports(server(product, version))).isEqualTo(raw);
+        assertThat(new MySqlPlanReader().supports(server(product, version))).isEqualTo(mySql);
     }
 
     @Test

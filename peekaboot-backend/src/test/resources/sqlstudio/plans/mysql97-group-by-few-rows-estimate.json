@@ -1,0 +1,91 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id`,(/* select#2 */ select count(0) AS `c` from `spike`.`items` `i` where (`i`.`customer_id` = `s`.`id`) group by `i`.`qty` order by `c` desc limit 1) AS `c` from `spike`.`small` `s` where (`s`.`v` = 3)",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "operation": "Table scan on s",
+        "table_name": "small",
+        "access_type": "table",
+        "schema_name": "spike",
+        "used_columns": [
+          "id",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "estimated_total_cost": 10.25
+      }
+    ],
+    "condition": "(s.v = 3)",
+    "operation": "Filter: (s.v = 3)",
+    "access_type": "filter",
+    "estimated_rows": 10.000000149011612,
+    "filter_columns": [
+      "s.v"
+    ],
+    "estimated_total_cost": 10.25,
+    "inputs_from_select_list": [
+      {
+        "limit": 1,
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "alias": "i",
+                        "covering": false,
+                        "operation": "Index lookup on i using k_c (customer_id = s.id)",
+                        "index_name": "k_c",
+                        "table_name": "items",
+                        "access_type": "index",
+                        "key_columns": [
+                          "customer_id"
+                        ],
+                        "schema_name": "spike",
+                        "used_columns": [
+                          "id",
+                          "customer_id",
+                          "qty"
+                        ],
+                        "estimated_rows": 10.0,
+                        "lookup_condition": "customer_id = s.id",
+                        "index_access_type": "index_lookup",
+                        "lookup_references": [
+                          "spike.s.id"
+                        ],
+                        "estimated_total_cost": 3.5
+                      }
+                    ],
+                    "operation": "Aggregate using temporary table",
+                    "access_type": "temp_table_aggregate"
+                  }
+                ],
+                "operation": "Table scan on <temporary>",
+                "table_name": "<temporary>",
+                "access_type": "table"
+              }
+            ],
+            "operation": "Sort: c DESC, limit input to 1 row(s) per chunk",
+            "access_type": "sort",
+            "sort_fields": [
+              "c DESC"
+            ],
+            "per_chunk_limit": 1
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "operation": "Limit: 1 row(s)",
+        "access_type": "limit",
+        "limit_offset": 0,
+        "subquery_location": "projection"
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

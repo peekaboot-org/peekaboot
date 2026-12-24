@@ -1,0 +1,101 @@
+{
+  "query": "/* select#1 */ select `o`.`id` AS `id`,(/* select#2 */ select `b`.`lo` from `spike`.`brackets` `b` where (`b`.`hi` > `o`.`total`) limit 1) AS `lo` from `spike`.`bills` `o` where (`o`.`id` < 7000)",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "o",
+        "ranges": [
+          "(id < 7000)"
+        ],
+        "covering": false,
+        "operation": "Index range scan on o using PRIMARY over (id < 7000)",
+        "index_name": "PRIMARY",
+        "table_name": "bills",
+        "access_type": "index",
+        "actual_rows": 6999.0,
+        "key_columns": [
+          "id"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "total"
+        ],
+        "estimated_rows": 12988.0,
+        "index_access_type": "index_range_scan",
+        "actual_last_row_ms": 0.907891,
+        "actual_first_row_ms": 0.094959,
+        "estimated_total_cost": 2602.157083060468
+      }
+    ],
+    "condition": "(o.id < 7000)",
+    "operation": "Filter: (o.id < 7000)",
+    "access_type": "filter",
+    "actual_rows": 6999.0,
+    "actual_loops": 1,
+    "estimated_rows": 12988.0,
+    "filter_columns": [
+      "o.id"
+    ],
+    "actual_last_row_ms": 1.351926,
+    "actual_first_row_ms": 0.10225000000000001,
+    "estimated_total_cost": 2602.157083060468,
+    "inputs_from_select_list": [
+      {
+        "limit": 1,
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "b",
+                "operation": "Table scan on b",
+                "table_name": "brackets",
+                "access_type": "table",
+                "actual_rows": 2.3049007001000144,
+                "schema_name": "spike",
+                "actual_loops": 6999,
+                "used_columns": [
+                  "lo",
+                  "hi"
+                ],
+                "estimated_rows": 3.0,
+                "actual_last_row_ms": 0.0006189128446920988,
+                "actual_first_row_ms": 0.0005446909558508359,
+                "estimated_total_cost": 0.35000000298023226
+              }
+            ],
+            "condition": "(b.hi > o.total)",
+            "operation": "Filter: (b.hi > o.total)",
+            "access_type": "filter",
+            "actual_rows": 1.0,
+            "actual_loops": 6999,
+            "estimated_rows": 1.0000000298023224,
+            "filter_columns": [
+              "b.hi",
+              "o.total"
+            ],
+            "actual_last_row_ms": 0.000836565223603372,
+            "actual_first_row_ms": 0.000836565223603372,
+            "estimated_total_cost": 0.35000000298023226
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "operation": "Limit: 1 row(s)",
+        "access_type": "limit",
+        "actual_rows": 1.0,
+        "actual_loops": 6999,
+        "limit_offset": 0,
+        "estimated_rows": 1.0,
+        "subquery_location": "projection",
+        "actual_last_row_ms": 0.0009595626518074012,
+        "actual_first_row_ms": 0.0009329369909987142,
+        "estimated_total_cost": 0.35000000298023226
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

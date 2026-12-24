@@ -1,0 +1,66 @@
+{
+  "query": "/* select#1 */ select count(0) AS `count(*)` from `spike`.`small` `my tab` join `spike`.`items` `a.b` where (`a.b`.`qty` > `my tab`.`v`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "a.b",
+                "operation": "Table scan on a.b",
+                "table_name": "items",
+                "access_type": "table",
+                "schema_name": "spike",
+                "used_columns": [
+                  "qty"
+                ],
+                "estimated_rows": 2000.0,
+                "estimated_total_cost": 0.7381647995540074
+              },
+              {
+                "alias": "my tab",
+                "heading": "Hash",
+                "operation": "Table scan on my tab",
+                "table_name": "small",
+                "access_type": "table",
+                "schema_name": "spike",
+                "used_columns": [
+                  "v"
+                ],
+                "estimated_rows": 100.0,
+                "estimated_total_cost": 10.25
+              }
+            ],
+            "join_type": "inner join",
+            "operation": "Inner hash join (no condition)",
+            "access_type": "join",
+            "join_columns": [],
+            "estimated_rows": 66659.9988937378,
+            "hash_condition": [],
+            "join_algorithm": "hash",
+            "estimated_total_cost": 20017.406481061662
+          }
+        ],
+        "condition": "(`a.b`.qty > `my tab`.v)",
+        "operation": "Filter: (`a.b`.qty > `my tab`.v)",
+        "access_type": "filter",
+        "estimated_rows": 66659.9988937378,
+        "filter_columns": [
+          "`a.b`.qty",
+          "`my tab`.v"
+        ],
+        "estimated_total_cost": 20017.406481061662
+      }
+    ],
+    "functions": [
+      "count(0)"
+    ],
+    "operation": "Aggregate: count(0)",
+    "access_type": "aggregate",
+    "estimated_rows": 1.0,
+    "estimated_total_cost": 35376.85323077083
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

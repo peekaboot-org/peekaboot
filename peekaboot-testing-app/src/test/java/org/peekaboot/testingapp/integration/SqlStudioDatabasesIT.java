@@ -52,13 +52,16 @@ import org.peekaboot.backend.sqlstudio.StudioConnection;
 import org.peekaboot.backend.sqlstudio.StudioConnections;
 import org.peekaboot.backend.sqlstudio.plan.Finding;
 import org.peekaboot.backend.sqlstudio.plan.FindingType;
+import org.peekaboot.backend.sqlstudio.plan.MySqlPlanReader;
 import org.peekaboot.backend.sqlstudio.plan.PlanCall;
 import org.peekaboot.backend.sqlstudio.plan.PlanReaders;
 import org.peekaboot.backend.sqlstudio.plan.PostgresPlanReader;
+import org.peekaboot.backend.sqlstudio.plan.RawPlanReader;
 import org.peekaboot.backend.sqlstudio.plan.StatementExplainer;
 import org.peekaboot.backend.sqlstudio.plan.StatementPlan;
 import org.peekaboot.testsupport.LogCapture;
 import org.peekaboot.testsupport.SettledHikariDataSource;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.testcontainers.containers.JdbcDatabaseContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.mysql.MySQLContainer;
@@ -77,6 +80,10 @@ class SqlStudioDatabasesIT {
 
     @Container
     static final MySQLContainer MYSQL = new MySQLContainer(TestImages.MYSQL);
+
+    /** Writes its plans in another version of the format than 9.7 unless it is told to. */
+    @Container
+    static final MySQLContainer MYSQL_84 = new MySQLContainer(TestImages.MYSQL_8_4);
 
     @Container
     static final MySQLContainer MARIADB =
@@ -143,6 +150,15 @@ class SqlStudioDatabasesIT {
 
         Connection connect() throws SQLException {
             return SqlStudioDatabasesIT.connect(container());
+        }
+    }
+
+    enum MySqlVersion {
+        MYSQL_9_7,
+        MYSQL_8_4;
+
+        MySQLContainer container() {
+            return this == MYSQL_9_7 ? MYSQL : MYSQL_84;
         }
     }
 
@@ -840,6 +856,21 @@ class SqlStudioDatabasesIT {
                 .containsExactly(FindingType.DISCARDING_SCAN);
     }
 
+    /** Only the size of the table tells that all passes together read little. */
+    @Test
+    void aSmallTableMayBeScannedForEachRow() throws SQLException {
+        execute(Engine.POSTGRESQL, "create table u (id int) with (autovacuum_enabled = off)");
+        execute(Engine.POSTGRESQL, "insert into u values (1), (2), (3)");
+        execute(Engine.POSTGRESQL, "insert into t select x from generate_series(1, 2000) x");
+        execute(Engine.POSTGRESQL, "analyze t");
+        String sql = "select id, (select u.id from u where u.id = t.id) from t";
+        assertThat(explain(sql, false).findings()).extracting(Finding::type).containsExactly(FindingType.REPEATED_SCAN);
+
+        execute(Engine.POSTGRESQL, "analyze u");
+
+        assertThat(explain(sql, false).findings()).isEmpty();
+    }
+
     /** On twice the pages it had when it was analyzed. */
     @Test
     void aTableThatHasGrownIsReckonedAsThePlannerDoes() throws SQLException {
@@ -903,15 +934,231 @@ class SqlStudioDatabasesIT {
                 .hasMessageContaining("syntax error");
     }
 
+    @ParameterizedTest
+    @EnumSource
+    void aMySqlPlanIsReadWithTimingsAndWithout(MySqlVersion version) throws SQLException {
+        try (HikariDataSource pool = newPool(version.container())) {
+            createNumbers(version.container());
+
+            StatementPlan estimated = explain(pool, "select id from numbers where value = 5", false);
+            StatementPlan measured = explain(pool, "select id from numbers where value = 5", true);
+
+            assertThat(estimated.root()).isNotNull();
+            assertThat(estimated.root().timeMs()).isNull();
+            assertThat(estimated.findings()).extracting(Finding::type).containsExactly(FindingType.LARGE_SCAN);
+            assertThat(measured.root()).isNotNull();
+            assertThat(measured.root().timeMs()).isPositive();
+            assertThat(measured.findings())
+                    .extracting(Finding::type)
+                    // whether a step takes 10 ms is up to the host
+                    .filteredOn(type -> type != FindingType.SLOWEST_STEP)
+                    .containsExactly(FindingType.DISCARDING_SCAN);
+            assertThat(measured.findings().getFirst().text())
+                    .startsWith("Read 20,000 rows of test.numbers and kept 1.");
+        }
+    }
+
+    /** The table was analyzed while it was empty, and the server has read it anew since. */
+    @ParameterizedTest
+    @EnumSource
+    void statisticsOlderThanTheRowsAreFound(MySqlVersion version) throws SQLException {
+        MySQLContainer server = version.container();
+        createNumbers(server);
+        execute(server, "drop table if exists loaded");
+        execute(server, "create table loaded (id int primary key, value int) stats_auto_recalc = 0");
+        execute(server, "analyze table loaded");
+        execute(server, "insert into loaded select id, value from numbers");
+        try (Connection admin = DriverManager.getConnection(server.getJdbcUrl(), "root", server.getPassword());
+                Statement asAdmin = admin.createStatement();
+                HikariDataSource pool = newPool(server)) {
+            asAdmin.execute("flush tables test.loaded");
+
+            assertThat(explain(pool, "select id from loaded where value > 0", true)
+                            .findings())
+                    .extracting(Finding::type)
+                    .contains(FindingType.ESTIMATE_OFF);
+            assertThat(explain(pool, "select id from numbers where value > 0", true)
+                            .findings())
+                    .extracting(Finding::type)
+                    .doesNotContain(FindingType.ESTIMATE_OFF);
+        }
+    }
+
+    /** MySQL 8.4 starts with version 1, which has no timings. */
+    @ParameterizedTest
+    @CsvSource({
+        "select 1, false",
+        "select 1, true",
+        "select nothing, true",
+        "select sleep(5), true",
+    })
+    void thePlanFormatIsRestoredForTheNextBorrower(String sql, boolean timings) throws SQLException {
+        try (HikariDataSource hikari = newPool(MYSQL_84);
+                Connection only = connect(MYSQL_84)) {
+            for (DataSource dataSource : List.of(hikari, new SingleConnectionDataSource(only, true))) {
+                Throwable failure = catchThrowable(
+                        () -> explainer(Duration.ofSeconds(1)).explain("a", "db", dataSource, sql, timings));
+
+                assertThat(failure == null).isEqualTo("select 1".equals(sql));
+                assertThat(planFormat(dataSource)).isEqualTo("1");
+            }
+        }
+    }
+
+    @Test
+    void thePlanFormatIsRestoredAfterACancel() throws SQLException {
+        try (Connection only = connect(MYSQL_84)) {
+            DataSource dataSource = new SingleConnectionDataSource(only, true);
+            CompletableFuture<Throwable> failure = CompletableFuture.supplyAsync(
+                    () -> catchThrowable(() -> explain(dataSource, "select sleep(20)", true)));
+            await().until(() -> count(
+                            MYSQL_84,
+                            "select count(*) from information_schema.processlist"
+                                    + " where info like 'explain analyze%' and state = 'User sleep'")
+                    == 1);
+
+            assertThat(running.cancel("a")).isTrue();
+
+            assertThat(failure).succeedsWithin(ENDS_WITHIN).isInstanceOf(StatementCancelledException.class);
+            assertThat(planFormat(dataSource)).isEqualTo("1");
+        }
+    }
+
+    /** Another pool than Hikari would lend it out again, with a setting the application did not make. */
+    @Test
+    void aConnectionThatKeepsThePlanFormatIsDropped() throws SQLException {
+        try (Connection only = connect(MYSQL_84);
+                LogCapture log = LogCapture.attach(MySqlPlanReader.class);
+                LogCapture studioLog = LogCapture.attach(StudioConnection.class)) {
+            DataSource failingToRestore = ProxyDataSourceBuilder.create(new SingleConnectionDataSource(only, true))
+                    .beforeQuery((_, queries) -> {
+                        if (queries.getFirst().getQuery().endsWith("explain_json_format_version = 1")) {
+                            throw new IllegalStateException("not restored");
+                        }
+                    })
+                    .buildProxy();
+
+            Throwable failure = catchThrowable(() -> explain(failingToRestore, "select 1", false));
+
+            assertThat(only.isClosed()).isTrue();
+            assertThat(failure).isInstanceOf(SQLException.class);
+            assertThat(warnings(log))
+                    .containsExactly("SQL Studio could not restore explain_json_format_version and drops the"
+                            + " connection: java.lang.IllegalStateException: not restored");
+            assertThat(warnings(studioLog)).isNotEmpty();
+        }
+    }
+
+    /** MySQL fills a derived table while it plans. */
+    @ParameterizedTest
+    @EnumSource
+    void aFunctionThatWritesInADerivedTableLeavesNoRow(MySqlVersion version) throws SQLException {
+        MySQLContainer server = version.container();
+        try (Connection admin = DriverManager.getConnection(server.getJdbcUrl(), "root", server.getPassword());
+                Statement asAdmin = admin.createStatement();
+                HikariDataSource pool = newPool(server)) {
+            asAdmin.execute("set global log_bin_trust_function_creators = 1");
+            execute(server, "create table if not exists written (id int)");
+            execute(server, "drop function if exists writes");
+            execute(
+                    server,
+                    "create function writes() returns int modifies sql data"
+                            + " begin insert into written values (1); return 1; end");
+
+            for (boolean timings : List.of(false, true)) {
+                assertThatThrownBy(() -> explain(pool, "select * from (select writes()) as d", timings))
+                        .isInstanceOf(SQLException.class)
+                        .hasMessageContaining("READ ONLY transaction");
+            }
+
+            assertThat(count(server, "select count(*) from written")).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"delete from t", "insert into t values (2)", "update t set id = 2"})
+    void mySqlDoesNotExplainAChange(String sql) {
+        assertThatThrownBy(() -> explain(pool(Engine.MYSQL), sql, false))
+                .isInstanceOf(StatementRefusedException.class)
+                .hasMessage("MySQL does not explain a change to rows on a read-only connection."
+                        + " Explain a SELECT with the same conditions instead.");
+    }
+
+    @Test
+    void mariaDbsPlanIsShownAsText() throws SQLException {
+        try (HikariDataSource pool = newPool(MARIADB)) {
+            createNumbers(MARIADB);
+
+            StatementPlan plan = explain(pool, "select id from numbers where value = 5", false);
+
+            assertThat(plan.root()).isNull();
+            assertThat(plan.findings()).isEmpty();
+            assertThat(plan.raw().lines()).hasSize(2).first().asString().startsWith("id\tselect_type\ttable\ttype\t");
+            assertThat(plan.raw().lines().skip(1)).singleElement().asString().contains("SIMPLE\tnumbers\tALL\t");
+            assertThatThrownBy(() -> explain(pool, "select 1", true))
+                    .isInstanceOf(StatementRefusedException.class)
+                    .hasMessage("SQL Studio cannot read real timings from this database.");
+        }
+    }
+
+    /** MariaDB does not know the setting either, and stands in for a MySQL before 8.3. */
+    @Test
+    void aServerWithoutThePlanFormatGivesText() throws SQLException {
+        CheckedStatement statement = new CheckedStatement("select 1", "SELECT", StatementKind.QUERY, false);
+        PlanCall call = new PlanCall() {
+            @Override
+            public <T> T run(Statement running, SqlCall<T> call) throws SQLException {
+                return call.call();
+            }
+        };
+        try (Connection connection = connect(MARIADB)) {
+            StatementPlan plan = new MySqlPlanReader().explain(connection, statement, false, call);
+
+            assertThat(plan.root()).isNull();
+            assertThat(plan.raw()).startsWith("id\tselect_type\t");
+            assertThatThrownBy(() -> new MySqlPlanReader().explain(connection, statement, true, call))
+                    .isInstanceOf(StatementRefusedException.class)
+                    .hasMessage("Real timings need MySQL 8.3 or later.");
+        }
+    }
+
+    /** One of its 20,000 rows has the value 5. */
+    private static void createNumbers(MySQLContainer server) throws SQLException {
+        execute(server, "drop table if exists numbers");
+        // the default 20 random pages put the 20,000 rows anywhere between 6,000 and 41,000
+        execute(server, "create table numbers (id int primary key, value int) stats_sample_pages = 1000");
+        execute(
+                server,
+                "insert into numbers with recursive one_to_ten (x) as"
+                        + " (select 1 union all select x + 1 from one_to_ten where x < 10)"
+                        + " select n, n from (select a.x + 10 * (b.x - 1) + 100 * (c.x - 1) + 1000 * (d.x - 1)"
+                        + " + 10000 * (e.x - 1) as n from one_to_ten a, one_to_ten b, one_to_ten c, one_to_ten d,"
+                        + " one_to_ten e where e.x <= 2) as numbered");
+        execute(server, "analyze table numbers");
+    }
+
+    private static String planFormat(DataSource dataSource) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery("select @@session.explain_json_format_version")) {
+            assertThat(result.next()).isTrue();
+            return result.getString(1);
+        }
+    }
+
     private StatementPlan explain(String sql, boolean timings) throws SQLException {
-        return explainer(Duration.ofSeconds(30)).explain("a", "db", pool(Engine.POSTGRESQL), sql, timings);
+        return explain(pool(Engine.POSTGRESQL), sql, timings);
+    }
+
+    private StatementPlan explain(DataSource dataSource, String sql, boolean timings) throws SQLException {
+        return explainer(Duration.ofSeconds(30)).explain("a", "db", dataSource, sql, timings);
     }
 
     private StatementExplainer explainer(Duration timeout) {
         return new StatementExplainer(
                 new StudioConnections(new HikariPoolInfo()::evict, _ -> DatabaseProduct.UNKNOWN),
                 running,
-                new PlanReaders(List.of(new PostgresPlanReader())),
+                new PlanReaders(List.of(new PostgresPlanReader(), new MySqlPlanReader(), new RawPlanReader())),
                 timeout);
     }
 

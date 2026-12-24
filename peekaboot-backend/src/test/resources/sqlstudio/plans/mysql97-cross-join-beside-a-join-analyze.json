@@ -1,0 +1,137 @@
+{
+  "query": "/* select#1 */ select `c`.`id` AS `id`,`b`.`id` AS `id`,`p`.`id` AS `id` from `spike`.`customers` `c` join `spike`.`bills` `b` join `spike`.`products` `p` where ((`b`.`customer_id` = `c`.`id`) and (`p`.`category` = 'cat1') and (`c`.`id` < 20))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "p",
+            "operation": "Table scan on p",
+            "table_name": "products",
+            "access_type": "table",
+            "actual_rows": 300.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "category"
+            ],
+            "estimated_rows": 300.0,
+            "actual_last_row_ms": 0.037537,
+            "actual_first_row_ms": 0.0045000000000000005,
+            "estimated_total_cost": 0.2732458328559686
+          }
+        ],
+        "condition": "(p.category = 'cat1')",
+        "operation": "Filter: (p.category = 'cat1')",
+        "access_type": "filter",
+        "actual_rows": 25.0,
+        "actual_loops": 1,
+        "estimated_rows": 30.000000447034836,
+        "filter_columns": [
+          "p.category"
+        ],
+        "actual_last_row_ms": 0.058041,
+        "actual_first_row_ms": 0.005541,
+        "estimated_total_cost": 0.2732458328559686
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "c",
+                "ranges": [
+                  "(id < 20)"
+                ],
+                "covering": true,
+                "operation": "Covering index range scan on c using PRIMARY over (id < 20)",
+                "index_name": "PRIMARY",
+                "table_name": "customers",
+                "access_type": "index",
+                "actual_rows": 19.0,
+                "key_columns": [
+                  "id"
+                ],
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "id"
+                ],
+                "estimated_rows": 19.0,
+                "index_access_type": "index_range_scan",
+                "actual_last_row_ms": 0.014171,
+                "actual_first_row_ms": 0.0125,
+                "estimated_total_cost": 4.065747995764635
+              }
+            ],
+            "condition": "(c.id < 20)",
+            "operation": "Filter: (c.id < 20)",
+            "access_type": "filter",
+            "actual_rows": 19.0,
+            "actual_loops": 1,
+            "estimated_rows": 19.0,
+            "filter_columns": [
+              "c.id"
+            ],
+            "actual_last_row_ms": 0.017043,
+            "actual_first_row_ms": 0.014292,
+            "estimated_total_cost": 4.065747995764635
+          },
+          {
+            "alias": "b",
+            "covering": true,
+            "operation": "Covering index lookup on b using k_customer (customer_id = c.id)",
+            "index_name": "k_customer",
+            "table_name": "bills",
+            "access_type": "index",
+            "actual_rows": 6.0,
+            "key_columns": [
+              "customer_id"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 19,
+            "used_columns": [
+              "id",
+              "customer_id"
+            ],
+            "estimated_rows": 5.855599880218506,
+            "lookup_condition": "customer_id = c.id",
+            "index_access_type": "index_lookup",
+            "lookup_references": [
+              "spike.c.id"
+            ],
+            "actual_last_row_ms": 0.001647,
+            "actual_first_row_ms": 0.0010942105263157895,
+            "estimated_total_cost": 0.28215143847241
+          }
+        ],
+        "heading": "Hash",
+        "join_type": "inner join",
+        "operation": "Nested loop inner join",
+        "access_type": "join",
+        "actual_rows": 114.0,
+        "actual_loops": 1,
+        "estimated_rows": 111.25639772415161,
+        "join_algorithm": "nested_loop",
+        "actual_last_row_ms": 0.056249,
+        "actual_first_row_ms": 0.020541,
+        "estimated_total_cost": 19.966705111133734
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Inner hash join (no condition)",
+    "access_type": "join",
+    "actual_rows": 2850.0,
+    "actual_loops": 1,
+    "join_columns": [],
+    "estimated_rows": 333.769203119552,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "actual_last_row_ms": 0.234673,
+    "actual_first_row_ms": 0.074042,
+    "estimated_total_cost": 381.1362502691244
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

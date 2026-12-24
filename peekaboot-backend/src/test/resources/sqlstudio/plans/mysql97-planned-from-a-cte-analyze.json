@@ -1,0 +1,35 @@
+{
+  "query": "with `m` as (/* select#2 */ select `spike`.`bills`.`status` AS `status`,count(0) AS `c` from `spike`.`bills` group by `spike`.`bills`.`status`) /* select#1 */ select `a`.`status` AS `status`,`a`.`c` AS `c`,'30000' AS `t` from `m` `a`",
+  "query_plan": {
+    "inputs": [
+      {
+        "cte": true,
+        "operation": "Materialize CTE m if needed (query plan printed elsewhere)",
+        "access_type": "materialize",
+        "actual_rows": null,
+        "actual_loops": null,
+        "estimated_rows": 4.0,
+        "actual_last_row_ms": null,
+        "actual_first_row_ms": null,
+        "estimated_total_cost": 9699.054608294931,
+        "estimated_first_row_cost": 9699.054608294931
+      }
+    ],
+    "operation": "Table scan on a",
+    "table_name": "a",
+    "access_type": "table",
+    "actual_rows": 4.0,
+    "actual_loops": 1,
+    "used_columns": [
+      "status",
+      "c"
+    ],
+    "estimated_rows": 4.0,
+    "actual_last_row_ms": 0.0018750000000000001,
+    "actual_first_row_ms": 0.00125,
+    "estimated_total_cost": 9701.60460829493,
+    "estimated_first_row_cost": 9699.69210829493
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,48 @@
+{
+  "query": "/* select#1 */ select `a`.`id` AS `id`,`a`.`label` AS `label`,`a`.`v` AS `v`,`b`.`id` AS `id`,`b`.`order_id` AS `order_id`,`b`.`customer_id` AS `customer_id`,`b`.`qty` AS `qty`,`b`.`note` AS `note` from `spike`.`small` `a` join `spike`.`items` `b`",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "b",
+        "operation": "Table scan on b",
+        "table_name": "items",
+        "access_type": "table",
+        "schema_name": "spike",
+        "used_columns": [
+          "id",
+          "order_id",
+          "customer_id",
+          "qty",
+          "note"
+        ],
+        "estimated_rows": 2000.0,
+        "estimated_total_cost": 2.0771506173270087
+      },
+      {
+        "alias": "a",
+        "heading": "Hash",
+        "operation": "Table scan on a",
+        "table_name": "small",
+        "access_type": "table",
+        "schema_name": "spike",
+        "used_columns": [
+          "id",
+          "label",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "estimated_total_cost": 10.25
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Inner hash join (no condition)",
+    "access_type": "join",
+    "join_columns": [],
+    "estimated_rows": 200000.0,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "estimated_total_cost": 20017.965061732702
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

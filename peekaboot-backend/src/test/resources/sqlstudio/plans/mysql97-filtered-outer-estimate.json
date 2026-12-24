@@ -1,0 +1,67 @@
+{
+  "query": "/* select#1 */ select /*+ NO_BNL(@`select#1`) */ `g`.`id` AS `id`,`s`.`id` AS `id` from `spike`.`big` `g` left join `spike`.`small` `s` on(((`s`.`v` + 0) = (`g`.`amount` + 100000))) where (`g`.`name` = 'name 7')",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "g",
+            "operation": "Table scan on g",
+            "table_name": "big",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "name",
+              "amount"
+            ],
+            "estimated_rows": 200355.0,
+            "estimated_total_cost": 20171.75
+          }
+        ],
+        "condition": "(g.`name` = 'name 7')",
+        "operation": "Filter: (g.`name` = 'name 7')",
+        "access_type": "filter",
+        "estimated_rows": 20035.500298552215,
+        "filter_columns": [
+          "g.`name`"
+        ],
+        "estimated_total_cost": 20171.75
+      },
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "estimated_total_cost": 0.2504991140650839
+          }
+        ],
+        "condition": "((s.v + 0) = (g.amount + 100000))",
+        "operation": "Filter: ((s.v + 0) = (g.amount + 100000))",
+        "access_type": "filter",
+        "estimated_rows": 100.0,
+        "filter_columns": [
+          "g.amount",
+          "s.v"
+        ],
+        "estimated_total_cost": 0.2504991140650839
+      }
+    ],
+    "join_type": "left join",
+    "operation": "Nested loop left join",
+    "access_type": "join",
+    "estimated_rows": 2003550.0298552215,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 225535.6280601602
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,82 @@
+{
+  "query": "/* select#1 */ select `e`.`id` AS `id`,`f`.`id` AS `id` from `spike`.`events` `e` join `spike`.`facts` `f` where ((`f`.`d` = last_day('2024-01-10')) and (`e`.`day` = <cache>(last_day('2024-01-10'))))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "e",
+            "operation": "Table scan on e",
+            "table_name": "events",
+            "access_type": "table",
+            "actual_rows": 20000.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "day"
+            ],
+            "estimated_rows": 20196.0,
+            "actual_last_row_ms": 2.302869,
+            "actual_first_row_ms": 0.129208,
+            "estimated_total_cost": 2.185220438547482
+          }
+        ],
+        "condition": "(e.`day` = <cache>(last_day('2024-01-10')))",
+        "operation": "Filter: (e.`day` = <cache>(last_day('2024-01-10')))",
+        "access_type": "filter",
+        "actual_rows": 333.0,
+        "actual_loops": 1,
+        "estimated_rows": 2019.6000300943851,
+        "filter_columns": [
+          "e.`day`"
+        ],
+        "actual_last_row_ms": 3.058424,
+        "actual_first_row_ms": 0.13379200000000002,
+        "estimated_total_cost": 2.185220438547482
+      },
+      {
+        "alias": "f",
+        "heading": "Hash",
+        "covering": true,
+        "operation": "Covering index lookup on f using k_d (d = last_day('2024-01-10'))",
+        "index_name": "k_d",
+        "table_name": "facts",
+        "access_type": "index",
+        "actual_rows": 960.0,
+        "key_columns": [
+          "d"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "d"
+        ],
+        "estimated_rows": 960.0,
+        "lookup_condition": "d = last_day('2024-01-10')",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "const"
+        ],
+        "actual_last_row_ms": 0.107256,
+        "actual_first_row_ms": 0.033417,
+        "estimated_total_cost": 96.48390243902439
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Inner hash join (no condition)",
+    "access_type": "join",
+    "actual_rows": 319680.0,
+    "actual_loops": 1,
+    "join_columns": [],
+    "estimated_rows": 193881.605778122,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "actual_last_row_ms": 14.607183,
+    "actual_first_row_ms": 0.285416,
+    "estimated_total_cost": 195873.93840949616
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

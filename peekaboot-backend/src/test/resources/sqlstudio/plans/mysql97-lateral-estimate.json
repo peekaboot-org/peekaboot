@@ -1,0 +1,91 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id`,`l`.`z` AS `z` from `spike`.`small` `s` join `spike`.`items` `i` join lateral (/* select#2 */ select (`s`.`v` + `i`.`qty`) AS `z`) `l`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "estimated_total_cost": 10.25
+          },
+          {
+            "inputs": [
+              {
+                "alias": "i",
+                "operation": "Table scan on i",
+                "table_name": "items",
+                "access_type": "table",
+                "schema_name": "spike",
+                "used_columns": [
+                  "qty"
+                ],
+                "estimated_rows": 2000.0,
+                "estimated_total_cost": 9.142857142857142
+              }
+            ],
+            "operation": "Invalidate materialized tables (row from i)",
+            "table_name": "i",
+            "access_type": "invalidate_materialized_tables",
+            "estimated_rows": 2000.0,
+            "estimated_total_cost": 9.142857142857142
+          }
+        ],
+        "join_type": "inner join",
+        "operation": "Nested loop inner join",
+        "access_type": "join",
+        "estimated_rows": 200000.0,
+        "join_algorithm": "nested_loop",
+        "estimated_total_cost": 20724.535714285714
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "operation": "Rows fetched before execution",
+                "access_type": "rows_fetched_before_execution",
+                "estimated_rows": 1.0,
+                "estimated_total_cost": 0.0,
+                "estimated_first_row_cost": 0.0
+              }
+            ],
+            "operation": "Materialize (invalidate on row from i)",
+            "access_type": "materialize",
+            "estimated_rows": 1.0,
+            "cache_invalidators": [
+              "i"
+            ],
+            "estimated_total_cost": 0.2304147465437788,
+            "estimated_first_row_cost": 0.2304147465437788
+          }
+        ],
+        "operation": "Table scan on l",
+        "table_name": "l",
+        "access_type": "table",
+        "used_columns": [
+          "z"
+        ],
+        "estimated_rows": 1.0,
+        "estimated_total_cost": 2.742914746543779,
+        "estimated_first_row_cost": 2.742914746543779
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "estimated_rows": 200000.0,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 545724.7357142858
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

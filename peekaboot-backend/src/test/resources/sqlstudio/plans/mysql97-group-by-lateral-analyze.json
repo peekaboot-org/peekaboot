@@ -1,0 +1,139 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id`,`l`.`qty` AS `qty`,`l`.`c` AS `c` from `spike`.`small` `s` join lateral (/* select#2 */ select `i`.`qty` AS `qty`,count(0) AS `c` from `spike`.`items` `i` where (`i`.`customer_id` <> `s`.`v`) group by `spike`.`i`.`qty`) `l`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.033463999999999994,
+            "actual_first_row_ms": 0.013708,
+            "estimated_total_cost": 10.25
+          }
+        ],
+        "operation": "Invalidate materialized tables (row from s)",
+        "table_name": "s",
+        "access_type": "invalidate_materialized_tables",
+        "actual_rows": 100.0,
+        "actual_loops": 1,
+        "estimated_rows": 100.0,
+        "actual_last_row_ms": 0.062624,
+        "actual_first_row_ms": 0.037959,
+        "estimated_total_cost": 10.25
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "alias": "i",
+                            "operation": "Table scan on i",
+                            "table_name": "items",
+                            "access_type": "table",
+                            "actual_rows": 2000.0,
+                            "schema_name": "spike",
+                            "actual_loops": 100,
+                            "used_columns": [
+                              "id",
+                              "customer_id",
+                              "qty"
+                            ],
+                            "estimated_rows": 2000.0,
+                            "actual_last_row_ms": 0.21060262,
+                            "actual_first_row_ms": 0.01440585,
+                            "estimated_total_cost": 181.99999523162842
+                          }
+                        ],
+                        "condition": "(i.customer_id <> s.v)",
+                        "operation": "Filter: (i.customer_id <> s.v)",
+                        "access_type": "filter",
+                        "actual_rows": 1980.0,
+                        "actual_loops": 100,
+                        "estimated_rows": 1799.9999523162842,
+                        "filter_columns": [
+                          "i.customer_id",
+                          "s.v"
+                        ],
+                        "actual_last_row_ms": 0.31932130000000003,
+                        "actual_first_row_ms": 0.01454131,
+                        "estimated_total_cost": 181.99999523162842
+                      }
+                    ],
+                    "operation": "Aggregate using temporary table",
+                    "access_type": "temp_table_aggregate",
+                    "actual_rows": 7.0,
+                    "actual_loops": 100,
+                    "actual_last_row_ms": 0.5412612499999999,
+                    "actual_first_row_ms": 0.5412612499999999
+                  }
+                ],
+                "operation": "Table scan on <temporary>",
+                "table_name": "<temporary>",
+                "access_type": "table",
+                "actual_rows": 7.0,
+                "actual_loops": 100,
+                "actual_last_row_ms": 0.54203059,
+                "actual_first_row_ms": 0.5414958999999999
+              }
+            ],
+            "operation": "Materialize (invalidate on row from s)",
+            "access_type": "materialize",
+            "actual_rows": 7.0,
+            "actual_loops": 100,
+            "estimated_rows": 0.0,
+            "actual_last_row_ms": 0.54312209,
+            "cache_invalidators": [
+              "s"
+            ],
+            "actual_first_row_ms": 0.54312209,
+            "estimated_total_cost": 0.0,
+            "estimated_first_row_cost": 0.0
+          }
+        ],
+        "operation": "Table scan on l",
+        "table_name": "l",
+        "access_type": "table",
+        "actual_rows": 7.0,
+        "actual_loops": 100,
+        "used_columns": [
+          "qty",
+          "c"
+        ],
+        "estimated_rows": 0.0,
+        "actual_last_row_ms": 0.5438320600000001,
+        "actual_first_row_ms": 0.54332455,
+        "estimated_total_cost": 2.5,
+        "estimated_first_row_cost": 2.5
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "actual_rows": 700.0,
+    "actual_loops": 1,
+    "estimated_rows": 0.0,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 54.563924,
+    "actual_first_row_ms": 0.704126,
+    "estimated_total_cost": 2890.899
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,82 @@
+{
+  "query": "/* select#1 */ select `e`.`id` AS `id`,`f`.`id` AS `id` from `spike`.`events` `e` join `spike`.`facts` `f` where ((`f`.`d` = (curdate() - interval 1078 day)) and (`e`.`day` = <cache>((curdate() - interval 1078 day))))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "e",
+            "operation": "Table scan on e",
+            "table_name": "events",
+            "access_type": "table",
+            "actual_rows": 20000.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "day"
+            ],
+            "estimated_rows": 20196.0,
+            "actual_last_row_ms": 3.141615,
+            "actual_first_row_ms": 0.109958,
+            "estimated_total_cost": 2.185220438547482
+          },
+          {
+            "alias": "f",
+            "heading": "Hash",
+            "covering": true,
+            "operation": "Covering index lookup on f using k_d (d = (curdate() - interval 1078 day))",
+            "index_name": "k_d",
+            "table_name": "facts",
+            "access_type": "index",
+            "actual_rows": 960.0,
+            "key_columns": [
+              "d"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "d"
+            ],
+            "estimated_rows": 960.0,
+            "lookup_condition": "d = (curdate() - interval 1078 day)",
+            "index_access_type": "index_lookup",
+            "lookup_references": [
+              "const"
+            ],
+            "actual_last_row_ms": 0.099166,
+            "actual_first_row_ms": 0.033374999999999995,
+            "estimated_total_cost": 96.48390243902439
+          }
+        ],
+        "join_type": "inner join",
+        "operation": "Inner hash join (no condition)",
+        "access_type": "join",
+        "actual_rows": 19200000.0,
+        "actual_loops": 1,
+        "join_columns": [],
+        "estimated_rows": 1938816.0288906097,
+        "hash_condition": [],
+        "join_algorithm": "hash",
+        "actual_last_row_ms": 610.675176,
+        "actual_first_row_ms": 0.252416,
+        "estimated_total_cost": 1940808.3355204351
+      }
+    ],
+    "condition": "(e.`day` = <cache>((curdate() - interval 1078 day)))",
+    "operation": "Filter: (e.`day` = <cache>((curdate() - interval 1078 day)))",
+    "access_type": "filter",
+    "actual_rows": 320640.0,
+    "actual_loops": 1,
+    "estimated_rows": 1938816.0288906097,
+    "filter_columns": [
+      "e.`day`"
+    ],
+    "actual_last_row_ms": 1215.4451589999999,
+    "actual_first_row_ms": 0.736916,
+    "estimated_total_cost": 1940808.3355204351
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,70 @@
+{
+  "query": "/* select#1 */ select /*+ NO_BNL(@`select#1`) */ `i`.`id` AS `id`,`s`.`id` AS `id` from `spike`.`items` `i` left join `spike`.`small` `s` on(((`s`.`v` + 0) = (`i`.`qty` + 100000))) where true",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "i",
+        "operation": "Table scan on i",
+        "table_name": "items",
+        "access_type": "table",
+        "actual_rows": 2000.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "qty"
+        ],
+        "estimated_rows": 2000.0,
+        "actual_last_row_ms": 0.75601,
+        "actual_first_row_ms": 0.153499,
+        "estimated_total_cost": 207.14285714285714
+      },
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 2000,
+            "used_columns": [
+              "id",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.0167469325,
+            "actual_first_row_ms": 0.0023264815,
+            "estimated_total_cost": 0.255
+          }
+        ],
+        "condition": "((s.v + 0) = (i.qty + 100000))",
+        "operation": "Filter: ((s.v + 0) = (i.qty + 100000))",
+        "access_type": "filter",
+        "actual_rows": 0.0,
+        "actual_loops": 2000,
+        "estimated_rows": 100.0,
+        "filter_columns": [
+          "i.qty",
+          "s.v"
+        ],
+        "actual_last_row_ms": 0.023908456,
+        "actual_first_row_ms": 0.023908456,
+        "estimated_total_cost": 0.255
+      }
+    ],
+    "join_type": "left join",
+    "operation": "Nested loop left join",
+    "access_type": "join",
+    "actual_rows": 2000.0,
+    "actual_loops": 1,
+    "estimated_rows": 200000.0,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 49.455455,
+    "actual_first_row_ms": 0.33816599999999997,
+    "estimated_total_cost": 20707.14285714286
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

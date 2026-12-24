@@ -1,0 +1,43 @@
+{
+  "query": "/* select#1 */ select `s`.`v` AS `v`,sum((/* select#2 */ select count(0) from `spike`.`big` `b` where ((`b`.`small_id` = `spike`.`s`.`id`) and (`b`.`amount` < 5)))) AS `sum((select count(*) from big b where b.small_id = s.id and b.amount < 5))` from `spike`.`small` `s` group by `spike`.`s`.`v`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.070674,
+            "actual_first_row_ms": 0.013,
+            "estimated_total_cost": 10.25
+          }
+        ],
+        "operation": "Aggregate using temporary table",
+        "access_type": "temp_table_aggregate",
+        "actual_rows": 100.0,
+        "actual_loops": 1,
+        "actual_last_row_ms": 144.065208,
+        "actual_first_row_ms": 144.065208
+      }
+    ],
+    "operation": "Table scan on <temporary>",
+    "table_name": "<temporary>",
+    "access_type": "table",
+    "actual_rows": 100.0,
+    "actual_loops": 1,
+    "actual_last_row_ms": 144.07467,
+    "actual_first_row_ms": 144.067166
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,110 @@
+{
+  "query": "/* select#1 */ select `o`.`id` AS `id` from `spike`.`orders` `o` where ((`o`.`note` like '%7%7%') and (`o`.`id` < (/* select#2 */ select max(`spike`.`orders`.`id`) from `spike`.`orders` where ((`spike`.`orders`.`customer_id` = 1247) and (`spike`.`orders`.`note` like '%7')))))",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "o",
+        "ranges": [
+          "(id < 49997)"
+        ],
+        "covering": false,
+        "operation": "Index range scan on o using PRIMARY over (id < 49997)",
+        "index_name": "PRIMARY",
+        "table_name": "orders",
+        "access_type": "index",
+        "actual_rows": 49996.0,
+        "key_columns": [
+          "id"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "note"
+        ],
+        "estimated_rows": 25151.0,
+        "index_access_type": "index_range_scan",
+        "actual_last_row_ms": 23.556988,
+        "actual_first_row_ms": 0.437,
+        "estimated_total_cost": 5037.937510100974
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "covering": false,
+                "operation": "Index lookup on orders using k_cust (customer_id = 1247)",
+                "index_name": "k_cust",
+                "table_name": "orders",
+                "access_type": "index",
+                "actual_rows": 40.0,
+                "key_columns": [
+                  "customer_id"
+                ],
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "id",
+                  "customer_id",
+                  "note"
+                ],
+                "estimated_rows": 40.0,
+                "lookup_condition": "customer_id = 1247",
+                "index_access_type": "index_lookup",
+                "lookup_references": [
+                  "const"
+                ],
+                "actual_last_row_ms": 1.858626,
+                "actual_first_row_ms": 0.483542,
+                "estimated_total_cost": 10.444400012493134
+              }
+            ],
+            "condition": "(orders.note like '%7')",
+            "operation": "Filter: (orders.note like '%7')",
+            "access_type": "filter",
+            "actual_rows": 40.0,
+            "actual_loops": 1,
+            "estimated_rows": 4.4440001249313354,
+            "filter_columns": [
+              "spike.orders.note"
+            ],
+            "actual_last_row_ms": 1.9086260000000002,
+            "actual_first_row_ms": 0.526,
+            "estimated_total_cost": 10.444400012493134
+          }
+        ],
+        "heading": "Select #2 (subquery in condition; run only once)",
+        "subquery": true,
+        "cacheable": true,
+        "functions": [
+          "max(orders.id)"
+        ],
+        "operation": "Aggregate: max(orders.id)",
+        "access_type": "aggregate",
+        "actual_rows": 1.0,
+        "actual_loops": 1,
+        "estimated_rows": 1.0,
+        "subquery_location": "condition",
+        "actual_last_row_ms": 1.961084,
+        "actual_first_row_ms": 1.9607499999999998,
+        "estimated_total_cost": 11.468363174919709
+      }
+    ],
+    "condition": "((o.note like '%7%7%') and (o.id < (select #2)))",
+    "operation": "Filter: ((o.note like '%7%7%') and (o.id < (select #2)))",
+    "access_type": "filter",
+    "actual_rows": 2615.0,
+    "actual_loops": 1,
+    "estimated_rows": 2794.2761785537004,
+    "filter_columns": [
+      "o.id",
+      "o.note"
+    ],
+    "actual_last_row_ms": 33.119778000000004,
+    "actual_first_row_ms": 0.671,
+    "estimated_total_cost": 5037.937510100974
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

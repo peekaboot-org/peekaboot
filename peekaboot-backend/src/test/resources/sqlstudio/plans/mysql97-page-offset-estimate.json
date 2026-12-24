@@ -1,0 +1,102 @@
+{
+  "query": "/* select#1 */ select `t`.`id` AS `id` from `rev`.`md` `t` where ((/* select#2 */ select count(0) AS `c` from `rev`.`h` where (`rev`.`h`.`a` <> `t`.`c`) group by `rev`.`h`.`b` order by `c` desc limit 1) > 5) order by `t`.`id` limit 10,5",
+  "query_plan": {
+    "limit": 15,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "t",
+            "covering": false,
+            "operation": "Index scan on t using PRIMARY",
+            "index_name": "PRIMARY",
+            "table_name": "md",
+            "access_type": "index",
+            "schema_name": "rev",
+            "used_columns": [
+              "id",
+              "c"
+            ],
+            "estimated_rows": 15.0,
+            "index_access_type": "index_scan",
+            "estimated_total_cost": 0.015
+          },
+          {
+            "limit": 1,
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "inputs": [
+                              {
+                                "operation": "Table scan on h",
+                                "table_name": "h",
+                                "access_type": "table",
+                                "schema_name": "rev",
+                                "used_columns": [
+                                  "id",
+                                  "a",
+                                  "b"
+                                ],
+                                "estimated_rows": 100.0,
+                                "estimated_total_cost": 9.249999761581421
+                              }
+                            ],
+                            "condition": "(h.a <> t.c)",
+                            "operation": "Filter: (h.a <> t.c)",
+                            "access_type": "filter",
+                            "estimated_rows": 89.99999761581421,
+                            "filter_columns": [
+                              "rev.h.a",
+                              "t.c"
+                            ],
+                            "estimated_total_cost": 9.249999761581421
+                          }
+                        ],
+                        "operation": "Aggregate using temporary table",
+                        "access_type": "temp_table_aggregate"
+                      }
+                    ],
+                    "operation": "Table scan on <temporary>",
+                    "table_name": "<temporary>",
+                    "access_type": "table"
+                  }
+                ],
+                "operation": "Sort: c DESC, limit input to 1 row(s) per chunk",
+                "access_type": "sort",
+                "sort_fields": [
+                  "c DESC"
+                ],
+                "per_chunk_limit": 1
+              }
+            ],
+            "heading": "Select #2 (subquery in condition; dependent)",
+            "subquery": true,
+            "dependent": true,
+            "operation": "Limit: 1 row(s)",
+            "access_type": "limit",
+            "limit_offset": 0,
+            "subquery_location": "condition"
+          }
+        ],
+        "condition": "((select #2) > 5)",
+        "operation": "Filter: ((select #2) > 5)",
+        "access_type": "filter",
+        "estimated_rows": 15.0,
+        "filter_columns": [],
+        "estimated_total_cost": 0.015
+      }
+    ],
+    "operation": "Limit/Offset: 5/10 row(s)",
+    "access_type": "limit",
+    "limit_offset": 10,
+    "estimated_rows": 5.0,
+    "estimated_total_cost": 0.015
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

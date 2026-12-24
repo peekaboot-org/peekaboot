@@ -1,0 +1,90 @@
+{
+  "query": "/* select#1 */ select `a`.`id` AS `id`,`a`.`label` AS `label`,`a`.`v` AS `v`,`aa`.`id` AS `id`,`aa`.`label` AS `label`,`aa`.`v` AS `v` from `spike`.`small` `a` join `spike`.`small` `aa` where ((`a`.`v` >= 5) and (`aa`.`v` >= 5))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "aa",
+            "operation": "Table scan on aa",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.144632,
+            "actual_first_row_ms": 0.007459,
+            "estimated_total_cost": 0.31307187308600376
+          }
+        ],
+        "condition": "(aa.v >= 5)",
+        "operation": "Filter: (aa.v >= 5)",
+        "access_type": "filter",
+        "actual_rows": 95.0,
+        "actual_loops": 1,
+        "estimated_rows": 33.32999646663666,
+        "filter_columns": [
+          "aa.v"
+        ],
+        "actual_last_row_ms": 0.157127,
+        "actual_first_row_ms": 0.007666000000000001,
+        "estimated_total_cost": 0.31307187308600376
+      },
+      {
+        "inputs": [
+          {
+            "alias": "a",
+            "operation": "Table scan on a",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.059083000000000004,
+            "actual_first_row_ms": 0.026792,
+            "estimated_total_cost": 10.249999396411296
+          }
+        ],
+        "heading": "Hash",
+        "condition": "(a.v >= 5)",
+        "operation": "Filter: (a.v >= 5)",
+        "access_type": "filter",
+        "actual_rows": 95.0,
+        "actual_loops": 1,
+        "estimated_rows": 33.32999646663666,
+        "filter_columns": [
+          "a.v"
+        ],
+        "actual_last_row_ms": 0.072252,
+        "actual_first_row_ms": 0.029375,
+        "estimated_total_cost": 10.249999396411296
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Inner hash join (no condition)",
+    "access_type": "join",
+    "actual_rows": 9025.0,
+    "actual_loops": 1,
+    "join_columns": [],
+    "estimated_rows": 370.259152614789,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "actual_last_row_ms": 1.235135,
+    "actual_first_row_ms": 0.13170900000000002,
+    "estimated_total_cost": 128.44055124225105
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

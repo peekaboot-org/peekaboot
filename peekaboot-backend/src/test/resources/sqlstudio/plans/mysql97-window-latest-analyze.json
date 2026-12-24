@@ -1,0 +1,101 @@
+{
+  "query": "/* select#1 */ select `x`.`id` AS `id`,`x`.`customer_id` AS `customer_id`,`x`.`amount` AS `amount`,`x`.`created` AS `created`,`x`.`note` AS `note`,`x`.`rn` AS `rn` from (/* select#2 */ select `o`.`id` AS `id`,`o`.`customer_id` AS `customer_id`,`o`.`amount` AS `amount`,`o`.`created` AS `created`,`o`.`note` AS `note`,row_number() OVER (PARTITION BY `spike`.`o`.`customer_id` ORDER BY `spike`.`o`.`created` desc )  AS `rn` from `spike`.`orders` `o`) `x` where (`x`.`rn` = 1)",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "alias": "o",
+                    "operation": "Table scan on o",
+                    "table_name": "orders",
+                    "access_type": "table",
+                    "actual_rows": 50000.0,
+                    "schema_name": "spike",
+                    "actual_loops": 1,
+                    "used_columns": [
+                      "id",
+                      "customer_id",
+                      "amount",
+                      "created",
+                      "note"
+                    ],
+                    "estimated_rows": 50302.0,
+                    "actual_last_row_ms": 7.778096,
+                    "actual_first_row_ms": 0.051082999999999996,
+                    "estimated_total_cost": 5070.450000000001
+                  }
+                ],
+                "operation": "Sort: o.customer_id, o.created DESC",
+                "access_type": "sort",
+                "actual_rows": 50000.0,
+                "sort_fields": [
+                  "o.customer_id",
+                  "o.created DESC"
+                ],
+                "actual_loops": 1,
+                "estimated_rows": 50302.0,
+                "actual_last_row_ms": 19.846032,
+                "actual_first_row_ms": 16.840667,
+                "estimated_total_cost": 5070.450000000001
+              }
+            ],
+            "functions": [
+              "row_number() OVER (PARTITION BY o.customer_id ORDER BY o.created desc ) "
+            ],
+            "operation": "Window aggregate: row_number() OVER (PARTITION BY o.customer_id ORDER BY o.created desc ) ",
+            "access_type": "window",
+            "actual_rows": 50000.0,
+            "actual_loops": 1,
+            "estimated_rows": 50302.0,
+            "actual_last_row_ms": 30.320075,
+            "actual_first_row_ms": 16.856916,
+            "estimated_total_cost": 0.0
+          }
+        ],
+        "operation": "Materialize",
+        "access_type": "materialize",
+        "actual_rows": 50000.0,
+        "actual_loops": 1,
+        "estimated_rows": 50302.0,
+        "actual_last_row_ms": 57.904958,
+        "actual_first_row_ms": 57.904958,
+        "estimated_total_cost": 11590.322580645161,
+        "estimated_first_row_cost": 11590.322580645161
+      }
+    ],
+    "covering": false,
+    "operation": "Index lookup on x using <auto_key0> (rn = 1)",
+    "index_name": "<auto_key0>",
+    "table_name": "x",
+    "access_type": "index",
+    "actual_rows": 1250.0,
+    "key_columns": [
+      "rn"
+    ],
+    "actual_loops": 1,
+    "used_columns": [
+      "id",
+      "customer_id",
+      "amount",
+      "created",
+      "note",
+      "rn"
+    ],
+    "estimated_rows": 10.000397614314116,
+    "lookup_condition": "rn = 1",
+    "index_access_type": "index_lookup",
+    "lookup_references": [
+      "const"
+    ],
+    "actual_last_row_ms": 58.424691,
+    "actual_first_row_ms": 57.923541,
+    "estimated_total_cost": 11593.82271981017,
+    "estimated_first_row_cost": 11590.672580645161
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

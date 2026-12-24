@@ -1,0 +1,53 @@
+{
+  "query": "/* select#1 */ select `spike`.`big`.`id` AS `id`,`spike`.`big`.`small_id` AS `small_id`,`spike`.`big`.`name` AS `name`,`spike`.`big`.`amount` AS `amount` from `spike`.`big` where (`spike`.`big`.`amount` = 5) limit 10",
+  "query_plan": {
+    "limit": 10,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "operation": "Table scan on big",
+            "table_name": "big",
+            "access_type": "table",
+            "actual_rows": 9005.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "small_id",
+              "name",
+              "amount"
+            ],
+            "estimated_rows": 200355.0,
+            "actual_last_row_ms": 1.4714559999999999,
+            "actual_first_row_ms": 0.08725000000000001,
+            "estimated_total_cost": 20171.75
+          }
+        ],
+        "condition": "(big.amount = 5)",
+        "operation": "Filter: (big.amount = 5)",
+        "access_type": "filter",
+        "actual_rows": 10.0,
+        "actual_loops": 1,
+        "estimated_rows": 20035.500298552215,
+        "filter_columns": [
+          "spike.big.amount"
+        ],
+        "actual_last_row_ms": 1.8326259999999999,
+        "actual_first_row_ms": 0.091501,
+        "estimated_total_cost": 20171.75
+      }
+    ],
+    "operation": "Limit: 10 row(s)",
+    "access_type": "limit",
+    "actual_rows": 10.0,
+    "actual_loops": 1,
+    "limit_offset": 0,
+    "estimated_rows": 10.0,
+    "actual_last_row_ms": 1.834709,
+    "actual_first_row_ms": 0.092833,
+    "estimated_total_cost": 20171.75
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

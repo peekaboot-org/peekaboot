@@ -1,0 +1,92 @@
+{
+  "query": "/* select#1 */ select `spike`.`facts`.`id` AS `id`,`spike`.`facts`.`d` AS `d`,`spike`.`facts`.`ref` AS `ref`,`spike`.`facts`.`price` AS `price`,`spike`.`facts`.`status` AS `status` from `spike`.`facts` where ((`spike`.`facts`.`ref` = 1000) and (`spike`.`facts`.`d` = DATE'2024-01-09'))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "ranges": [
+              "(ref = 1000)"
+            ],
+            "covering": false,
+            "operation": "Index range scan on facts using k_ref over (ref = 1000)",
+            "index_name": "k_ref",
+            "table_name": "facts",
+            "access_type": "index",
+            "actual_rows": 650.0,
+            "key_columns": [
+              "ref"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "d",
+              "ref",
+              "price",
+              "status"
+            ],
+            "estimated_rows": 650.0,
+            "index_access_type": "index_range_scan",
+            "actual_last_row_ms": 0.10838199999999999,
+            "actual_first_row_ms": 0.016082999999999997,
+            "estimated_total_cost": 0.4281009879253567,
+            "estimated_first_row_cost": 0.0006586169045005488
+          },
+          {
+            "ranges": [
+              "(d = '2024-01-09')"
+            ],
+            "covering": false,
+            "operation": "Index range scan on facts using k_d over (d = '2024-01-09')",
+            "index_name": "k_d",
+            "table_name": "facts",
+            "access_type": "index",
+            "actual_rows": 45.0,
+            "key_columns": [
+              "d"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "d",
+              "ref",
+              "price",
+              "status"
+            ],
+            "estimated_rows": 3361.0,
+            "index_access_type": "index_range_scan",
+            "actual_last_row_ms": 0.012047,
+            "actual_first_row_ms": 0.00425,
+            "estimated_total_cost": 1.0695121951219513,
+            "estimated_first_row_cost": 0.0003182124948295005
+          }
+        ],
+        "operation": "Intersect rows sorted by row ID",
+        "access_type": "rowid_intersection",
+        "actual_rows": 44.0,
+        "actual_loops": 1,
+        "estimated_rows": 37.15138425957418,
+        "actual_last_row_ms": 0.18841999999999998,
+        "actual_first_row_ms": 0.035417000000000004,
+        "estimated_total_cost": 14.193695010412542
+      }
+    ],
+    "condition": "((facts.ref = 1000) and (facts.d = DATE'2024-01-09'))",
+    "operation": "Filter: ((facts.ref = 1000) and (facts.d = DATE'2024-01-09'))",
+    "access_type": "filter",
+    "actual_rows": 44.0,
+    "actual_loops": 1,
+    "estimated_rows": 36.99999935557571,
+    "filter_columns": [
+      "spike.facts.d",
+      "spike.facts.ref"
+    ],
+    "actual_last_row_ms": 0.19462200000000002,
+    "actual_first_row_ms": 0.038417,
+    "estimated_total_cost": 14.193695010412542
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

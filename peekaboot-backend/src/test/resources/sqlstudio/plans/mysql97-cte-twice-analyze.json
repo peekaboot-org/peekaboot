@@ -1,0 +1,175 @@
+{
+  "query": "with `x` as (/* select#2 */ select `spike`.`big`.`amount` AS `amount`,count(0) AS `c` from `spike`.`big` group by `spike`.`big`.`amount`) /* select#1 */ select sum(`x`.`c`) AS `sum(c)` from `x` union all /* select#3 */ select max(`x`.`c`) AS `max(c)` from `x`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "cte": true,
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "inputs": [
+                              {
+                                "operation": "Table scan on big",
+                                "table_name": "big",
+                                "access_type": "table",
+                                "actual_rows": 200000.0,
+                                "schema_name": "spike",
+                                "actual_loops": 1,
+                                "used_columns": [
+                                  "id",
+                                  "amount"
+                                ],
+                                "estimated_rows": 200355.0,
+                                "actual_last_row_ms": 51.420136,
+                                "actual_first_row_ms": 0.127959,
+                                "estimated_total_cost": 20171.75
+                              }
+                            ],
+                            "operation": "Aggregate using temporary table",
+                            "access_type": "temp_table_aggregate",
+                            "actual_rows": 1000.0,
+                            "actual_loops": 1,
+                            "actual_last_row_ms": 88.027333,
+                            "actual_first_row_ms": 88.027333
+                          }
+                        ],
+                        "operation": "Table scan on <temporary>",
+                        "table_name": "<temporary>",
+                        "access_type": "table",
+                        "actual_rows": 1000.0,
+                        "actual_loops": 1,
+                        "actual_last_row_ms": 88.10791,
+                        "actual_first_row_ms": 88.029792
+                      }
+                    ],
+                    "operation": "Materialize CTE x if needed",
+                    "access_type": "materialize",
+                    "actual_rows": 1000.0,
+                    "actual_loops": 1,
+                    "estimated_rows": 0.0,
+                    "actual_last_row_ms": 88.239541,
+                    "actual_first_row_ms": 88.239541,
+                    "estimated_total_cost": 0.0,
+                    "estimated_first_row_cost": 0.0
+                  }
+                ],
+                "operation": "Table scan on x",
+                "table_name": "x",
+                "access_type": "table",
+                "actual_rows": 1000.0,
+                "actual_loops": 1,
+                "used_columns": [
+                  "amount",
+                  "c"
+                ],
+                "estimated_rows": 0.0,
+                "actual_last_row_ms": 88.314534,
+                "actual_first_row_ms": 88.24016599999999,
+                "estimated_total_cost": 2.5,
+                "estimated_first_row_cost": 2.5
+              }
+            ],
+            "functions": [
+              "sum(x.c)"
+            ],
+            "operation": "Aggregate: sum(x.c)",
+            "access_type": "aggregate",
+            "actual_rows": 1.0,
+            "actual_loops": 1,
+            "estimated_rows": 1.0,
+            "actual_last_row_ms": 88.367458,
+            "actual_first_row_ms": 88.367375,
+            "estimated_total_cost": 2.5,
+            "estimated_first_row_cost": 2.5
+          }
+        ],
+        "operation": "Stream results",
+        "access_type": "stream",
+        "actual_rows": 1.0,
+        "actual_loops": 1,
+        "estimated_rows": 1.0,
+        "actual_last_row_ms": 88.40625,
+        "actual_first_row_ms": 88.406042,
+        "estimated_total_cost": 2.5,
+        "estimated_first_row_cost": 2.5
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "cte": true,
+                    "operation": "Materialize CTE x if needed (query plan printed elsewhere)",
+                    "access_type": "materialize",
+                    "actual_rows": null,
+                    "actual_loops": null,
+                    "estimated_rows": 0.0,
+                    "actual_last_row_ms": null,
+                    "actual_first_row_ms": null,
+                    "estimated_total_cost": 0.0,
+                    "estimated_first_row_cost": 0.0
+                  }
+                ],
+                "operation": "Table scan on x",
+                "table_name": "x",
+                "access_type": "table",
+                "actual_rows": 1000.0,
+                "actual_loops": 1,
+                "used_columns": [
+                  "amount",
+                  "c"
+                ],
+                "estimated_rows": 0.0,
+                "actual_last_row_ms": 0.07829900000000001,
+                "actual_first_row_ms": 0.004251,
+                "estimated_total_cost": 2.5,
+                "estimated_first_row_cost": 2.5
+              }
+            ],
+            "functions": [
+              "max(x.c)"
+            ],
+            "operation": "Aggregate: max(x.c)",
+            "access_type": "aggregate",
+            "actual_rows": 1.0,
+            "actual_loops": 1,
+            "estimated_rows": 1.0,
+            "actual_last_row_ms": 0.137708,
+            "actual_first_row_ms": 0.137667,
+            "estimated_total_cost": 2.5,
+            "estimated_first_row_cost": 2.5
+          }
+        ],
+        "operation": "Stream results",
+        "access_type": "stream",
+        "actual_rows": 1.0,
+        "actual_loops": 1,
+        "estimated_rows": 1.0,
+        "actual_last_row_ms": 0.141249,
+        "actual_first_row_ms": 0.14116599999999999,
+        "estimated_total_cost": 2.5,
+        "estimated_first_row_cost": 2.5
+      }
+    ],
+    "operation": "Append",
+    "access_type": "append",
+    "actual_rows": 2.0,
+    "actual_loops": 1,
+    "estimated_rows": 2.0,
+    "actual_last_row_ms": 88.561667,
+    "actual_first_row_ms": 88.418292,
+    "estimated_total_cost": 5.0,
+    "estimated_first_row_cost": 2.5
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

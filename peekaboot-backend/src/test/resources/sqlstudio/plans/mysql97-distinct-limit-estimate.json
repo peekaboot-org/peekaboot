@@ -1,0 +1,50 @@
+{
+  "query": "/* select#1 */ select distinct `spike`.`items`.`customer_id` AS `customer_id` from `spike`.`items` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "heading": "Limit table size: 5 unique row(s)",
+                "operation": "Table scan on items",
+                "table_name": "items",
+                "access_type": "table",
+                "schema_name": "spike",
+                "used_columns": [
+                  "id",
+                  "customer_id"
+                ],
+                "estimated_rows": 2000.0,
+                "estimated_total_cost": 202.0
+              }
+            ],
+            "operation": "Temporary table with deduplication",
+            "temp_table": true,
+            "access_type": "materialize",
+            "deduplication": true,
+            "estimated_rows": 2000.0,
+            "estimated_total_cost": 662.8294930875576,
+            "estimated_first_row_cost": 662.8294930875576
+          }
+        ],
+        "operation": "Table scan on <temporary>",
+        "table_name": "<temporary>",
+        "access_type": "table",
+        "estimated_rows": 2000.0,
+        "estimated_total_cost": 690.3294930875576,
+        "estimated_first_row_cost": 662.8432430875575
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 5.0,
+    "estimated_total_cost": 662.8982430875576,
+    "estimated_first_row_cost": 662.8432430875575
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

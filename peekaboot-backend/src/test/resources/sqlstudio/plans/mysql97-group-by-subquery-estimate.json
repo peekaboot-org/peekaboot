@@ -1,0 +1,94 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id` from `spike`.`small` `s` where ((`s`.`v` > 3) and <in_optimizer>(`s`.`v`,<exists>(/* select#2 */ select max(`i`.`qty`) from `spike`.`items` `i` where (`i`.`order_id` > `s`.`id`) group by `i`.`customer_id` having (<cache>(`s`.`v`) = <ref_null_helper>(max(`i`.`qty`))))))",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "operation": "Table scan on s",
+        "table_name": "small",
+        "access_type": "table",
+        "schema_name": "spike",
+        "used_columns": [
+          "id",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "estimated_total_cost": 10.249999396411296
+      },
+      {
+        "limit": 1,
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "alias": "i",
+                            "operation": "Table scan on i",
+                            "table_name": "items",
+                            "access_type": "table",
+                            "schema_name": "spike",
+                            "used_columns": [
+                              "id",
+                              "order_id",
+                              "customer_id",
+                              "qty"
+                            ],
+                            "estimated_rows": 2000.0,
+                            "estimated_total_cost": 68.6599988937378
+                          }
+                        ],
+                        "condition": "(i.order_id > s.id)",
+                        "operation": "Filter: (i.order_id > s.id)",
+                        "access_type": "filter",
+                        "estimated_rows": 666.5999889373779,
+                        "filter_columns": [
+                          "i.order_id",
+                          "s.id"
+                        ],
+                        "estimated_total_cost": 68.6599988937378
+                      }
+                    ],
+                    "operation": "Aggregate using temporary table",
+                    "access_type": "temp_table_aggregate"
+                  }
+                ],
+                "operation": "Table scan on <temporary>",
+                "table_name": "<temporary>",
+                "access_type": "table"
+              }
+            ],
+            "condition": "(<cache>(s.v) = <ref_null_helper>(max(i.qty)))",
+            "operation": "Filter: (<cache>(s.v) = <ref_null_helper>(max(i.qty)))",
+            "access_type": "filter",
+            "filter_columns": [
+              "i.qty",
+              "s.v"
+            ]
+          }
+        ],
+        "heading": "Select #2 (subquery in condition; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "operation": "Limit: 1 row(s)",
+        "access_type": "limit",
+        "limit_offset": 0,
+        "subquery_location": "condition"
+      }
+    ],
+    "condition": "((s.v > 3) and <in_optimizer>(s.v,<exists>(select #2)))",
+    "operation": "Filter: ((s.v > 3) and <in_optimizer>(s.v,<exists>(select #2)))",
+    "access_type": "filter",
+    "estimated_rows": 33.32999646663666,
+    "filter_columns": [
+      "s.v"
+    ],
+    "estimated_total_cost": 10.249999396411296
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

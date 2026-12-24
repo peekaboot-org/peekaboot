@@ -1,0 +1,40 @@
+{
+  "query": "/* select#1 */ select `spike`.`orders`.`customer_id` AS `customer_id`,count(0) AS `count(*)` from `spike`.`orders` group by `spike`.`orders`.`customer_id`",
+  "query_plan": {
+    "inputs": [
+      {
+        "covering": true,
+        "operation": "Covering index scan on orders using k_cust",
+        "index_name": "k_cust",
+        "table_name": "orders",
+        "access_type": "index",
+        "actual_rows": 50000.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "customer_id"
+        ],
+        "estimated_rows": 50302.0,
+        "index_access_type": "index_scan",
+        "actual_last_row_ms": 5.53724,
+        "actual_first_row_ms": 0.317666,
+        "estimated_total_cost": 5070.450000000001
+      }
+    ],
+    "group_by": true,
+    "functions": [
+      "count(0)"
+    ],
+    "operation": "Group aggregate: count(0)",
+    "access_type": "aggregate",
+    "actual_rows": 1250.0,
+    "actual_loops": 1,
+    "estimated_rows": 1279.0,
+    "actual_last_row_ms": 7.35652,
+    "actual_first_row_ms": 0.352417,
+    "estimated_total_cost": 16660.772580645164
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

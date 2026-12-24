@@ -1,0 +1,132 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id`,`l`.`c` AS `c` from `spike`.`small` `s` join lateral (/* select#2 */ select count(0) AS `c` from `spike`.`orders` `o` where ((`o`.`amount` = `s`.`v`) and (`o`.`note` like '%7'))) `l`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.151089,
+            "actual_first_row_ms": 0.030667000000000003,
+            "estimated_total_cost": 10.25
+          }
+        ],
+        "operation": "Invalidate materialized tables (row from s)",
+        "table_name": "s",
+        "access_type": "invalidate_materialized_tables",
+        "actual_rows": 100.0,
+        "actual_loops": 1,
+        "estimated_rows": 100.0,
+        "actual_last_row_ms": 0.15729200000000002,
+        "actual_first_row_ms": 0.031292,
+        "estimated_total_cost": 10.25
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "alias": "o",
+                        "operation": "Table scan on o",
+                        "table_name": "orders",
+                        "access_type": "table",
+                        "actual_rows": 50000.0,
+                        "schema_name": "spike",
+                        "actual_loops": 100,
+                        "used_columns": [
+                          "amount",
+                          "note"
+                        ],
+                        "estimated_rows": 50302.0,
+                        "actual_last_row_ms": 5.824730529999999,
+                        "actual_first_row_ms": 0.02213793,
+                        "estimated_total_cost": 4567.480219799576
+                      }
+                    ],
+                    "condition": "((o.amount = s.v) and (o.note like '%7'))",
+                    "operation": "Filter: ((o.amount = s.v) and (o.note like '%7'))",
+                    "access_type": "filter",
+                    "actual_rows": 5.1,
+                    "actual_loops": 100,
+                    "estimated_rows": 558.8552357107401,
+                    "filter_columns": [
+                      "o.amount",
+                      "o.note",
+                      "s.v"
+                    ],
+                    "actual_last_row_ms": 7.7675920099999995,
+                    "actual_first_row_ms": 0.7174841200000001,
+                    "estimated_total_cost": 4567.480219799576
+                  }
+                ],
+                "functions": [
+                  "count(0)"
+                ],
+                "operation": "Aggregate: count(0)",
+                "access_type": "aggregate",
+                "actual_rows": 1.0,
+                "actual_loops": 100,
+                "estimated_rows": 1.0,
+                "actual_last_row_ms": 7.772704120000001,
+                "actual_first_row_ms": 7.772452509999999,
+                "estimated_total_cost": 4696.24870729053
+              }
+            ],
+            "operation": "Materialize (invalidate on row from s)",
+            "access_type": "materialize",
+            "actual_rows": 1.0,
+            "actual_loops": 100,
+            "estimated_rows": 1.0,
+            "actual_last_row_ms": 7.78044747,
+            "cache_invalidators": [
+              "s"
+            ],
+            "actual_first_row_ms": 7.78044747,
+            "estimated_total_cost": 4696.4791220370735,
+            "estimated_first_row_cost": 4696.4791220370735
+          }
+        ],
+        "operation": "Table scan on l",
+        "table_name": "l",
+        "access_type": "table",
+        "actual_rows": 1.0,
+        "actual_loops": 100,
+        "used_columns": [
+          "c"
+        ],
+        "estimated_rows": 1.0,
+        "actual_last_row_ms": 7.78200526,
+        "actual_first_row_ms": 7.781913179999999,
+        "estimated_total_cost": 4698.991622037073,
+        "estimated_first_row_cost": 4698.991622037073
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "actual_rows": 100.0,
+    "actual_loops": 1,
+    "estimated_rows": 100.0,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 778.6304120000001,
+    "actual_first_row_ms": 7.8510409999999995,
+    "estimated_total_cost": 5343.398999999999
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

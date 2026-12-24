@@ -14,6 +14,7 @@ final class PlanFindings {
     private static final double MANY_ROWS_READ = 10_000;
     private static final double READ_FOR_EACH_KEPT = 10;
     private static final double MANY_PASSES = 1_000;
+    private static final double MANY_ROWS_IN_ALL_PASSES = 100_000;
     private static final double ESTIMATE_OFF_TIMES = 10;
     private static final double ESTIMATE_OFF_ROWS = 100;
     private static final double ESTIMATE_OFF_ROWS_IN_ALL_LOOPS = 1_000;
@@ -93,7 +94,9 @@ final class PlanFindings {
 
     private void examinePasses(PlanNode node, FullScan scan) {
         double passes = valueOr(1, scan.passes());
-        if (passes >= MANY_PASSES) {
+        double readInAPass = valueOr(valueOr(MANY_ROWS_IN_ALL_PASSES, scan.rowsAtMost()), scan.rowsRead());
+        double read = readInAPass * passes;
+        if (passes >= MANY_PASSES && read >= MANY_ROWS_IN_ALL_PASSES) {
             String seen = ran(node) ? "Scanned %s %s times" : "Expected to scan %s %s times";
             add(
                     FindingType.REPEATED_SCAN,
@@ -136,7 +139,8 @@ final class PlanFindings {
                     node,
                     seen.formatted(rows(collected.atLeast()))
                             + " in a temporary table."
-                            + " An index that delivers them already grouped or sorted usually helps.");
+                            + " An index that delivers them already grouped or sorted usually helps where one table"
+                            + " has all the columns they are grouped by.");
         }
     }
 

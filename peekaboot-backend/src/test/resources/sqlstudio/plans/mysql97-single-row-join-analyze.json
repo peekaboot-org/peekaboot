@@ -1,0 +1,76 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id`,`s`.`label` AS `label`,`s`.`v` AS `v`,`o`.`id` AS `id`,`o`.`customer_id` AS `customer_id`,`o`.`amount` AS `amount`,`o`.`created` AS `created`,`o`.`note` AS `note` from `spike`.`small` `s` join `spike`.`orders` `o` where (`s`.`label` = 'label 7')",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "o",
+        "operation": "Table scan on o",
+        "table_name": "orders",
+        "access_type": "table",
+        "actual_rows": 50000.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "customer_id",
+          "amount",
+          "created",
+          "note"
+        ],
+        "estimated_rows": 50302.0,
+        "actual_last_row_ms": 11.237034,
+        "actual_first_row_ms": 0.08158399999999999,
+        "estimated_total_cost": 507.07723617307863
+      },
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.049499999999999995,
+            "actual_first_row_ms": 0.033708,
+            "estimated_total_cost": 10.25
+          }
+        ],
+        "heading": "Hash",
+        "condition": "(s.label = 'label 7')",
+        "operation": "Filter: (s.label = 'label 7')",
+        "access_type": "filter",
+        "actual_rows": 1.0,
+        "actual_loops": 1,
+        "estimated_rows": 10.000000149011612,
+        "filter_columns": [
+          "s.label"
+        ],
+        "actual_last_row_ms": 0.059958,
+        "actual_first_row_ms": 0.03875,
+        "estimated_total_cost": 10.25
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Inner hash join (no condition)",
+    "access_type": "join",
+    "actual_rows": 50000.0,
+    "actual_loops": 1,
+    "join_columns": [],
+    "estimated_rows": 503020.0074955821,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "actual_last_row_ms": 15.398683,
+    "actual_first_row_ms": 0.151416,
+    "estimated_total_cost": 50352.82318684939
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

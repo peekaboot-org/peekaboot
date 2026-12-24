@@ -1,0 +1,39 @@
+{
+  "query": "/* select#1 */ select `spike`.`big`.`id` AS `id`,`spike`.`big`.`small_id` AS `small_id`,`spike`.`big`.`name` AS `name`,`spike`.`big`.`amount` AS `amount` from `spike`.`big` where (`spike`.`big`.`amount` = 5)",
+  "query_plan": {
+    "inputs": [
+      {
+        "operation": "Table scan on big",
+        "table_name": "big",
+        "access_type": "table",
+        "actual_rows": 200000.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "small_id",
+          "name",
+          "amount"
+        ],
+        "estimated_rows": 199909.0,
+        "actual_last_row_ms": 27.812109000000003,
+        "actual_first_row_ms": 0.22575,
+        "estimated_total_cost": 20143.15
+      }
+    ],
+    "condition": "(big.amount = 5)",
+    "operation": "Filter: (big.amount = 5)",
+    "access_type": "filter",
+    "actual_rows": 200.0,
+    "actual_loops": 1,
+    "estimated_rows": 19990.900297887623,
+    "filter_columns": [
+      "spike.big.amount"
+    ],
+    "actual_last_row_ms": 35.800091,
+    "actual_first_row_ms": 0.285042,
+    "estimated_total_cost": 20143.15
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

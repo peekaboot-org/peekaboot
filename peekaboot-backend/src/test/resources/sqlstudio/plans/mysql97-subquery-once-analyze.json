@@ -1,0 +1,103 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id` from `spike`.`small` `s` where (`s`.`v` < (/* select#2 */ select count(0) from `spike`.`big` where (`spike`.`big`.`amount` < 5))) order by `s`.`v`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.0315,
+            "actual_first_row_ms": 0.01675,
+            "estimated_total_cost": 3.5829999446868896
+          },
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "operation": "Table scan on big",
+                    "table_name": "big",
+                    "access_type": "table",
+                    "actual_rows": 200000.0,
+                    "schema_name": "spike",
+                    "actual_loops": 1,
+                    "used_columns": [
+                      "amount"
+                    ],
+                    "estimated_rows": 200355.0,
+                    "actual_last_row_ms": 20.454686,
+                    "actual_first_row_ms": 0.053667,
+                    "estimated_total_cost": 20171.75
+                  }
+                ],
+                "condition": "(big.amount < 5)",
+                "operation": "Filter: (big.amount < 5)",
+                "access_type": "filter",
+                "actual_rows": 1000.0,
+                "actual_loops": 1,
+                "estimated_rows": 66778.32039177418,
+                "filter_columns": [
+                  "spike.big.amount"
+                ],
+                "actual_last_row_ms": 27.351881000000002,
+                "actual_first_row_ms": 0.054375,
+                "estimated_total_cost": 20171.75
+              }
+            ],
+            "heading": "Select #2 (subquery in condition; run only once)",
+            "subquery": true,
+            "cacheable": true,
+            "functions": [
+              "count(0)"
+            ],
+            "operation": "Aggregate: count(0)",
+            "access_type": "aggregate",
+            "actual_rows": 1.0,
+            "actual_loops": 1,
+            "estimated_rows": 1.0,
+            "subquery_location": "condition",
+            "actual_last_row_ms": 27.391082,
+            "actual_first_row_ms": 27.390916,
+            "estimated_total_cost": 35558.4597676899
+          }
+        ],
+        "condition": "(s.v < (select #2))",
+        "operation": "Filter: (s.v < (select #2))",
+        "access_type": "filter",
+        "actual_rows": 100.0,
+        "actual_loops": 1,
+        "estimated_rows": 100.0,
+        "filter_columns": [
+          "s.v"
+        ],
+        "actual_last_row_ms": 27.449041,
+        "actual_first_row_ms": 27.426209,
+        "estimated_total_cost": 3.5829999446868896
+      }
+    ],
+    "operation": "Sort: s.v",
+    "access_type": "sort",
+    "actual_rows": 100.0,
+    "sort_fields": [
+      "s.v"
+    ],
+    "actual_loops": 1,
+    "estimated_rows": 100.0,
+    "actual_last_row_ms": 27.489455,
+    "actual_first_row_ms": 27.485333,
+    "estimated_total_cost": 3.5829999446868896
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

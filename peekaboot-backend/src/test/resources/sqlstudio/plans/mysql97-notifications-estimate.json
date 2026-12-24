@@ -1,0 +1,60 @@
+{
+  "query": "/* select#1 */ select `c`.`id` AS `id`,`c`.`notifications` AS `notifications`,(/* select#2 */ select count(0) from `spike`.`products` `p` where (`p`.`price` > `c`.`id`)) AS `n` from `spike`.`customers` `c`",
+  "query_plan": {
+    "alias": "c",
+    "operation": "Table scan on c",
+    "table_name": "customers",
+    "access_type": "table",
+    "schema_name": "spike",
+    "used_columns": [
+      "id",
+      "notifications"
+    ],
+    "estimated_rows": 4980.0,
+    "estimated_total_cost": 504.0,
+    "inputs_from_select_list": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "p",
+                "operation": "Table scan on p",
+                "table_name": "products",
+                "access_type": "table",
+                "schema_name": "spike",
+                "used_columns": [
+                  "price"
+                ],
+                "estimated_rows": 300.0,
+                "estimated_total_cost": 10.248999834060667
+              }
+            ],
+            "condition": "(p.price > c.id)",
+            "operation": "Filter: (p.price > c.id)",
+            "access_type": "filter",
+            "estimated_rows": 99.98999834060669,
+            "filter_columns": [
+              "c.id",
+              "p.price"
+            ],
+            "estimated_total_cost": 10.248999834060667
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "functions": [
+          "count(0)"
+        ],
+        "operation": "Aggregate: count(0)",
+        "access_type": "aggregate",
+        "estimated_rows": 1.0,
+        "subquery_location": "projection",
+        "estimated_total_cost": 33.28816995862442
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

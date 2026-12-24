@@ -1,0 +1,39 @@
+{
+  "query": "/* select#1 */ select `spike`.`orders`.`id` AS `id`,`spike`.`orders`.`customer_id` AS `customer_id`,`spike`.`orders`.`amount` AS `amount`,`spike`.`orders`.`created` AS `created`,`spike`.`orders`.`note` AS `note` from `spike`.`orders` order by `spike`.`orders`.`amount`",
+  "query_plan": {
+    "inputs": [
+      {
+        "operation": "Table scan on orders",
+        "table_name": "orders",
+        "access_type": "table",
+        "actual_rows": 50000.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "customer_id",
+          "amount",
+          "created",
+          "note"
+        ],
+        "estimated_rows": 50302.0,
+        "actual_last_row_ms": 8.99084,
+        "actual_first_row_ms": 0.070041,
+        "estimated_total_cost": 5070.450000000001
+      }
+    ],
+    "operation": "Sort: orders.amount",
+    "access_type": "sort",
+    "actual_rows": 50000.0,
+    "sort_fields": [
+      "orders.amount"
+    ],
+    "actual_loops": 1,
+    "estimated_rows": 50302.0,
+    "actual_last_row_ms": 21.273756000000002,
+    "actual_first_row_ms": 18.797375000000002,
+    "estimated_total_cost": 5070.450000000001
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

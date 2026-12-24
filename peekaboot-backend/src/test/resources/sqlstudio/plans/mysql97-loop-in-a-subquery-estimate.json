@@ -1,0 +1,83 @@
+{
+  "query": "/* select#1 */ select /*+ NO_BNL(@`select#2`) */ `a`.`id` AS `id`,(/* select#2 */ select count(0) from `spike`.`small` `b` left join `spike`.`small` `c` on((`c`.`v` = (`b`.`v` + `a`.`v`))) where true) AS `n` from `spike`.`small` `a`",
+  "query_plan": {
+    "alias": "a",
+    "operation": "Table scan on a",
+    "table_name": "small",
+    "access_type": "table",
+    "schema_name": "spike",
+    "used_columns": [
+      "id",
+      "v"
+    ],
+    "estimated_rows": 100.0,
+    "estimated_total_cost": 10.25,
+    "inputs_from_select_list": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "b",
+                "operation": "Table scan on b",
+                "table_name": "small",
+                "access_type": "table",
+                "schema_name": "spike",
+                "used_columns": [
+                  "v"
+                ],
+                "estimated_rows": 100.0,
+                "estimated_total_cost": 10.25
+              },
+              {
+                "inputs": [
+                  {
+                    "alias": "c",
+                    "operation": "Table scan on c",
+                    "table_name": "small",
+                    "access_type": "table",
+                    "schema_name": "spike",
+                    "used_columns": [
+                      "v"
+                    ],
+                    "estimated_rows": 100.0,
+                    "estimated_total_cost": 0.35
+                  }
+                ],
+                "condition": "(c.v = (b.v + a.v))",
+                "operation": "Filter: (c.v = (b.v + a.v))",
+                "access_type": "filter",
+                "estimated_rows": 100.0,
+                "filter_columns": [
+                  "a.v",
+                  "b.v",
+                  "c.v"
+                ],
+                "estimated_total_cost": 0.35
+              }
+            ],
+            "join_type": "left join",
+            "operation": "Nested loop left join",
+            "access_type": "join",
+            "estimated_rows": 10000.0,
+            "join_algorithm": "nested_loop",
+            "estimated_total_cost": 1035.25
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "functions": [
+          "count(0)"
+        ],
+        "operation": "Aggregate: count(0)",
+        "access_type": "aggregate",
+        "estimated_rows": 1.0,
+        "subquery_location": "projection",
+        "estimated_total_cost": 3339.397465437788
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

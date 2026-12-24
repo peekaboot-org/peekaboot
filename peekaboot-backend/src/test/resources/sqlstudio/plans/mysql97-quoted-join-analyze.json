@@ -1,0 +1,86 @@
+{
+  "query": "/* select#1 */ select count(0) AS `count(*)` from `spike`.`small` `my tab` join `spike`.`items` `a.b` where (`a.b`.`qty` > `my tab`.`v`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "a.b",
+                "operation": "Table scan on a.b",
+                "table_name": "items",
+                "access_type": "table",
+                "actual_rows": 2000.0,
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "qty"
+                ],
+                "estimated_rows": 2000.0,
+                "actual_last_row_ms": 0.418588,
+                "actual_first_row_ms": 0.025792,
+                "estimated_total_cost": 0.7381647995540074
+              },
+              {
+                "alias": "my tab",
+                "heading": "Hash",
+                "operation": "Table scan on my tab",
+                "table_name": "small",
+                "access_type": "table",
+                "actual_rows": 100.0,
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "v"
+                ],
+                "estimated_rows": 100.0,
+                "actual_last_row_ms": 0.032625,
+                "actual_first_row_ms": 0.019208,
+                "estimated_total_cost": 10.25
+              }
+            ],
+            "join_type": "inner join",
+            "operation": "Inner hash join (no condition)",
+            "access_type": "join",
+            "actual_rows": 200000.0,
+            "actual_loops": 1,
+            "join_columns": [],
+            "estimated_rows": 66659.9988937378,
+            "hash_condition": [],
+            "join_algorithm": "hash",
+            "actual_last_row_ms": 7.537486,
+            "actual_first_row_ms": 0.07100000000000001,
+            "estimated_total_cost": 20017.406481061662
+          }
+        ],
+        "condition": "(`a.b`.qty > `my tab`.v)",
+        "operation": "Filter: (`a.b`.qty > `my tab`.v)",
+        "access_type": "filter",
+        "actual_rows": 6000.0,
+        "actual_loops": 1,
+        "estimated_rows": 66659.9988937378,
+        "filter_columns": [
+          "`a.b`.qty",
+          "`my tab`.v"
+        ],
+        "actual_last_row_ms": 14.84699,
+        "actual_first_row_ms": 0.073709,
+        "estimated_total_cost": 20017.406481061662
+      }
+    ],
+    "functions": [
+      "count(0)"
+    ],
+    "operation": "Aggregate: count(0)",
+    "access_type": "aggregate",
+    "actual_rows": 1.0,
+    "actual_loops": 1,
+    "estimated_rows": 1.0,
+    "actual_last_row_ms": 15.044124,
+    "actual_first_row_ms": 15.043666,
+    "estimated_total_cost": 35376.85323077083
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

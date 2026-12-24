@@ -1,0 +1,144 @@
+{
+  "query": "/* select#1 */ select `u`.`id` AS `id`,`l`.`c` AS `c` from `rev`.`u1` `u` join lateral (/* select#2 */ select count(0) AS `c` from (/* select#3 */ select distinct `i`.`b` AS `b` from `rev`.`items2` `i` where (`i`.`a` <> `u`.`a`)) `t`) `l`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "u",
+            "operation": "Table scan on u",
+            "table_name": "u1",
+            "access_type": "table",
+            "schema_name": "rev",
+            "used_columns": [
+              "id",
+              "a"
+            ],
+            "estimated_rows": 500.0,
+            "estimated_total_cost": 50.25
+          }
+        ],
+        "operation": "Invalidate materialized tables (row from u)",
+        "table_name": "u",
+        "access_type": "invalidate_materialized_tables",
+        "estimated_rows": 500.0,
+        "estimated_total_cost": 50.25
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "inputs": [
+                              {
+                                "inputs": [
+                                  {
+                                    "inputs": [
+                                      {
+                                        "alias": "i",
+                                        "operation": "Table scan on i",
+                                        "table_name": "items2",
+                                        "access_type": "table",
+                                        "schema_name": "rev",
+                                        "used_columns": [
+                                          "id",
+                                          "a",
+                                          "b"
+                                        ],
+                                        "estimated_rows": 500.0,
+                                        "estimated_total_cost": 45.749998807907104
+                                      }
+                                    ],
+                                    "condition": "(i.a <> u.a)",
+                                    "operation": "Filter: (i.a <> u.a)",
+                                    "access_type": "filter",
+                                    "estimated_rows": 449.99998807907104,
+                                    "filter_columns": [
+                                      "i.a",
+                                      "u.a"
+                                    ],
+                                    "estimated_total_cost": 45.749998807907104
+                                  }
+                                ],
+                                "operation": "Temporary table with deduplication",
+                                "temp_table": true,
+                                "access_type": "materialize",
+                                "deduplication": true,
+                                "estimated_rows": 449.99998807907104,
+                                "estimated_total_cost": 149.43663200584973,
+                                "estimated_first_row_cost": 149.43663200584973
+                              }
+                            ],
+                            "operation": "Table scan on <temporary>",
+                            "table_name": "<temporary>",
+                            "access_type": "table",
+                            "estimated_rows": 449.99998807907104,
+                            "estimated_total_cost": 157.54913200584974,
+                            "estimated_first_row_cost": 149.45465978410508
+                          }
+                        ],
+                        "operation": "Materialize",
+                        "access_type": "materialize",
+                        "estimated_rows": 449.99998807907104,
+                        "estimated_total_cost": 261.23576520379237,
+                        "estimated_first_row_cost": 261.23576520379237
+                      }
+                    ],
+                    "operation": "Table scan on t",
+                    "table_name": "t",
+                    "access_type": "table",
+                    "used_columns": [
+                      "b"
+                    ],
+                    "estimated_rows": 449.99998807907104,
+                    "estimated_total_cost": 269.3482652037924,
+                    "estimated_first_row_cost": 261.25379298204774
+                  }
+                ],
+                "functions": [
+                  "count(0)"
+                ],
+                "operation": "Aggregate: count(0)",
+                "access_type": "aggregate",
+                "estimated_rows": 1.0,
+                "estimated_total_cost": 373.034898401735,
+                "estimated_first_row_cost": 373.034898401735
+              }
+            ],
+            "operation": "Materialize (invalidate on row from u)",
+            "access_type": "materialize",
+            "estimated_rows": 1.0,
+            "cache_invalidators": [
+              "u"
+            ],
+            "estimated_total_cost": 373.2653131482788,
+            "estimated_first_row_cost": 373.2653131482788
+          }
+        ],
+        "operation": "Table scan on l",
+        "table_name": "l",
+        "access_type": "table",
+        "used_columns": [
+          "c"
+        ],
+        "estimated_rows": 1.0,
+        "estimated_total_cost": 375.77781314827877,
+        "estimated_first_row_cost": 375.77781314827877
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "estimated_rows": 500.0,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 1415.9615000000001
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,76 @@
+{
+  "alias": "s",
+  "query": "/* select#1 */ select `s`.`id` AS `id`,(/* select#2 */ select count(0) from `spike`.`big` `b` where ((`b`.`small_id` = `s`.`id`) and (`b`.`amount` < 5))) AS `c` from `spike`.`small` `s`",
+  "covering": true,
+  "operation": "Covering index scan on s using PRIMARY",
+  "index_name": "PRIMARY",
+  "query_type": "select",
+  "table_name": "small",
+  "access_type": "index",
+  "actual_rows": 100.0,
+  "schema_name": "spike",
+  "actual_loops": 1,
+  "used_columns": [
+    "id"
+  ],
+  "estimated_rows": 100.0,
+  "index_access_type": "index_scan",
+  "actual_last_row_ms": 0.191466,
+  "actual_first_row_ms": 0.1485,
+  "estimated_total_cost": 10.25,
+  "inputs_from_select_list": [
+    {
+      "inputs": [
+        {
+          "inputs": [
+            {
+              "alias": "b",
+              "covering": false,
+              "operation": "Index lookup on b using fk_small (small_id=s.id)",
+              "index_name": "fk_small",
+              "table_name": "big",
+              "access_type": "index",
+              "actual_rows": 2000.0,
+              "schema_name": "spike",
+              "actual_loops": 100,
+              "used_columns": [
+                "small_id",
+                "amount"
+              ],
+              "estimated_rows": 1985.3267822265625,
+              "lookup_condition": "small_id=s.id",
+              "index_access_type": "index_lookup",
+              "actual_last_row_ms": 1.4446054999999998,
+              "actual_first_row_ms": 0.15183905,
+              "estimated_total_cost": 474.92094055346536
+            }
+          ],
+          "condition": "(b.amount < 5)",
+          "operation": "Filter: (b.amount < 5)",
+          "access_type": "filter",
+          "actual_rows": 10.0,
+          "actual_loops": 100,
+          "estimated_rows": 661.7094055346533,
+          "actual_last_row_ms": 1.51339201,
+          "actual_first_row_ms": 1.39605041,
+          "estimated_total_cost": 474.92094055346536
+        }
+      ],
+      "heading": "Select #2 (subquery in projection; dependent)",
+      "subquery": true,
+      "dependent": true,
+      "functions": [
+        "count(0)"
+      ],
+      "operation": "Aggregate: count(0)",
+      "access_type": "aggregate",
+      "actual_rows": 1.0,
+      "actual_loops": 100,
+      "estimated_rows": 1.0,
+      "subquery_location": "projection",
+      "actual_last_row_ms": 1.5148679100000002,
+      "actual_first_row_ms": 1.5147696199999998,
+      "estimated_total_cost": 541.0918811069307
+    }
+  ]
+}

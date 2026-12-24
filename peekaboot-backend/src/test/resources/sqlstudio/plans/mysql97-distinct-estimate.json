@@ -1,0 +1,38 @@
+{
+  "query": "/* select#1 */ select distinct `spike`.`big`.`amount` AS `amount` from `spike`.`big`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "operation": "Table scan on big",
+            "table_name": "big",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "amount"
+            ],
+            "estimated_rows": 200355.0,
+            "estimated_total_cost": 20171.75
+          }
+        ],
+        "operation": "Temporary table with deduplication",
+        "temp_table": true,
+        "access_type": "materialize",
+        "deduplication": true,
+        "estimated_rows": 200355.0,
+        "estimated_total_cost": 66336.4965437788,
+        "estimated_first_row_cost": 66336.4965437788
+      }
+    ],
+    "operation": "Table scan on <temporary>",
+    "table_name": "<temporary>",
+    "access_type": "table",
+    "estimated_rows": 200355.0,
+    "estimated_total_cost": 68843.4340437788,
+    "estimated_first_row_cost": 66336.50905625666
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,96 @@
+{
+  "query": "/* select#1 */ select `b`.`id` AS `id`,(/* select#2 */ select max(`t`.`c`) from (/* select#3 */ select `i`.`qty` AS `qty`,count(0) AS `c` from `spike`.`items` `i` where (`i`.`customer_id` = `b`.`a`) group by `i`.`qty`) `t`) AS `c` from `spike`.`big` `b`",
+  "query_plan": {
+    "alias": "b",
+    "operation": "Table scan on b",
+    "table_name": "big",
+    "access_type": "table",
+    "schema_name": "spike",
+    "used_columns": [
+      "id",
+      "a"
+    ],
+    "estimated_rows": 199839.0,
+    "estimated_total_cost": 20120.15,
+    "inputs_from_select_list": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "alias": "i",
+                            "covering": false,
+                            "operation": "Index lookup on i using k_c (customer_id = b.a)",
+                            "index_name": "k_c",
+                            "table_name": "items",
+                            "access_type": "index",
+                            "key_columns": [
+                              "customer_id"
+                            ],
+                            "schema_name": "spike",
+                            "used_columns": [
+                              "id",
+                              "customer_id",
+                              "qty"
+                            ],
+                            "estimated_rows": 10.0,
+                            "lookup_condition": "customer_id = b.a",
+                            "index_access_type": "index_lookup",
+                            "lookup_references": [
+                              "spike.b.a"
+                            ],
+                            "estimated_total_cost": 3.5
+                          }
+                        ],
+                        "operation": "Aggregate using temporary table",
+                        "access_type": "temp_table_aggregate"
+                      }
+                    ],
+                    "operation": "Table scan on <temporary>",
+                    "table_name": "<temporary>",
+                    "access_type": "table"
+                  }
+                ],
+                "operation": "Materialize",
+                "access_type": "materialize",
+                "estimated_rows": 0.0,
+                "estimated_total_cost": 0.0,
+                "estimated_first_row_cost": 0.0
+              }
+            ],
+            "operation": "Table scan on t",
+            "table_name": "t",
+            "access_type": "table",
+            "used_columns": [
+              "qty",
+              "c"
+            ],
+            "estimated_rows": 0.0,
+            "estimated_total_cost": 2.5,
+            "estimated_first_row_cost": 2.5
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "functions": [
+          "max(t.c)"
+        ],
+        "operation": "Aggregate: max(t.c)",
+        "access_type": "aggregate",
+        "estimated_rows": 1.0,
+        "subquery_location": "projection",
+        "estimated_total_cost": 2.5,
+        "estimated_first_row_cost": 2.5
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

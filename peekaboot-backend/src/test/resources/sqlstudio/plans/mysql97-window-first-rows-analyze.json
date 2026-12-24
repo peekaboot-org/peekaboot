@@ -1,0 +1,106 @@
+{
+  "query": "/* select#1 */ select `x`.`id` AS `id`,`x`.`customer_id` AS `customer_id`,`x`.`amount` AS `amount`,`x`.`created` AS `created`,`x`.`note` AS `note`,`x`.`rn` AS `rn` from (/* select#2 */ select `o`.`id` AS `id`,`o`.`customer_id` AS `customer_id`,`o`.`amount` AS `amount`,`o`.`created` AS `created`,`o`.`note` AS `note`,row_number() OVER (ORDER BY `spike`.`o`.`created` )  AS `rn` from `spike`.`orders` `o`) `x` where (`x`.`rn` <= 10)",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "alias": "o",
+                        "operation": "Table scan on o",
+                        "table_name": "orders",
+                        "access_type": "table",
+                        "actual_rows": 50000.0,
+                        "schema_name": "spike",
+                        "actual_loops": 1,
+                        "used_columns": [
+                          "id",
+                          "customer_id",
+                          "amount",
+                          "created",
+                          "note"
+                        ],
+                        "estimated_rows": 50302.0,
+                        "actual_last_row_ms": 10.24858,
+                        "actual_first_row_ms": 0.130708,
+                        "estimated_total_cost": 5070.450000000001
+                      }
+                    ],
+                    "operation": "Sort: o.created",
+                    "access_type": "sort",
+                    "actual_rows": 50000.0,
+                    "sort_fields": [
+                      "o.created"
+                    ],
+                    "actual_loops": 1,
+                    "estimated_rows": 50302.0,
+                    "actual_last_row_ms": 21.549688,
+                    "actual_first_row_ms": 19.032583,
+                    "estimated_total_cost": 5070.450000000001
+                  }
+                ],
+                "functions": [
+                  "row_number() OVER (ORDER BY o.created ) "
+                ],
+                "operation": "Window aggregate: row_number() OVER (ORDER BY o.created ) ",
+                "access_type": "window",
+                "actual_rows": 50000.0,
+                "actual_loops": 1,
+                "estimated_rows": 50302.0,
+                "actual_last_row_ms": 30.058289,
+                "actual_first_row_ms": 19.121917,
+                "estimated_total_cost": 0.0
+              }
+            ],
+            "operation": "Materialize",
+            "access_type": "materialize",
+            "actual_rows": 50000.0,
+            "actual_loops": 1,
+            "estimated_rows": 50302.0,
+            "actual_last_row_ms": 40.25975,
+            "actual_first_row_ms": 40.25975,
+            "estimated_total_cost": 11590.322580645161,
+            "estimated_first_row_cost": 11590.322580645161
+          }
+        ],
+        "operation": "Table scan on x",
+        "table_name": "x",
+        "access_type": "table",
+        "actual_rows": 50000.0,
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "customer_id",
+          "amount",
+          "created",
+          "note",
+          "rn"
+        ],
+        "estimated_rows": 50302.0,
+        "actual_last_row_ms": 45.036089000000004,
+        "actual_first_row_ms": 40.2635,
+        "estimated_total_cost": 12221.59758064516,
+        "estimated_first_row_cost": 11590.335130344974
+      }
+    ],
+    "condition": "(x.rn <= 10)",
+    "operation": "Filter: (x.rn <= 10)",
+    "access_type": "filter",
+    "actual_rows": 10.0,
+    "actual_loops": 1,
+    "estimated_rows": 16765.656321763992,
+    "filter_columns": [
+      "x.rn"
+    ],
+    "actual_last_row_ms": 46.498708,
+    "actual_first_row_ms": 40.266125,
+    "estimated_total_cost": 5661.475
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

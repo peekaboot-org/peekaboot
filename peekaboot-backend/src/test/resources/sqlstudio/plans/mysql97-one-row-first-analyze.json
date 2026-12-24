@@ -1,0 +1,48 @@
+{
+  "query": "/* select#1 */ select '50000' AS `m`,`s`.`id` AS `id`,`s`.`label` AS `label`,`s`.`v` AS `v` from <constant table> left join `spike`.`small` `s` on(true) where true",
+  "query_plan": {
+    "inputs": [
+      {
+        "operation": "Rows fetched before execution",
+        "access_type": "rows_fetched_before_execution",
+        "actual_rows": 1.0,
+        "actual_loops": 1,
+        "estimated_rows": 1.0,
+        "actual_last_row_ms": 0.000165,
+        "actual_first_row_ms": 0.000082,
+        "estimated_total_cost": 0.0,
+        "estimated_first_row_cost": 0.0
+      },
+      {
+        "alias": "s",
+        "operation": "Table scan on s",
+        "table_name": "small",
+        "access_type": "table",
+        "actual_rows": 100.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "label",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "actual_last_row_ms": 0.053084,
+        "actual_first_row_ms": 0.032459,
+        "estimated_total_cost": 10.25
+      }
+    ],
+    "join_type": "left join",
+    "operation": "Nested loop left join",
+    "access_type": "join",
+    "actual_rows": 100.0,
+    "actual_loops": 1,
+    "estimated_rows": 100.0,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 0.060832000000000004,
+    "actual_first_row_ms": 0.035123999999999996,
+    "estimated_total_cost": 10.25
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

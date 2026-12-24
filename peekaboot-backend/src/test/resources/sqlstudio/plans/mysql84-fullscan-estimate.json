@@ -1,0 +1,25 @@
+{
+  "query": "/* select#1 */ select `spike`.`big`.`id` AS `id`,`spike`.`big`.`small_id` AS `small_id`,`spike`.`big`.`name` AS `name`,`spike`.`big`.`amount` AS `amount` from `spike`.`big` where (`spike`.`big`.`amount` = 5)",
+  "inputs": [
+    {
+      "operation": "Table scan on big",
+      "table_name": "big",
+      "access_type": "table",
+      "schema_name": "spike",
+      "used_columns": [
+        "id",
+        "small_id",
+        "name",
+        "amount"
+      ],
+      "estimated_rows": 199909.0,
+      "estimated_total_cost": 20143.15
+    }
+  ],
+  "condition": "(big.amount = 5)",
+  "operation": "Filter: (big.amount = 5)",
+  "query_type": "select",
+  "access_type": "filter",
+  "estimated_rows": 19990.900297887623,
+  "estimated_total_cost": 20143.15
+}

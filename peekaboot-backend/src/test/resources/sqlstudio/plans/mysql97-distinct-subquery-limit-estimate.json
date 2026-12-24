@@ -1,0 +1,105 @@
+{
+  "query": "/* select#1 */ select distinct (/* select#2 */ select count(0) AS `c` from `rev`.`items2` `i` where (`i`.`a` <> `u`.`a`) group by `i`.`b` limit 1) AS `z` from `rev`.`u1` `u` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "u",
+                "heading": "Limit table size: 5 unique row(s)",
+                "operation": "Table scan on u",
+                "table_name": "u1",
+                "access_type": "table",
+                "schema_name": "rev",
+                "used_columns": [
+                  "id",
+                  "a"
+                ],
+                "estimated_rows": 500.0,
+                "estimated_total_cost": 50.25
+              }
+            ],
+            "operation": "Temporary table with deduplication",
+            "temp_table": true,
+            "access_type": "materialize",
+            "deduplication": true,
+            "estimated_rows": 500.0,
+            "estimated_total_cost": 165.4573732718894,
+            "estimated_first_row_cost": 165.4573732718894
+          }
+        ],
+        "operation": "Table scan on <temporary>",
+        "table_name": "<temporary>",
+        "access_type": "table",
+        "estimated_rows": 500.0,
+        "estimated_total_cost": 174.2073732718894,
+        "estimated_first_row_cost": 165.4748732718894
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 5.0,
+    "estimated_total_cost": 165.5448732718894,
+    "inputs_from_select_list": [
+      {
+        "limit": 1,
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "alias": "i",
+                        "operation": "Table scan on i",
+                        "table_name": "items2",
+                        "access_type": "table",
+                        "schema_name": "rev",
+                        "used_columns": [
+                          "id",
+                          "a",
+                          "b"
+                        ],
+                        "estimated_rows": 500.0,
+                        "estimated_total_cost": 45.749998807907104
+                      }
+                    ],
+                    "condition": "(i.a <> u.a)",
+                    "operation": "Filter: (i.a <> u.a)",
+                    "access_type": "filter",
+                    "estimated_rows": 449.99998807907104,
+                    "filter_columns": [
+                      "i.a",
+                      "u.a"
+                    ],
+                    "estimated_total_cost": 45.749998807907104
+                  }
+                ],
+                "operation": "Aggregate using temporary table",
+                "access_type": "temp_table_aggregate"
+              }
+            ],
+            "operation": "Table scan on <temporary>",
+            "table_name": "<temporary>",
+            "access_type": "table"
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "operation": "Limit: 1 row(s)",
+        "access_type": "limit",
+        "limit_offset": 0,
+        "subquery_location": "projection"
+      }
+    ],
+    "estimated_first_row_cost": 165.4748732718894
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

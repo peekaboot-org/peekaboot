@@ -1,9 +1,12 @@
 package org.peekaboot.backend.sqlstudio.plan;
 
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.elements;
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.number;
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.text;
+
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.MissingNode;
@@ -53,16 +56,6 @@ final class PostgresJson {
         return loops == null ? 0 : loops;
     }
 
-    static @Nullable Double number(JsonNode step, String property) {
-        JsonNode value = step.path(property);
-        return value.isNumber() ? Double.valueOf(value.doubleValue()) : null;
-    }
-
-    static @Nullable String text(JsonNode step, String property) {
-        JsonNode value = step.path(property);
-        return value.isString() ? value.stringValue() : null;
-    }
-
     static Stream<JsonNode> children(JsonNode step) {
         return elements(step.path("Plans"));
     }
@@ -90,9 +83,5 @@ final class PostgresJson {
 
     static boolean says(JsonNode step, Predicate<String> test) {
         return texts(step).anyMatch(test);
-    }
-
-    static Stream<JsonNode> elements(JsonNode array) {
-        return array.isArray() ? StreamSupport.stream(array.spliterator(), false) : Stream.empty();
     }
 }

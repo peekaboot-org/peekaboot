@@ -1,0 +1,62 @@
+{
+  "query": "/* select#1 */ select `c`.`id` AS `id`,(/* select#2 */ select `b`.`id` from `spike`.`bills` `b` where (`b`.`customer_id` = `c`.`id`) limit 1) AS `bill` from `spike`.`customers` `c`",
+  "query_plan": {
+    "alias": "c",
+    "covering": true,
+    "operation": "Covering index scan on c using PRIMARY",
+    "index_name": "PRIMARY",
+    "table_name": "customers",
+    "access_type": "index",
+    "schema_name": "spike",
+    "used_columns": [
+      "id"
+    ],
+    "estimated_rows": 2000.0,
+    "index_access_type": "index_scan",
+    "estimated_total_cost": 201.5,
+    "inputs_from_select_list": [
+      {
+        "limit": 1,
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "b",
+                "operation": "Table scan on b",
+                "table_name": "bills",
+                "access_type": "table",
+                "schema_name": "spike",
+                "used_columns": [
+                  "id",
+                  "customer_id"
+                ],
+                "estimated_rows": 30274.0,
+                "estimated_total_cost": 326.9900045111776
+              }
+            ],
+            "condition": "(b.customer_id = c.id)",
+            "operation": "Filter: (b.customer_id = c.id)",
+            "access_type": "filter",
+            "estimated_rows": 3027.4000451117754,
+            "filter_columns": [
+              "b.customer_id",
+              "c.id"
+            ],
+            "estimated_total_cost": 326.9900045111776
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "operation": "Limit: 1 row(s)",
+        "access_type": "limit",
+        "limit_offset": 0,
+        "estimated_rows": 1.0,
+        "subquery_location": "projection",
+        "estimated_total_cost": 326.9900045111776
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

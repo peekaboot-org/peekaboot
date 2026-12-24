@@ -1,0 +1,61 @@
+{
+  "query": "/* select#1 */ select `rev`.`t`.`id` AS `id`,`rev`.`t`.`a` AS `a`,`rev`.`t`.`b` AS `b`,`rev`.`t`.`c` AS `c`,`rev`.`t`.`d` AS `d`,`rev`.`t`.`e` AS `e`,`rev`.`t`.`s` AS `s`,`rev`.`t`.`pad` AS `pad` from `rev`.`t` where ((`rev`.`t`.`e` = 99) and (`rev`.`t`.`b` = 3)) order by `rev`.`t`.`id` limit 20",
+  "query_plan": {
+    "limit": 20,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "covering": false,
+            "operation": "Index scan on t using PRIMARY",
+            "index_name": "PRIMARY",
+            "table_name": "t",
+            "access_type": "index",
+            "actual_rows": 13499.0,
+            "schema_name": "rev",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "s",
+              "pad"
+            ],
+            "estimated_rows": 69.0,
+            "index_access_type": "index_scan",
+            "actual_last_row_ms": 2.527075,
+            "actual_first_row_ms": 0.013958,
+            "estimated_total_cost": 0.19110874350099027
+          }
+        ],
+        "condition": "((t.e = 99) and (t.b = 3))",
+        "operation": "Filter: ((t.e = 99) and (t.b = 3))",
+        "access_type": "filter",
+        "actual_rows": 20.0,
+        "actual_loops": 1,
+        "estimated_rows": 1.9959378261119127,
+        "filter_columns": [
+          "rev.t.b",
+          "rev.t.e"
+        ],
+        "actual_last_row_ms": 3.114458,
+        "actual_first_row_ms": 0.063833,
+        "estimated_total_cost": 0.19110874350099027
+      }
+    ],
+    "operation": "Limit: 20 row(s)",
+    "access_type": "limit",
+    "actual_rows": 20.0,
+    "actual_loops": 1,
+    "limit_offset": 0,
+    "estimated_rows": 1.9959378261119127,
+    "actual_last_row_ms": 3.116209,
+    "actual_first_row_ms": 0.064625,
+    "estimated_total_cost": 0.19110874350099027
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

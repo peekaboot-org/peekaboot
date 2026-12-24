@@ -1,0 +1,113 @@
+{
+  "query": "/* select#1 */ select `rev`.`t`.`id` AS `id`,`s`.`id` AS `id` from `rev`.`t` join `rev`.`small` `s` where ((`s`.`id` = `rev`.`t`.`e`) and (`s`.`v` = 9) and (`rev`.`t`.`b` = 3)) order by `rev`.`t`.`id` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "covering": false,
+                "operation": "Index scan on t using PRIMARY",
+                "index_name": "PRIMARY",
+                "table_name": "t",
+                "access_type": "index",
+                "actual_rows": 200000.0,
+                "schema_name": "rev",
+                "actual_loops": 1,
+                "used_columns": [
+                  "id",
+                  "b",
+                  "e"
+                ],
+                "estimated_rows": 169.0,
+                "index_access_type": "index_scan",
+                "actual_last_row_ms": 22.307807999999998,
+                "actual_first_row_ms": 0.02075,
+                "estimated_total_cost": 0.472047234558932
+              }
+            ],
+            "condition": "((t.b = 3) and (t.e is not null))",
+            "operation": "Filter: ((t.b = 3) and (t.e is not null))",
+            "access_type": "filter",
+            "actual_rows": 28572.0,
+            "actual_loops": 1,
+            "estimated_rows": 48.88601279258728,
+            "filter_columns": [
+              "rev.t.b",
+              "rev.t.e"
+            ],
+            "actual_last_row_ms": 30.778579,
+            "actual_first_row_ms": 0.024083,
+            "estimated_total_cost": 0.472047234558932
+          },
+          {
+            "inputs": [
+              {
+                "alias": "s",
+                "covering": false,
+                "operation": "Single-row index lookup on s using PRIMARY (id = t.e)",
+                "index_name": "PRIMARY",
+                "table_name": "small",
+                "access_type": "index",
+                "actual_rows": 0.989990200195996,
+                "key_columns": [
+                  "id"
+                ],
+                "schema_name": "rev",
+                "actual_loops": 28572,
+                "used_columns": [
+                  "id",
+                  "v"
+                ],
+                "estimated_rows": 1.0,
+                "lookup_condition": "id = t.e",
+                "index_access_type": "index_lookup",
+                "lookup_references": [
+                  "rev.t.e"
+                ],
+                "actual_last_row_ms": 0.0004102859442811143,
+                "actual_first_row_ms": 0.0003869342713145737,
+                "estimated_total_cost": 0.25000017316017575
+              }
+            ],
+            "condition": "(s.v = 9)",
+            "operation": "Filter: (s.v = 9)",
+            "access_type": "filter",
+            "actual_rows": 0.0,
+            "actual_loops": 28572,
+            "estimated_rows": 0.10000000149011612,
+            "filter_columns": [
+              "s.v"
+            ],
+            "actual_last_row_ms": 0.0005335755634887302,
+            "actual_first_row_ms": 0.0005335755634887302,
+            "estimated_total_cost": 0.25000017316017575
+          }
+        ],
+        "join_type": "inner join",
+        "operation": "Nested loop inner join",
+        "access_type": "join",
+        "actual_rows": 0.0,
+        "actual_loops": 1,
+        "estimated_rows": 4.888601352104564,
+        "join_algorithm": "nested_loop",
+        "actual_last_row_ms": 47.883917,
+        "actual_first_row_ms": 47.883917,
+        "estimated_total_cost": 14442.860648513819
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "actual_rows": 0.0,
+    "actual_loops": 1,
+    "limit_offset": 0,
+    "estimated_rows": 4.888601352104564,
+    "actual_last_row_ms": 47.885166,
+    "actual_first_row_ms": 47.885166,
+    "estimated_total_cost": 14442.860648513819
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

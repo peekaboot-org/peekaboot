@@ -1,0 +1,63 @@
+{
+  "query": "/* select#1 */ select `a`.`id` AS `id` from `spike`.`items` `a` join `spike`.`items` `b` where ((`b`.`id` + 5000) = `a`.`qty`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "b",
+        "covering": true,
+        "operation": "Covering index scan on b using PRIMARY",
+        "index_name": "PRIMARY",
+        "table_name": "items",
+        "access_type": "index",
+        "actual_rows": 2000.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id"
+        ],
+        "estimated_rows": 2000.0,
+        "index_access_type": "index_scan",
+        "actual_last_row_ms": 0.30108199999999996,
+        "actual_first_row_ms": 0.095875,
+        "estimated_total_cost": 0.10381665910993304
+      },
+      {
+        "alias": "a",
+        "heading": "Hash",
+        "operation": "Table scan on a",
+        "table_name": "items",
+        "access_type": "table",
+        "actual_rows": 2000.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "qty"
+        ],
+        "estimated_rows": 2000.0,
+        "actual_last_row_ms": 0.574828,
+        "actual_first_row_ms": 0.227125,
+        "estimated_total_cost": 207.14285714285714
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Inner hash join ((b.id + 5000) = a.qty)",
+    "access_type": "join",
+    "actual_rows": 0.0,
+    "actual_loops": 1,
+    "join_columns": [
+      "a.qty",
+      "b.id"
+    ],
+    "estimated_rows": 4000000.0,
+    "hash_condition": [
+      "((b.id + 5000) = a.qty)"
+    ],
+    "join_algorithm": "hash",
+    "actual_last_row_ms": 1.3049579999999998,
+    "actual_first_row_ms": 1.3049579999999998,
+    "estimated_total_cost": 400214.7761753627
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

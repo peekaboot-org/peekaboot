@@ -1,0 +1,106 @@
+{
+  "query": "/* select#1 */ select `m`.`id` AS `id`,`m`.`c` AS `c` from `spike`.`md` `m` where ((`m`.`c` > 3) and ((/* select#2 */ select count(0) AS `c` from `spike`.`h` where (`spike`.`h`.`a` <> `m`.`b`) group by `spike`.`h`.`b` order by `c` desc limit 1) > 50)) order by `m`.`id` desc limit 10",
+  "query_plan": {
+    "limit": 10,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "m",
+            "reverse": true,
+            "covering": false,
+            "operation": "Index scan on m using PRIMARY (reverse)",
+            "index_name": "PRIMARY",
+            "table_name": "md",
+            "access_type": "index",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "b",
+              "c"
+            ],
+            "estimated_rows": 10.0,
+            "index_access_type": "index_scan",
+            "estimated_total_cost": 0.6743666055202484
+          },
+          {
+            "limit": 1,
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "inputs": [
+                              {
+                                "operation": "Table scan on h",
+                                "table_name": "h",
+                                "access_type": "table",
+                                "schema_name": "spike",
+                                "used_columns": [
+                                  "id",
+                                  "a",
+                                  "b"
+                                ],
+                                "estimated_rows": 100.0,
+                                "estimated_total_cost": 9.249999761581421
+                              }
+                            ],
+                            "condition": "(h.a <> m.b)",
+                            "operation": "Filter: (h.a <> m.b)",
+                            "access_type": "filter",
+                            "estimated_rows": 89.99999761581421,
+                            "filter_columns": [
+                              "m.b",
+                              "spike.h.a"
+                            ],
+                            "estimated_total_cost": 9.249999761581421
+                          }
+                        ],
+                        "operation": "Aggregate using temporary table",
+                        "access_type": "temp_table_aggregate"
+                      }
+                    ],
+                    "operation": "Table scan on <temporary>",
+                    "table_name": "<temporary>",
+                    "access_type": "table"
+                  }
+                ],
+                "operation": "Sort: c DESC, limit input to 1 row(s) per chunk",
+                "access_type": "sort",
+                "sort_fields": [
+                  "c DESC"
+                ],
+                "per_chunk_limit": 1
+              }
+            ],
+            "heading": "Select #2 (subquery in condition; dependent)",
+            "subquery": true,
+            "dependent": true,
+            "operation": "Limit: 1 row(s)",
+            "access_type": "limit",
+            "limit_offset": 0,
+            "subquery_location": "condition"
+          }
+        ],
+        "condition": "((m.c > 3) and ((select #2) > 50))",
+        "operation": "Filter: ((m.c > 3) and ((select #2) > 50))",
+        "access_type": "filter",
+        "estimated_rows": 3.3329999446868896,
+        "filter_columns": [
+          "m.c"
+        ],
+        "estimated_total_cost": 0.6743666055202484
+      }
+    ],
+    "operation": "Limit: 10 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 3.3329999446868896,
+    "estimated_total_cost": 0.6743666055202484
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

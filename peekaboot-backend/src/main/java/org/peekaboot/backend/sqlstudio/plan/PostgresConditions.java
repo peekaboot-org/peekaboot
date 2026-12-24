@@ -1,14 +1,15 @@
 package org.peekaboot.backend.sqlstudio.plan;
 
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.elements;
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.number;
+import static org.peekaboot.backend.sqlstudio.plan.PlanJson.text;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.FILTER;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.INNER;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.JOIN_FILTER;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.NESTED_LOOP;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.OUTER;
-import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.number;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.says;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.steps;
-import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.text;
 import static org.peekaboot.backend.sqlstudio.plan.PostgresJson.typeOf;
 
 import java.util.ArrayDeque;
@@ -95,7 +96,7 @@ final class PostgresConditions {
         Predicate<String> namesTheOuterSide = namesATableOf(outer);
         // a count or a constant has no table to name it by, and is shown in parentheses where it is used
         List<String> computed = steps(outer)
-                .flatMap(step -> PostgresJson.elements(step.path("Output")))
+                .flatMap(step -> elements(step.path("Output")))
                 .map(JsonNode::stringValue)
                 .filter(output -> !COLUMN.matcher(output).matches())
                 .map(output -> "(" + output + ")")

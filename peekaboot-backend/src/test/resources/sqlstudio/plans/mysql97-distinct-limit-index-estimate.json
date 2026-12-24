@@ -1,0 +1,53 @@
+{
+  "query": "/* select#1 */ select distinct `rev`.`tc`.`a` AS `a` from `rev`.`tc` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "heading": "Limit table size: 5 unique row(s)",
+                "covering": true,
+                "operation": "Covering index scan on tc using k_ba",
+                "index_name": "k_ba",
+                "table_name": "tc",
+                "access_type": "index",
+                "schema_name": "rev",
+                "used_columns": [
+                  "id",
+                  "a"
+                ],
+                "estimated_rows": 100.0,
+                "index_access_type": "index_scan",
+                "estimated_total_cost": 10.25
+              }
+            ],
+            "operation": "Temporary table with deduplication",
+            "temp_table": true,
+            "access_type": "materialize",
+            "deduplication": true,
+            "estimated_rows": 100.0,
+            "estimated_total_cost": 33.29147465437788,
+            "estimated_first_row_cost": 33.29147465437788
+          }
+        ],
+        "operation": "Table scan on <temporary>",
+        "table_name": "<temporary>",
+        "access_type": "table",
+        "estimated_rows": 100.0,
+        "estimated_total_cost": 37.04147465437788,
+        "estimated_first_row_cost": 33.32897465437788
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 5.0,
+    "estimated_total_cost": 33.47897465437788,
+    "estimated_first_row_cost": 33.32897465437788
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

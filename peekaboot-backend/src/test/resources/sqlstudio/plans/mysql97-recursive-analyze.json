@@ -1,0 +1,154 @@
+{
+  "query": "with recursive `r` (`x`) as (/* select#2 */ select 1 AS `1` union all /* select#3 */ select (`r`.`x` + 1) AS `x + 1` from `r` where (`r`.`x` < 5000)) /* select#1 */ select `r`.`x` AS `x`,`s`.`id` AS `id`,`s`.`label` AS `label`,`s`.`v` AS `v` from `r` join `spike`.`small` `s` where (`s`.`id` = `r`.`x`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "cte": true,
+                "inputs": [
+                  {
+                    "operation": "Rows fetched before execution",
+                    "access_type": "rows_fetched_before_execution",
+                    "actual_rows": 1.0,
+                    "actual_loops": 1,
+                    "estimated_rows": 1.0,
+                    "actual_last_row_ms": 0.000123,
+                    "actual_first_row_ms": 0.000082,
+                    "estimated_total_cost": 0.0,
+                    "estimated_first_row_cost": 0.0
+                  },
+                  {
+                    "inputs": [
+                      {
+                        "operation": "Scan new records on r",
+                        "table_name": "r",
+                        "access_type": "scan_new_records",
+                        "actual_rows": 2500.0,
+                        "actual_loops": 2,
+                        "used_columns": [
+                          "x"
+                        ],
+                        "estimated_rows": 2.0,
+                        "actual_last_row_ms": 0.076902,
+                        "actual_first_row_ms": 0.000771,
+                        "estimated_total_cost": 2.725
+                      }
+                    ],
+                    "heading": "Repeat until convergence",
+                    "condition": "(r.x < 5000)",
+                    "operation": "Filter: (r.x < 5000)",
+                    "access_type": "filter",
+                    "actual_rows": 2499.5,
+                    "actual_loops": 2,
+                    "estimated_rows": 1.0,
+                    "filter_columns": [
+                      "r.x"
+                    ],
+                    "actual_last_row_ms": 0.2186845,
+                    "actual_first_row_ms": 0.0015625,
+                    "estimated_total_cost": 2.725
+                  }
+                ],
+                "operation": "Materialize recursive CTE r",
+                "recursive": true,
+                "access_type": "materialize",
+                "actual_rows": 5000.0,
+                "actual_loops": 1,
+                "estimated_rows": 2.0,
+                "actual_last_row_ms": 0.7309169999999999,
+                "actual_first_row_ms": 0.7309169999999999,
+                "estimated_total_cost": 3.1858294930875575,
+                "estimated_first_row_cost": 3.1858294930875575
+              }
+            ],
+            "operation": "Table scan on r",
+            "table_name": "r",
+            "access_type": "table",
+            "actual_rows": 5000.0,
+            "actual_loops": 1,
+            "used_columns": [
+              "x"
+            ],
+            "estimated_rows": 2.0,
+            "actual_last_row_ms": 1.1879250000000001,
+            "actual_first_row_ms": 0.731458,
+            "estimated_total_cost": 5.710829493087557,
+            "estimated_first_row_cost": 4.448329493087558
+          }
+        ],
+        "condition": "(r.x is not null)",
+        "operation": "Filter: (r.x is not null)",
+        "access_type": "filter",
+        "actual_rows": 5000.0,
+        "actual_loops": 1,
+        "estimated_rows": 3.0,
+        "filter_columns": [
+          "r.x"
+        ],
+        "actual_last_row_ms": 1.46887,
+        "actual_first_row_ms": 0.732333,
+        "estimated_total_cost": 2.8375000000000004
+      },
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "covering": false,
+            "operation": "Single-row index lookup on s using PRIMARY (id = r.x)",
+            "index_name": "PRIMARY",
+            "table_name": "small",
+            "access_type": "index",
+            "actual_rows": 0.02,
+            "key_columns": [
+              "id"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 5000,
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 1.0,
+            "lookup_condition": "id = r.x",
+            "index_access_type": "index_lookup",
+            "lookup_references": [
+              "r.x"
+            ],
+            "actual_last_row_ms": 0.0004009106,
+            "actual_first_row_ms": 0.0004003856,
+            "estimated_total_cost": 0.2833333333333333
+          }
+        ],
+        "condition": "(s.id = r.x)",
+        "operation": "Filter: (s.id = r.x)",
+        "access_type": "filter",
+        "actual_rows": 0.02,
+        "actual_loops": 5000,
+        "estimated_rows": 1.0,
+        "filter_columns": [
+          "r.x",
+          "s.id"
+        ],
+        "actual_last_row_ms": 0.0005112422,
+        "actual_first_row_ms": 0.0005098002,
+        "estimated_total_cost": 0.2833333333333333
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "actual_rows": 100.0,
+    "actual_loops": 1,
+    "estimated_rows": 3.0,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 4.450585,
+    "actual_first_row_ms": 0.770583,
+    "estimated_total_cost": 3.8875
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

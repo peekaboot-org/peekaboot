@@ -1,0 +1,53 @@
+{
+  "query": "/* select#1 */ select `a`.`id` AS `id`,`b`.`id` AS `id` from `spike`.`small` `a` join `spike`.`big` `b` where (`b`.`small_id` = 3)",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "a",
+        "covering": true,
+        "operation": "Covering index scan on a using PRIMARY",
+        "index_name": "PRIMARY",
+        "table_name": "small",
+        "access_type": "index",
+        "schema_name": "spike",
+        "used_columns": [
+          "id"
+        ],
+        "estimated_rows": 100.0,
+        "index_access_type": "index_scan",
+        "estimated_total_cost": 10.25
+      },
+      {
+        "alias": "b",
+        "covering": true,
+        "operation": "Covering index lookup on b using fk_small (small_id = 3)",
+        "index_name": "fk_small",
+        "table_name": "big",
+        "access_type": "index",
+        "key_columns": [
+          "small_id"
+        ],
+        "schema_name": "spike",
+        "used_columns": [
+          "id",
+          "small_id"
+        ],
+        "estimated_rows": 2000.0,
+        "lookup_condition": "small_id = 3",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "const"
+        ],
+        "estimated_total_cost": 2.7985729967069153
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "estimated_rows": 200000.0,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 20090.10729967069
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

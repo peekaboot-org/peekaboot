@@ -1,0 +1,32 @@
+{
+  "query": "/* select#1 */ select `b`.`id` AS `id` from `spike`.`big` `b` where (`b`.`small_id` = (/* select#2 */ select max(`spike`.`big`.`small_id`) from `spike`.`big` where (`spike`.`big`.`name` like '%77')))",
+  "query_plan": {
+    "alias": "b",
+    "covering": true,
+    "operation": "Covering index lookup on b using fk_small (small_id = (select #2))",
+    "index_name": "fk_small",
+    "table_name": "big",
+    "access_type": "index",
+    "actual_rows": 2000.0,
+    "key_columns": [
+      "small_id"
+    ],
+    "schema_name": "spike",
+    "actual_loops": 1,
+    "used_columns": [
+      "id",
+      "small_id"
+    ],
+    "estimated_rows": 2000.0,
+    "lookup_condition": "small_id = (select #2)",
+    "index_access_type": "index_lookup",
+    "lookup_references": [
+      "const"
+    ],
+    "actual_last_row_ms": 0.374407,
+    "actual_first_row_ms": 0.034625,
+    "estimated_total_cost": 200.79857299670692
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

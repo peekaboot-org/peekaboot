@@ -42,9 +42,18 @@ class PlanFindingsTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"1000, REPEATED_SCAN", "999, ", ", "})
-    void aScanRepeatedByANestedLoopIsFound(@Nullable Double passes, @Nullable FindingType expected) {
-        assertThat(PlanFindings.of(scan(5.0, 5.0, passes)))
+    @CsvSource({
+        "100, 1000, REPEATED_SCAN",
+        "100, 999, ",
+        "100, , ",
+        "99, 1000, ",
+        "3, 7000, ",
+        "3, 40000, REPEATED_SCAN",
+        ", 1000, REPEATED_SCAN"
+    })
+    void aScanRepeatedByANestedLoopIsFoundWhereItAddsUp(
+            @Nullable Double rows, @Nullable Double passes, @Nullable FindingType expected) {
+        assertThat(PlanFindings.of(scan(rows, rows, passes)))
                 .extracting(Finding::type)
                 .isEqualTo(expected == null ? List.of() : List.of(expected));
     }
@@ -122,7 +131,8 @@ class PlanFindingsTest {
 
     @Test
     void aTemporaryTableSaysHowManyRowsItCollectedOrIsExpectedToWhereThatIsKnown() {
-        String advice = " in a temporary table. An index that delivers them already grouped or sorted usually helps.";
+        String advice = " in a temporary table. An index that delivers them already grouped or sorted usually helps"
+                + " where one table has all the columns they are grouped by.";
 
         assertThat(PlanFindings.of(temporaryTable(1.0, Bounds.exactly(5_000))))
                 .extracting(Finding::text)
@@ -218,7 +228,7 @@ class PlanFindingsTest {
 
     @Test
     void aPlanWithoutValuesHasNoFindings() {
-        PlanNode child = node(null, null, null, null, new FullScan(null, null, null), Set.of());
+        PlanNode child = node(null, null, null, null, new FullScan(null, null, null, null), Set.of());
 
         assertThat(PlanFindings.of(node(null, null, null, null, null, Set.of(), child)))
                 .isEmpty();
@@ -227,7 +237,7 @@ class PlanFindingsTest {
     @Test
     void warningsComeBeforeNotes() {
         PlanNode discarding = scan(20_000.0, 1.0, null);
-        PlanNode root = node(null, null, null, null, new FullScan(20_000.0, null, null), Set.of(), discarding);
+        PlanNode root = node(null, null, null, null, new FullScan(20_000.0, null, null, null), Set.of(), discarding);
 
         assertThat(PlanFindings.of(root))
                 .extracting(Finding::type)
@@ -236,7 +246,7 @@ class PlanFindingsTest {
 
     @Test
     void aFindingSaysWhatWasExpectedOrWhatHappened() {
-        FullScan fullScan = new FullScan(200_000.0, 200.0, null);
+        FullScan fullScan = new FullScan(200_000.0, null, 200.0, null);
 
         assertThat(PlanFindings.of(node(null, null, null, null, fullScan, Set.of())))
                 .extracting(Finding::text)
@@ -248,9 +258,20 @@ class PlanFindingsTest {
                         + " An index usually helps where the condition compares a column itself with a value.");
     }
 
+    /** Nobody knows how much of the table a scan reads that may stop early. */
+    @ParameterizedTest
+    @CsvSource({"3, 2000, ", "99, 1000, ", "100, 1000, REPEATED_SCAN", "1000000, 1, "})
+    void theSizeOfTheTableOnlyBoundsARepeatedScan(double size, double passes, @Nullable FindingType expected) {
+        FullScan scan = new FullScan(null, size, 1.0, passes);
+
+        assertThat(PlanFindings.of(node(null, null, null, null, scan, Set.of())))
+                .extracting(Finding::type)
+                .isEqualTo(expected == null ? List.of() : List.of(expected));
+    }
+
     @Test
     void aRepeatedScanSaysHowOftenItRuns() {
-        FullScan repeated = new FullScan(5.0, 5.0, 1_500.0);
+        FullScan repeated = new FullScan(100.0, null, 100.0, 1_500.0);
         String advice = " times, once for each row of another step."
                 + " An index usually helps where a pass compares a column itself with a value of that row.";
 
@@ -282,7 +303,7 @@ class PlanFindingsTest {
     }
 
     private PlanNode scan(@Nullable Double read, @Nullable Double kept, @Nullable Double passes) {
-        return node(null, null, null, null, new FullScan(read, kept, passes), Set.of());
+        return node(null, null, null, null, new FullScan(read, null, kept, passes), Set.of());
     }
 
     private PlanNode measured(@Nullable Double estimated, @Nullable Double actual, double loops) {

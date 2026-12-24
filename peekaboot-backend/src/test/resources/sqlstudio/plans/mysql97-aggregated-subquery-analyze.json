@@ -1,0 +1,103 @@
+{
+  "query": "/* select#1 */ select max((/* select#2 */ select count(0) from `spike`.`big` `b` where ((`b`.`small_id` = `s`.`id`) and (`b`.`amount` < 5)))) AS `max((select count(*) from big b where b.small_id = s.id and b.amount < 5))` from `spike`.`small` `s`",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "covering": true,
+        "operation": "Covering index scan on s using PRIMARY",
+        "index_name": "PRIMARY",
+        "table_name": "small",
+        "access_type": "index",
+        "actual_rows": 100.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id"
+        ],
+        "estimated_rows": 100.0,
+        "index_access_type": "index_scan",
+        "actual_last_row_ms": 0.062831,
+        "actual_first_row_ms": 0.017374999999999998,
+        "estimated_total_cost": 10.25
+      }
+    ],
+    "functions": [
+      "max((select #2))"
+    ],
+    "operation": "Aggregate: max((select #2))",
+    "access_type": "aggregate",
+    "actual_rows": 1.0,
+    "actual_loops": 1,
+    "estimated_rows": 1.0,
+    "actual_last_row_ms": 138.98120799999998,
+    "actual_first_row_ms": 138.98120799999998,
+    "estimated_total_cost": 33.29147465437788,
+    "inputs_from_select_list": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "b",
+                "covering": false,
+                "operation": "Index lookup on b using fk_small (small_id = s.id)",
+                "index_name": "fk_small",
+                "table_name": "big",
+                "access_type": "index",
+                "actual_rows": 2000.0,
+                "key_columns": [
+                  "small_id"
+                ],
+                "schema_name": "spike",
+                "actual_loops": 100,
+                "used_columns": [
+                  "small_id",
+                  "amount"
+                ],
+                "estimated_rows": 1983.712890625,
+                "lookup_condition": "small_id = s.id",
+                "index_access_type": "index_lookup",
+                "lookup_references": [
+                  "spike.s.id"
+                ],
+                "actual_last_row_ms": 1.31840033,
+                "actual_first_row_ms": 0.12192163,
+                "estimated_total_cost": 474.86714954727796
+              }
+            ],
+            "condition": "(b.amount < 5)",
+            "operation": "Filter: (b.amount < 5)",
+            "access_type": "filter",
+            "actual_rows": 10.0,
+            "actual_loops": 100,
+            "estimated_rows": 661.1714954727795,
+            "filter_columns": [
+              "b.amount"
+            ],
+            "actual_last_row_ms": 1.3859643099999999,
+            "actual_first_row_ms": 1.32231878,
+            "estimated_total_cost": 474.86714954727796
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "functions": [
+          "count(0)"
+        ],
+        "operation": "Aggregate: count(0)",
+        "access_type": "aggregate",
+        "actual_rows": 1.0,
+        "actual_loops": 100,
+        "estimated_rows": 1.0,
+        "subquery_location": "projection",
+        "actual_last_row_ms": 1.38710507,
+        "actual_first_row_ms": 1.3870213,
+        "estimated_total_cost": 627.2108120986096
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

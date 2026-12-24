@@ -1,0 +1,80 @@
+{
+  "query": "/* select#1 */ select `g`.`id` AS `id`,`g`.`amount` AS `amount`,`s`.`id` AS `id`,`s`.`label` AS `label`,`s`.`v` AS `v` from `spike`.`grown` `g` join `spike`.`small` `s` where (`s`.`id` = `g`.`amount`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "g",
+            "operation": "Table scan on g",
+            "table_name": "grown",
+            "access_type": "table",
+            "actual_rows": 20000.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "amount"
+            ],
+            "estimated_rows": 1.0,
+            "actual_last_row_ms": 4.265222,
+            "actual_first_row_ms": 0.048917,
+            "estimated_total_cost": 0.35
+          }
+        ],
+        "condition": "(g.amount is not null)",
+        "operation": "Filter: (g.amount is not null)",
+        "access_type": "filter",
+        "actual_rows": 20000.0,
+        "actual_loops": 1,
+        "estimated_rows": 1.0,
+        "filter_columns": [
+          "g.amount"
+        ],
+        "actual_last_row_ms": 5.414962,
+        "actual_first_row_ms": 0.061374,
+        "estimated_total_cost": 0.35
+      },
+      {
+        "alias": "s",
+        "covering": false,
+        "operation": "Single-row index lookup on s using PRIMARY (id = g.amount)",
+        "index_name": "PRIMARY",
+        "table_name": "small",
+        "access_type": "index",
+        "actual_rows": 1.0,
+        "key_columns": [
+          "id"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 20000,
+        "used_columns": [
+          "id",
+          "label",
+          "v"
+        ],
+        "estimated_rows": 1.0,
+        "lookup_condition": "id = g.amount",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "spike.g.amount"
+        ],
+        "actual_last_row_ms": 0.0005604834999999999,
+        "actual_first_row_ms": 0.00053493315,
+        "estimated_total_cost": 0.35
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "actual_rows": 20000.0,
+    "actual_loops": 1,
+    "estimated_rows": 1.0,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 19.270590000000002,
+    "actual_first_row_ms": 0.3675,
+    "estimated_total_cost": 0.7
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

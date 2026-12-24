@@ -1,0 +1,88 @@
+{
+  "query": "/* select#1 */ select `o`.`id` AS `id`,`o`.`customer_id` AS `customer_id`,`o`.`amount` AS `amount`,`o`.`created` AS `created`,`o`.`note` AS `note`,`i`.`id` AS `id`,`i`.`order_id` AS `order_id`,`i`.`customer_id` AS `customer_id`,`i`.`qty` AS `qty`,`i`.`note` AS `note` from `spike`.`orders` `o` join `spike`.`items` `i` where ((`o`.`customer_id` = 5) and (`i`.`customer_id` = 5))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "i",
+            "operation": "Table scan on i",
+            "table_name": "items",
+            "access_type": "table",
+            "actual_rows": 2000.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "order_id",
+              "customer_id",
+              "qty",
+              "note"
+            ],
+            "estimated_rows": 2000.0,
+            "actual_last_row_ms": 0.415302,
+            "actual_first_row_ms": 0.038501,
+            "estimated_total_cost": 5.478406633172068
+          }
+        ],
+        "condition": "(i.customer_id = 5)",
+        "operation": "Filter: (i.customer_id = 5)",
+        "access_type": "filter",
+        "actual_rows": 40.0,
+        "actual_loops": 1,
+        "estimated_rows": 200.00000298023224,
+        "filter_columns": [
+          "i.customer_id"
+        ],
+        "actual_last_row_ms": 0.497044,
+        "actual_first_row_ms": 0.046209,
+        "estimated_total_cost": 5.478406633172068
+      },
+      {
+        "alias": "o",
+        "heading": "Hash",
+        "covering": false,
+        "operation": "Index lookup on o using k_cust (customer_id = 5)",
+        "index_name": "k_cust",
+        "table_name": "orders",
+        "access_type": "index",
+        "actual_rows": 40.0,
+        "key_columns": [
+          "customer_id"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "customer_id",
+          "amount",
+          "created",
+          "note"
+        ],
+        "estimated_rows": 40.0,
+        "lookup_condition": "customer_id = 5",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "const"
+        ],
+        "actual_last_row_ms": 0.169626,
+        "actual_first_row_ms": 0.110334,
+        "estimated_total_cost": 14.0
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Inner hash join (no condition)",
+    "access_type": "join",
+    "actual_rows": 1600.0,
+    "actual_loops": 1,
+    "join_columns": [],
+    "estimated_rows": 800.0000238418581,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "actual_last_row_ms": 0.984003,
+    "actual_first_row_ms": 0.253417,
+    "estimated_total_cost": 1013.1362769497885
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,33 @@
+{
+  "query": "/* select#1 */ select `o`.`id` AS `id`,round(((100 * `o`.`amount`) / '24836625'),2) AS `pct` from `spike`.`orders` `o` where (`o`.`customer_id` = 5)",
+  "query_plan": {
+    "alias": "o",
+    "covering": false,
+    "operation": "Index lookup on o using k_cust (customer_id = 5)",
+    "index_name": "k_cust",
+    "table_name": "orders",
+    "access_type": "index",
+    "actual_rows": 40.0,
+    "key_columns": [
+      "customer_id"
+    ],
+    "schema_name": "spike",
+    "actual_loops": 1,
+    "used_columns": [
+      "id",
+      "customer_id",
+      "amount"
+    ],
+    "estimated_rows": 40.0,
+    "lookup_condition": "customer_id = 5",
+    "index_access_type": "index_lookup",
+    "lookup_references": [
+      "const"
+    ],
+    "actual_last_row_ms": 0.038498000000000004,
+    "actual_first_row_ms": 0.035457999999999996,
+    "estimated_total_cost": 14.0
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

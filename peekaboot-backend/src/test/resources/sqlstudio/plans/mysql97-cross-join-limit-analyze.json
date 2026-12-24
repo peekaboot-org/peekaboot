@@ -1,0 +1,74 @@
+{
+  "query": "/* select#1 */ select `a`.`id` AS `id`,`a`.`label` AS `label`,`a`.`v` AS `v`,`b`.`id` AS `id`,`b`.`order_id` AS `order_id`,`b`.`customer_id` AS `customer_id`,`b`.`qty` AS `qty`,`b`.`note` AS `note` from `spike`.`small` `a` join `spike`.`items` `b` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "b",
+            "operation": "Table scan on b",
+            "table_name": "items",
+            "access_type": "table",
+            "actual_rows": 1.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "order_id",
+              "customer_id",
+              "qty",
+              "note"
+            ],
+            "estimated_rows": 2000.0,
+            "actual_last_row_ms": 0.055124,
+            "actual_first_row_ms": 0.055124,
+            "estimated_total_cost": 2.0216021728515625
+          },
+          {
+            "alias": "a",
+            "heading": "Hash",
+            "operation": "Table scan on a",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.034375,
+            "actual_first_row_ms": 0.020458,
+            "estimated_total_cost": 10.25
+          }
+        ],
+        "join_type": "inner join",
+        "operation": "Inner hash join (no condition)",
+        "access_type": "join",
+        "actual_rows": 5.0,
+        "actual_loops": 1,
+        "join_columns": [],
+        "estimated_rows": 200000.0,
+        "hash_condition": [],
+        "join_algorithm": "hash",
+        "actual_last_row_ms": 0.11025,
+        "actual_first_row_ms": 0.110042,
+        "estimated_total_cost": 20012.410217285156
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "actual_rows": 5.0,
+    "actual_loops": 1,
+    "limit_offset": 0,
+    "estimated_rows": 5.0,
+    "actual_last_row_ms": 0.111749,
+    "actual_first_row_ms": 0.111292,
+    "estimated_total_cost": 20012.410217285156
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

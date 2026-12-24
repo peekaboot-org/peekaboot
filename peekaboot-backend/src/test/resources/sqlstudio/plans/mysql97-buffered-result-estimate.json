@@ -1,0 +1,38 @@
+{
+  "query": "/* select#1 */ select sql_buffer_result `spike`.`small`.`id` AS `id`,`spike`.`small`.`label` AS `label`,`spike`.`small`.`v` AS `v` from `spike`.`small`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "operation": "Table scan on small",
+            "table_name": "small",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "estimated_total_cost": 10.25
+          }
+        ],
+        "operation": "Temporary table",
+        "temp_table": true,
+        "access_type": "materialize",
+        "estimated_rows": 100.0,
+        "estimated_total_cost": 33.29147465437788,
+        "estimated_first_row_cost": 33.29147465437788
+      }
+    ],
+    "operation": "Table scan on <temporary>",
+    "table_name": "<temporary>",
+    "access_type": "table",
+    "estimated_rows": 100.0,
+    "estimated_total_cost": 37.04147465437788,
+    "estimated_first_row_cost": 33.32897465437788
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,49 @@
+{
+  "query": "/* select#1 */ select count(0) AS `count(*)` from `spike`.`big` where (`spike`.`big`.`amount` = 5) limit 10",
+  "query_plan": {
+    "limit": 10,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "operation": "Table scan on big",
+                "table_name": "big",
+                "access_type": "table",
+                "schema_name": "spike",
+                "used_columns": [
+                  "amount"
+                ],
+                "estimated_rows": 200355.0,
+                "estimated_total_cost": 20171.75
+              }
+            ],
+            "condition": "(big.amount = 5)",
+            "operation": "Filter: (big.amount = 5)",
+            "access_type": "filter",
+            "estimated_rows": 20035.500298552215,
+            "filter_columns": [
+              "spike.big.amount"
+            ],
+            "estimated_total_cost": 20171.75
+          }
+        ],
+        "functions": [
+          "count(0)"
+        ],
+        "operation": "Aggregate: count(0)",
+        "access_type": "aggregate",
+        "estimated_rows": 1.0,
+        "estimated_total_cost": 24788.224723168714
+      }
+    ],
+    "operation": "Limit: 10 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 1.0,
+    "estimated_total_cost": 24788.224723168714
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

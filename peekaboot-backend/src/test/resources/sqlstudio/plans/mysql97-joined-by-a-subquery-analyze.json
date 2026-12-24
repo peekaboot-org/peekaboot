@@ -1,0 +1,119 @@
+{
+  "query": "/* select#1 */ select `a`.`id` AS `id`,`a`.`label` AS `label`,`a`.`v` AS `v`,`b`.`id` AS `id`,`b`.`customer_id` AS `customer_id` from `spike`.`small` `a` join `spike`.`vip` `b` where (`a`.`v` > (/* select#2 */ select avg(`o`.`amount`) from `spike`.`orders` `o` where (`o`.`customer_id` = `b`.`id`)))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "a",
+            "operation": "Table scan on a",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.09045700000000001,
+            "actual_first_row_ms": 0.055833,
+            "estimated_total_cost": 3.416675249735514
+          },
+          {
+            "alias": "b",
+            "heading": "Hash",
+            "operation": "Table scan on b",
+            "table_name": "vip",
+            "access_type": "table",
+            "actual_rows": 3.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "customer_id"
+            ],
+            "estimated_rows": 3.0,
+            "actual_last_row_ms": 2.2504589999999998,
+            "actual_first_row_ms": 2.212417,
+            "estimated_total_cost": 0.55
+          }
+        ],
+        "join_type": "inner join",
+        "operation": "Inner hash join (no condition)",
+        "access_type": "join",
+        "actual_rows": 300.0,
+        "actual_loops": 1,
+        "join_columns": [],
+        "estimated_rows": 300.0,
+        "hash_condition": [],
+        "join_algorithm": "hash",
+        "actual_last_row_ms": 2.524425,
+        "actual_first_row_ms": 2.465749,
+        "estimated_total_cost": 30.800025749206544
+      },
+      {
+        "inputs": [
+          {
+            "alias": "o",
+            "covering": true,
+            "operation": "Covering index lookup on o using k_ca (customer_id = b.id)",
+            "index_name": "k_ca",
+            "table_name": "orders",
+            "access_type": "index",
+            "actual_rows": 40.0,
+            "key_columns": [
+              "customer_id"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 300,
+            "used_columns": [
+              "customer_id",
+              "amount"
+            ],
+            "estimated_rows": 40.241600036621094,
+            "lookup_condition": "customer_id = b.id",
+            "index_access_type": "index_lookup",
+            "lookup_references": [
+              "spike.b.id"
+            ],
+            "actual_last_row_ms": 0.007548023333333333,
+            "actual_first_row_ms": 0.004625293333333333,
+            "estimated_total_cost": 4.290901300606061
+          }
+        ],
+        "heading": "Select #2 (subquery in condition; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "functions": [
+          "avg(o.amount)"
+        ],
+        "operation": "Aggregate: avg(o.amount)",
+        "access_type": "aggregate",
+        "actual_rows": 1.0,
+        "actual_loops": 300,
+        "estimated_rows": 1.0,
+        "subquery_location": "condition",
+        "actual_last_row_ms": 0.009819003333333333,
+        "actual_first_row_ms": 0.009787236666666666,
+        "estimated_total_cost": 13.56315937356023
+      }
+    ],
+    "condition": "(a.v > (select #2))",
+    "operation": "Filter: (a.v > (select #2))",
+    "access_type": "filter",
+    "actual_rows": 0.0,
+    "actual_loops": 1,
+    "estimated_rows": 300.0,
+    "filter_columns": [
+      "a.v"
+    ],
+    "actual_last_row_ms": 5.791708,
+    "actual_first_row_ms": 5.791708,
+    "estimated_total_cost": 30.800025749206544
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

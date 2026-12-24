@@ -1,0 +1,114 @@
+{
+  "query": "/* select#1 */ select `d`.`id` AS `id` from `rev`.`tiny` `d` join `rev`.`wide` `w` where (`w`.`k` = (/* select#2 */ select count(0) AS `c` from `rev`.`items2` `i` where (`i`.`a` <> `d`.`v`) group by `i`.`b` limit 1))",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "d",
+        "operation": "Table scan on d",
+        "table_name": "tiny",
+        "access_type": "table",
+        "schema_name": "rev",
+        "used_columns": [
+          "id",
+          "v"
+        ],
+        "estimated_rows": 8.0,
+        "estimated_total_cost": 1.05
+      },
+      {
+        "inputs": [
+          {
+            "alias": "w",
+            "covering": true,
+            "operation": "Covering index lookup on w using kk (k = (select #2))",
+            "index_name": "kk",
+            "table_name": "wide",
+            "access_type": "index",
+            "key_columns": [
+              "k"
+            ],
+            "schema_name": "rev",
+            "used_columns": [
+              "k"
+            ],
+            "estimated_rows": 33418.66796875,
+            "lookup_condition": "k = (select #2)",
+            "index_access_type": "index_lookup",
+            "lookup_references": [
+              "func"
+            ],
+            "estimated_total_cost": 427.1539500398772
+          },
+          {
+            "limit": 1,
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "alias": "i",
+                            "operation": "Table scan on i",
+                            "table_name": "items2",
+                            "access_type": "table",
+                            "schema_name": "rev",
+                            "used_columns": [
+                              "id",
+                              "a",
+                              "b"
+                            ],
+                            "estimated_rows": 500.0,
+                            "estimated_total_cost": 45.749998807907104
+                          }
+                        ],
+                        "condition": "(i.a <> d.v)",
+                        "operation": "Filter: (i.a <> d.v)",
+                        "access_type": "filter",
+                        "estimated_rows": 449.99998807907104,
+                        "filter_columns": [
+                          "d.v",
+                          "i.a"
+                        ],
+                        "estimated_total_cost": 45.749998807907104
+                      }
+                    ],
+                    "operation": "Aggregate using temporary table",
+                    "access_type": "temp_table_aggregate"
+                  }
+                ],
+                "operation": "Table scan on <temporary>",
+                "table_name": "<temporary>",
+                "access_type": "table"
+              }
+            ],
+            "heading": "Select #2 (subquery in condition; dependent)",
+            "subquery": true,
+            "dependent": true,
+            "operation": "Limit: 1 row(s)",
+            "access_type": "limit",
+            "limit_offset": 0,
+            "subquery_location": "condition"
+          }
+        ],
+        "condition": "(w.k = (select #2))",
+        "operation": "Filter: (w.k = (select #2))",
+        "access_type": "filter",
+        "estimated_rows": 33418.66796875,
+        "filter_columns": [
+          "w.k"
+        ],
+        "estimated_total_cost": 427.1539500398772
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "estimated_rows": 267349.34375,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 26811.34917844402
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

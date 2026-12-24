@@ -1,0 +1,53 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id` from `spike`.`small` `s` semi join (`spike`.`orders` `o`) where (`o`.`amount` <> `s`.`v`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "operation": "Table scan on s",
+        "table_name": "small",
+        "access_type": "table",
+        "schema_name": "spike",
+        "used_columns": [
+          "id",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "estimated_total_cost": 10.25
+      },
+      {
+        "alias": "o",
+        "heading": "Hash",
+        "covering": true,
+        "operation": "Covering index scan on o using k_ca",
+        "index_name": "k_ca",
+        "table_name": "orders",
+        "access_type": "index",
+        "schema_name": "spike",
+        "used_columns": [
+          "amount"
+        ],
+        "estimated_rows": 50302.0,
+        "index_access_type": "index_scan",
+        "estimated_total_cost": 2067819.9529127774
+      }
+    ],
+    "join_type": "semijoin",
+    "operation": "Hash semijoin (FirstMatch) (no condition), extra conditions: (o.amount <> s.v)",
+    "access_type": "join",
+    "join_columns": [
+      "o.amount",
+      "s.v"
+    ],
+    "estimated_rows": 4527179.580247402,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "extra_condition": [
+      "(o.amount <> s.v)"
+    ],
+    "semijoin_strategy": "firstmatch",
+    "estimated_total_cost": 2570880.341100186
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

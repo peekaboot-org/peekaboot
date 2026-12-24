@@ -1,0 +1,95 @@
+{
+  "query": "/* select#1 */ select count(0) AS `count(*)` from `spike`.`events` `e` join `spike`.`facts` `f` where ((`f`.`price` = 7.00) and (7.000 = `e`.`val`))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "e",
+                "operation": "Table scan on e",
+                "table_name": "events",
+                "access_type": "table",
+                "actual_rows": 20000.0,
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "val"
+                ],
+                "estimated_rows": 20196.0,
+                "actual_last_row_ms": 2.084269,
+                "actual_first_row_ms": 0.098792,
+                "estimated_total_cost": 68.16346459700884
+              }
+            ],
+            "condition": "(7.000 = e.val)",
+            "operation": "Filter: (7.000 = e.val)",
+            "access_type": "filter",
+            "actual_rows": 400.0,
+            "actual_loops": 1,
+            "estimated_rows": 2019.6000300943851,
+            "filter_columns": [
+              "e.val"
+            ],
+            "actual_last_row_ms": 3.162456,
+            "actual_first_row_ms": 0.10129200000000001,
+            "estimated_total_cost": 68.16346459700884
+          },
+          {
+            "alias": "f",
+            "heading": "Hash",
+            "covering": true,
+            "operation": "Covering index lookup on f using k_price (price = 7.00)",
+            "index_name": "k_price",
+            "table_name": "facts",
+            "access_type": "index",
+            "actual_rows": 30.0,
+            "key_columns": [
+              "price"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "price"
+            ],
+            "estimated_rows": 30.0,
+            "lookup_condition": "price = 7.00",
+            "index_access_type": "index_lookup",
+            "lookup_references": [
+              "const"
+            ],
+            "actual_last_row_ms": 0.031126,
+            "actual_first_row_ms": 0.010626,
+            "estimated_total_cost": 3.257958287596048
+          }
+        ],
+        "join_type": "inner join",
+        "operation": "Inner hash join (no condition)",
+        "access_type": "join",
+        "actual_rows": 12000.0,
+        "actual_loops": 1,
+        "join_columns": [],
+        "estimated_rows": 6058.8001805663125,
+        "hash_condition": [],
+        "join_algorithm": "hash",
+        "actual_last_row_ms": 3.649219,
+        "actual_first_row_ms": 0.13966599999999998,
+        "estimated_total_cost": 7905.001983471579
+      }
+    ],
+    "functions": [
+      "count(0)"
+    ],
+    "operation": "Aggregate: count(0)",
+    "access_type": "aggregate",
+    "actual_rows": 1.0,
+    "actual_loops": 1,
+    "estimated_rows": 1.0,
+    "actual_last_row_ms": 4.043876,
+    "actual_first_row_ms": 4.0438339999999995,
+    "estimated_total_cost": 9301.038891436167
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,63 @@
+{
+  "query": "/* select#1 */ select `t`.`b` AS `b`,count(0) AS `count(*)` from (/* select#2 */ select `spike`.`orders`.`customer_id` AS `c`,(`spike`.`orders`.`amount` % 10) AS `b` from `spike`.`orders` limit 40000) `t` group by `t`.`b`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "limit": 40000,
+                    "inputs": [
+                      {
+                        "operation": "Table scan on orders",
+                        "table_name": "orders",
+                        "access_type": "table",
+                        "schema_name": "spike",
+                        "used_columns": [
+                          "customer_id",
+                          "amount"
+                        ],
+                        "estimated_rows": 50357.0,
+                        "estimated_total_cost": 5075.950000000001
+                      }
+                    ],
+                    "operation": "Limit: 40000 row(s)",
+                    "access_type": "limit",
+                    "limit_offset": 0,
+                    "estimated_rows": 40000.0,
+                    "estimated_total_cost": 5075.950000000001
+                  }
+                ],
+                "operation": "Materialize",
+                "access_type": "materialize",
+                "estimated_rows": 40000.0,
+                "estimated_total_cost": 14292.539861751153,
+                "estimated_first_row_cost": 14292.539861751153
+              }
+            ],
+            "operation": "Table scan on t",
+            "table_name": "t",
+            "access_type": "table",
+            "used_columns": [
+              "c",
+              "b"
+            ],
+            "estimated_rows": 40000.0,
+            "estimated_total_cost": 14795.039861751153,
+            "estimated_first_row_cost": 14292.552424251153
+          }
+        ],
+        "operation": "Aggregate using temporary table",
+        "access_type": "temp_table_aggregate"
+      }
+    ],
+    "operation": "Table scan on <temporary>",
+    "table_name": "<temporary>",
+    "access_type": "table"
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

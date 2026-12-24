@@ -1,0 +1,62 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id`,`s`.`label` AS `label`,`s`.`v` AS `v`,`b`.`id` AS `id`,`b`.`small_id` AS `small_id`,`b`.`name` AS `name`,`b`.`amount` AS `amount` from `spike`.`small` `s` left join `spike`.`big` `b` on((`b`.`amount` = `s`.`v`)) where true limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "operation": "Table scan on s",
+            "table_name": "small",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "estimated_total_cost": 10.25
+          },
+          {
+            "alias": "b",
+            "heading": "Hash",
+            "operation": "Table scan on b",
+            "table_name": "big",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "small_id",
+              "name",
+              "amount"
+            ],
+            "estimated_rows": 200355.0,
+            "estimated_total_cost": 201.8266480255127
+          }
+        ],
+        "join_type": "left join",
+        "operation": "Left hash join (b.amount = s.v)",
+        "access_type": "join",
+        "join_columns": [
+          "b.amount",
+          "s.v"
+        ],
+        "estimated_rows": 20035500.0,
+        "hash_condition": [
+          "(b.amount = s.v)"
+        ],
+        "join_algorithm": "hash",
+        "estimated_total_cost": 2003898.9914505768
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 5.0,
+    "estimated_total_cost": 2003898.9914505768
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

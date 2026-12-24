@@ -1,0 +1,34 @@
+{
+  "query": "/* select#1 */ select `spike`.`orders`.`id` AS `id`,`spike`.`orders`.`customer_id` AS `customer_id`,`spike`.`orders`.`amount` AS `amount`,`spike`.`orders`.`created` AS `created`,`spike`.`orders`.`note` AS `note` from `spike`.`orders` where ((`spike`.`orders`.`note` between 'note 10' and 'note 12') and (`spike`.`orders`.`note` like '%777'))",
+  "query_plan": {
+    "ranges": [
+      "('note 10' <= note <= 'note 12')"
+    ],
+    "covering": false,
+    "operation": "Index range scan on orders using k_note over ('note 10' <= note <= 'note 12'), with index condition: ((orders.note between 'note 10' and 'note 12') and (orders.note like '%777'))",
+    "index_name": "k_note",
+    "table_name": "orders",
+    "access_type": "index",
+    "actual_rows": 2.0,
+    "key_columns": [
+      "note"
+    ],
+    "schema_name": "spike",
+    "actual_loops": 1,
+    "used_columns": [
+      "id",
+      "customer_id",
+      "amount",
+      "created",
+      "note"
+    ],
+    "estimated_rows": 2223.0,
+    "index_access_type": "index_range_scan",
+    "actual_last_row_ms": 1.1676659999999999,
+    "actual_first_row_ms": 1.148791,
+    "estimated_total_cost": 1000.6099999999999,
+    "pushed_index_condition": "((orders.note between 'note 10' and 'note 12') and (orders.note like '%777'))"
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,50 @@
+{
+  "query": "/* select#1 */ select `c`.`id` AS `id`,(/* select#2 */ select `b`.`id` from `spike`.`bills` `b` where (`b`.`note` = `c`.`name`)) AS `bill` from `spike`.`customers` `c`",
+  "query_plan": {
+    "alias": "c",
+    "operation": "Table scan on c",
+    "table_name": "customers",
+    "access_type": "table",
+    "schema_name": "spike",
+    "used_columns": [
+      "id",
+      "name"
+    ],
+    "estimated_rows": 2000.0,
+    "estimated_total_cost": 201.5,
+    "inputs_from_select_list": [
+      {
+        "inputs": [
+          {
+            "alias": "b",
+            "operation": "Table scan on b",
+            "table_name": "bills",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "id",
+              "note"
+            ],
+            "estimated_rows": 30274.0,
+            "estimated_total_cost": 326.9900045111776
+          }
+        ],
+        "heading": "Select #2 (subquery in projection; dependent)",
+        "subquery": true,
+        "condition": "(b.note = c.`name`)",
+        "dependent": true,
+        "operation": "Filter: (b.note = c.`name`)",
+        "access_type": "filter",
+        "estimated_rows": 3027.4000451117754,
+        "filter_columns": [
+          "b.note",
+          "c.`name`"
+        ],
+        "subquery_location": "projection",
+        "estimated_total_cost": 326.9900045111776
+      }
+    ]
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,73 @@
+{
+  "query": "/* select#1 */ select `e`.`id` AS `id`,`f`.`id` AS `id` from `spike`.`events` `e` join `spike`.`facts` `f` where ((`e`.`at` = TIMESTAMP'2024-01-10 00:00:00') and (`f`.`d` = DATE'2024-01-10'))",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "e",
+        "covering": true,
+        "operation": "Covering index lookup on e using k_at (at = TIMESTAMP'2024-01-10 00:00:00')",
+        "index_name": "k_at",
+        "table_name": "events",
+        "access_type": "index",
+        "actual_rows": 334.0,
+        "key_columns": [
+          "at"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "at"
+        ],
+        "estimated_rows": 334.0,
+        "lookup_condition": "at = TIMESTAMP'2024-01-10 00:00:00'",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "const"
+        ],
+        "actual_last_row_ms": 0.055069,
+        "actual_first_row_ms": 0.023125999999999997,
+        "estimated_total_cost": 33.7515243902439
+      },
+      {
+        "alias": "f",
+        "covering": true,
+        "operation": "Covering index lookup on f using k_d (d = DATE'2024-01-10')",
+        "index_name": "k_d",
+        "table_name": "facts",
+        "access_type": "index",
+        "actual_rows": 960.0,
+        "key_columns": [
+          "d"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 334,
+        "used_columns": [
+          "id",
+          "d"
+        ],
+        "estimated_rows": 960.0,
+        "lookup_condition": "d = DATE'2024-01-10'",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "const"
+        ],
+        "actual_last_row_ms": 0.0915713113772455,
+        "actual_first_row_ms": 0.023584859281437127,
+        "estimated_total_cost": 0.7713275887249891
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "actual_rows": 320640.0,
+    "actual_loops": 1,
+    "estimated_rows": 320640.0,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 44.553207,
+    "actual_first_row_ms": 0.049666999999999996,
+    "estimated_total_cost": 32259.37493902439
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

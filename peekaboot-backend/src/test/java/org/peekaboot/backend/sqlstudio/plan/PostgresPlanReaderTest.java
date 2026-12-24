@@ -3,17 +3,16 @@ package org.peekaboot.backend.sqlstudio.plan;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.peekaboot.backend.sqlstudio.plan.RecordedPlans.root;
+import static org.peekaboot.backend.sqlstudio.plan.RecordedPlans.stepOf;
+import static org.peekaboot.backend.sqlstudio.plan.RecordedPlans.steps;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,6 +24,16 @@ import org.peekaboot.backend.sqlstudio.plan.PostgresPlanReader.Table;
 class PostgresPlanReaderTest {
 
     private static final Table BIG = new Table("public", "big");
+
+    private static final Map<Table, Double> SIZES = Map.of(
+            BIG,
+            200_000.0,
+            new Table("public", "bills"),
+            30_000.0,
+            new Table("public", "brackets"),
+            3.0,
+            new Table("public", "one_row"),
+            1.0);
 
     @Test
     void aFullScanThatDiscardsMostRowsIsFound() {
@@ -43,7 +52,7 @@ class PostgresPlanReaderTest {
                         3774.0,
                         7.441,
                         7.441,
-                        new FullScan(200_000.0, 200.0, null),
+                        new FullScan(200_000.0, null, 200.0, null),
                         null,
                         Set.of(),
                         List.of()));
@@ -63,7 +72,7 @@ class PostgresPlanReaderTest {
 
         assertThat(asked).containsExactly(BIG);
         assertThat(root(plan).target()).isEqualTo("public.big");
-        assertThat(root(plan).fullScan()).isEqualTo(new FullScan(200_000.0, 199.0, null));
+        assertThat(root(plan).fullScan()).isEqualTo(new FullScan(200_000.0, 200_000.0, 199.0, null));
         assertThat(plan.findings()).extracting(Finding::type).containsExactly(FindingType.DISCARDING_SCAN);
     }
 
@@ -71,7 +80,7 @@ class PostgresPlanReaderTest {
     void aTableOfUnknownSizeGivesNoFinding() {
         StatementPlan plan = PostgresPlanReader.read(recorded("filter-estimate"), false, _ -> Map.of());
 
-        assertThat(root(plan).fullScan()).isEqualTo(new FullScan(null, 199.0, null));
+        assertThat(root(plan).fullScan()).isEqualTo(new FullScan(null, null, 199.0, null));
         assertThat(plan.findings()).isEmpty();
     }
 
@@ -80,7 +89,7 @@ class PostgresPlanReaderTest {
         String plan = "[{\"Plan\": {\"Node Type\": \"Seq Scan\", \"Plan Rows\": 5, \"Filter\": \"(a = 1)\"}}]";
 
         assertThat(root(PostgresPlanReader.read(plan, false, _ -> Map.of())).fullScan())
-                .isEqualTo(new FullScan(null, 5.0, null));
+                .isEqualTo(new FullScan(null, null, 5.0, null));
     }
 
     /** Nobody knows how far the scan gets before it has found the rows. */
@@ -89,7 +98,7 @@ class PostgresPlanReaderTest {
         StatementPlan plan = read("limit-estimate");
 
         PlanNode scan = root(plan).children().getFirst();
-        assertThat(scan.fullScan()).isEqualTo(new FullScan(null, 199.0, null));
+        assertThat(scan.fullScan()).isEqualTo(new FullScan(null, 200_000.0, 199.0, null));
         assertThat(scan.traits()).containsExactly(PlanTrait.MAY_STOP_EARLY);
         assertThat(plan.findings()).isEmpty();
     }
@@ -103,11 +112,11 @@ class PostgresPlanReaderTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"199, ", "200, 200"})
-    void aTableNoLargerThanWhatIsKeptOfItHasNoKnownSize(double size, @Nullable Double read) {
+    @CsvSource({"198, , ", "199, , 199", "200, 200, 200"})
+    void aTableNoLargerThanWhatIsKeptOfItHasNoKnownSize(double size, @Nullable Double read, @Nullable Double atMost) {
         StatementPlan plan = PostgresPlanReader.read(recorded("filter-estimate"), false, _ -> Map.of(BIG, size));
 
-        assertThat(root(plan).fullScan()).isEqualTo(new FullScan(read, 199.0, null));
+        assertThat(root(plan).fullScan()).isEqualTo(new FullScan(read, atMost, 199.0, null));
     }
 
     /** A merge join is done when one of its sides is, and a limit reaches through a CTE and a sorted aggregate. */
@@ -308,16 +317,25 @@ class PostgresPlanReaderTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"repeated-scan-estimate", "repeated-scan-analyze"})
-    void aScanRepeatedByANestedLoopIsFound(String name) {
+    @CsvSource({"repeated-scan-estimate, 500", "repeated-scan-analyze, "})
+    void aScanRepeatedByANestedLoopIsFound(String name, @Nullable Double atMost) {
         StatementPlan plan = read(name);
 
         PlanNode inner = root(plan).children().getLast();
-        assertThat(inner.fullScan()).isEqualTo(new FullScan(500.0, 500.0, 2_000.0));
+        assertThat(inner.fullScan()).isEqualTo(new FullScan(500.0, atMost, 500.0, 2_000.0));
         assertThat(plan.findings())
                 .filteredOn(finding -> finding.severity() == Severity.WARNING)
                 .extracting(Finding::type, Finding::nodeId)
                 .containsExactly(tuple(FindingType.REPEATED_SCAN, inner.id()));
+    }
+
+    /** The plan says what the filter keeps, and not how large the table is. */
+    @Test
+    void aRepeatedScanOfATableOfUnknownSizeIsFound() {
+        assertThat(PostgresPlanReader.read(recorded("tiny-table-limit-estimate"), false, _ -> Map.of())
+                        .findings())
+                .extracting(Finding::type)
+                .containsExactly(FindingType.REPEATED_SCAN);
     }
 
     @Test
@@ -331,7 +349,7 @@ class PostgresPlanReaderTest {
 
         assertThat(innerJoin.children())
                 .extracting(PlanNode::fullScan)
-                .containsExactly(new FullScan(null, 167.0, 4.0), new FullScan(500.0, 500.0, 4.0 * 167));
+                .containsExactly(new FullScan(null, null, 167.0, 4.0), new FullScan(500.0, 500.0, 500.0, 4.0 * 167));
     }
 
     /** The second reads its inner side through an index that has nothing to do with the join. */
@@ -348,7 +366,7 @@ class PostgresPlanReaderTest {
     void aMaterializedScanIsNotRepeated() {
         PlanNode materialize = root(read("cross-join-estimate")).children().getLast();
 
-        assertThat(materialize.children().getFirst().fullScan()).isEqualTo(new FullScan(500.0, 500.0, null));
+        assertThat(materialize.children().getFirst().fullScan()).isEqualTo(new FullScan(500.0, 500.0, 500.0, null));
     }
 
     /**
@@ -407,6 +425,8 @@ class PostgresPlanReaderTest {
         "REPEATED_SCAN, repeated-scan-estimate",
         "REPEATED_SCAN, correlated-estimate",
         "REPEATED_SCAN, correlated-analyze",
+        "REPEATED_SCAN, large-table-limit-estimate",
+        "REPEATED_SCAN, large-table-lookup-estimate",
         "UNCONDITIONED_JOIN, cross-join-estimate",
         "UNCONDITIONED_JOIN, cross-join-index-estimate",
         "UNCONDITIONED_JOIN, cross-join-constants-estimate",
@@ -424,11 +444,18 @@ class PostgresPlanReaderTest {
     @CsvSource({
         "DISCARDING_SCAN, sort-spill-analyze",
         "DISCARDING_SCAN, limit-estimate",
+        "DISCARDING_SCAN, large-table-limit-estimate",
         "LARGE_SCAN, limit-estimate",
+        "LARGE_SCAN, large-table-limit-estimate",
         "LARGE_SCAN, index-join-estimate",
         "REPEATED_SCAN, cross-join-estimate",
         "REPEATED_SCAN, hashed-subquery-estimate",
         "REPEATED_SCAN, repeated-scan-limit-estimate",
+        "REPEATED_SCAN, tiny-table-limit-estimate",
+        "REPEATED_SCAN, tiny-table-lookup-estimate",
+        "REPEATED_SCAN, tiny-table-lateral-estimate",
+        "REPEATED_SCAN, tiny-table-whole-estimate",
+        "REPEATED_SCAN, one-row-count-estimate",
         "UNCONDITIONED_JOIN, index-join-estimate",
         "UNCONDITIONED_JOIN, count-join-estimate",
         "UNCONDITIONED_JOIN, function-join-estimate",
@@ -487,10 +514,9 @@ class PostgresPlanReaderTest {
 
         Finding slowest = plan.findings().getLast();
         assertThat(slowest.type()).isEqualTo(FindingType.SLOWEST_STEP);
-        assertThat(steps(root(plan)))
-                .filteredOn(step -> step.id() == slowest.nodeId())
+        assertThat(stepOf(slowest, plan))
                 .extracting(PlanNode::operation, PlanNode::target)
-                .containsExactly(tuple(operation, target));
+                .containsExactly(operation, target);
     }
 
     /** The steps above it are as wrong. */
@@ -527,28 +553,15 @@ class PostgresPlanReaderTest {
     }
 
     private static StatementPlan read(String name) {
-        return PostgresPlanReader.read(recorded(name), name.endsWith("analyze"), _ -> Map.of(BIG, 200_000.0));
+        return PostgresPlanReader.read(recorded(name), name.endsWith("analyze"), _ -> SIZES);
     }
 
     private static PlanNode readRoot(String step) {
         return root(PostgresPlanReader.read("[{\"Plan\": " + step + "}]", true, _ -> Map.of()));
     }
 
-    private static Stream<PlanNode> steps(PlanNode step) {
-        return Stream.concat(Stream.of(step), step.children().stream().flatMap(PostgresPlanReaderTest::steps));
-    }
-
-    private static PlanNode root(StatementPlan plan) {
-        return Objects.requireNonNull(plan.root(), "the plan was not read");
-    }
-
     /** From PostgreSQL 19 where the name does not say otherwise. */
     private static String recorded(String name) {
-        String file = name.startsWith("pg") ? name : "pg19-" + name;
-        try (InputStream in = PostgresPlanReaderTest.class.getResourceAsStream("/sqlstudio/plans/" + file + ".json")) {
-            return new String(Objects.requireNonNull(in, file).readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new AssertionError(e);
-        }
+        return RecordedPlans.recorded(name.startsWith("pg") ? name : "pg19-" + name);
     }
 }

@@ -1,0 +1,129 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id` from `spike`.`small` `s` where <in_optimizer>(`s`.`v`,`s`.`v` in ( <materialize> (/* select#2 */ select `b`.`amount` from `spike`.`orders` `b` where true having true ), <primary_index_lookup>(`s`.`v` in <temporary table> on <auto_distinct_key> where ((`s`.`v` = `<materialized_subquery>`.`amount`)))) is false)",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "operation": "Table scan on s",
+        "table_name": "small",
+        "access_type": "table",
+        "actual_rows": 100.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "actual_last_row_ms": 0.036961,
+        "actual_first_row_ms": 0.014667,
+        "estimated_total_cost": 10.25
+      },
+      {
+        "inputs": [
+          {
+            "limit": 1,
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "alias": "b",
+                        "covering": true,
+                        "operation": "Covering index scan on b using k_ca",
+                        "index_name": "k_ca",
+                        "table_name": "orders",
+                        "access_type": "index",
+                        "actual_rows": 50000.0,
+                        "schema_name": "spike",
+                        "actual_loops": 1,
+                        "used_columns": [
+                          "amount"
+                        ],
+                        "estimated_rows": 50302.0,
+                        "index_access_type": "index_scan",
+                        "actual_last_row_ms": 5.023072,
+                        "actual_first_row_ms": 0.209209,
+                        "estimated_total_cost": 5070.450000000001
+                      }
+                    ],
+                    "operation": "Materialize with deduplication",
+                    "access_type": "materialize",
+                    "actual_rows": 997.0,
+                    "actual_loops": 1,
+                    "deduplication": true,
+                    "estimated_rows": 50302.0,
+                    "actual_last_row_ms": 9.990374999999998,
+                    "actual_first_row_ms": 9.990374999999998,
+                    "estimated_total_cost": 16660.772580645164,
+                    "estimated_first_row_cost": 16660.772580645164
+                  }
+                ],
+                "covering": false,
+                "operation": "Index lookup on <materialized_subquery> using <auto_distinct_key> (amount = s.v)",
+                "index_name": "<auto_distinct_key>",
+                "table_name": "<materialized_subquery>",
+                "access_type": "index",
+                "actual_rows": 0.9900990099009901,
+                "key_columns": [
+                  "amount"
+                ],
+                "actual_loops": 101,
+                "lookup_condition": "amount = s.v",
+                "index_access_type": "index_lookup",
+                "lookup_references": [
+                  "spike.s.v"
+                ],
+                "actual_last_row_ms": 0.09915800990099011,
+                "actual_first_row_ms": 0.09915800990099011
+              }
+            ],
+            "operation": "Limit: 1 row(s)",
+            "access_type": "limit",
+            "actual_rows": 0.9900990099009901,
+            "actual_loops": 101,
+            "limit_offset": 0,
+            "estimated_rows": 1.0,
+            "actual_last_row_ms": 0.09924875247524753,
+            "actual_first_row_ms": 0.09924875247524753,
+            "estimated_total_cost": 16660.772580645164,
+            "estimated_first_row_cost": 16660.772580645164
+          }
+        ],
+        "heading": "Select #2 (subquery in condition; run only once)",
+        "subquery": true,
+        "cacheable": true,
+        "condition": "((s.v = `<materialized_subquery>`.amount))",
+        "operation": "Filter: ((s.v = `<materialized_subquery>`.amount))",
+        "access_type": "filter",
+        "actual_rows": 0.9900990099009901,
+        "actual_loops": 101,
+        "estimated_rows": 1.0,
+        "filter_columns": [
+          "`<materialized_subquery>`.amount",
+          "s.v"
+        ],
+        "subquery_location": "condition",
+        "actual_last_row_ms": 0.09938119801980198,
+        "actual_first_row_ms": 0.09938119801980198,
+        "estimated_total_cost": 16660.8301843318,
+        "estimated_first_row_cost": 16660.8301843318
+      }
+    ],
+    "condition": "<in_optimizer>(s.v,s.v in (select #2) is false)",
+    "operation": "Filter: <in_optimizer>(s.v,s.v in (select #2) is false)",
+    "access_type": "filter",
+    "actual_rows": 0.0,
+    "actual_loops": 1,
+    "estimated_rows": 100.0,
+    "filter_columns": [
+      "s.v"
+    ],
+    "actual_last_row_ms": 10.115791000000002,
+    "actual_first_row_ms": 10.115791000000002,
+    "estimated_total_cost": 10.25
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

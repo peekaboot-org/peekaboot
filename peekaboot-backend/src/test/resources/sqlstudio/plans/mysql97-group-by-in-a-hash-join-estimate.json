@@ -1,0 +1,101 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id` from `rev`.`tiny` `s` left join `rev`.`small` `d` on(((`d`.`v` + `s`.`v`) = (/* select#2 */ select count(0) AS `c` from `rev`.`items2` `i` where (`i`.`a` <> `s`.`v`) group by `i`.`b` limit 1))) where true",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "operation": "Table scan on s",
+        "table_name": "tiny",
+        "access_type": "table",
+        "schema_name": "rev",
+        "used_columns": [
+          "id",
+          "v"
+        ],
+        "estimated_rows": 8.0,
+        "estimated_total_cost": 1.05
+      },
+      {
+        "alias": "d",
+        "heading": "Hash",
+        "operation": "Table scan on d",
+        "table_name": "small",
+        "access_type": "table",
+        "schema_name": "rev",
+        "used_columns": [
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "estimated_total_cost": 1.2812585830688477
+      },
+      {
+        "limit": 1,
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "alias": "i",
+                        "operation": "Table scan on i",
+                        "table_name": "items2",
+                        "access_type": "table",
+                        "schema_name": "rev",
+                        "used_columns": [
+                          "id",
+                          "a",
+                          "b"
+                        ],
+                        "estimated_rows": 500.0,
+                        "estimated_total_cost": 45.749998807907104
+                      }
+                    ],
+                    "condition": "(i.a <> s.v)",
+                    "operation": "Filter: (i.a <> s.v)",
+                    "access_type": "filter",
+                    "estimated_rows": 449.99998807907104,
+                    "filter_columns": [
+                      "i.a",
+                      "s.v"
+                    ],
+                    "estimated_total_cost": 45.749998807907104
+                  }
+                ],
+                "operation": "Aggregate using temporary table",
+                "access_type": "temp_table_aggregate"
+              }
+            ],
+            "operation": "Table scan on <temporary>",
+            "table_name": "<temporary>",
+            "access_type": "table"
+          }
+        ],
+        "heading": "Select #2 (subquery in extra conditions; dependent)",
+        "subquery": true,
+        "dependent": true,
+        "operation": "Limit: 1 row(s)",
+        "access_type": "limit",
+        "limit_offset": 0,
+        "subquery_location": "extra conditions"
+      }
+    ],
+    "join_type": "left join",
+    "operation": "Left hash join (no condition), extra conditions: ((d.v + s.v) = (select #2))",
+    "access_type": "join",
+    "join_columns": [
+      "d.v",
+      "s.v"
+    ],
+    "estimated_rows": 800.0,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "extra_condition": [
+      "((d.v + s.v) = (select #2))"
+    ],
+    "estimated_total_cost": 81.53132724761963
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

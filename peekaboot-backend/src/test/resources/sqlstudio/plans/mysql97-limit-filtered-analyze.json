@@ -1,0 +1,58 @@
+{
+  "query": "/* select#1 */ select `spike`.`orders`.`id` AS `id`,`spike`.`orders`.`customer_id` AS `customer_id`,`spike`.`orders`.`amount` AS `amount`,`spike`.`orders`.`created` AS `created`,`spike`.`orders`.`note` AS `note` from `spike`.`orders` where (`spike`.`orders`.`amount` = 5) order by `spike`.`orders`.`created` desc limit 20",
+  "query_plan": {
+    "limit": 20,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "reverse": true,
+            "covering": false,
+            "operation": "Index scan on orders using k_created (reverse)",
+            "index_name": "k_created",
+            "table_name": "orders",
+            "access_type": "index",
+            "actual_rows": 19089.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "customer_id",
+              "amount",
+              "created",
+              "note"
+            ],
+            "estimated_rows": 20.0,
+            "index_access_type": "index_scan",
+            "actual_last_row_ms": 14.991347000000001,
+            "actual_first_row_ms": 0.043083,
+            "estimated_total_cost": 1.816082856549401
+          }
+        ],
+        "condition": "(orders.amount = 5)",
+        "operation": "Filter: (orders.amount = 5)",
+        "access_type": "filter",
+        "actual_rows": 20.0,
+        "actual_loops": 1,
+        "estimated_rows": 2.0000000298023224,
+        "filter_columns": [
+          "spike.orders.amount"
+        ],
+        "actual_last_row_ms": 15.669044,
+        "actual_first_row_ms": 0.140667,
+        "estimated_total_cost": 1.816082856549401
+      }
+    ],
+    "operation": "Limit: 20 row(s)",
+    "access_type": "limit",
+    "actual_rows": 20.0,
+    "actual_loops": 1,
+    "limit_offset": 0,
+    "estimated_rows": 2.0000000298023224,
+    "actual_last_row_ms": 15.676665999999999,
+    "actual_first_row_ms": 0.14175000000000001,
+    "estimated_total_cost": 1.816082856549401
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,123 @@
+{
+  "query": "/* select#1 */ select `m`.`id` AS `id`,`l`.`c` AS `c` from `spike`.`md` `m` join lateral (/* select#2 */ select `spike`.`h`.`b` AS `b`,count(0) AS `c` from `spike`.`h` where (`spike`.`h`.`a` <> `m`.`b`) group by `spike`.`h`.`b` having (count(0) > 1000)) `l` order by `m`.`id` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "m",
+                "covering": false,
+                "operation": "Index scan on m using PRIMARY",
+                "index_name": "PRIMARY",
+                "table_name": "md",
+                "access_type": "index",
+                "schema_name": "spike",
+                "used_columns": [
+                  "id",
+                  "b"
+                ],
+                "estimated_rows": 1.0,
+                "index_access_type": "index_scan",
+                "estimated_total_cost": 0.00072
+              }
+            ],
+            "operation": "Invalidate materialized tables (row from m)",
+            "table_name": "m",
+            "access_type": "invalidate_materialized_tables",
+            "estimated_rows": 1.0,
+            "estimated_total_cost": 0.00072
+          },
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "inputs": [
+                              {
+                                "inputs": [
+                                  {
+                                    "operation": "Table scan on h",
+                                    "table_name": "h",
+                                    "access_type": "table",
+                                    "schema_name": "spike",
+                                    "used_columns": [
+                                      "id",
+                                      "a",
+                                      "b"
+                                    ],
+                                    "estimated_rows": 100.0,
+                                    "estimated_total_cost": 9.249999761581421
+                                  }
+                                ],
+                                "condition": "(h.a <> m.b)",
+                                "operation": "Filter: (h.a <> m.b)",
+                                "access_type": "filter",
+                                "estimated_rows": 89.99999761581421,
+                                "filter_columns": [
+                                  "m.b",
+                                  "spike.h.a"
+                                ],
+                                "estimated_total_cost": 9.249999761581421
+                              }
+                            ],
+                            "operation": "Aggregate using temporary table",
+                            "access_type": "temp_table_aggregate"
+                          }
+                        ],
+                        "operation": "Table scan on <temporary>",
+                        "table_name": "<temporary>",
+                        "access_type": "table"
+                      }
+                    ],
+                    "condition": "(count(0) > 1000)",
+                    "operation": "Filter: (count(0) > 1000)",
+                    "access_type": "filter",
+                    "filter_columns": []
+                  }
+                ],
+                "operation": "Materialize (invalidate on row from m)",
+                "access_type": "materialize",
+                "estimated_rows": 0.0,
+                "cache_invalidators": [
+                  "m"
+                ],
+                "estimated_total_cost": 0.0,
+                "estimated_first_row_cost": 0.0
+              }
+            ],
+            "operation": "Table scan on l",
+            "table_name": "l",
+            "access_type": "table",
+            "used_columns": [
+              "b",
+              "c"
+            ],
+            "estimated_rows": 0.0,
+            "estimated_total_cost": 2.5,
+            "estimated_first_row_cost": 2.5
+          }
+        ],
+        "join_type": "inner join",
+        "operation": "Nested loop inner join",
+        "access_type": "join",
+        "estimated_rows": 0.0,
+        "join_algorithm": "nested_loop",
+        "estimated_total_cost": 18081.64972
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 0.0,
+    "estimated_total_cost": 18081.64972
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

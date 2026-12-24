@@ -62,7 +62,7 @@ final class PostgresTimes {
     /** {@code gathers}: how often the {@code processes} the step runs in were started. */
     private void measure(JsonNode step, double gathers, double processes) {
         double loops = loopsOf(step);
-        Double average = PostgresJson.number(step, "Actual Total Time");
+        Double average = PlanJson.number(step, "Actual Total Time");
         if (average != null) {
             // a step that only some of the processes ran has fewer loops than there are processes
             elapsed.put(step, average * loops / Math.max(1, Math.min(processes, loops / gathers)));
@@ -131,7 +131,7 @@ final class PostgresTimes {
         }
         return steps(plan)
                 .filter(step -> PostgresJson.CTE_SCAN.equals(PostgresJson.typeOf(step))
-                        && name.equals(PostgresJson.text(step, PostgresJson.CTE_NAME))
+                        && name.equals(PlanJson.text(step, PostgresJson.CTE_NAME))
                         && loopsOf(step) > 0)
                 .toList();
     }

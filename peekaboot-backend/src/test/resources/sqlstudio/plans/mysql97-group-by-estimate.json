@@ -1,0 +1,49 @@
+{
+  "query": "/* select#1 */ select `spike`.`big`.`small_id` AS `small_id`,count(0) AS `c` from `spike`.`big` group by `spike`.`big`.`name`,`spike`.`big`.`small_id` order by `c` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "operation": "Table scan on big",
+                    "table_name": "big",
+                    "access_type": "table",
+                    "schema_name": "spike",
+                    "used_columns": [
+                      "id",
+                      "small_id",
+                      "name"
+                    ],
+                    "estimated_rows": 200355.0,
+                    "estimated_total_cost": 20171.75
+                  }
+                ],
+                "operation": "Aggregate using temporary table",
+                "access_type": "temp_table_aggregate"
+              }
+            ],
+            "operation": "Table scan on <temporary>",
+            "table_name": "<temporary>",
+            "access_type": "table"
+          }
+        ],
+        "operation": "Sort: c, limit input to 5 row(s) per chunk",
+        "access_type": "sort",
+        "sort_fields": [
+          "c"
+        ],
+        "per_chunk_limit": 5
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

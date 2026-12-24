@@ -1,0 +1,55 @@
+{
+  "query": "/* select#1 */ select /*+ SET_VAR(optimizer_switch='block_nested_loop=off,materialization=off') */ `s`.`id` AS `id`,`s`.`label` AS `label`,`s`.`v` AS `v` from `spike`.`small` `s` semi join (`spike`.`big` `b`) where (`b`.`amount` > `s`.`v`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "operation": "Table scan on s",
+        "table_name": "small",
+        "access_type": "table",
+        "schema_name": "spike",
+        "used_columns": [
+          "id",
+          "label",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "estimated_total_cost": 10.25
+      },
+      {
+        "inputs": [
+          {
+            "alias": "b",
+            "operation": "Table scan on b",
+            "table_name": "big",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "amount"
+            ],
+            "estimated_rows": 200355.0,
+            "estimated_total_cost": 13557890.227725675
+          }
+        ],
+        "condition": "(b.amount > s.v)",
+        "operation": "Filter: (b.amount > s.v)",
+        "access_type": "filter",
+        "estimated_rows": 66778.32039177418,
+        "filter_columns": [
+          "b.amount",
+          "s.v"
+        ],
+        "estimated_total_cost": 13557890.227725675
+      }
+    ],
+    "join_type": "semijoin",
+    "operation": "Nested loop semijoin (FirstMatch)",
+    "access_type": "join",
+    "estimated_rows": 6677832.039177418,
+    "join_algorithm": "nested_loop",
+    "semijoin_strategy": "firstmatch",
+    "estimated_total_cost": 2017185.25
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

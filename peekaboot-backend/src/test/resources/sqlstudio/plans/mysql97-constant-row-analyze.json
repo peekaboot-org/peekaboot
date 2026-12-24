@@ -1,0 +1,96 @@
+{
+  "query": "/* select#1 */ select count(0) AS `count(*)` from `spike`.`customers` `c` join `spike`.`facts` `f` join `spike`.`events` `e` where ((`e`.`day` = <cache>(cast('2024-01-26 00:25:00' as date))) and (`f`.`d` = cast('2024-01-26 00:25:00' as date)))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "e",
+                "operation": "Table scan on e",
+                "table_name": "events",
+                "access_type": "table",
+                "actual_rows": 20000.0,
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "day"
+                ],
+                "estimated_rows": 20196.0,
+                "actual_last_row_ms": 2.183004,
+                "actual_first_row_ms": 0.112458,
+                "estimated_total_cost": 0.2360054454362641
+              }
+            ],
+            "condition": "(e.`day` = <cache>(cast('2024-01-26 00:25:00' as date)))",
+            "operation": "Filter: (e.`day` = <cache>(cast('2024-01-26 00:25:00' as date)))",
+            "access_type": "filter",
+            "actual_rows": 333.0,
+            "actual_loops": 1,
+            "estimated_rows": 2019.6000300943851,
+            "filter_columns": [
+              "'2024-01-26 00:25:00'",
+              "e.`day`"
+            ],
+            "actual_last_row_ms": 2.997926,
+            "actual_first_row_ms": 0.116083,
+            "estimated_total_cost": 0.2360054454362641
+          },
+          {
+            "alias": "f",
+            "heading": "Hash",
+            "covering": true,
+            "operation": "Covering index lookup on f using k_d (d = cast('2024-01-26 00:25:00' as date))",
+            "index_name": "k_d",
+            "table_name": "facts",
+            "access_type": "index",
+            "actual_rows": 960.0,
+            "key_columns": [
+              "d"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "d"
+            ],
+            "estimated_rows": 960.0,
+            "lookup_condition": "d = cast('2024-01-26 00:25:00' as date)",
+            "index_access_type": "index_lookup",
+            "lookup_references": [
+              "const"
+            ],
+            "actual_last_row_ms": 0.097126,
+            "actual_first_row_ms": 0.026834,
+            "estimated_total_cost": 96.48390243902439
+          }
+        ],
+        "join_type": "inner join",
+        "operation": "Inner hash join (no condition)",
+        "access_type": "join",
+        "actual_rows": 319680.0,
+        "actual_loops": 1,
+        "join_columns": [],
+        "estimated_rows": 193881.605778122,
+        "hash_condition": [],
+        "join_algorithm": "hash",
+        "actual_last_row_ms": 14.98311,
+        "actual_first_row_ms": 0.25525,
+        "estimated_total_cost": 194002.6920161094
+      }
+    ],
+    "functions": [
+      "count(0)"
+    ],
+    "operation": "Aggregate: count(0)",
+    "access_type": "aggregate",
+    "actual_rows": 1.0,
+    "actual_loops": 1,
+    "estimated_rows": 1.0,
+    "actual_last_row_ms": 25.761457,
+    "actual_first_row_ms": 25.761291,
+    "estimated_total_cost": 238675.8730709762
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

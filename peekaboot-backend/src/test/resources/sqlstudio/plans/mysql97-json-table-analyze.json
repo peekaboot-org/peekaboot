@@ -1,0 +1,46 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id`,`j`.`z` AS `z` from `spike`.`small` `s` join json_table(json_array(`s`.`v`,2), '$[*]' columns (`z` int path '$')) `j`",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "operation": "Table scan on s",
+        "table_name": "small",
+        "access_type": "table",
+        "actual_rows": 100.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "actual_last_row_ms": 0.143502,
+        "actual_first_row_ms": 0.026792,
+        "estimated_total_cost": 10.25
+      },
+      {
+        "operation": "Materialize table function",
+        "access_type": "materialized_table_function",
+        "actual_rows": 2.0,
+        "actual_loops": 100,
+        "estimated_rows": 2.0,
+        "actual_last_row_ms": 0.005726690000000001,
+        "actual_first_row_ms": 0.00543752,
+        "estimated_total_cost": 0.02733668899536133
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "actual_rows": 200.0,
+    "actual_loops": 1,
+    "estimated_rows": 200.0,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 0.8475410000000001,
+    "actual_first_row_ms": 0.409499,
+    "estimated_total_cost": 32.78366889953613
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

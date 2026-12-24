@@ -1,0 +1,88 @@
+{
+  "query": "/* select#1 */ select `s`.`id` AS `id`,`t`.`c` AS `c` from `spike`.`small` `s` join (/* select#2 */ select `spike`.`items`.`customer_id` AS `customer_id`,count(0) AS `c` from `spike`.`items` group by `spike`.`items`.`customer_id`) `t` where (`t`.`customer_id` = `s`.`id`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "alias": "s",
+        "covering": true,
+        "operation": "Covering index scan on s using PRIMARY",
+        "index_name": "PRIMARY",
+        "table_name": "small",
+        "access_type": "index",
+        "schema_name": "spike",
+        "used_columns": [
+          "id"
+        ],
+        "estimated_rows": 100.0,
+        "index_access_type": "index_scan",
+        "estimated_total_cost": 10.25
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "operation": "Table scan on items",
+                        "table_name": "items",
+                        "access_type": "table",
+                        "schema_name": "spike",
+                        "used_columns": [
+                          "id",
+                          "customer_id"
+                        ],
+                        "estimated_rows": 2000.0,
+                        "estimated_total_cost": 202.0
+                      }
+                    ],
+                    "operation": "Aggregate using temporary table",
+                    "access_type": "temp_table_aggregate"
+                  }
+                ],
+                "operation": "Table scan on <temporary>",
+                "table_name": "<temporary>",
+                "access_type": "table"
+              }
+            ],
+            "operation": "Materialize",
+            "access_type": "materialize",
+            "estimated_rows": 0.0,
+            "estimated_total_cost": 0.0,
+            "estimated_first_row_cost": 0.0
+          }
+        ],
+        "covering": false,
+        "operation": "Index lookup on t using <auto_key0> (customer_id = s.id)",
+        "index_name": "<auto_key0>",
+        "table_name": "t",
+        "access_type": "index",
+        "key_columns": [
+          "customer_id"
+        ],
+        "used_columns": [
+          "customer_id",
+          "c"
+        ],
+        "estimated_rows": 20.0,
+        "lookup_condition": "customer_id = s.id",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "spike.s.id"
+        ],
+        "estimated_total_cost": 5.02,
+        "estimated_first_row_cost": 0.251
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "estimated_rows": 0.0,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 510.25
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

@@ -1,0 +1,141 @@
+{
+  "query": "with recursive `r` as (/* select#2 */ select 1 AS `n` union all /* select#3 */ select (`r`.`n` + 1) AS `n+1` from `r` where (`r`.`n` < 1000)) /* select#1 */ select `r`.`n` AS `n`,`l`.`b` AS `b`,`l`.`c` AS `c` from `r` left join lateral (/* select#6 */ select `spike`.`h`.`b` AS `b`,count(0) AS `c` from `spike`.`h` where (`spike`.`h`.`a` <> `r`.`n`) group by `spike`.`h`.`b`) `l` on(true) where true",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "cte": true,
+                "inputs": [
+                  {
+                    "operation": "Rows fetched before execution",
+                    "access_type": "rows_fetched_before_execution",
+                    "estimated_rows": 1.0,
+                    "estimated_total_cost": 0.0,
+                    "estimated_first_row_cost": 0.0
+                  },
+                  {
+                    "inputs": [
+                      {
+                        "operation": "Scan new records on r",
+                        "table_name": "r",
+                        "access_type": "scan_new_records",
+                        "used_columns": [
+                          "n"
+                        ],
+                        "estimated_rows": 2.0,
+                        "estimated_total_cost": 2.725
+                      }
+                    ],
+                    "heading": "Repeat until convergence",
+                    "condition": "(r.n < 1000)",
+                    "operation": "Filter: (r.n < 1000)",
+                    "access_type": "filter",
+                    "estimated_rows": 1.0,
+                    "filter_columns": [
+                      "r.n"
+                    ],
+                    "estimated_total_cost": 2.725
+                  }
+                ],
+                "operation": "Materialize recursive CTE r",
+                "recursive": true,
+                "access_type": "materialize",
+                "estimated_rows": 2.0,
+                "estimated_total_cost": 3.1858294930875575,
+                "estimated_first_row_cost": 3.1858294930875575
+              }
+            ],
+            "operation": "Table scan on r",
+            "table_name": "r",
+            "access_type": "table",
+            "used_columns": [
+              "n"
+            ],
+            "estimated_rows": 2.0,
+            "estimated_total_cost": 5.710829493087557,
+            "estimated_first_row_cost": 4.448329493087558
+          }
+        ],
+        "operation": "Invalidate materialized tables (row from r)",
+        "table_name": "r",
+        "access_type": "invalidate_materialized_tables",
+        "estimated_rows": 2.0,
+        "estimated_total_cost": 5.710829493087557
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "inputs": [
+                          {
+                            "operation": "Table scan on h",
+                            "table_name": "h",
+                            "access_type": "table",
+                            "schema_name": "spike",
+                            "used_columns": [
+                              "id",
+                              "a",
+                              "b"
+                            ],
+                            "estimated_rows": 100.0,
+                            "estimated_total_cost": 9.249999761581421
+                          }
+                        ],
+                        "condition": "(h.a <> r.n)",
+                        "operation": "Filter: (h.a <> r.n)",
+                        "access_type": "filter",
+                        "estimated_rows": 89.99999761581421,
+                        "filter_columns": [
+                          "r.n",
+                          "spike.h.a"
+                        ],
+                        "estimated_total_cost": 9.249999761581421
+                      }
+                    ],
+                    "operation": "Aggregate using temporary table",
+                    "access_type": "temp_table_aggregate"
+                  }
+                ],
+                "operation": "Table scan on <temporary>",
+                "table_name": "<temporary>",
+                "access_type": "table"
+              }
+            ],
+            "operation": "Materialize (invalidate on row from r)",
+            "access_type": "materialize",
+            "estimated_rows": 0.0,
+            "cache_invalidators": [
+              "r"
+            ],
+            "estimated_total_cost": -1000000000000.0
+          }
+        ],
+        "operation": "Table scan on l",
+        "table_name": "l",
+        "access_type": "table",
+        "used_columns": [
+          "b",
+          "c"
+        ],
+        "estimated_rows": 0.0,
+        "estimated_total_cost": 12.962166666666665
+      }
+    ],
+    "join_type": "left join",
+    "operation": "Nested loop left join",
+    "access_type": "join",
+    "estimated_rows": 178.0,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 53.49732949308755
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

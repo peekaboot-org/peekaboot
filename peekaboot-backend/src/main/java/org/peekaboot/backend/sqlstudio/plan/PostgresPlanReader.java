@@ -11,22 +11,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.sqlstudio.CheckedStatement;
 import org.peekaboot.backend.sqlstudio.StatementTimedOutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Reads PostgreSQL's JSON plan. */
 public final class PostgresPlanReader implements PlanReader {
 
     private static final Logger log = LoggerFactory.getLogger(PostgresPlanReader.class);
-
-    /** Its own mapper, so the host application's Jackson configuration never reaches PostgreSQL's format. */
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     /** A table as the plan names it. */
     record Table(String schema, String name) {}
@@ -50,23 +44,13 @@ public final class PostgresPlanReader implements PlanReader {
 
     /** {@code sizes} gives the rows of the tables it knows, and is asked only where the plan does not tell them. */
     static StatementPlan read(String raw, boolean timings, Function<Set<Table>, Map<Table, Double>> sizes) {
-        JsonNode plan = parse(raw);
-        if (plan == null) {
+        JsonNode plan = PlanJson.parse(raw).path(0).path("Plan");
+        if (!plan.isObject()) {
             return StatementPlan.rawOnly(raw, timings);
         }
         Set<Table> tables = timings ? Set.of() : PostgresPlanTree.filteredTables(plan);
         Map<Table, Double> known = tables.isEmpty() ? Map.of() : sizes.apply(tables);
         return StatementPlan.of(PostgresPlanTree.of(plan, timings, known), raw, timings);
-    }
-
-    private static @Nullable JsonNode parse(String raw) {
-        try {
-            JsonNode plan = MAPPER.readTree(raw).path(0).path("Plan");
-            return plan.isObject() ? plan : null;
-        } catch (JacksonException e) {
-            log.debug("PostgreSQL's plan is not the JSON it should be", e);
-            return null;
-        }
     }
 
     /**

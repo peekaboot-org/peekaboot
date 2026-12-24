@@ -1,0 +1,86 @@
+{
+  "query": "/* select#1 */ select count(0) AS `count(*)` from `spike`.`small` `a` join `spike`.`items` `b` where (`a`.`v` <> `b`.`qty`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "alias": "b",
+                "operation": "Table scan on b",
+                "table_name": "items",
+                "access_type": "table",
+                "actual_rows": 2000.0,
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "qty"
+                ],
+                "estimated_rows": 2000.0,
+                "actual_last_row_ms": 1.152843,
+                "actual_first_row_ms": 0.07583400000000001,
+                "estimated_total_cost": 1.8715647629329137
+              },
+              {
+                "alias": "a",
+                "heading": "Hash",
+                "operation": "Table scan on a",
+                "table_name": "small",
+                "access_type": "table",
+                "actual_rows": 100.0,
+                "schema_name": "spike",
+                "actual_loops": 1,
+                "used_columns": [
+                  "v"
+                ],
+                "estimated_rows": 100.0,
+                "actual_last_row_ms": 0.072543,
+                "actual_first_row_ms": 0.059167,
+                "estimated_total_cost": 10.25
+              }
+            ],
+            "join_type": "inner join",
+            "operation": "Inner hash join (no condition)",
+            "access_type": "join",
+            "actual_rows": 200000.0,
+            "actual_loops": 1,
+            "join_columns": [],
+            "estimated_rows": 179999.99523162842,
+            "hash_condition": [],
+            "join_algorithm": "hash",
+            "actual_last_row_ms": 8.93242,
+            "actual_first_row_ms": 0.19375,
+            "estimated_total_cost": 20017.406481061662
+          }
+        ],
+        "condition": "(a.v <> b.qty)",
+        "operation": "Filter: (a.v <> b.qty)",
+        "access_type": "filter",
+        "actual_rows": 198000.0,
+        "actual_loops": 1,
+        "estimated_rows": 179999.99523162842,
+        "filter_columns": [
+          "a.v",
+          "b.qty"
+        ],
+        "actual_last_row_ms": 21.645198,
+        "actual_first_row_ms": 0.203792,
+        "estimated_total_cost": 20017.406481061662
+      }
+    ],
+    "functions": [
+      "count(0)"
+    ],
+    "operation": "Aggregate: count(0)",
+    "access_type": "aggregate",
+    "actual_rows": 1.0,
+    "actual_loops": 1,
+    "estimated_rows": 1.0,
+    "actual_last_row_ms": 28.518124999999998,
+    "actual_first_row_ms": 28.517500000000002,
+    "estimated_total_cost": 61492.05976023872
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

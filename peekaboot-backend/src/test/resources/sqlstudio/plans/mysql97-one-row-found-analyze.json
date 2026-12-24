@@ -1,0 +1,89 @@
+{
+  "query": "/* select#1 */ select `a`.`id` AS `id`,`a`.`label` AS `label`,`a`.`v` AS `v`,`b`.`id` AS `id`,`b`.`label` AS `label`,`b`.`v` AS `v` from `spike`.`small` `a` left join `spike`.`small` `b` on(true) where (`a`.`label` = (/* select#2 */ select 'label 7' from `spike`.`small` where true))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "a",
+            "operation": "Table scan on a",
+            "table_name": "small",
+            "access_type": "table",
+            "actual_rows": 100.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "label",
+              "v"
+            ],
+            "estimated_rows": 100.0,
+            "actual_last_row_ms": 0.014708,
+            "actual_first_row_ms": 0.003708,
+            "estimated_total_cost": 10.25
+          },
+          {
+            "heading": "Select #2 (subquery in condition; run only once)",
+            "subquery": true,
+            "cacheable": true,
+            "operation": "Rows fetched before execution",
+            "access_type": "rows_fetched_before_execution",
+            "actual_rows": 1.0,
+            "actual_loops": 1,
+            "estimated_rows": 1.0,
+            "subquery_location": "condition",
+            "actual_last_row_ms": 0.000084,
+            "actual_first_row_ms": 0.000042,
+            "estimated_total_cost": 0.0,
+            "estimated_first_row_cost": 0.0
+          }
+        ],
+        "condition": "(a.label = (select #2))",
+        "operation": "Filter: (a.label = (select #2))",
+        "access_type": "filter",
+        "actual_rows": 1.0,
+        "actual_loops": 1,
+        "estimated_rows": 10.000000149011612,
+        "filter_columns": [
+          "a.label"
+        ],
+        "actual_last_row_ms": 0.026833,
+        "actual_first_row_ms": 0.008957999999999999,
+        "estimated_total_cost": 10.25
+      },
+      {
+        "alias": "b",
+        "heading": "Hash",
+        "operation": "Table scan on b",
+        "table_name": "small",
+        "access_type": "table",
+        "actual_rows": 100.0,
+        "schema_name": "spike",
+        "actual_loops": 1,
+        "used_columns": [
+          "id",
+          "label",
+          "v"
+        ],
+        "estimated_rows": 100.0,
+        "actual_last_row_ms": 0.01408,
+        "actual_first_row_ms": 0.001917,
+        "estimated_total_cost": 1.0252002563327554
+      }
+    ],
+    "join_type": "left join",
+    "operation": "Left hash join (no condition)",
+    "access_type": "join",
+    "actual_rows": 100.0,
+    "actual_loops": 1,
+    "join_columns": [],
+    "estimated_rows": 1000.0000149011612,
+    "hash_condition": [],
+    "join_algorithm": "hash",
+    "actual_last_row_ms": 0.0555,
+    "actual_first_row_ms": 0.033917,
+    "estimated_total_cost": 101.27720446254317
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

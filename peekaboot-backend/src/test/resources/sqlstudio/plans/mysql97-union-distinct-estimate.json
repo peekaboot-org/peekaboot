@@ -1,0 +1,54 @@
+{
+  "query": "/* select#1 */ select `spike`.`orders`.`amount` AS `amount` from `spike`.`orders` union /* select#2 */ select `spike`.`items`.`qty` AS `qty` from `spike`.`items`",
+  "query_plan": {
+    "inputs": [
+      {
+        "union": true,
+        "inputs": [
+          {
+            "covering": true,
+            "operation": "Covering index scan on orders using k_ca",
+            "index_name": "k_ca",
+            "table_name": "orders",
+            "access_type": "index",
+            "schema_name": "spike",
+            "used_columns": [
+              "amount"
+            ],
+            "estimated_rows": 50302.0,
+            "index_access_type": "index_scan",
+            "estimated_total_cost": 5125.05668789809
+          },
+          {
+            "operation": "Table scan on items",
+            "table_name": "items",
+            "access_type": "table",
+            "schema_name": "spike",
+            "used_columns": [
+              "qty"
+            ],
+            "estimated_rows": 2000.0,
+            "estimated_total_cost": 202.0
+          }
+        ],
+        "operation": "Union materialize with deduplication",
+        "access_type": "materialize",
+        "deduplication": true,
+        "estimated_rows": 52302.0,
+        "estimated_total_cost": 17378.20876163081,
+        "estimated_first_row_cost": 17378.20876163081
+      }
+    ],
+    "operation": "Table scan on <union temporary>",
+    "table_name": "<union temporary>",
+    "access_type": "table",
+    "used_columns": [
+      "amount"
+    ],
+    "estimated_rows": 52302.0,
+    "estimated_total_cost": 18034.48376163081,
+    "estimated_first_row_cost": 17378.22130943013
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

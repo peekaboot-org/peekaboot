@@ -1,0 +1,100 @@
+{
+  "query": "/* select#1 */ select `c`.`id` AS `id`,`l`.`lo` AS `lo` from `spike`.`customers` `c` join lateral (/* select#2 */ select `b`.`lo` AS `lo` from `spike`.`brackets` `b` where (`b`.`hi` > `c`.`id`) limit 1) `l`",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "c",
+            "covering": true,
+            "operation": "Covering index scan on c using PRIMARY",
+            "index_name": "PRIMARY",
+            "table_name": "customers",
+            "access_type": "index",
+            "schema_name": "spike",
+            "used_columns": [
+              "id"
+            ],
+            "estimated_rows": 2000.0,
+            "index_access_type": "index_scan",
+            "estimated_total_cost": 201.5
+          }
+        ],
+        "operation": "Invalidate materialized tables (row from c)",
+        "table_name": "c",
+        "access_type": "invalidate_materialized_tables",
+        "estimated_rows": 2000.0,
+        "estimated_total_cost": 201.5
+      },
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "limit": 1,
+                "inputs": [
+                  {
+                    "inputs": [
+                      {
+                        "alias": "b",
+                        "operation": "Table scan on b",
+                        "table_name": "brackets",
+                        "access_type": "table",
+                        "schema_name": "spike",
+                        "used_columns": [
+                          "lo",
+                          "hi"
+                        ],
+                        "estimated_rows": 3.0,
+                        "estimated_total_cost": 0.35000000298023226
+                      }
+                    ],
+                    "condition": "(b.hi > c.id)",
+                    "operation": "Filter: (b.hi > c.id)",
+                    "access_type": "filter",
+                    "estimated_rows": 1.0000000298023224,
+                    "filter_columns": [
+                      "b.hi",
+                      "c.id"
+                    ],
+                    "estimated_total_cost": 0.35000000298023226
+                  }
+                ],
+                "operation": "Limit: 1 row(s)",
+                "access_type": "limit",
+                "limit_offset": 0,
+                "estimated_rows": 1.0,
+                "estimated_total_cost": 0.35000000298023226
+              }
+            ],
+            "operation": "Materialize (invalidate on row from c)",
+            "access_type": "materialize",
+            "estimated_rows": 1.0,
+            "cache_invalidators": [
+              "c"
+            ],
+            "estimated_total_cost": 0.5804147495240111,
+            "estimated_first_row_cost": 0.5804147495240111
+          }
+        ],
+        "operation": "Table scan on l",
+        "table_name": "l",
+        "access_type": "table",
+        "used_columns": [
+          "lo"
+        ],
+        "estimated_rows": 1.0,
+        "estimated_total_cost": 3.0929147495240112,
+        "estimated_first_row_cost": 3.0929147495240112
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "estimated_rows": 2000.0,
+    "join_algorithm": "nested_loop",
+    "estimated_total_cost": 5452.249
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

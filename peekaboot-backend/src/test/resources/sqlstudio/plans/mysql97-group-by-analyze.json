@@ -1,0 +1,69 @@
+{
+  "query": "/* select#1 */ select `spike`.`big`.`small_id` AS `small_id`,count(0) AS `c` from `spike`.`big` group by `spike`.`big`.`name`,`spike`.`big`.`small_id` order by `c` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "operation": "Table scan on big",
+                    "table_name": "big",
+                    "access_type": "table",
+                    "actual_rows": 200000.0,
+                    "schema_name": "spike",
+                    "actual_loops": 1,
+                    "used_columns": [
+                      "id",
+                      "small_id",
+                      "name"
+                    ],
+                    "estimated_rows": 200355.0,
+                    "actual_last_row_ms": 62.796081,
+                    "actual_first_row_ms": 0.272208,
+                    "estimated_total_cost": 20171.75
+                  }
+                ],
+                "operation": "Aggregate using temporary table",
+                "access_type": "temp_table_aggregate",
+                "actual_rows": 5000.0,
+                "actual_loops": 1,
+                "actual_last_row_ms": 161.921833,
+                "actual_first_row_ms": 161.921833
+              }
+            ],
+            "operation": "Table scan on <temporary>",
+            "table_name": "<temporary>",
+            "access_type": "table",
+            "actual_rows": 5000.0,
+            "actual_loops": 1,
+            "actual_last_row_ms": 162.48809599999998,
+            "actual_first_row_ms": 161.926876
+          }
+        ],
+        "operation": "Sort: c, limit input to 5 row(s) per chunk",
+        "access_type": "sort",
+        "actual_rows": 5.0,
+        "sort_fields": [
+          "c"
+        ],
+        "actual_loops": 1,
+        "per_chunk_limit": 5,
+        "actual_last_row_ms": 163.213918,
+        "actual_first_row_ms": 163.213668
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "actual_rows": 5.0,
+    "actual_loops": 1,
+    "limit_offset": 0,
+    "actual_last_row_ms": 163.23254400000002,
+    "actual_first_row_ms": 163.23195800000002
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

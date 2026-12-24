@@ -1,0 +1,88 @@
+{
+  "query": "/* select#1 */ select `s`.`label` AS `label`,`b`.`name` AS `name` from `spike`.`small` `s` join `spike`.`big` `b` where ((`b`.`small_id` = `s`.`id`) and (`s`.`id` < 4))",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "s",
+            "ranges": [
+              "(id < 4)"
+            ],
+            "covering": false,
+            "operation": "Index range scan on s using PRIMARY over (id < 4)",
+            "index_name": "PRIMARY",
+            "table_name": "small",
+            "access_type": "index",
+            "actual_rows": 3.0,
+            "key_columns": [
+              "id"
+            ],
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "label"
+            ],
+            "estimated_rows": 3.0,
+            "index_access_type": "index_range_scan",
+            "actual_last_row_ms": 0.046998,
+            "actual_first_row_ms": 0.027999,
+            "estimated_total_cost": 0.8606643046944201
+          }
+        ],
+        "condition": "(s.id < 4)",
+        "operation": "Filter: (s.id < 4)",
+        "access_type": "filter",
+        "actual_rows": 3.0,
+        "actual_loops": 1,
+        "estimated_rows": 3.0,
+        "filter_columns": [
+          "s.id"
+        ],
+        "actual_last_row_ms": 0.057917,
+        "actual_first_row_ms": 0.034542,
+        "estimated_total_cost": 0.8606643046944201
+      },
+      {
+        "alias": "b",
+        "covering": false,
+        "operation": "Index lookup on b using fk_small (small_id = s.id)",
+        "index_name": "fk_small",
+        "table_name": "big",
+        "access_type": "index",
+        "actual_rows": 2000.0,
+        "key_columns": [
+          "small_id"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 3,
+        "used_columns": [
+          "small_id",
+          "name"
+        ],
+        "estimated_rows": 1983.712890625,
+        "lookup_condition": "small_id = s.id",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "spike.s.id"
+        ],
+        "actual_last_row_ms": 3.6690306666666666,
+        "actual_first_row_ms": 0.23656933333333333,
+        "estimated_total_cost": 474.87376302083334
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "actual_rows": 6000.0,
+    "actual_loops": 1,
+    "estimated_rows": 5951.138671875,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 11.345585,
+    "actual_first_row_ms": 0.430334,
+    "estimated_total_cost": 1822.2245314921943
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

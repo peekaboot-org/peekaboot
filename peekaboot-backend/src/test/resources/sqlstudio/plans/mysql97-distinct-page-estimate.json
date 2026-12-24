@@ -1,0 +1,67 @@
+{
+  "query": "/* select#1 */ select distinct `spike`.`md`.`a` AS `a`,`spike`.`md`.`b` AS `b` from `spike`.`md` where (`spike`.`md`.`c` = 99) order by `spike`.`md`.`a` limit 5",
+  "query_plan": {
+    "limit": 5,
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "inputs": [
+              {
+                "inputs": [
+                  {
+                    "covering": false,
+                    "operation": "Index scan on md using k_a",
+                    "index_name": "k_a",
+                    "table_name": "md",
+                    "access_type": "index",
+                    "schema_name": "spike",
+                    "used_columns": [
+                      "id",
+                      "a",
+                      "b",
+                      "c"
+                    ],
+                    "estimated_rows": 5.0,
+                    "index_access_type": "index_scan",
+                    "estimated_total_cost": 0.453549999255687
+                  }
+                ],
+                "heading": "Limit table size: 5 unique row(s)",
+                "condition": "(md.c = 99)",
+                "operation": "Filter: (md.c = 99)",
+                "access_type": "filter",
+                "estimated_rows": 0.5000000074505806,
+                "filter_columns": [
+                  "spike.md.c"
+                ],
+                "estimated_total_cost": 0.453549999255687
+              }
+            ],
+            "operation": "Temporary table with deduplication",
+            "temp_table": true,
+            "access_type": "materialize",
+            "deduplication": true,
+            "estimated_rows": 0.5000000074505806,
+            "estimated_total_cost": 0.5687573742443001,
+            "estimated_first_row_cost": 0.5687573742443001
+          }
+        ],
+        "operation": "Table scan on <temporary>",
+        "table_name": "<temporary>",
+        "access_type": "table",
+        "estimated_rows": 0.5000000074505806,
+        "estimated_total_cost": 3.0687573742443,
+        "estimated_first_row_cost": 3.0687573742443
+      }
+    ],
+    "operation": "Limit: 5 row(s)",
+    "access_type": "limit",
+    "limit_offset": 0,
+    "estimated_rows": 0.5000000074505806,
+    "estimated_total_cost": 3.0687573742443,
+    "estimated_first_row_cost": 3.0687573742443
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}

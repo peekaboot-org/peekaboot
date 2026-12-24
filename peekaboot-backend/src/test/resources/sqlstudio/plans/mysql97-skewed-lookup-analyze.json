@@ -1,0 +1,80 @@
+{
+  "query": "/* select#1 */ select `v`.`id` AS `id`,`v`.`customer_id` AS `customer_id`,`s`.`id` AS `id`,`s`.`customer_id` AS `customer_id`,`s`.`amount` AS `amount` from `spike`.`vip` `v` join `spike`.`sales` `s` where (`s`.`customer_id` = `v`.`customer_id`)",
+  "query_plan": {
+    "inputs": [
+      {
+        "inputs": [
+          {
+            "alias": "v",
+            "operation": "Table scan on v",
+            "table_name": "vip",
+            "access_type": "table",
+            "actual_rows": 3.0,
+            "schema_name": "spike",
+            "actual_loops": 1,
+            "used_columns": [
+              "id",
+              "customer_id"
+            ],
+            "estimated_rows": 3.0,
+            "actual_last_row_ms": 0.025126,
+            "actual_first_row_ms": 0.017291,
+            "estimated_total_cost": 0.55
+          }
+        ],
+        "condition": "(v.customer_id is not null)",
+        "operation": "Filter: (v.customer_id is not null)",
+        "access_type": "filter",
+        "actual_rows": 3.0,
+        "actual_loops": 1,
+        "estimated_rows": 3.0,
+        "filter_columns": [
+          "v.customer_id"
+        ],
+        "actual_last_row_ms": 0.034251000000000004,
+        "actual_first_row_ms": 0.021751,
+        "estimated_total_cost": 0.55
+      },
+      {
+        "alias": "s",
+        "covering": false,
+        "operation": "Index lookup on s using k_customer (customer_id = v.customer_id)",
+        "index_name": "k_customer",
+        "table_name": "sales",
+        "access_type": "index",
+        "actual_rows": 5000.0,
+        "key_columns": [
+          "customer_id"
+        ],
+        "schema_name": "spike",
+        "actual_loops": 3,
+        "used_columns": [
+          "id",
+          "customer_id",
+          "amount"
+        ],
+        "estimated_rows": 2.0239951610565186,
+        "lookup_condition": "customer_id = v.customer_id",
+        "index_access_type": "index_lookup",
+        "lookup_references": [
+          "spike.v.customer_id"
+        ],
+        "actual_last_row_ms": 2.8813786666666665,
+        "actual_first_row_ms": 0.028902999999999998,
+        "estimated_total_cost": 0.5734652956326802
+      }
+    ],
+    "join_type": "inner join",
+    "operation": "Nested loop inner join",
+    "access_type": "join",
+    "actual_rows": 15000.0,
+    "actual_loops": 1,
+    "estimated_rows": 6.071985483169556,
+    "join_algorithm": "nested_loop",
+    "actual_last_row_ms": 9.408194,
+    "actual_first_row_ms": 0.07454100000000001,
+    "estimated_total_cost": 2.6751949191093445
+  },
+  "query_type": "select",
+  "json_schema_version": "2.0"
+}
