@@ -65,6 +65,10 @@
   now shows the command, such as `GET` or `SET`, read from the span's `db.operation.name` or
   `db.operation` tag, for any call that records a command and no statement. A Redis statement, which
   Lettuce records with its command arguments on, no longer offers the SQL controls such as "Copy SQL".
+- **A tab of the trace view opens at its top.** Opening another tab kept the scroll position of the
+  one before, so Queries could open in the middle of its list. A tab now starts at its top and comes
+  back where you left it, with the details you opened. The Logs tab, when left with a filter on, and
+  the Spans tab, when it shows only one background task, come back unfiltered at the top.
 
 ## 1.7.0 - 2026-12-19
 

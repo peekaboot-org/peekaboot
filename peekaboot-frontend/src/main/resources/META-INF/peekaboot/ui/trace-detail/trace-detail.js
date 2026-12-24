@@ -14,6 +14,7 @@ import {el, button} from '../shared/dom.js';
 import {formatDurationMs, formatNumber} from '../shared/format.js';
 import {severityClass} from '../shared/severity.js';
 import {statusLabel, statusVariant} from '../shared/http-status.js';
+import {jumpTo} from '../shared/jump.js';
 import {rootActionIcon, rootActionLabel} from '../shared/root-actions.js';
 import {bindTheme} from '../shared/theme.js';
 import {attachSharedStyles} from '../shared/shadow-styles.js';
@@ -31,16 +32,14 @@ import * as logs from './tabs/logs.js';
 
 // label/count feed the tab strip built in wireTabs() below - label becomes each
 // button's text, count (when present) the small badge next to it. The counts are the
-// summary's, the same numbers the Traces tab and the toolbar show.
+// summary's, the same numbers the Traces tab and the toolbar show. narrowedBy names the params
+// that leave a part of the tab out.
 const TABS = [
     {id: 'request', label: 'Request', render: request.render},
-    {id: 'spans',   label: 'Spans',   render: spans.render,   count: t => t.summary.counts.spans},
+    {id: 'spans',   label: 'Spans',   render: spans.render,   count: t => t.summary.counts.spans, narrowedBy: ['root']},
     {id: 'queries', label: 'Queries', render: queries.render, count: t => t.summary.counts.queries.count},
-    {id: 'logs',    label: 'Logs',    render: logs.render,    count: t => t.summary.counts.logs.count}
+    {id: 'logs',    label: 'Logs',    render: logs.render,    count: t => t.summary.counts.logs.count, narrowedBy: ['q', 'level', 'span']}
 ];
-
-// How long a cross-link jump's highlight stays on its target (see jumpToElement).
-const JUMP_FLASH_MS = 2000;
 
 let escHandler = null;
 let onCloseCallback = null;
@@ -346,11 +345,35 @@ function wireTabs(container, trace, urlState, display) {
     let activeTabId = initialTab;
     let tabApi;
 
-    /** Renders `tabId` with its filters empty and records the switch; the strip and the cross-link jumps both switch through here. */
+    // By tab id, what the reader left behind: the rendered nodes and the scroll position. The nodes
+    // are kept because a fresh render closes every panel, and the position would name another row.
+    const leftTabs = new Map();
+
+    /** A narrowed tab is forgotten: its filters go with the switch, so it comes back as another list. */
+    function leaveActiveTab() {
+        const {narrowedBy = []} = TABS.find(tab => tab.id === activeTabId);
+        if (narrowedBy.some(param => shownTarget.params[param])) {
+            leftTabs.delete(activeTabId);
+            return;
+        }
+        leftTabs.set(activeTabId, {nodes: Array.from(tabContent.childNodes), left: tabContent.scrollLeft, top: tabContent.scrollTop});
+    }
+
+    /**
+     * Shows `tabId` as the reader left it, or else rendered with its filters empty and at its top,
+     * and records the switch; the strip and the cross-link jumps both switch through here.
+     */
     function switchTo(tabId) {
+        leaveActiveTab();
         activeTabId = tabId;
         navigate(tabId, {});
-        renderTabContent(tabContent, tabId, trace, tabView(tabId, {}));
+        const leftTab = leftTabs.get(tabId);
+        if (leftTab) {
+            tabContent.replaceChildren(...leftTab.nodes);
+        } else {
+            renderTabContent(tabContent, tabId, trace, tabView(tabId, {}));
+        }
+        tabContent.scrollTo(leftTab?.left ?? 0, leftTab?.top ?? 0);
     }
 
     /**
@@ -373,14 +396,10 @@ function wireTabs(container, trace, urlState, display) {
         land(target, reveal);
     }
 
-    /** Opens what hides `target`, then scrolls to it, focuses it and flashes it. */
+    /** Opens what hides `target`, then jumps to it. */
     function land(target, reveal) {
         reveal(target);
-        target.scrollIntoView({block: 'center'});
-        target.tabIndex = -1;
-        target.focus({preventScroll: true});
-        target.classList.add('pk-jump-flash');
-        setTimeout(() => target.classList.remove('pk-jump-flash'), JUMP_FLASH_MS);
+        jumpTo(target);
     }
 
     const spanRowSelector = spanId => `.pk-gantt-row[data-span-id="${CSS.escape(spanId)}"]`;
