@@ -40,7 +40,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.handler.MappedInterceptor;
 
 class PeekabootSecurityAutoConfigurationTest {
 
@@ -658,17 +658,17 @@ class PeekabootSecurityAutoConfigurationTest {
 
     @Test
     void registersTheHandlerCheckWithSpringMvc(@TempDir Path storageDir) {
-        runner(storageDir).run(context -> assertThat(context).hasBean("peekabootDashboardAccessConfigurer"));
+        runner(storageDir).run(context -> assertThat(context).hasBean("peekabootDashboardAccessInterceptor"));
     }
 
     /** A servlet application without Spring MVC has no handlers to check, and the filter still guards it. */
     @Test
     void registersNoHandlerCheckWithoutSpringMvc(@TempDir Path storageDir) {
         runner(storageDir)
-                .withClassLoader(new FilteredClassLoader(WebMvcConfigurer.class))
+                .withClassLoader(new FilteredClassLoader(MappedInterceptor.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context).doesNotHaveBean("peekabootDashboardAccessConfigurer");
+                    assertThat(context).doesNotHaveBean("peekabootDashboardAccessInterceptor");
                     assertThat(context).hasSingleBean(DashboardAccess.class);
                 });
     }

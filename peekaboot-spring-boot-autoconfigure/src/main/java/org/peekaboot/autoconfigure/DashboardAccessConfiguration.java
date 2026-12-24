@@ -13,10 +13,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
-import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.handler.MappedInterceptor;
 
 /**
  * The one {@link DashboardAccess} every enforcement point asks, and the handler-level check that
@@ -72,22 +71,15 @@ class DashboardAccessConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(WebMvcConfigurer.class)
+    @ConditionalOnClass(MappedInterceptor.class)
     static class HandlerLevel {
 
-        // matched by name: a type check on WebMvcConfigurer would let any of the
-        // application's own configurers back this registration off
+        // a bean, since a WebMvcConfigurer's interceptors miss the application's own handler mappings;
+        // the rule is lazy, since Spring MVC silently leaves out an interceptor caught in a circular creation
         @Bean
-        @ConditionalOnMissingBean(name = "peekabootDashboardAccessConfigurer")
-        WebMvcConfigurer peekabootDashboardAccessConfigurer(DashboardAccess access) {
-            return new WebMvcConfigurer() {
-                // no path pattern, so every handler mapping carries it, and first, so nothing runs ahead of the check
-                @Override
-                public void addInterceptors(InterceptorRegistry registry) {
-                    registry.addInterceptor(new DashboardAccessInterceptor(access))
-                            .order(Ordered.HIGHEST_PRECEDENCE);
-                }
-            };
+        @ConditionalOnMissingBean(name = "peekabootDashboardAccessInterceptor")
+        MappedInterceptor peekabootDashboardAccessInterceptor(@Lazy DashboardAccess access) {
+            return new MappedInterceptor(null, new DashboardAccessInterceptor(access));
         }
     }
 }

@@ -2,7 +2,9 @@ package org.peekaboot.backend.config;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Objects;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.web.method.HandlerMethod;
@@ -28,8 +30,18 @@ public final class PeekabootHandlers {
 
     private PeekabootHandlers() {}
 
-    /** A method of one of Peekaboot's controllers, all of which serve its API. */
+    /**
+     * A method of one of Peekaboot's controllers, all of which serve its API, or of an application's subclass of one,
+     * which hands over the same.
+     */
     public static boolean isApi(Object handler) {
+        return handler instanceof HandlerMethod handlerMethod
+                && Stream.<Class<?>>iterate(handlerMethod.getBeanType(), Objects::nonNull, Class::getSuperclass)
+                        .anyMatch(PEEKABOOTS_CONTROLLERS);
+    }
+
+    /** The API that the document names, which leaves out an application's subclass, whose parameters are its own. */
+    static boolean isPublishedApi(Object handler) {
         return handler instanceof HandlerMethod handlerMethod
                 && PEEKABOOTS_CONTROLLERS.test(handlerMethod.getBeanType());
     }

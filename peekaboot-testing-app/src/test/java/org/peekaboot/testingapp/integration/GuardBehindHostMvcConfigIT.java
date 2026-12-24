@@ -10,6 +10,7 @@ import org.peekaboot.backend.security.DashboardCredentials;
 import org.peekaboot.fixtures.CaseInsensitivePathsConfig;
 import org.peekaboot.fixtures.PrefixedRestControllersConfig;
 import org.peekaboot.fixtures.SecondDispatcherServletConfig;
+import org.peekaboot.fixtures.SecondHandlerMappingConfig;
 import org.peekaboot.testingapp.TestingApp;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
@@ -64,6 +65,13 @@ class GuardBehindHostMvcConfigIT {
         try (ConfigurableApplicationContext app = boot(SecondDispatcherServletConfig.class)) {
             assertChallengedUntilSignedIn(app, SecondDispatcherServletConfig.PREFIX + FEATURES_API);
             assertChallengedUntilSignedIn(app, SecondDispatcherServletConfig.PREFIX + DASHBOARD_ASSET);
+        }
+    }
+
+    @Test
+    void challengesTheApiBehindASecondHandlerMapping() {
+        try (ConfigurableApplicationContext app = boot(SecondHandlerMappingConfig.class)) {
+            assertChallengedUntilSignedIn(app, SecondHandlerMappingConfig.PREFIX + FEATURES_API);
         }
     }
 

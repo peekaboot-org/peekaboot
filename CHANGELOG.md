@@ -16,6 +16,14 @@
   composite is `true` where any child is, and the key is `false` where Peekaboot did not time the
   checks. `/api/features` has a new `health` key, `true` where the health endpoints exist. A
   client that rejects unknown keys must accept both.
+- **The dashboard's access check covers the application's own handler mappings.** An application
+  that declares a `RequestMappingHandlerMapping` of its own serves Peekaboot's API through it too,
+  for example under a path prefix. Those answers came without the guard's sign-in on a deployment,
+  and to other machines on a local run. They now need the sign-in, or get a `403` on a local run. The
+  same goes for an application's own controller that extends one of Peekaboot's. A client that read
+  the API there must sign in. The bean `peekabootDashboardAccessConfigurer` is now
+  `peekabootDashboardAccessInterceptor`, a `MappedInterceptor`, so an application that overrides it
+  must use the new name and type.
 - **JDBC objects get a plain JDK proxy.** While Peekaboot is on in a servlet application, it sets
   `jdbc.datasource-proxy.type` to `PROXY`, so Spring AOP can no longer unwrap the DataSource. An
   application that needs this, such as Spring Cloud's refresh of a Hikari DataSource

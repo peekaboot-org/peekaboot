@@ -528,10 +528,13 @@ they lock each other out, so an application that secures `/peekaboot/**` itself 
 `peekaboot.security.enabled=false`.
 
 The filter is the container's mapping, and a host can serve Peekaboot's handlers outside it.
-`DashboardAccessInterceptor`, registered with no path pattern at `Ordered.HIGHEST_PRECEDENCE` by
-`DashboardAccessConfiguration`, asks the same `DashboardAccess` again for every Peekaboot
-controller and UI resource handler, so a path prefix, a case-insensitive matcher or a second
-`DispatcherServlet` cannot serve them past the guard.
+`DashboardAccessInterceptor`, a `MappedInterceptor` bean of `DashboardAccessConfiguration` with no
+path pattern, asks the same `DashboardAccess` again for every Peekaboot controller and UI resource
+handler, so a path prefix, a case-insensitive matcher or a second `DispatcherServlet` cannot serve
+them past the guard. Every handler mapping of the context picks such a bean up and runs it ahead
+of the interceptors a `WebMvcConfigurer` registers, which reach only Spring MVC's own mappings. An
+application's `RequestMappingHandlerMapping` finds Peekaboot's controllers too. A bean whose class
+extends one of them counts as that controller (`PeekabootHandlers.isApi`), whatever its package or path.
 
 On a local run no guard filter is registered. `DashboardAccessConfiguration` hands the
 interceptor a `LoopbackOnlyAccess` there, so the handler-level check is the only enforcement point
@@ -741,9 +744,9 @@ with `view=full` is refused on `limit` (`PageLimit.MAX_FULL`).
 
 A parameter an endpoint does not take is refused before its handler runs, so a misspelled
 `buckett` is a 400 naming it with the names the endpoint takes, and so is any parameter sent more
-than once, such as `limit=1&limit=2`. `QueryParameterGuard`, an interceptor bound to the API's
-handlers (`PeekabootHandlers.isApi`) and registered after the security headers, reads what an
-endpoint takes off its handler method: a named `@RequestParam`, the components of a
+than once, such as `limit=1&limit=2`. `QueryParameterGuard`, an interceptor bound to the published
+API's handlers (`PeekabootHandlers.isPublishedApi`) and registered after the security headers, reads
+what an endpoint takes off its handler method: a named `@RequestParam`, the components of a
 `@ModelAttribute` record. Spring Security's `continue`,
 which its request cache adds to the URL a login sends a browser back to, is let through on every
 endpoint. A handler argument of any other kind fails the request, since the guard cannot tell what

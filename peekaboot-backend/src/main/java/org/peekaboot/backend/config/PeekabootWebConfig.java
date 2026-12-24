@@ -90,7 +90,8 @@ public class PeekabootWebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(
                 PeekabootHandlers.whereHandler(PeekabootHandlers::isApi, new ApiSecurityHeadersInterceptor()));
-        registry.addInterceptor(PeekabootHandlers.whereHandler(PeekabootHandlers::isApi, new QueryParameterGuard()));
+        registry.addInterceptor(
+                PeekabootHandlers.whereHandler(PeekabootHandlers::isPublishedApi, new QueryParameterGuard()));
         registry.addInterceptor(
                 PeekabootHandlers.whereHandler(PeekabootHandlers::isUi, new UiSecurityHeadersInterceptor()));
     }
