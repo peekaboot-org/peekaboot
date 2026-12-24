@@ -393,9 +393,8 @@ class SpansTabIT extends TraceOverlayTestBase {
      * A jump target a reader's pointer happens to rest on must still show the flash tint:
      * .pk-jump-flash alone (0,1,0) loses to .pk-gantt-row:hover (0,2,0) by specificity, so an
      * unguarded flash would show the hover tint instead of the highlight the jump exists to
-     * draw the eye to. Before trace-detail.css qualified the flash rule to match the hover
-     * rule's specificity, this would have read the plain hover background instead of
-     * --pk-primary-light, since the hover rule declared later would have won the tie.
+     * draw the eye to. components.css repeats the class to outrank the hover rule, which
+     * trace-detail.css declares later and which would win a tie.
      *
      * <p>The class is added by hand rather than through a real jump, so nothing here races
      * JUMP_FLASH_MS's 2s removal timer - QueriesTabIT.queryEntrySpanLinkJumpsBackToItsSpanRow

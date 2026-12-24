@@ -12,15 +12,15 @@ import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.FileSystemResource;
 
 /** The container images the ITs start. Those the demo runs too are read from compose.yml, so its tags are the only ones. */
-final class TestImages {
+public final class TestImages {
 
     private static final Pattern SERVICE_IMAGE = Pattern.compile("services\\.([^.]+)\\.image");
 
     private static final Map<String, String> COMPOSE_IMAGES = readComposeImages();
 
-    static final String POSTGRES = image("postgres");
+    public static final String POSTGRES = image("postgres");
 
-    static final String MYSQL = image("mysql");
+    public static final String MYSQL = image("mysql");
 
     /** The oldest MySQL with real timings; the demo runs the newest. */
     static final String MYSQL_8_4 = "mysql:8.4.13";

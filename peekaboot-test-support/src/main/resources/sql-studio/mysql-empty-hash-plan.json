@@ -1,0 +1,71 @@
+{
+  "root" : {
+    "id" : 0,
+    "operation" : "Inner hash join",
+    "target" : null,
+    "condition" : "(o.amount = i.qty)",
+    "estimatedRows" : 1117710.488076664,
+    "actualRows" : 0.0,
+    "loops" : 1.0,
+    "cost" : 1117971.7498718556,
+    "timeMs" : 0.566125,
+    "ownTimeMs" : 0.013291000000000053,
+    "fullScan" : null,
+    "collectedRows" : null,
+    "traits" : [ "ESTIMATE_IS_A_GUESS" ],
+    "children" : [ {
+      "id" : 1,
+      "operation" : "Covering index scan",
+      "target" : "spike.orders o using k_ca",
+      "condition" : null,
+      "estimatedRows" : 50302.0,
+      "actualRows" : 0.0,
+      "loops" : 0.0,
+      "cost" : 2.5074508778806557,
+      "timeMs" : 0.0,
+      "ownTimeMs" : 0.0,
+      "fullScan" : null,
+      "collectedRows" : null,
+      "traits" : [ ],
+      "children" : [ ]
+    }, {
+      "id" : 2,
+      "operation" : "Filter",
+      "target" : null,
+      "condition" : "(i.note like '%zzz%')",
+      "estimatedRows" : 222.20000624656677,
+      "actualRows" : 0.0,
+      "loops" : 1.0,
+      "cost" : 207.14285714285714,
+      "timeMs" : 0.5528339999999999,
+      "ownTimeMs" : 0.12685999999999992,
+      "fullScan" : null,
+      "collectedRows" : null,
+      "traits" : [ "ESTIMATE_IS_A_GUESS" ],
+      "children" : [ {
+        "id" : 3,
+        "operation" : "Table scan",
+        "target" : "spike.items i",
+        "condition" : null,
+        "estimatedRows" : 2000.0,
+        "actualRows" : 2000.0,
+        "loops" : 1.0,
+        "cost" : 207.14285714285714,
+        "timeMs" : 0.425974,
+        "ownTimeMs" : 0.425974,
+        "fullScan" : {
+          "rowsRead" : 2000.0,
+          "rowsAtMost" : null,
+          "rowsKept" : 0.0,
+          "passes" : null
+        },
+        "collectedRows" : null,
+        "traits" : [ ],
+        "children" : [ ]
+      } ]
+    } ]
+  },
+  "raw" : "{\n  \"query\": \"/* select#1 */ select `o`.`id` AS `id` from `spike`.`orders` `o` join `spike`.`items` `i` where ((`o`.`amount` = `i`.`qty`) and (`i`.`note` like '%zzz%'))\",\n  \"query_plan\": {\n    \"inputs\": [\n      {\n        \"alias\": \"o\",\n        \"covering\": true,\n        \"operation\": \"Covering index scan on o using k_ca\",\n        \"index_name\": \"k_ca\",\n        \"table_name\": \"orders\",\n        \"access_type\": \"index\",\n        \"actual_rows\": null,\n        \"schema_name\": \"spike\",\n        \"actual_loops\": null,\n        \"used_columns\": [\n          \"id\",\n          \"amount\"\n        ],\n        \"estimated_rows\": 50302.0,\n        \"index_access_type\": \"index_scan\",\n        \"actual_last_row_ms\": null,\n        \"actual_first_row_ms\": null,\n        \"estimated_total_cost\": 2.5074508778806557\n      },\n      {\n        \"inputs\": [\n          {\n            \"alias\": \"i\",\n            \"operation\": \"Table scan on i\",\n            \"table_name\": \"items\",\n            \"access_type\": \"table\",\n            \"actual_rows\": 2000.0,\n            \"schema_name\": \"spike\",\n            \"actual_loops\": 1,\n            \"used_columns\": [\n              \"qty\",\n              \"note\"\n            ],\n            \"estimated_rows\": 2000.0,\n            \"actual_last_row_ms\": 0.425974,\n            \"actual_first_row_ms\": 0.105207,\n            \"estimated_total_cost\": 207.14285714285714\n          }\n        ],\n        \"heading\": \"Hash\",\n        \"condition\": \"(i.note like '%zzz%')\",\n        \"operation\": \"Filter: (i.note like '%zzz%')\",\n        \"access_type\": \"filter\",\n        \"actual_rows\": 0.0,\n        \"actual_loops\": 1,\n        \"estimated_rows\": 222.20000624656677,\n        \"filter_columns\": [\n          \"i.note\"\n        ],\n        \"actual_last_row_ms\": 0.5528339999999999,\n        \"actual_first_row_ms\": 0.5528339999999999,\n        \"estimated_total_cost\": 207.14285714285714\n      }\n    ],\n    \"join_type\": \"inner join\",\n    \"operation\": \"Inner hash join (o.amount = i.qty)\",\n    \"access_type\": \"join\",\n    \"actual_rows\": 0.0,\n    \"actual_loops\": 1,\n    \"join_columns\": [\n      \"i.qty\",\n      \"o.amount\"\n    ],\n    \"estimated_rows\": 1117710.488076664,\n    \"hash_condition\": [\n      \"(o.amount = i.qty)\"\n    ],\n    \"join_algorithm\": \"hash\",\n    \"actual_last_row_ms\": 0.566125,\n    \"actual_first_row_ms\": 0.566125,\n    \"estimated_total_cost\": 1117971.7498718556\n  },\n  \"query_type\": \"select\",\n  \"json_schema_version\": \"2.0\"\n}\n",
+  "findings" : [ ],
+  "timings" : true
+}

@@ -16,10 +16,12 @@ import static org.peekaboot.testingapp.ui.SqlStudioPage.INVENTORY;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.NOTE;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.ORDERS;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.POOL;
+import static org.peekaboot.testingapp.ui.SqlStudioPage.RAW_PLAN;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.RESULT;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.RUN;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.SOURCE;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.STATUS;
+import static org.peekaboot.testingapp.ui.SqlStudioPage.STEPS;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.SUMMARY;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.TIMINGS;
 
@@ -680,10 +682,24 @@ class SqlStudioTabIT extends PlaywrightTestBase {
         page.click(EXPLAIN);
         studio.awaitIdle();
 
-        assertThat(page.textContent(RESULT)).contains("PRIMARY_KEY");
+        assertThat(page.textContent(RAW_PLAN)).contains("PRIMARY_KEY");
+        assertThat(page.locator(STEPS).count()).as("H2 has no tree").isZero();
+        assertThat(page.textContent(SUMMARY)).isEqualTo("Not run, on dataSourceCopy raw plan⧉");
         assertThat(page.textContent(STATUS)).isEqualTo("The plan is ready");
         assertThat(page.isVisible(TIMINGS)).as("H2 has no real timings here").isFalse();
         assertThat(studio.focusedId()).isEqualTo("sql-studio-explain");
+    }
+
+    /** As for a data source whose pool is not HikariCP. */
+    @Test
+    void aDatabaseTheTabDoesNotKnowDecidesOnRealTimingsItself() {
+        serveSources(sources -> sources.withArray("dataSources")
+                .forEach(source -> ((ObjectNode) source).putNull("product").put("timings", true)));
+        openStudio();
+
+        studio.explain(TIMINGS, "select 1");
+
+        assertThat(page.textContent(FAILURE)).isEqualTo("SQL Studio cannot read real timings from this database.");
     }
 
     @Test

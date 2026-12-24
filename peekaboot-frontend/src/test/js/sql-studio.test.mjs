@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {explainRefusal} from '../../main/resources/META-INF/peekaboot/ui/dashboard/tabs/sql-studio.js';
+import {explainRefusal, timingsRefusal} from '../../main/resources/META-INF/peekaboot/ui/dashboard/tabs/sql-studio.js';
 
 const MYSQL = {product: 'MYSQL', explain: 'TREE', timings: true, explainsChanges: false};
 const MYSQL_ONLY_SELECT = 'MySQL explains only SELECT here, because Explain runs read-only.';
@@ -22,3 +22,11 @@ test('a database without an explain says so for every statement', () => {
     assert.equal(explainRefusal(oracle, 'select 1'), 'Explain is not available for Oracle.');
     assert.equal(explainRefusal(oracle, 'delete from a'), 'Explain is not available for Oracle.');
 });
+
+['insert into a values (1)', ' UPDATE a set b = 1', 'merge into a using b on (1 = 1)', 'values (1)', '(table a)', 'SHOW tables',
+    'withdraw from a'].forEach(sql =>
+    test(`real timings refuse: ${sql.trim()}`, () => assert.equal(timingsRefusal(sql),
+        'Real timings run the statement, so they need a SELECT or WITH statement.')));
+
+['', 'sel', 'select 1', ' (SELECT 1)', 'select*from a', '/* x */ delete from a', 'with a as (select 1) select * from a'].forEach(sql =>
+    test(`the server decides on real timings: '${sql}'`, () => assert.equal(timingsRefusal(sql), null)));

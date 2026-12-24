@@ -114,6 +114,15 @@ const IDLE_LEVEL_VARIANTS = Object.freeze({OK: 'ok', LOW: 'warn', EXHAUSTED: 'er
 
 export const IDLE_LEVELS = Object.keys(IDLE_LEVEL_VARIANTS);
 
+const FINDING_SEVERITY_VARIANTS = Object.freeze({WARNING: 'warn', NOTE: 'info'});
+
+export const FINDING_SEVERITIES = Object.keys(FINDING_SEVERITY_VARIANTS);
+
+/** How serious a finding on a query plan is, as a badge variant. */
+export function findingSeverityVariant(severity) {
+    return FINDING_SEVERITY_VARIANTS[severity] || 'muted';
+}
+
 /** How close a connection pool is to making a borrower wait, as a badge variant. */
 export function idleLevelVariant(level) {
     return IDLE_LEVEL_VARIANTS[level] || 'muted';

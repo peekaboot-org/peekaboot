@@ -1,0 +1,134 @@
+{
+  "root" : {
+    "id" : 0,
+    "operation" : "Sort",
+    "target" : null,
+    "condition" : null,
+    "estimatedRows" : null,
+    "actualRows" : 3.0,
+    "loops" : 1.0,
+    "cost" : null,
+    "timeMs" : 96.349376,
+    "ownTimeMs" : 0.01504300000000569,
+    "fullScan" : null,
+    "collectedRows" : null,
+    "traits" : [ "ESTIMATE_IS_A_GUESS" ],
+    "children" : [ {
+      "id" : 1,
+      "operation" : "Table scan",
+      "target" : "<temporary>",
+      "condition" : null,
+      "estimatedRows" : null,
+      "actualRows" : 3.0,
+      "loops" : 1.0,
+      "cost" : null,
+      "timeMs" : 96.334333,
+      "ownTimeMs" : 0.002332999999993035,
+      "fullScan" : null,
+      "collectedRows" : null,
+      "traits" : [ "ESTIMATE_IS_A_GUESS" ],
+      "children" : [ {
+        "id" : 2,
+        "operation" : "Aggregate using temporary table",
+        "target" : null,
+        "condition" : null,
+        "estimatedRows" : null,
+        "actualRows" : 3.0,
+        "loops" : 1.0,
+        "cost" : null,
+        "timeMs" : 96.33200000000001,
+        "ownTimeMs" : 3.5623330000000095,
+        "fullScan" : null,
+        "collectedRows" : {
+          "atLeast" : 12500.0,
+          "atMost" : 12500.0
+        },
+        "traits" : [ "TEMPORARY_TABLE", "ESTIMATE_IS_A_GUESS" ],
+        "children" : [ {
+          "id" : 3,
+          "operation" : "Nested loop inner join",
+          "target" : null,
+          "condition" : null,
+          "estimatedRows" : 49309.30073476583,
+          "actualRows" : 12500.0,
+          "loops" : 1.0,
+          "cost" : 67152.30525716805,
+          "timeMs" : 92.769667,
+          "ownTimeMs" : 1.3829670000000078,
+          "fullScan" : null,
+          "collectedRows" : null,
+          "traits" : [ "ESTIMATE_IS_A_GUESS" ],
+          "children" : [ {
+            "id" : 4,
+            "operation" : "Filter",
+            "target" : null,
+            "condition" : "((s.`status` = 'OPEN') and (s.customer_id is not null))",
+            "estimatedRows" : 49309.30073476583,
+            "actualRows" : 12500.0,
+            "loops" : 1.0,
+            "cost" : 49894.05000000001,
+            "timeMs" : 84.650173,
+            "ownTimeMs" : 23.379703999999997,
+            "fullScan" : null,
+            "collectedRows" : null,
+            "traits" : [ "ESTIMATE_IS_A_GUESS" ],
+            "children" : [ {
+              "id" : 5,
+              "operation" : "Table scan",
+              "target" : "test.sale s",
+              "condition" : null,
+              "estimatedRows" : 493093.0,
+              "actualRows" : 500000.0,
+              "loops" : 1.0,
+              "cost" : 49894.05000000001,
+              "timeMs" : 61.270469,
+              "ownTimeMs" : 61.270469,
+              "fullScan" : {
+                "rowsRead" : 500000.0,
+                "rowsAtMost" : null,
+                "rowsKept" : 12500.0,
+                "passes" : null
+              },
+              "collectedRows" : null,
+              "traits" : [ ],
+              "children" : [ ]
+            } ]
+          }, {
+            "id" : 6,
+            "operation" : "Single-row index lookup",
+            "target" : "test.customer c using PRIMARY",
+            "condition" : "id = s.customer_id",
+            "estimatedRows" : 12500.0,
+            "actualRows" : 12500.0,
+            "loops" : 12500.0,
+            "cost" : 0.250002028014969,
+            "timeMs" : 6.736527,
+            "ownTimeMs" : 6.736527,
+            "fullScan" : null,
+            "collectedRows" : null,
+            "traits" : [ "ESTIMATE_IS_A_GUESS" ],
+            "children" : [ ]
+          } ]
+        } ]
+      } ]
+    } ]
+  },
+  "raw" : "{\n  \"query\": \"/* select#1 */ select `c`.`region` AS `region`,count(0) AS `open_sales`,sum(`s`.`amount`) AS `amount` from `test`.`sale` `s` join `test`.`customer` `c` where ((`c`.`id` = `s`.`customer_id`) and (`s`.`status` = 'OPEN')) group by `test`.`c`.`region` order by `amount` desc\",\n  \"query_plan\": {\n    \"inputs\": [\n      {\n        \"inputs\": [\n          {\n            \"inputs\": [\n              {\n                \"inputs\": [\n                  {\n                    \"inputs\": [\n                      {\n                        \"alias\": \"s\",\n                        \"operation\": \"Table scan on s\",\n                        \"table_name\": \"sale\",\n                        \"access_type\": \"table\",\n                        \"actual_rows\": 500000.0,\n                        \"schema_name\": \"test\",\n                        \"actual_loops\": 1,\n                        \"used_columns\": [\n                          \"id\",\n                          \"customer_id\",\n                          \"status\",\n                          \"amount\"\n                        ],\n                        \"estimated_rows\": 493093.0,\n                        \"actual_last_row_ms\": 61.270469,\n                        \"actual_first_row_ms\": 0.104125,\n                        \"estimated_total_cost\": 49894.05000000001\n                      }\n                    ],\n                    \"condition\": \"((s.`status` = 'OPEN') and (s.customer_id is not null))\",\n                    \"operation\": \"Filter: ((s.`status` = 'OPEN') and (s.customer_id is not null))\",\n                    \"access_type\": \"filter\",\n                    \"actual_rows\": 12500.0,\n                    \"actual_loops\": 1,\n                    \"estimated_rows\": 49309.30073476583,\n                    \"filter_columns\": [\n                      \"s.`status`\",\n                      \"s.customer_id\"\n                    ],\n                    \"actual_last_row_ms\": 84.650173,\n                    \"actual_first_row_ms\": 0.11108299999999999,\n                    \"estimated_total_cost\": 49894.05000000001\n                  },\n                  {\n                    \"alias\": \"c\",\n                    \"covering\": false,\n                    \"operation\": \"Single-row index lookup on c using PRIMARY (id = s.customer_id)\",\n                    \"index_name\": \"PRIMARY\",\n                    \"table_name\": \"customer\",\n                    \"access_type\": \"index\",\n                    \"actual_rows\": 1.0,\n                    \"key_columns\": [\n                      \"id\"\n                    ],\n                    \"schema_name\": \"test\",\n                    \"actual_loops\": 12500,\n                    \"used_columns\": [\n                      \"id\",\n                      \"region\"\n                    ],\n                    \"estimated_rows\": 1.0,\n                    \"lookup_condition\": \"id = s.customer_id\",\n                    \"index_access_type\": \"index_lookup\",\n                    \"lookup_references\": [\n                      \"test.s.customer_id\"\n                    ],\n                    \"actual_last_row_ms\": 0.00053892216,\n                    \"actual_first_row_ms\": 0.0005141964,\n                    \"estimated_total_cost\": 0.250002028014969\n                  }\n                ],\n                \"join_type\": \"inner join\",\n                \"operation\": \"Nested loop inner join\",\n                \"access_type\": \"join\",\n                \"actual_rows\": 12500.0,\n                \"actual_loops\": 1,\n                \"estimated_rows\": 49309.30073476583,\n                \"join_algorithm\": \"nested_loop\",\n                \"actual_last_row_ms\": 92.769667,\n                \"actual_first_row_ms\": 0.117625,\n                \"estimated_total_cost\": 67152.30525716805\n              }\n            ],\n            \"operation\": \"Aggregate using temporary table\",\n            \"access_type\": \"temp_table_aggregate\",\n            \"actual_rows\": 3.0,\n            \"actual_loops\": 1,\n            \"actual_last_row_ms\": 96.33200000000001,\n            \"actual_first_row_ms\": 96.33200000000001\n          }\n        ],\n        \"operation\": \"Table scan on <temporary>\",\n        \"table_name\": \"<temporary>\",\n        \"access_type\": \"table\",\n        \"actual_rows\": 3.0,\n        \"actual_loops\": 1,\n        \"actual_last_row_ms\": 96.334333,\n        \"actual_first_row_ms\": 96.333958\n      }\n    ],\n    \"operation\": \"Sort: amount DESC\",\n    \"access_type\": \"sort\",\n    \"actual_rows\": 3.0,\n    \"sort_fields\": [\n      \"amount DESC\"\n    ],\n    \"actual_loops\": 1,\n    \"actual_last_row_ms\": 96.349376,\n    \"actual_first_row_ms\": 96.34925\n  },\n  \"query_type\": \"select\",\n  \"json_schema_version\": \"2.0\"\n}",
+  "findings" : [ {
+    "type" : "TEMPORARY_TABLE",
+    "severity" : "WARNING",
+    "nodeId" : 2,
+    "text" : "Collected 12,500 rows in a temporary table. An index that delivers them already grouped or sorted usually helps where one table has all the columns they are grouped by."
+  }, {
+    "type" : "DISCARDING_SCAN",
+    "severity" : "WARNING",
+    "nodeId" : 5,
+    "text" : "Read 500,000 rows of test.sale s and kept 12,500. An index usually helps where the condition compares a column itself with a value."
+  }, {
+    "type" : "SLOWEST_STEP",
+    "severity" : "NOTE",
+    "nodeId" : 5,
+    "text" : "Took 61.27 ms of its own, the most of all steps. Making this step cheaper usually helps the most."
+  } ],
+  "timings" : true
+}

@@ -12,8 +12,12 @@ final class RecordedPlans {
     private RecordedPlans() {}
 
     static String recorded(String file) {
-        try (InputStream in = RecordedPlans.class.getResourceAsStream("/sqlstudio/plans/" + file + ".json")) {
-            return new String(Objects.requireNonNull(in, file).readAllBytes(), StandardCharsets.UTF_8);
+        return read("/sqlstudio/plans/" + file + ".json");
+    }
+
+    static String read(String resource) {
+        try (InputStream in = RecordedPlans.class.getResourceAsStream(resource)) {
+            return new String(Objects.requireNonNull(in, resource).readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new AssertionError(e);
         }

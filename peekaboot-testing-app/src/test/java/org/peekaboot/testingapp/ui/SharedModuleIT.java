@@ -28,6 +28,8 @@ import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.insights.config.Chart;
 import org.peekaboot.backend.insights.config.TileFormat;
 import org.peekaboot.backend.insights.config.Unit;
+import org.peekaboot.backend.sqlstudio.plan.FindingType;
+import org.peekaboot.backend.sqlstudio.plan.Severity;
 import org.peekaboot.backend.text.UptimeFormat;
 import org.peekaboot.backend.ui.InlinedStylesheets;
 import org.springframework.core.io.Resource;
@@ -174,6 +176,17 @@ class SharedModuleIT extends PlaywrightTestBase {
     @Test
     void idleLevelsMirrorTheBackendEnum() {
         assertThat(evalModule("severity.js", "m.IDLE_LEVELS")).isEqualTo(names(IdleLevel.values()));
+    }
+
+    @Test
+    void planFindingSeveritiesMirrorTheBackendEnum() {
+        assertThat(evalModule("severity.js", "m.FINDING_SEVERITIES")).isEqualTo(names(Severity.values()));
+    }
+
+    @Test
+    void planFindingTypesMirrorTheBackendEnum() {
+        assertThat(importModule("dashboard/sql-studio/plan-view.js", "m.FINDING_TYPES"))
+                .isEqualTo(names(FindingType.values()));
     }
 
     @Test

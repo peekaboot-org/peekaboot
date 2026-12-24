@@ -1,0 +1,46 @@
+{
+  "root" : {
+    "id" : 0,
+    "operation" : "Gather",
+    "target" : null,
+    "condition" : null,
+    "estimatedRows" : 18017.0,
+    "actualRows" : null,
+    "loops" : null,
+    "cost" : 2315.67,
+    "timeMs" : null,
+    "ownTimeMs" : null,
+    "fullScan" : null,
+    "collectedRows" : null,
+    "traits" : [ "WAITS_FOR_PROCESSES" ],
+    "children" : [ {
+      "id" : 1,
+      "operation" : "Parallel Seq Scan",
+      "target" : "public.big",
+      "condition" : "(big.amount < 90)",
+      "estimatedRows" : 7507.0,
+      "actualRows" : null,
+      "loops" : null,
+      "cost" : 2315.67,
+      "timeMs" : null,
+      "ownTimeMs" : null,
+      "fullScan" : {
+        "rowsRead" : 200000.0,
+        "rowsAtMost" : 200000.0,
+        "rowsKept" : 18016.8,
+        "passes" : null
+      },
+      "collectedRows" : null,
+      "traits" : [ ],
+      "children" : [ ]
+    } ]
+  },
+  "raw" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Gather\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Startup Cost\": 0.00,\n      \"Total Cost\": 2315.67,\n      \"Plan Rows\": 18017,\n      \"Plan Width\": 23,\n      \"Disabled\": false,\n      \"Output\": [\"id\", \"small_id\", \"name\", \"amount\"],\n      \"Workers Planned\": 2,\n      \"Single Copy\": false,\n      \"Plans\": [\n        {\n          \"Node Type\": \"Seq Scan\",\n          \"Parent Relationship\": \"Outer\",\n          \"Parallel Aware\": true,\n          \"Async Capable\": false,\n          \"Relation Name\": \"big\",\n          \"Schema\": \"public\",\n          \"Alias\": \"big\",\n          \"Startup Cost\": 0.00,\n          \"Total Cost\": 2315.67,\n          \"Plan Rows\": 7507,\n          \"Plan Width\": 23,\n          \"Disabled\": false,\n          \"Output\": [\"id\", \"small_id\", \"name\", \"amount\"],\n          \"Filter\": \"(big.amount < 90)\"\n        }\n      ]\n    }\n  }\n]\n",
+  "findings" : [ {
+    "type" : "DISCARDING_SCAN",
+    "severity" : "WARNING",
+    "nodeId" : 1,
+    "text" : "Expected to read 200,000 rows of public.big and keep 18,017. An index usually helps where the condition compares a column itself with a value."
+  } ],
+  "timings" : false
+}

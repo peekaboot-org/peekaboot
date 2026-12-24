@@ -1,0 +1,76 @@
+{
+  "root" : {
+    "id" : 0,
+    "operation" : "Aggregate",
+    "target" : null,
+    "condition" : null,
+    "estimatedRows" : 1.0,
+    "actualRows" : 1.0,
+    "loops" : 1.0,
+    "cost" : 2317.55,
+    "timeMs" : 8.44,
+    "ownTimeMs" : 0.006999999999999673,
+    "fullScan" : null,
+    "collectedRows" : null,
+    "traits" : [ ],
+    "children" : [ {
+      "id" : 1,
+      "operation" : "Gather",
+      "target" : null,
+      "condition" : null,
+      "estimatedRows" : 2.0,
+      "actualRows" : 3.0,
+      "loops" : 1.0,
+      "cost" : 2317.53,
+      "timeMs" : 8.433,
+      "ownTimeMs" : 5.747,
+      "fullScan" : null,
+      "collectedRows" : null,
+      "traits" : [ "WAITS_FOR_PROCESSES" ],
+      "children" : [ {
+        "id" : 2,
+        "operation" : "Aggregate",
+        "target" : null,
+        "condition" : null,
+        "estimatedRows" : 3.0,
+        "actualRows" : 3.0,
+        "loops" : 3.0,
+        "cost" : 2317.53,
+        "timeMs" : 2.686,
+        "ownTimeMs" : 0.06899999999999995,
+        "fullScan" : null,
+        "collectedRows" : null,
+        "traits" : [ ],
+        "children" : [ {
+          "id" : 3,
+          "operation" : "Parallel Seq Scan",
+          "target" : "big",
+          "condition" : "(amount < 10)",
+          "estimatedRows" : 2226.0,
+          "actualRows" : 2000.0,
+          "loops" : 3.0,
+          "cost" : 2315.67,
+          "timeMs" : 2.617,
+          "ownTimeMs" : 2.617,
+          "fullScan" : {
+            "rowsRead" : 200000.01,
+            "rowsAtMost" : null,
+            "rowsKept" : 2000.0099999999998,
+            "passes" : null
+          },
+          "collectedRows" : null,
+          "traits" : [ ],
+          "children" : [ ]
+        } ]
+      } ]
+    } ]
+  },
+  "raw" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Aggregate\",\n      \"Strategy\": \"Plain\",\n      \"Partial Mode\": \"Finalize\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Startup Cost\": 2317.54,\n      \"Total Cost\": 2317.55,\n      \"Plan Rows\": 1,\n      \"Plan Width\": 8,\n      \"Actual Startup Time\": 6.815,\n      \"Actual Total Time\": 8.440,\n      \"Actual Rows\": 1.00,\n      \"Actual Loops\": 1,\n      \"Disabled\": false,\n      \"Shared Hit Blocks\": 1274,\n      \"Shared Read Blocks\": 0,\n      \"Shared Dirtied Blocks\": 0,\n      \"Shared Written Blocks\": 0,\n      \"Local Hit Blocks\": 0,\n      \"Local Read Blocks\": 0,\n      \"Local Dirtied Blocks\": 0,\n      \"Local Written Blocks\": 0,\n      \"Temp Read Blocks\": 0,\n      \"Temp Written Blocks\": 0,\n      \"Plans\": [\n        {\n          \"Node Type\": \"Gather\",\n          \"Parent Relationship\": \"Outer\",\n          \"Parallel Aware\": false,\n          \"Async Capable\": false,\n          \"Startup Cost\": 2317.52,\n          \"Total Cost\": 2317.53,\n          \"Plan Rows\": 2,\n          \"Plan Width\": 8,\n          \"Actual Startup Time\": 6.642,\n          \"Actual Total Time\": 8.433,\n          \"Actual Rows\": 3.00,\n          \"Actual Loops\": 1,\n          \"Disabled\": false,\n          \"Workers Planned\": 2,\n          \"Workers Launched\": 2,\n          \"Single Copy\": false,\n          \"Shared Hit Blocks\": 1274,\n          \"Shared Read Blocks\": 0,\n          \"Shared Dirtied Blocks\": 0,\n          \"Shared Written Blocks\": 0,\n          \"Local Hit Blocks\": 0,\n          \"Local Read Blocks\": 0,\n          \"Local Dirtied Blocks\": 0,\n          \"Local Written Blocks\": 0,\n          \"Temp Read Blocks\": 0,\n          \"Temp Written Blocks\": 0,\n          \"Plans\": [\n            {\n              \"Node Type\": \"Aggregate\",\n              \"Strategy\": \"Plain\",\n              \"Partial Mode\": \"Partial\",\n              \"Parent Relationship\": \"Outer\",\n              \"Parallel Aware\": false,\n              \"Async Capable\": false,\n              \"Startup Cost\": 2317.52,\n              \"Total Cost\": 2317.53,\n              \"Plan Rows\": 1,\n              \"Plan Width\": 8,\n              \"Actual Startup Time\": 2.686,\n              \"Actual Total Time\": 2.686,\n              \"Actual Rows\": 1.00,\n              \"Actual Loops\": 3,\n              \"Disabled\": false,\n              \"Shared Hit Blocks\": 1274,\n              \"Shared Read Blocks\": 0,\n              \"Shared Dirtied Blocks\": 0,\n              \"Shared Written Blocks\": 0,\n              \"Local Hit Blocks\": 0,\n              \"Local Read Blocks\": 0,\n              \"Local Dirtied Blocks\": 0,\n              \"Local Written Blocks\": 0,\n              \"Temp Read Blocks\": 0,\n              \"Temp Written Blocks\": 0,\n              \"Workers\": [\n              ],\n              \"Plans\": [\n                {\n                  \"Node Type\": \"Seq Scan\",\n                  \"Parent Relationship\": \"Outer\",\n                  \"Parallel Aware\": true,\n                  \"Async Capable\": false,\n                  \"Relation Name\": \"big\",\n                  \"Alias\": \"big\",\n                  \"Startup Cost\": 0.00,\n                  \"Total Cost\": 2315.67,\n                  \"Plan Rows\": 742,\n                  \"Plan Width\": 0,\n                  \"Actual Startup Time\": 0.017,\n                  \"Actual Total Time\": 2.617,\n                  \"Actual Rows\": 666.67,\n                  \"Actual Loops\": 3,\n                  \"Disabled\": false,\n                  \"Filter\": \"(amount < 10)\",\n                  \"Rows Removed by Filter\": 66000,\n                  \"Shared Hit Blocks\": 1274,\n                  \"Shared Read Blocks\": 0,\n                  \"Shared Dirtied Blocks\": 0,\n                  \"Shared Written Blocks\": 0,\n                  \"Local Hit Blocks\": 0,\n                  \"Local Read Blocks\": 0,\n                  \"Local Dirtied Blocks\": 0,\n                  \"Local Written Blocks\": 0,\n                  \"Temp Read Blocks\": 0,\n                  \"Temp Written Blocks\": 0,\n                  \"Workers\": [\n                  ]\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    \"Planning\": {\n      \"Shared Hit Blocks\": 60,\n      \"Shared Read Blocks\": 0,\n      \"Shared Dirtied Blocks\": 0,\n      \"Shared Written Blocks\": 0,\n      \"Local Hit Blocks\": 0,\n      \"Local Read Blocks\": 0,\n      \"Local Dirtied Blocks\": 0,\n      \"Local Written Blocks\": 0,\n      \"Temp Read Blocks\": 0,\n      \"Temp Written Blocks\": 0\n    },\n    \"Planning Time\": 0.199,\n    \"Triggers\": [\n    ],\n    \"Execution Time\": 8.507\n  }\n]",
+  "findings" : [ {
+    "type" : "DISCARDING_SCAN",
+    "severity" : "WARNING",
+    "nodeId" : 3,
+    "text" : "Read 200,000 rows of big and kept 2,000. An index usually helps where the condition compares a column itself with a value."
+  } ],
+  "timings" : true
+}

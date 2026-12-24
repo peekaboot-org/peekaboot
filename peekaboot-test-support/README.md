@@ -22,6 +22,10 @@ It holds five classes (`org.peekaboot.testsupport`):
 - `SettledHikariDataSource`, a Hikari pool for tests that evict a connection and close the pool
   right after. The plain pool can lock itself up for ten seconds there and then prints a WARN.
 
+Its resources hold `sql-studio/*-plan.json`, SQL Studio's answers to an explain. The dashboard's
+tests in `peekaboot-testing-app` show them, and `DashboardPlansTest` in `peekaboot-backend` reads
+the database's text in each again, so an answer that is out of date fails there.
+
 ## Why it is a module of its own
 
 `LogCapture` used to live in `peekaboot-backend`'s test tree and reach the other modules as

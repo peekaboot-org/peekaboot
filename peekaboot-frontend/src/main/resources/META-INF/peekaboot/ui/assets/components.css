@@ -414,6 +414,14 @@
 }
 .pk-pager__readout { color: var(--pk-text-muted); font-size: var(--pk-text-sm); font-variant-numeric: tabular-nums; }
 
+/* A row a link jumped to (jump.js): briefly tinted and ring-marked, so the eye lands where the
+   focus just moved. The class is repeated to outrank a row's own :hover tint, which a surface's
+   stylesheet declares later. */
+.pk-jump-flash.pk-jump-flash.pk-jump-flash {
+    background: var(--pk-primary-light);
+    box-shadow: inset 0 0 0 2px var(--pk-primary-text);
+}
+
 /* Loading state (components.js's loadingBlock, and the dashboard's static boot placeholder):
    the spinner with its caption. */
 @keyframes pk-spin { to { transform: rotate(360deg); } }

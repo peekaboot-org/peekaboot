@@ -205,9 +205,9 @@ export function shortTarget(qualified) {
     return qualified.split('.').slice(-2).join('.');
 }
 
-/** `Number(n).toLocaleString(locale)` - grouped in `locale`, or the reader's browser locale when it is undefined. */
-export function formatNumber(n, {locale} = {}) {
-    return Number(n).toLocaleString(locale);
+/** `n` grouped in `locale`, or the reader's browser locale when it is undefined, with exactly `decimals` decimals where given. */
+export function formatNumber(n, {locale, decimals} = {}) {
+    return Number(n).toLocaleString(locale, {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
 }
 
 /**

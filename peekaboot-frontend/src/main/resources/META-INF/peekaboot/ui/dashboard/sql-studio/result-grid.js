@@ -6,11 +6,10 @@ import {badge, cell, pager} from '../../shared/components.js';
 import {copyableText} from '../../shared/copyable.js';
 import {button, el} from '../../shared/dom.js';
 import {formatBytes, formatCount, formatDurationMs, formatNumber} from '../../shared/format.js';
+import {longText} from './long-text.js';
 import {resultCsv} from './result-csv.js';
 
 const PAGE_SIZE = 50;
-/** A longer text opens on request: a page of 10,000-character cells is nothing to read through. */
-const PREVIEW_LENGTH = 200;
 
 const OUTCOME_BADGES = Object.freeze({
     ROLLED_BACK: ['Rolled back', 'strong'],
@@ -155,14 +154,5 @@ function textContent({text, cut}, locale) {
     const cutNote = cut
         ? el('span', {className: 'pk-note', text: ` cut after ${formatNumber(text.length, {locale})} characters`})
         : null;
-    if (text.length <= PREVIEW_LENGTH) return [text, cutNote];
-
-    const shown = el('span', {text: `${text.slice(0, PREVIEW_LENGTH)}…`});
-    const toggle = button({className: 'pk-unbutton pk-sql-cell__toggle', text: 'Show all', attrs: {'aria-expanded': 'false'}});
-    toggle.addEventListener('click', () => {
-        const expand = toggle.getAttribute('aria-expanded') !== 'true';
-        toggle.setAttribute('aria-expanded', String(expand));
-        shown.replaceChildren(expand ? text : `${text.slice(0, PREVIEW_LENGTH)}…`, ...(expand && cutNote ? [cutNote] : []));
-    });
-    return [shown, ' ', toggle];
+    return longText(text, cutNote);
 }

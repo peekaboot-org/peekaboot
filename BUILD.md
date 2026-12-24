@@ -345,9 +345,10 @@ Each config file explains its own exclusions; the short version:
   identifier reads as a possible implicit global and `no-undef` says nothing; the three
   files a `<script>` tag loads without `type="module"` are listed and linted as scripts.
   `vendor/` is excluded because uplot's minified bundle reports seven errors of its own.
-  And `--pk-gantt-depth`, the one custom property JavaScript sets rather than CSS, is
-  registered in `js-defined-css-tokens.json`, because stylelint cannot see a `setProperty`
-  call and reports the three rules that read it as unknown without it.
+  And the custom properties JavaScript sets rather than CSS (`--pk-gantt-depth`,
+  `--pk-plan-depth`, `--pk-plan-deepest`) are registered in `js-defined-css-tokens.json`, because
+  stylelint cannot see a `setProperty` call and reports the rules that read them as unknown
+  without it.
 
 Config paths resolve through `${maven.multiModuleProjectDirectory}`, which Maven sets to
 the directory holding `.mvn/`. That makes them work from the repo root and from inside a

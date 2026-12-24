@@ -35,6 +35,12 @@ final class SqlStudioPage {
     static final String CELLS = RESULT + " tbody td";
     static final String FAILURE = RESULT + " .pk-sql-failure";
 
+    static final String FINDINGS = RESULT + " .pk-plan-findings li";
+    static final String STEPS = RESULT + " .pk-plan__step";
+    static final String LEGEND = RESULT + " .pk-plan-legend";
+    static final String RAW_PLAN = RESULT + " .pk-sql-raw-plan";
+    static final String UNREAD = RESULT + " .pk-sql-unread-plan";
+
     private final Page page;
 
     SqlStudioPage(Page page) {
@@ -49,6 +55,13 @@ final class SqlStudioPage {
     void run(String sql) {
         page.fill(EDITOR, sql);
         page.click(RUN);
+        awaitIdle();
+    }
+
+    /** Presses {@code button}, one of the two Explains, for {@code sql} and waits for the answer. */
+    void explain(String button, String sql) {
+        page.fill(EDITOR, sql);
+        page.click(button);
         awaitIdle();
     }
 

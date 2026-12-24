@@ -38,6 +38,55 @@
 .pk-sql-grid .pk-note { white-space: nowrap; }
 /* As wide as its text up to a limit, so many columns scroll in their box and never squeeze each other. */
 .pk-sql-cell { width: max-content; max-width: min(60ch, 75vw); white-space: pre-wrap; overflow-wrap: anywhere; }
-.pk-sql-cell__toggle { min-height: 24px; color: var(--pk-primary-text); text-decoration: underline; }
+.pk-sql-long-text__toggle { min-height: 24px; color: var(--pk-primary-text); text-decoration: underline; }
 
 .pk-sql-raw-plan { margin: 0; padding: var(--pk-space-md); overflow-x: auto; background: var(--pk-bg-alt); border: 1px solid var(--pk-border); border-radius: var(--pk-radius); font-family: var(--pk-font-mono); font-size: var(--pk-text-xs); }
+.pk-sql-unread-plan { margin: 0 0 var(--pk-space-sm); }
+
+/* A query plan: its findings, then one row per step. plan-view.js sets only a step's depth and the
+   depth of the deepest one. A deep plan indents by less per level, so its text keeps room and
+   every level still stands apart. */
+.pk-plan-findings { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0 0 var(--pk-space-md); padding: 0; list-style: none; border: 1px solid var(--pk-border); border-radius: var(--pk-radius); }
+.pk-plan-findings > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: var(--pk-space-md); align-items: start; padding: var(--pk-space-sm) var(--pk-space-md); }
+.pk-plan-findings > li + li { border-top: 1px solid var(--pk-border); }
+.pk-plan-findings .pk-badge { justify-self: start; }
+.pk-plan-findings__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--pk-space-sm); }
+.pk-plan-findings__step { min-height: 24px; color: var(--pk-primary-text); font-family: var(--pk-font-mono); font-size: var(--pk-text-xs); text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
+.pk-plan-findings__text { margin: 0; font-size: var(--pk-text-sm); }
+
+.pk-plan { --pk-plan-indent: min(16px, calc(20vw / var(--pk-plan-deepest))); display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, max-content); column-gap: var(--pk-space-md); border: 1px solid var(--pk-border); border-radius: var(--pk-radius); }
+.pk-plan--timings { grid-template-columns: minmax(0, 1fr) repeat(6, max-content); }
+.pk-plan__head, .pk-plan__step { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 0 var(--pk-space-md); }
+.pk-plan__head > * { padding: var(--pk-space-sm) 0; }
+.pk-plan__head > :not(:first-child) { text-align: right; }
+.pk-plan__step { border-top: 1px solid var(--pk-border); }
+.pk-plan__step:hover { background: var(--pk-bg-alt); }
+.pk-plan__step--warning { box-shadow: inset 3px 0 0 var(--pk-warning-text); }
+.pk-plan__step:focus-visible { outline-offset: -2px; }
+.pk-plan__name { display: flex; min-width: 0; }
+.pk-plan__what { flex: 1; min-width: 0; padding: var(--pk-space-xs) 0; }
+/* The indent, with a line for each step above that runs on from row to row. */
+.pk-plan__guides {
+    flex: none;
+    width: calc(var(--pk-plan-depth) * var(--pk-plan-indent));
+    background: repeating-linear-gradient(to right, transparent 0 3px, var(--pk-border) 3px 4px, transparent 4px var(--pk-plan-indent));
+}
+.pk-plan__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--pk-space-sm); }
+.pk-plan__operation { font-weight: 600; color: var(--pk-text-strong); }
+.pk-plan__number { color: var(--pk-text-muted); font-size: var(--pk-text-xs); font-variant-numeric: tabular-nums; }
+.pk-plan__target, .pk-plan__condition { font-family: var(--pk-font-mono); font-size: var(--pk-text-xs); overflow-wrap: anywhere; }
+.pk-plan__target { min-width: 0; }
+.pk-plan__condition { color: var(--pk-text-muted); }
+/* The operation's line height, so a figure stands on the operation's line. */
+.pk-plan__figure { padding: var(--pk-space-xs) 0; font-size: var(--pk-text-xs); line-height: calc(var(--pk-text-sm) * 1.5); }
+.pk-plan-legend { margin: var(--pk-space-sm) 0 0; font-size: var(--pk-text-xs); }
+
+/* Narrower than its seven columns need: the figures go below their step, each with its own name. */
+@media (max-width: 1023px) {
+    .pk-plan, .pk-plan--timings { --pk-plan-indent: min(16px, calc(40vw / var(--pk-plan-deepest))); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pk-plan__head { display: none; }
+    .pk-plan__head + .pk-plan__step { border-top: none; }
+    .pk-plan__name { grid-column: 1 / -1; }
+    .pk-plan__figure { text-align: left; }
+    .pk-plan__figure::before { content: attr(data-label); display: block; color: var(--pk-text-muted); font-family: var(--pk-font); }
+}

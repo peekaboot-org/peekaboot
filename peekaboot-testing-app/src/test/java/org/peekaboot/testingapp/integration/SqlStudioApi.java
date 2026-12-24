@@ -9,7 +9,7 @@ import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
 
 /** SQL Studio's endpoints on the running app, asked the way the dashboard's own page asks them. */
-final class SqlStudioApi {
+public final class SqlStudioApi {
 
     static final String PATH = SqlStudioController.PATH;
 
@@ -33,7 +33,7 @@ final class SqlStudioApi {
         return new SqlStudioApi(api.withHeader(name, value));
     }
 
-    ResponseEntity<String> get(String route) {
+    public ResponseEntity<String> get(String route) {
         return api.restClient()
                 .get()
                 .uri(PATH + route)
@@ -42,12 +42,12 @@ final class SqlStudioApi {
                 .toEntity(String.class);
     }
 
-    ResponseEntity<String> post(String route, Object body) {
+    public ResponseEntity<String> post(String route, Object body) {
         return api.postJson(PATH + route, body);
     }
 
     /** The server takes an id once, so a test class sharing its application with others needs new ones. */
-    static String newId() {
+    public static String newId() {
         return UUID.randomUUID().toString();
     }
 
@@ -59,7 +59,7 @@ final class SqlStudioApi {
         return post("/run", Map.of("id", id, "dataSource", dataSource, "sql", sql, "commit", commit));
     }
 
-    static JsonNode ok(ResponseEntity<String> answer) {
+    public static JsonNode ok(ResponseEntity<String> answer) {
         assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(200);
         return PeekabootApi.readJson(answer.getBody());
     }

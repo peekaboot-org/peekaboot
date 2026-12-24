@@ -152,7 +152,7 @@ Docker Compose, so the suite needs neither Docker nor network access, except in 
 It also sets `app.messaging.enabled=false`, so no Kafka or mail bean exists and the hub leaves
 the messaging cards out.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
-need Docker, `SqlStudioDatabasesIT` starts PostgreSQL and MySQL without the app, `SqlStudioPlansIT` with it, and `ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
+need Docker, `SqlStudioDatabasesIT` starts PostgreSQL and MySQL without the app, `SqlStudioPlansIT` with it and its dashboard, and `ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
 `MessagingIT` and `MessagingHubIT` switch messaging on against Kafka and Mailpit, which they
 share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six
 sidecars. The test profile leaves

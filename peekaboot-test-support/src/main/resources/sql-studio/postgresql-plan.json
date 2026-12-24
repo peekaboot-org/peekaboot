@@ -1,0 +1,231 @@
+{
+  "root" : {
+    "id" : 0,
+    "operation" : "Sort",
+    "target" : null,
+    "condition" : null,
+    "estimatedRows" : 265.0,
+    "actualRows" : 52800.0,
+    "loops" : 1.0,
+    "cost" : 4835.11,
+    "timeMs" : 222.157,
+    "ownTimeMs" : 76.70400000000001,
+    "fullScan" : null,
+    "collectedRows" : null,
+    "traits" : [ "SPILLED_TO_DISK" ],
+    "children" : [ {
+      "id" : 1,
+      "operation" : "Hash Join",
+      "target" : null,
+      "condition" : "(s.customer_id = c.id)",
+      "estimatedRows" : 265.0,
+      "actualRows" : 52800.0,
+      "loops" : 1.0,
+      "cost" : 4823.78,
+      "timeMs" : 145.453,
+      "ownTimeMs" : 8.417000000000002,
+      "fullScan" : null,
+      "collectedRows" : null,
+      "traits" : [ ],
+      "children" : [ {
+        "id" : 2,
+        "operation" : "Hash Join",
+        "target" : null,
+        "condition" : "(q.sale_id = p.sale_id)",
+        "estimatedRows" : 265.0,
+        "actualRows" : 52800.0,
+        "loops" : 1.0,
+        "cost" : 4763.08,
+        "timeMs" : 136.613,
+        "ownTimeMs" : 20.212999999999994,
+        "fullScan" : null,
+        "collectedRows" : null,
+        "traits" : [ ],
+        "children" : [ {
+          "id" : 3,
+          "operation" : "Seq Scan",
+          "target" : "public.shipment q",
+          "condition" : "(q.carrier = 'Post'::text)",
+          "estimatedRows" : 58796.0,
+          "actualRows" : 58800.0,
+          "loops" : 1.0,
+          "cost" : 1133.0,
+          "timeMs" : 4.256,
+          "ownTimeMs" : 4.256,
+          "fullScan" : {
+            "rowsRead" : 60000.0,
+            "rowsAtMost" : null,
+            "rowsKept" : 58800.0,
+            "passes" : null
+          },
+          "collectedRows" : null,
+          "traits" : [ ],
+          "children" : [ ]
+        }, {
+          "id" : 4,
+          "operation" : "Hash",
+          "target" : null,
+          "condition" : null,
+          "estimatedRows" : 270.0,
+          "actualRows" : 53800.0,
+          "loops" : 1.0,
+          "cost" : 3403.57,
+          "timeMs" : 112.144,
+          "ownTimeMs" : 14.425000000000011,
+          "fullScan" : null,
+          "collectedRows" : null,
+          "traits" : [ "SPILLED_TO_DISK" ],
+          "children" : [ {
+            "id" : 5,
+            "operation" : "Hash Join",
+            "target" : null,
+            "condition" : "(p.sale_id = s.id)",
+            "estimatedRows" : 270.0,
+            "actualRows" : 53800.0,
+            "loops" : 1.0,
+            "cost" : 3403.57,
+            "timeMs" : 97.719,
+            "ownTimeMs" : 19.389999999999986,
+            "fullScan" : null,
+            "collectedRows" : null,
+            "traits" : [ ],
+            "children" : [ {
+              "id" : 6,
+              "operation" : "Seq Scan",
+              "target" : "public.shipment p",
+              "condition" : "(p.sent_on >= '2026-02-01'::date)",
+              "estimatedRows" : 54024.0,
+              "actualRows" : 53800.0,
+              "loops" : 1.0,
+              "cost" : 1133.0,
+              "timeMs" : 4.289,
+              "ownTimeMs" : 4.289,
+              "fullScan" : {
+                "rowsRead" : 60000.0,
+                "rowsAtMost" : null,
+                "rowsKept" : 53800.0,
+                "passes" : null
+              },
+              "collectedRows" : null,
+              "traits" : [ ],
+              "children" : [ ]
+            }, {
+              "id" : 7,
+              "operation" : "Hash",
+              "target" : null,
+              "condition" : null,
+              "estimatedRows" : 300.0,
+              "actualRows" : 60000.0,
+              "loops" : 1.0,
+              "cost" : 2125.0,
+              "timeMs" : 74.04,
+              "ownTimeMs" : 17.690000000000005,
+              "fullScan" : null,
+              "collectedRows" : null,
+              "traits" : [ "SPILLED_TO_DISK" ],
+              "children" : [ {
+                "id" : 8,
+                "operation" : "Seq Scan",
+                "target" : "public.sale s",
+                "condition" : "(lower(s.note) ~~ 'order%'::text)",
+                "estimatedRows" : 300.0,
+                "actualRows" : 60000.0,
+                "loops" : 1.0,
+                "cost" : 2125.0,
+                "timeMs" : 56.35,
+                "ownTimeMs" : 56.35,
+                "fullScan" : {
+                  "rowsRead" : 60000.0,
+                  "rowsAtMost" : null,
+                  "rowsKept" : 60000.0,
+                  "passes" : null
+                },
+                "collectedRows" : null,
+                "traits" : [ ],
+                "children" : [ ]
+              } ]
+            } ]
+          } ]
+        } ]
+      }, {
+        "id" : 9,
+        "operation" : "Hash",
+        "target" : null,
+        "condition" : null,
+        "estimatedRows" : 2000.0,
+        "actualRows" : 2000.0,
+        "loops" : 1.0,
+        "cost" : 35.0,
+        "timeMs" : 0.423,
+        "ownTimeMs" : 0.262,
+        "fullScan" : null,
+        "collectedRows" : null,
+        "traits" : [ ],
+        "children" : [ {
+          "id" : 10,
+          "operation" : "Seq Scan",
+          "target" : "public.customer c",
+          "condition" : null,
+          "estimatedRows" : 2000.0,
+          "actualRows" : 2000.0,
+          "loops" : 1.0,
+          "cost" : 35.0,
+          "timeMs" : 0.161,
+          "ownTimeMs" : 0.161,
+          "fullScan" : {
+            "rowsRead" : 2000.0,
+            "rowsAtMost" : null,
+            "rowsKept" : 2000.0,
+            "passes" : null
+          },
+          "collectedRows" : null,
+          "traits" : [ ],
+          "children" : [ ]
+        } ]
+      } ]
+    } ]
+  },
+  "raw" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Sort\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Startup Cost\": 4834.45,\n      \"Total Cost\": 4835.11,\n      \"Plan Rows\": 265,\n      \"Plan Width\": 136,\n      \"Actual Startup Time\": 201.810,\n      \"Actual Total Time\": 222.157,\n      \"Actual Rows\": 52800.00,\n      \"Actual Loops\": 1,\n      \"Disabled\": false,\n      \"Output\": [\"c.name\", \"s.note\", \"s.amount\"],\n      \"Sort Key\": [\"s.amount DESC\", \"s.note\"],\n      \"Sort Method\": \"external merge\",\n      \"Sort Space Used\": 7664,\n      \"Sort Space Type\": \"Disk\",\n      \"Shared Hit Blocks\": 3630,\n      \"Shared Read Blocks\": 0,\n      \"Shared Dirtied Blocks\": 3,\n      \"Shared Written Blocks\": 1,\n      \"Local Hit Blocks\": 0,\n      \"Local Read Blocks\": 0,\n      \"Local Dirtied Blocks\": 0,\n      \"Local Written Blocks\": 0,\n      \"Temp Read Blocks\": 2328,\n      \"Temp Written Blocks\": 2330,\n      \"Plans\": [\n        {\n          \"Node Type\": \"Hash Join\",\n          \"Parent Relationship\": \"Outer\",\n          \"Parallel Aware\": false,\n          \"Async Capable\": false,\n          \"Join Type\": \"Inner\",\n          \"Startup Cost\": 3466.95,\n          \"Total Cost\": 4823.78,\n          \"Plan Rows\": 265,\n          \"Plan Width\": 136,\n          \"Actual Startup Time\": 112.678,\n          \"Actual Total Time\": 145.453,\n          \"Actual Rows\": 52800.00,\n          \"Actual Loops\": 1,\n          \"Disabled\": false,\n          \"Output\": [\"c.name\", \"s.note\", \"s.amount\"],\n          \"Inner Unique\": true,\n          \"Hash Cond\": \"(s.customer_id = c.id)\",\n          \"Shared Hit Blocks\": 3627,\n          \"Shared Read Blocks\": 0,\n          \"Shared Dirtied Blocks\": 3,\n          \"Shared Written Blocks\": 1,\n          \"Local Hit Blocks\": 0,\n          \"Local Read Blocks\": 0,\n          \"Local Dirtied Blocks\": 0,\n          \"Local Written Blocks\": 0,\n          \"Temp Read Blocks\": 1370,\n          \"Temp Written Blocks\": 1370,\n          \"Plans\": [\n            {\n              \"Node Type\": \"Hash Join\",\n              \"Parent Relationship\": \"Outer\",\n              \"Parallel Aware\": false,\n              \"Async Capable\": false,\n              \"Join Type\": \"Right Semi\",\n              \"Startup Cost\": 3406.95,\n              \"Total Cost\": 4763.08,\n              \"Plan Rows\": 265,\n              \"Plan Width\": 127,\n              \"Actual Startup Time\": 112.246,\n              \"Actual Total Time\": 136.613,\n              \"Actual Rows\": 52800.00,\n              \"Actual Loops\": 1,\n              \"Disabled\": false,\n              \"Output\": [\"s.note\", \"s.amount\", \"s.customer_id\"],\n              \"Inner Unique\": false,\n              \"Hash Cond\": \"(q.sale_id = p.sale_id)\",\n              \"Shared Hit Blocks\": 3598,\n              \"Shared Read Blocks\": 0,\n              \"Shared Dirtied Blocks\": 2,\n              \"Shared Written Blocks\": 1,\n              \"Local Hit Blocks\": 0,\n              \"Local Read Blocks\": 0,\n              \"Local Dirtied Blocks\": 0,\n              \"Local Written Blocks\": 0,\n              \"Temp Read Blocks\": 1370,\n              \"Temp Written Blocks\": 1370,\n              \"Plans\": [\n                {\n                  \"Node Type\": \"Seq Scan\",\n                  \"Parent Relationship\": \"Outer\",\n                  \"Parallel Aware\": false,\n                  \"Async Capable\": false,\n                  \"Relation Name\": \"shipment\",\n                  \"Schema\": \"public\",\n                  \"Alias\": \"q\",\n                  \"Startup Cost\": 0.00,\n                  \"Total Cost\": 1133.00,\n                  \"Plan Rows\": 58796,\n                  \"Plan Width\": 4,\n                  \"Actual Startup Time\": 0.041,\n                  \"Actual Total Time\": 4.256,\n                  \"Actual Rows\": 58800.00,\n                  \"Actual Loops\": 1,\n                  \"Disabled\": false,\n                  \"Output\": [\"q.id\", \"q.sale_id\", \"q.carrier\", \"q.sent_on\"],\n                  \"Filter\": \"(q.carrier = 'Post'::text)\",\n                  \"Rows Removed by Filter\": 1200,\n                  \"Shared Hit Blocks\": 385,\n                  \"Shared Read Blocks\": 0,\n                  \"Shared Dirtied Blocks\": 1,\n                  \"Shared Written Blocks\": 1,\n                  \"Local Hit Blocks\": 0,\n                  \"Local Read Blocks\": 0,\n                  \"Local Dirtied Blocks\": 0,\n                  \"Local Written Blocks\": 0,\n                  \"Temp Read Blocks\": 0,\n                  \"Temp Written Blocks\": 0\n                },\n                {\n                  \"Node Type\": \"Hash\",\n                  \"Parent Relationship\": \"Inner\",\n                  \"Parallel Aware\": false,\n                  \"Async Capable\": false,\n                  \"Startup Cost\": 3403.57,\n                  \"Total Cost\": 3403.57,\n                  \"Plan Rows\": 270,\n                  \"Plan Width\": 135,\n                  \"Actual Startup Time\": 112.142,\n                  \"Actual Total Time\": 112.144,\n                  \"Actual Rows\": 53800.00,\n                  \"Actual Loops\": 1,\n                  \"Disabled\": false,\n                  \"Output\": [\"s.note\", \"s.amount\", \"s.customer_id\", \"s.id\", \"p.sale_id\"],\n                  \"Hash Buckets\": 65536,\n                  \"Original Hash Buckets\": 1024,\n                  \"Hash Batches\": 2,\n                  \"Original Hash Batches\": 1,\n                  \"Peak Memory Usage\": 7681,\n                  \"Shared Hit Blocks\": 3213,\n                  \"Shared Read Blocks\": 0,\n                  \"Shared Dirtied Blocks\": 1,\n                  \"Shared Written Blocks\": 0,\n                  \"Local Hit Blocks\": 0,\n                  \"Local Read Blocks\": 0,\n                  \"Local Dirtied Blocks\": 0,\n                  \"Local Written Blocks\": 0,\n                  \"Temp Read Blocks\": 701,\n                  \"Temp Written Blocks\": 1225,\n                  \"Plans\": [\n                    {\n                      \"Node Type\": \"Hash Join\",\n                      \"Parent Relationship\": \"Outer\",\n                      \"Parallel Aware\": false,\n                      \"Async Capable\": false,\n                      \"Join Type\": \"Inner\",\n                      \"Startup Cost\": 2128.75,\n                      \"Total Cost\": 3403.57,\n                      \"Plan Rows\": 270,\n                      \"Plan Width\": 135,\n                      \"Actual Startup Time\": 74.053,\n                      \"Actual Total Time\": 97.719,\n                      \"Actual Rows\": 53800.00,\n                      \"Actual Loops\": 1,\n                      \"Disabled\": false,\n                      \"Output\": [\"s.note\", \"s.amount\", \"s.customer_id\", \"s.id\", \"p.sale_id\"],\n                      \"Inner Unique\": true,\n                      \"Hash Cond\": \"(p.sale_id = s.id)\",\n                      \"Shared Hit Blocks\": 3213,\n                      \"Shared Read Blocks\": 0,\n                      \"Shared Dirtied Blocks\": 1,\n                      \"Shared Written Blocks\": 0,\n                      \"Local Hit Blocks\": 0,\n                      \"Local Read Blocks\": 0,\n                      \"Local Dirtied Blocks\": 0,\n                      \"Local Written Blocks\": 0,\n                      \"Temp Read Blocks\": 701,\n                      \"Temp Written Blocks\": 701,\n                      \"Plans\": [\n                        {\n                          \"Node Type\": \"Seq Scan\",\n                          \"Parent Relationship\": \"Outer\",\n                          \"Parallel Aware\": false,\n                          \"Async Capable\": false,\n                          \"Relation Name\": \"shipment\",\n                          \"Schema\": \"public\",\n                          \"Alias\": \"p\",\n                          \"Startup Cost\": 0.00,\n                          \"Total Cost\": 1133.00,\n                          \"Plan Rows\": 54024,\n                          \"Plan Width\": 4,\n                          \"Actual Startup Time\": 0.003,\n                          \"Actual Total Time\": 4.289,\n                          \"Actual Rows\": 53800.00,\n                          \"Actual Loops\": 1,\n                          \"Disabled\": false,\n                          \"Output\": [\"p.id\", \"p.sale_id\", \"p.carrier\", \"p.sent_on\"],\n                          \"Filter\": \"(p.sent_on >= '2026-02-01'::date)\",\n                          \"Rows Removed by Filter\": 6200,\n                          \"Shared Hit Blocks\": 764,\n                          \"Shared Read Blocks\": 0,\n                          \"Shared Dirtied Blocks\": 0,\n                          \"Shared Written Blocks\": 0,\n                          \"Local Hit Blocks\": 0,\n                          \"Local Read Blocks\": 0,\n                          \"Local Dirtied Blocks\": 0,\n                          \"Local Written Blocks\": 0,\n                          \"Temp Read Blocks\": 0,\n                          \"Temp Written Blocks\": 0\n                        },\n                        {\n                          \"Node Type\": \"Hash\",\n                          \"Parent Relationship\": \"Inner\",\n                          \"Parallel Aware\": false,\n                          \"Async Capable\": false,\n                          \"Startup Cost\": 2125.00,\n                          \"Total Cost\": 2125.00,\n                          \"Plan Rows\": 300,\n                          \"Plan Width\": 131,\n                          \"Actual Startup Time\": 74.039,\n                          \"Actual Total Time\": 74.040,\n                          \"Actual Rows\": 60000.00,\n                          \"Actual Loops\": 1,\n                          \"Disabled\": false,\n                          \"Output\": [\"s.note\", \"s.amount\", \"s.customer_id\", \"s.id\"],\n                          \"Hash Buckets\": 65536,\n                          \"Original Hash Buckets\": 1024,\n                          \"Hash Batches\": 2,\n                          \"Original Hash Batches\": 1,\n                          \"Peak Memory Usage\": 7681,\n                          \"Shared Hit Blocks\": 2449,\n                          \"Shared Read Blocks\": 0,\n                          \"Shared Dirtied Blocks\": 1,\n                          \"Shared Written Blocks\": 0,\n                          \"Local Hit Blocks\": 0,\n                          \"Local Read Blocks\": 0,\n                          \"Local Dirtied Blocks\": 0,\n                          \"Local Written Blocks\": 0,\n                          \"Temp Read Blocks\": 0,\n                          \"Temp Written Blocks\": 568,\n                          \"Plans\": [\n                            {\n                              \"Node Type\": \"Seq Scan\",\n                              \"Parent Relationship\": \"Outer\",\n                              \"Parallel Aware\": false,\n                              \"Async Capable\": false,\n                              \"Relation Name\": \"sale\",\n                              \"Schema\": \"public\",\n                              \"Alias\": \"s\",\n                              \"Startup Cost\": 0.00,\n                              \"Total Cost\": 2125.00,\n                              \"Plan Rows\": 300,\n                              \"Plan Width\": 131,\n                              \"Actual Startup Time\": 0.051,\n                              \"Actual Total Time\": 56.350,\n                              \"Actual Rows\": 60000.00,\n                              \"Actual Loops\": 1,\n                              \"Disabled\": false,\n                              \"Output\": [\"s.note\", \"s.amount\", \"s.customer_id\", \"s.id\"],\n                              \"Filter\": \"(lower(s.note) ~~ 'order%'::text)\",\n                              \"Rows Removed by Filter\": 0,\n                              \"Shared Hit Blocks\": 2449,\n                              \"Shared Read Blocks\": 0,\n                              \"Shared Dirtied Blocks\": 1,\n                              \"Shared Written Blocks\": 0,\n                              \"Local Hit Blocks\": 0,\n                              \"Local Read Blocks\": 0,\n                              \"Local Dirtied Blocks\": 0,\n                              \"Local Written Blocks\": 0,\n                              \"Temp Read Blocks\": 0,\n                              \"Temp Written Blocks\": 0\n                            }\n                          ]\n                        }\n                      ]\n                    }\n                  ]\n                }\n              ]\n            },\n            {\n              \"Node Type\": \"Hash\",\n              \"Parent Relationship\": \"Inner\",\n              \"Parallel Aware\": false,\n              \"Async Capable\": false,\n              \"Startup Cost\": 35.00,\n              \"Total Cost\": 35.00,\n              \"Plan Rows\": 2000,\n              \"Plan Width\": 17,\n              \"Actual Startup Time\": 0.423,\n              \"Actual Total Time\": 0.423,\n              \"Actual Rows\": 2000.00,\n              \"Actual Loops\": 1,\n              \"Disabled\": false,\n              \"Output\": [\"c.name\", \"c.id\"],\n              \"Hash Buckets\": 2048,\n              \"Original Hash Buckets\": 2048,\n              \"Hash Batches\": 1,\n              \"Original Hash Batches\": 1,\n              \"Peak Memory Usage\": 118,\n              \"Shared Hit Blocks\": 29,\n              \"Shared Read Blocks\": 0,\n              \"Shared Dirtied Blocks\": 1,\n              \"Shared Written Blocks\": 0,\n              \"Local Hit Blocks\": 0,\n              \"Local Read Blocks\": 0,\n              \"Local Dirtied Blocks\": 0,\n              \"Local Written Blocks\": 0,\n              \"Temp Read Blocks\": 0,\n              \"Temp Written Blocks\": 0,\n              \"Plans\": [\n                {\n                  \"Node Type\": \"Seq Scan\",\n                  \"Parent Relationship\": \"Outer\",\n                  \"Parallel Aware\": false,\n                  \"Async Capable\": false,\n                  \"Relation Name\": \"customer\",\n                  \"Schema\": \"public\",\n                  \"Alias\": \"c\",\n                  \"Startup Cost\": 0.00,\n                  \"Total Cost\": 35.00,\n                  \"Plan Rows\": 2000,\n                  \"Plan Width\": 17,\n                  \"Actual Startup Time\": 0.008,\n                  \"Actual Total Time\": 0.161,\n                  \"Actual Rows\": 2000.00,\n                  \"Actual Loops\": 1,\n                  \"Disabled\": false,\n                  \"Output\": [\"c.name\", \"c.id\"],\n                  \"Shared Hit Blocks\": 29,\n                  \"Shared Read Blocks\": 0,\n                  \"Shared Dirtied Blocks\": 1,\n                  \"Shared Written Blocks\": 0,\n                  \"Local Hit Blocks\": 0,\n                  \"Local Read Blocks\": 0,\n                  \"Local Dirtied Blocks\": 0,\n                  \"Local Written Blocks\": 0,\n                  \"Temp Read Blocks\": 0,\n                  \"Temp Written Blocks\": 0\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    \"Planning\": {\n      \"Shared Hit Blocks\": 162,\n      \"Shared Read Blocks\": 3,\n      \"Shared Dirtied Blocks\": 0,\n      \"Shared Written Blocks\": 2,\n      \"Local Hit Blocks\": 0,\n      \"Local Read Blocks\": 0,\n      \"Local Dirtied Blocks\": 0,\n      \"Local Written Blocks\": 0,\n      \"Temp Read Blocks\": 0,\n      \"Temp Written Blocks\": 0\n    },\n    \"Planning Time\": 0.612,\n    \"Triggers\": [\n    ],\n    \"Execution Time\": 227.680\n  }\n]",
+  "findings" : [ {
+    "type" : "SPILL",
+    "severity" : "WARNING",
+    "nodeId" : 0,
+    "text" : "Did not fit in the memory it was allowed and used the disk. Fewer rows or columns, or a higher memory limit in the database, usually help."
+  }, {
+    "type" : "SPILL",
+    "severity" : "WARNING",
+    "nodeId" : 4,
+    "text" : "Did not fit in the memory it was allowed and used the disk. Fewer rows or columns, or a higher memory limit in the database, usually help."
+  }, {
+    "type" : "SPILL",
+    "severity" : "WARNING",
+    "nodeId" : 7,
+    "text" : "Did not fit in the memory it was allowed and used the disk. Fewer rows or columns, or a higher memory limit in the database, usually help."
+  }, {
+    "type" : "ESTIMATE_OFF",
+    "severity" : "WARNING",
+    "nodeId" : 8,
+    "text" : "Returned 60,000 rows where 300 were expected. Newer statistics of the tables usually help, but they say little about a condition that computes on a column or combines several."
+  }, {
+    "type" : "LARGE_SCAN",
+    "severity" : "NOTE",
+    "nodeId" : 3,
+    "text" : "Read 60,000 rows of public.shipment q without an index. Where the statement needs only some of them, a narrower condition with an index usually helps."
+  }, {
+    "type" : "LARGE_SCAN",
+    "severity" : "NOTE",
+    "nodeId" : 6,
+    "text" : "Read 60,000 rows of public.shipment p without an index. Where the statement needs only some of them, a narrower condition with an index usually helps."
+  }, {
+    "type" : "LARGE_SCAN",
+    "severity" : "NOTE",
+    "nodeId" : 8,
+    "text" : "Read 60,000 rows of public.sale s without an index. Where the statement needs only some of them, a narrower condition with an index usually helps."
+  }, {
+    "type" : "SLOWEST_STEP",
+    "severity" : "NOTE",
+    "nodeId" : 0,
+    "text" : "Took 76.70 ms of its own, the most of all steps. Making this step cheaper usually helps the most."
+  } ],
+  "timings" : true
+}

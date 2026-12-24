@@ -15,6 +15,7 @@ import {selfFetchingTab} from '../../shared/self-fetching-tab.js';
 import {idleLevelVariant} from '../../shared/severity.js';
 import {dataSourceCard, unreadDataSourceCard} from '../data-source-card.js';
 import {createHistory} from '../sql-studio/history.js';
+import {planView} from '../sql-studio/plan-view.js';
 import {resultGrid} from '../sql-studio/result-grid.js';
 import {createStudioApi, failureText} from '../sql-studio/studio-api.js';
 
@@ -29,6 +30,9 @@ const PRODUCT_NAMES = Object.freeze({
 });
 
 const STARTS_WITH_A_CHANGE = /^\s*(insert|update|delete|replace)\b/i;
+
+/** A whole first word that is neither SELECT nor WITH. A text that starts with a comment is the server's to judge. */
+const STARTS_WITHOUT_SELECT = /^[\s({]*(?!(?:select|with)\b)[a-z]\w*\W/i;
 
 const HISTORY_ENTRY_LENGTH = 300;
 
@@ -47,6 +51,11 @@ export function explainRefusal({product, explain, explainsChanges}, sql) {
         return `${name} explains only SELECT here, because Explain runs read-only.`;
     }
     return null;
+}
+
+/** Why real timings are off for a statement that can be explained, or null: the server knows better in every other case. */
+export function timingsRefusal(sql) {
+    return STARTS_WITHOUT_SELECT.test(sql) ? 'Real timings run the statement, so they need a SELECT or WITH statement.' : null;
 }
 
 export function create(container) {
@@ -75,7 +84,8 @@ export function create(container) {
     let running = null;
     // the timer that ends the wait after a statement
     let settling = null;
-    let grid = null;
+    // the rows or the plan in sight, which follow the locale
+    let shown = null;
     // whether the reader opened the card, which is built anew for another data source
     let cardOpen = false;
     // what a failed Cancel said, which is over once the statement ended
@@ -127,7 +137,7 @@ export function create(container) {
         api ??= createStudioApi(context.client);
         payload = data;
         renderCard();
-        grid?.showLocale(context.locale);
+        shown?.showLocale(context.locale);
         return tab.load(container, context);
     }
 
@@ -185,9 +195,11 @@ export function create(container) {
         if (settling) runButton.setAttribute('aria-disabled', 'true');
         else runButton.removeAttribute('aria-disabled');
         explainButton.disabled = !explainable;
-        timingsButton.disabled = !explainable;
+        const unmeasurable = timingsRefusal(editor.value);
+        timingsButton.disabled = !explainable || unmeasurable != null;
         timingsButton.classList.toggle('hidden', !current?.timings);
         part('timings-note').classList.toggle('hidden', !current?.timings);
+        part('timings-note').textContent = unmeasurable ?? 'Explain with real timings runs the statement.';
         part('explain-note').textContent = refusal ?? '';
         formatButton.disabled = editor.value.trim() === '';
         sourceSelect.disabled = Boolean(running);
@@ -239,13 +251,7 @@ export function create(container) {
         await execute('/run', {...statement, commit}, {
             announcement: 'Running',
             show: answer => {
-                grid = resultGrid(answer, {
-                    locale: tab.context().locale,
-                    source: sources.length > 1 ? statement.dataSource : null,
-                    onCountAll: () => countAll(statement)
-                });
-                showResult(grid.element);
-                announce(grid.summary());
+                showAnswer(resultGrid(answer, {...display(statement), onCountAll: () => countAll(statement)}));
             },
             fail: error => showFailure(error, {commit})
         });
@@ -255,7 +261,7 @@ export function create(container) {
     /** Counts the statement the rows came from, whatever the editor holds by now. */
     async function countAll(statement) {
         if (running) return;
-        const counted = grid;
+        const counted = shown;
         resultHost.querySelector('.pk-sql-failure')?.remove();
         counted.counting(true);
         await execute('/count', statement, {
@@ -275,14 +281,12 @@ export function create(container) {
     async function explain(timings) {
         if (running) return;
         const statement = {dataSource: selected, sql: editor.value};
+        const readable = source().explain === 'TREE';
         remember(statement.sql);
         showRunning(`Explaining on ${statement.dataSource}…`);
         await execute('/explain', {...statement, timings}, {
             announcement: 'Explaining',
-            show: ({raw}) => {
-                showResult(rawPlan(raw));
-                announce('The plan is ready');
-            },
+            show: plan => showAnswer(planView(plan, {...display(statement), readable})),
             fail: error => showFailure(error, timings ? {commit: false} : {})
         });
     }
@@ -332,8 +336,19 @@ export function create(container) {
         }
     }
 
+    /** What a view of an answer to `statement` needs to know beside it. */
+    function display(statement) {
+        return {locale: tab.context().locale, source: sources.length > 1 ? statement.dataSource : null};
+    }
+
+    function showAnswer(view) {
+        shown = view;
+        showResult(view.element);
+        announce(view.summary());
+    }
+
     function showRunning(text) {
-        grid = null;
+        shown = null;
         showResult(loadingBlock(text));
     }
 
@@ -435,9 +450,4 @@ function failure(error, options) {
     return el('div', {className: `pk-callout pk-callout--${cancelled ? 'warning' : 'danger'} pk-sql-failure`},
         el('p', {className: 'pk-sql-failure__detail', text: failureText(error, options)}),
         codes.length > 0 ? el('p', {className: 'pk-sql-failure__codes', text: codes.join(', ')}) : null);
-}
-
-function rawPlan(raw) {
-    return el('pre', {className: 'pk-sql-raw-plan', text: raw,
-        attrs: {tabindex: '0', role: 'region', 'aria-label': 'Query plan'}});
 }
