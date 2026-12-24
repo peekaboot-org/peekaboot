@@ -8,6 +8,11 @@ package org.peekaboot.backend.sqlstudio;
  */
 public record CheckedStatement(String sql, String keyword, StatementKind kind, boolean changesRows) {
 
+    /** Whether it reads rows of its own, unlike a SHOW or an EXPLAIN. */
+    public boolean isSelectOrWith() {
+        return kind == StatementKind.QUERY && ("SELECT".equals(keyword) || "WITH".equals(keyword));
+    }
+
     /** {@code ddlCommits}: whether the database commits the transaction when it runs DDL. */
     public void requireAllowed(boolean commit, boolean ddlCommits) {
         boolean rollsBack =

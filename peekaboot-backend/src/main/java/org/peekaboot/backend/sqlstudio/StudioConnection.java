@@ -2,7 +2,9 @@ package org.peekaboot.backend.sqlstudio;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import net.osslabz.jdbc.DatabaseProduct;
 import net.osslabz.jdbc.JdbcUrlParser;
 import org.slf4j.Logger;
@@ -16,6 +18,9 @@ import org.slf4j.LoggerFactory;
 public final class StudioConnection implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(StudioConnection.class);
+
+    /** What MySQL and MariaDB warn of when a rollback left a change to a table that takes no part in transactions. */
+    private static final int ROLLBACK_NOT_COMPLETE = 1196;
 
     private final Connection connection;
     private final Connection physical;
@@ -75,6 +80,31 @@ public final class StudioConnection implements AutoCloseable {
     public void commit() throws SQLException {
         connection.commit();
         transactionEnded = true;
+    }
+
+    /**
+     * Rolls back on MySQL or MariaDB, and tells whether a change stayed all the same. As statements of its own, because
+     * the driver's rollback keeps the warning to itself, and behind the wrappers, whose listeners need not see them.
+     * {@link #close} still ends the transaction.
+     */
+    boolean rollBackLeavesAChange() throws SQLException {
+        try (Statement statement = physical.createStatement()) {
+            // MariaDB keeps the warning of the application's own rollback until a statement touches a table
+            boolean warnedBefore = warnsOfAChangeThatStayed(statement);
+            statement.execute("ROLLBACK");
+            return !warnedBefore && warnsOfAChangeThatStayed(statement);
+        }
+    }
+
+    private static boolean warnsOfAChangeThatStayed(Statement statement) throws SQLException {
+        try (ResultSet warnings = statement.executeQuery("SHOW WARNINGS")) {
+            while (warnings.next()) {
+                if (warnings.getInt("Code") == ROLLBACK_NOT_COMPLETE) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     /** Throws only where the transaction could not be rolled back, or an {@link Error}. */

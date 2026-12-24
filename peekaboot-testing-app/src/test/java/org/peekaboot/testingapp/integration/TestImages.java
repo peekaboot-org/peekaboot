@@ -11,7 +11,7 @@ import org.peekaboot.testsupport.Checkout;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.FileSystemResource;
 
-/** The container images the ITs start, read from compose.yml so the demo's tags are the only ones. */
+/** The container images the ITs start. Those the demo runs too are read from compose.yml, so its tags are the only ones. */
 final class TestImages {
 
     private static final Pattern SERVICE_IMAGE = Pattern.compile("services\\.([^.]+)\\.image");
@@ -21,6 +21,9 @@ final class TestImages {
     static final String POSTGRES = image("postgres");
 
     static final String MYSQL = image("mysql");
+
+    /** Not in the demo. */
+    static final String MARIADB = "mariadb:13.1.2";
 
     static final String REDIS = image("redis");
 
