@@ -7,7 +7,9 @@ import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.masking.MaskingEngine;
+import org.peekaboot.backend.tracing.event.CapturedText;
 import org.peekaboot.backend.tracing.event.SpanData;
+import org.peekaboot.backend.tracing.tags.MaskedQueryTextTag;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -41,13 +43,16 @@ final class SqlStatements {
                 maskingEngine.maskValue(sql),
                 maskingEngine.maskValue(formatted(sql)),
                 maskedParameters(span.tags()),
-                omittedParameterSets(span.tags()));
+                omittedParameterSets(span.tags()),
+                isIncomplete(span));
     }
 
     /** {@link #of} without the layout and the parameters, for a reader of the masked text alone. */
     SqlStatement textOnly(SpanData span) {
         String sql = sqlOf(span);
-        return sql == null ? null : new SqlStatement(maskingEngine.maskValue(sql), null, List.of(), 0);
+        return sql == null
+                ? null
+                : new SqlStatement(maskingEngine.maskValue(sql), null, List.of(), 0, isIncomplete(span));
     }
 
     private static @Nullable String sqlOf(SpanData span) {
@@ -61,6 +66,12 @@ final class SqlStatements {
             // a formatter that chokes on odd SQL must not cost the trace its query
             return null;
         }
+    }
+
+    /** The masker tags what it could not read, and the store's cap leaves a note in each text it cut instead. */
+    private static boolean isIncomplete(SpanData span) {
+        return MaskedQueryTextTag.isMaskedToTheEnd(span.tags())
+                || DbSpans.statements(span).stream().anyMatch(CapturedText::isCut);
     }
 
     private static int omittedParameterSets(Map<String, String> tags) {

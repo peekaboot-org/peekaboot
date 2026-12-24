@@ -1,6 +1,7 @@
 package org.peekaboot.testingapp;
 
 import io.micrometer.tracing.Tracer;
+import jakarta.persistence.EntityManager;
 import javax.sql.DataSource;
 import org.peekaboot.fixtures.DigestFixtureController;
 import org.peekaboot.fixtures.HeldRequestController;
@@ -8,6 +9,7 @@ import org.peekaboot.fixtures.LateSpanController;
 import org.peekaboot.fixtures.LiteralStatementsFixtureController;
 import org.peekaboot.fixtures.MaskingFixtureController;
 import org.peekaboot.fixtures.OutcomeFixtureController;
+import org.peekaboot.fixtures.PersonSearchFixtureController;
 import org.peekaboot.fixtures.PlainStatementFixtureController;
 import org.peekaboot.fixtures.QueryFixtureController;
 import org.peekaboot.fixtures.RequestEchoController;
@@ -94,6 +96,11 @@ public class SharedFixturesConfig {
     @Bean
     LiteralStatementsFixtureController literalStatementsFixtureController(DataSource dataSource) {
         return new LiteralStatementsFixtureController(dataSource);
+    }
+
+    @Bean
+    PersonSearchFixtureController personSearchFixtureController(EntityManager entityManager) {
+        return new PersonSearchFixtureController(entityManager);
     }
 
     @Bean

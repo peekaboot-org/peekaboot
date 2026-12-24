@@ -1,5 +1,8 @@
 package org.peekaboot.backend.tracing.tags;
 
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
 /**
  * The keys Peekaboot puts on a query span whose statement it masks: {@link #KEY} where the instrumentation recorded
  * no text, {@link #MASKED_TO_THE_END_KEY} there and on a plain JDBC mode span whose {@code jdbc.query[N]} values it
@@ -21,4 +24,9 @@ public final class MaskedQueryTextTag {
     public static final String MASKED_TO_THE_END_KEY = "peekaboot.db.query.masked-to-the-end";
 
     private MaskedQueryTextTag() {}
+
+    /** Whether {@code tags} say that a part of the statement is missing from its text. */
+    public static boolean isMaskedToTheEnd(@Nullable Map<String, String> tags) {
+        return tags != null && "true".equals(tags.get(MASKED_TO_THE_END_KEY));
+    }
 }

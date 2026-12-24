@@ -33,6 +33,7 @@ META-INF/peekaboot/ui/
 │                    boot-recovery.js: reloads once, then says so, when main.js never loads
 ├── trace-detail/    trace-detail.css, trace-detail.js, tabs/*.js   (4 tabs)
 │                    span-tree-link.js: the Queries and Logs tabs' link back to a span
+│                    sql-studio-link.js: the Queries and Spans tabs' link to SQL Studio
 │                    statement-view.js: a query's statement on both, plain text for Redis
 ├── toolbar/         toolbar.css, toolbar.js
 ├── error-page/      error-page.css: the page Peekaboot renders in place of Boot's
@@ -287,7 +288,7 @@ magick master.png -fuzz 20% -fill '#e6edf3' -opaque '#263238' master-dark.png   
 | `self-fetching-tab.js` | `selfFetchingTab({fetch, loading, renderResult, renderError})`. The shell of a dashboard tab whose data comes from its own endpoint instead of the shared payload. `load(container, context)` remembers both, fetches and returns a promise that resolves once the answer is rendered; a tab calls it from `show` and `update`. `stop()` is what the tab's `hide` calls: an answer or a failure still in flight then renders nothing, and `refetch()` does nothing until the next `load`. A `null` from `api.js` renders nothing. A rejection, or a result `renderResult` throws on, goes to `renderError`. `traces.js`, `lifecycle.js`, the Overview tab's tile row and `filteredGroupTab`'s `fetchData` path are built on it. Also exposes `refetch()` for a control the tab wires itself, and the latest load's `container()`/`context()`. |
 | `severity.js` | `durationSeverity(ms, features)`, `querySeverity(ms, features)`, `issueSeverity(issues)`, `severityClass(severity)`, `ISSUE_SEVERITIES`, `LOG_LEVELS`, `logLevelVariant(level)`, `healthSeverity(status)`, `taskStatusVariant(status)`, `migrationStateVariant(state)`, `MIGRATION_STATES`, `changeSetExecTypeVariant(execType)`, `CHANGE_SET_EXEC_TYPES`, `idleLevelVariant(level)`, `IDLE_LEVELS`, `findingSeverityVariant(severity)`, `FINDING_SEVERITIES`. `issueSeverity` reads only the issues measured in `ms`. The one place a duration, a span's issues, a log level, a health status, a scheduled task's outcome, a migration's state, a Liquibase change set's exec type, a connection pool's idle level or a plan finding's severity is turned into a colour; `severityClass` names the `components.css` class (`.pk-duration--slow`, `--very-slow`) every surface colours a duration with. See *Thresholds and the SLOW badge* below. |
 | `sql.js` | `tokenize(sql)`, `renderSql(tokens)`, `substitute(tokens, literals)`, `placeholderCount(tokens)`, `textOf(tokens)`. The trace overlay's SQL tokenizer: keywords, strings, quoted identifiers, numbers, comments, `?` placeholders, operators and punctuation, lossless so the tokens always join back to the captured text. Display only; a dialect construct it misreads costs a colour, never a value. `renderSql` wraps highlighted tokens in `.pk-sql__<type>` spans and leaves identifiers and whitespace as text. |
-| `sql-view.js` | `sqlView(statement)`. A captured `SqlStatement` as the trace overlay shows it, used by the Spans tab's query panel and the Queries tab alike: the highlighted SQL in a `.pk-code-block`, a Formatted toggle when `statement.formatted` is set, a Substitute parameters toggle when there is exactly one parameter set and it fits the placeholders of the SQL shown, a `copyableText` control for exactly that SQL, and one numbered list per parameter set, followed by a `.pk-sql__params-omitted` note where the backend capped the batch. Toggles start off, and their state lives as long as the element, which the overlay keeps across a tab switch. |
+| `sql-view.js` | `sqlView(statement, {locale, action})`. A captured `SqlStatement` as the trace overlay shows it, used by the Spans tab's query panel and the Queries tab alike: the highlighted SQL in a `.pk-code-block`, a Formatted toggle when `statement.formatted` is set, a Substitute parameters toggle when there is exactly one parameter set and it fits the placeholders of the SQL shown, a `copyableText` control for exactly that SQL, the caller's own `action` element after it, and one numbered list per parameter set, followed by a `.pk-sql__params-omitted` note where the backend capped the batch. Toggles start off, and their state lives as long as the element, which the overlay keeps across a tab switch. |
 | `shadow-styles.js` | `attachSharedStyles(shadowRoot, hostElement, basePath, ownSheetHref)`. Links the shared sheets (plus the surface's own) into a shadow root; see below. `SHARED_SHEETS`, that list, which `InlinedStylesheets.SHARED_SHEETS` mirrors for the toolbar and the error page (`SharedModuleIT` pins the two). |
 | `storage.js` | `readSetting`, `writeSetting`. Guarded `localStorage` access for per-browser settings; a blocked store reads as `null` and writes are dropped instead of throwing during module evaluation. `readLocaleSetting()`, the stored `LOCALE_STORAGE_KEY` tag kept only if `Intl.NumberFormat.supportedLocalesOf` accepts it, else `undefined`, which `Intl` reads as the browser's own locale. The one place the dashboard's locale setting is validated; the toolbar and the overlay it opens read it too. |
 | `theme.js` | `resolveTheme`, `applyTheme`, `storeTheme`, `watchTheme`, `bindTheme(target, onChange)` (resolve, apply and watch in one call, the way every surface starts; returns the unsubscribe). |
@@ -317,7 +318,7 @@ must.
 | `#traces/<traceId>` | none | Opens the trace overlay on its Spans tab. |
 | `#traces/<traceId>/<subview>` | The overlay tab's own filters | `request`/`spans`/`queries`/`logs`; the Spans tab carries `root` and `span`, the Logs tab `q`, `level`, `span`. |
 | `#meters` | `q` | The text filter. |
-| `#sql-studio` | none | A statement never goes into a URL, where a proxy or the browser history would keep it. The last 20 are in `sessionStorage`. |
+| `#sql-studio` | `trace`, `span` | The query of that span goes into the editor, read from the trace, and nothing runs. The tab uses the link up: it rewrites the URL to `#sql-studio` at once, so a refresh or a reload leaves the editor alone. A statement never goes into a URL, where a proxy or the browser history would keep it. The last 20 run are in `sessionStorage`. |
 | `#environment` | `q` | The text filter. |
 | `#flyway` | none | No filter. |
 | `#liquibase` | none | No filter. |
@@ -355,6 +356,17 @@ anchors are `data-span-id` on the gantt rows and on `.pk-query-item` (`QueryInfo
 A `#traces/<traceId>/spans?span=<spanId>` link lands the same way when the overlay opens, and
 keeps the param in the URL. It does nothing for a span the tab does not hold (a `root` scope
 excludes the rest of the trace) or on another overlay tab.
+
+With `features.sqlStudio` on, every SQL statement in the Queries and Spans tabs has an "Open in SQL
+Studio" link (`sql-studio-link.js`) that names the trace and the span. It opens in a new tab from
+an application page. `dashboard/sql-studio/statement-from-trace.js` puts the bind values into the
+statement, only where every supported database reads it the same way, and leaves the `?` where a
+value is masked, cut or in any other way uncertain. That includes every `?` in an `ORDER BY`,
+`GROUP BY` or `DISTINCT ON`, where a number can name a column, a time with a zone, which only H2
+is known to keep, and a time bound with a `Calendar` of another zone, except on H2, MySQL and MariaDB.
+On MySQL, on MariaDB and on a database Peekaboot cannot name it also includes every other time, unless
+the server says of the data source that its driver keeps the JVM's clock (`keepsJvmClock`). An editor
+that holds another statement keeps it until the reader presses "Replace".
 
 A span's row carries its own query and logs as two more panels, not cross-links: a "1 query"
 button opens the statement (`statement-view.js`) and its row count, an "N logs" button opens

@@ -28,6 +28,21 @@ class CapturedTextTest {
         assertThat(CapturedText.cap("x".repeat(16_001))).endsWith("x... 1 character omitted");
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {16_001, 16_007, 40_000})
+    void aCutTextIsToldFromAWholeOne(int length) {
+        assertThat(CapturedText.isCut(CapturedText.cap("x".repeat(length)))).isTrue();
+        assertThat(CapturedText.isCut(CapturedText.cap("x ".repeat(length / 2) + "y")))
+                .isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "select 1", "select 1 -- ... 7 characters omitted"})
+    void aWholeTextIsNotCut(String text) {
+        assertThat(CapturedText.isCut(text)).isFalse();
+        assertThat(CapturedText.isCut("x".repeat(16_000))).isFalse();
+    }
+
     /** The emoji is two chars, the last of the cap and the first past it; both go, and both are counted. */
     @Test
     void aCutNeverSplitsASurrogatePair() {

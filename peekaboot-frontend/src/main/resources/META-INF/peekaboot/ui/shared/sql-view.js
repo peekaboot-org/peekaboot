@@ -2,8 +2,9 @@
  * A captured statement as the trace overlay shows it, in a span's details panel and in the
  * Queries tab alike: the SQL highlighted, a Formatted toggle when the backend could format
  * it, a Substitute parameters toggle while its one parameter set fits the placeholders of the
- * SQL shown, a copy button for exactly what is shown, and the bind parameters as numbered lists,
- * with a note after the last where the backend capped the batch.
+ * SQL shown, a copy button for exactly what is shown, the caller's own `action` where it has one,
+ * and the bind parameters as numbered lists, with a note after the last where the backend capped
+ * the batch.
  *
  * `statement` is the backend's SqlStatement: {text, formatted, parameters, omittedParameterSets}.
  * The omitted count groups in `locale`, the dashboard's chosen one.
@@ -16,7 +17,7 @@ import {copyableText} from './copyable.js';
 import {formatCount} from './format.js';
 import {placeholderCount, renderSql, substitute, textOf, tokenize} from './sql.js';
 
-export function sqlView(statement, {locale} = {}) {
+export function sqlView(statement, {locale, action} = {}) {
     const parameterSets = statement.parameters || [];
     const omitted = statement.omittedParameterSets || 0;
     const state = {formatted: false, substituted: false};
@@ -34,7 +35,7 @@ export function sqlView(statement, {locale} = {}) {
         })
         : null;
     const copy = copyableText(() => textOf(shown().tokens), {label: 'SQL'});
-    const actions = el('div', {className: 'pk-sql__actions'}, formatToggle, copy);
+    const actions = el('div', {className: 'pk-sql__actions'}, formatToggle, copy, action);
 
     /** The tokens on screen, and whether the one parameter set fits the placeholders of the SQL shown. */
     function shown() {

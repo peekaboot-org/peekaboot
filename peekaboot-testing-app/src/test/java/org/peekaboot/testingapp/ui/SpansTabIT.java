@@ -72,7 +72,7 @@ class SpansTabIT extends TraceOverlayTestBase {
 
     /** A statement without parameters that no formatter laid out. */
     private static SqlStatement statement(String text) {
-        return new SqlStatement(text, null, List.of(), 0);
+        return new SqlStatement(text, null, List.of(), 0, false);
     }
 
     private static TraceIssue issue(IssueType type, IssueSeverity severity, IssueUnit unit, String message) {
@@ -714,7 +714,7 @@ class SpansTabIT extends TraceOverlayTestBase {
     /** The query panel hands the dashboard's locale to the statement it shows. */
     @Test
     void theQueryPanelCountsOmittedParameterSetsInTheDashboardLocale() {
-        SqlStatement cappedBatch = new SqlStatement("insert 1", null, List.of(List.of("1")), 1234);
+        SqlStatement cappedBatch = new SqlStatement("insert 1", null, List.of(List.of("1")), 1234, false);
         String cappedBatchSpan = trace(span("a").statement(cappedBatch)).json();
 
         Object note = importModule("trace-detail/tabs/spans.js", """
@@ -742,14 +742,14 @@ class SpansTabIT extends TraceOverlayTestBase {
         Object panels = importModule("trace-detail/tabs/spans.js", """
             (() => {
                 const container = document.createElement('div');
-                m.render(container, JSON.parse(arg));
+                m.render(container, JSON.parse(arg), {sqlStudioLink: () => document.createElement('a')});
                 container.querySelector('.pk-gantt-all-details').click();
                 return Array.from(container.querySelectorAll('.pk-span-panel--query')).map(panel =>
                     panel.querySelector('.pk-code-block').textContent + '|' + panel.querySelectorAll('button, a').length);
             })()
             """, queries);
 
-        assertThat(panels).isEqualTo(List.of("GET key<a>|0", "GET key<b>|0", "SELECT 1|1"));
+        assertThat(panels).isEqualTo(List.of("GET key<a>|0", "GET key<b>|0", "SELECT 1|2"));
     }
 
     @Test

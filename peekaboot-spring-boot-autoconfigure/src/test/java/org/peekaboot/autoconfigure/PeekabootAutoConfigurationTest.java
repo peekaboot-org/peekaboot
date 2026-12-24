@@ -522,7 +522,8 @@ class PeekabootAutoConfigurationTest {
                 .withClassLoader(new FilteredClassLoader("org.hibernate"))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(capturedStatement(context)).isEqualTo(new SqlStatement("select 1", null, List.of(), 0));
+                    assertThat(capturedStatement(context))
+                            .isEqualTo(new SqlStatement("select 1", null, List.of(), 0, false));
                 });
     }
 

@@ -15,12 +15,18 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
@@ -698,6 +704,44 @@ class SqlStudioDatabasesIT {
                         new Cell(null, false, 3L),
                         new Cell(null, false, 2L),
                         text("5")));
+    }
+
+    /** Why statement-from-trace.js fills a time bound in another zone on these. CalendarBoundTimesIT shows PostgreSQL. */
+    @ParameterizedTest
+    @CsvSource({
+        "MYSQL, Pacific/Kiritimati",
+        "MYSQL, America/New_York",
+        "MARIADB, Pacific/Kiritimati",
+        "H2, Pacific/Kiritimati"
+    })
+    void aTimeBoundInAnotherZoneIsFoundByTheClockOfThatZone(String database, String zone) throws SQLException {
+        Timestamp moment = Timestamp.from(Instant.parse("2026-09-29T09:00:00Z"));
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone(zone));
+        LocalDateTime clock = LocalDateTime.ofInstant(moment.toInstant(), ZoneId.of(zone));
+        try (Connection connection =
+                        switch (database) {
+                            case "H2" -> DriverManager.getConnection("jdbc:h2:mem:");
+                            case "MARIADB" -> connect(MARIADB);
+                            default -> connect(MYSQL);
+                        };
+                Statement statement = connection.createStatement()) {
+            statement.execute(
+                    "H2".equals(database)
+                            ? "create table moments (plain timestamp, zoned timestamp with time zone)"
+                            : "create temporary table moments (plain datetime, zoned timestamp null)");
+            try (PreparedStatement insert = connection.prepareStatement("insert into moments values (?, ?)")) {
+                insert.setTimestamp(1, moment, calendar);
+                insert.setTimestamp(2, moment, calendar);
+                insert.executeUpdate();
+            }
+            for (String column : List.of("plain", "zoned")) {
+                try (ResultSet found =
+                        statement.executeQuery("select count(*) from moments where " + column + " = '" + clock + "'")) {
+                    found.next();
+                    assertThat(found.getInt(1)).as(column).isOne();
+                }
+            }
+        }
     }
 
     @Test

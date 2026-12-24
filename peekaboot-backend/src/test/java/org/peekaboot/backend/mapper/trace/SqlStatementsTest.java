@@ -14,6 +14,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.masking.MaskingEngine;
+import org.peekaboot.backend.tracing.event.CapturedText;
+import org.peekaboot.backend.tracing.event.SpanData;
+import org.peekaboot.backend.tracing.tags.MaskedQueryTextTag;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
 
 class SqlStatementsTest {
@@ -27,7 +30,7 @@ class SqlStatementsTest {
         SqlStatement statement = new SqlStatements(new MaskingEngine(), SqlFormatter.NONE)
                 .of(jdbcQuery("q1", "select 1").build());
 
-        assertThat(statement).isEqualTo(new SqlStatement("select 1", null, List.of(), 0));
+        assertThat(statement).isEqualTo(new SqlStatement("select 1", null, List.of(), 0, false));
     }
 
     /** Formatting runs on the raw text, so masking sees the same credential in both. */
@@ -121,12 +124,50 @@ class SqlStatementsTest {
         assertThat(statement.omittedParameterSets()).isZero();
     }
 
+    /** Both readings of a span say so: SQL Studio fills a statement only where all of it is there. */
+    @ParameterizedTest
+    @CsvSource({"true, true", "false, false", ", false"})
+    void aStatementMaskedToTheEndIsIncomplete(String tag, boolean incomplete) {
+        SpanData span = tag == null
+                ? jdbcQuery("q1", "select ?").build()
+                : jdbcQuery("q1", "select ?")
+                        .tag(MaskedQueryTextTag.MASKED_TO_THE_END_KEY, tag)
+                        .build();
+
+        assertThat(withHibernate.of(span).incomplete()).isEqualTo(incomplete);
+        assertThat(withHibernate.textOnly(span).incomplete()).isEqualTo(incomplete);
+    }
+
+    /** A prepared statement's text reaches the store as the application wrote it, where a long one is cut without a tag. */
+    @Test
+    void aStatementCutForItsLengthIsIncomplete() {
+        String sql = "select id from t where id in (" + "?, ".repeat(6_000) + "?)";
+
+        assertThat(withHibernate
+                        .of(jdbcQuery("q1", CapturedText.cap(sql)).build())
+                        .incomplete())
+                .isTrue();
+    }
+
+    /** Each statement of a batch has a tag of its own and is cut on its own. */
+    @Test
+    void aBatchWithACutStatementBeforeItsLastIsIncomplete() {
+        String cut = CapturedText.cap("insert into t values ('" + "x ".repeat(9_000) + "')");
+
+        SqlStatement statement = withHibernate.of(jdbcQuery("q1", cut)
+                .tag("jdbc.query[1]", "insert into t values (2)")
+                .build());
+
+        assertThat(statement.text()).endsWith("values (2)");
+        assertThat(statement.incomplete()).isTrue();
+    }
+
     /** Hibernate's BasicFormatterImpl throws NoSuchElementException on unbalanced closing parentheses. */
     @Test
     void aStatementTheFormatterCannotLayOutStillShowsRaw() {
         SqlStatement statement = withHibernate.of(jdbcQuery("q1", ")))").build());
 
-        assertThat(statement).isEqualTo(new SqlStatement(")))", null, List.of(), 0));
+        assertThat(statement).isEqualTo(new SqlStatement(")))", null, List.of(), 0, false));
     }
 
     @Test

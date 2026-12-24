@@ -7,24 +7,30 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAccessor;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.text.CountFormat;
 import org.peekaboot.backend.tracing.event.CapturedText;
 
 /**
- * A JDBC bind value as the SQL literal a reader would type for it. Display only: the
- * literal is never executed, so a dialect that spells a value differently costs accuracy,
- * never safety.
+ * A JDBC bind value as the SQL literal a reader would type for it, in no database's own dialect.
+ * The trace view shows it, and the browser puts it in place of its {@code ?} when a query opens in
+ * SQL Studio, where the reader may run it. {@code statement-from-trace.js} decides which ones, by
+ * their form, so a literal that is not the whole value must end with a comment.
  */
 final class SqlLiterals {
 
     static final String NULL = "NULL";
+
+    /** Behind a value whose text is its class's own, such as an array's or a stream's. */
+    private static final String NOT_A_LITERAL = " /* not a literal */";
 
     /**
      * A literal past this many source characters (or bytes, for {@code byte[]}) is cut and
@@ -51,7 +57,9 @@ final class SqlLiterals {
             case Number number -> number.toString();
             case Boolean bool -> bool.toString();
             case byte[] bytes -> hex(bytes);
-            default -> quoted(text(value, calendar));
+            case CharSequence _, Character _, UUID _, Enum<?> _ -> quoted(value.toString());
+            case Timestamp _, Date _, Time _, TemporalAccessor _ -> quoted(text(value, calendar));
+            default -> quoted(value.toString()) + NOT_A_LITERAL;
         };
     }
 

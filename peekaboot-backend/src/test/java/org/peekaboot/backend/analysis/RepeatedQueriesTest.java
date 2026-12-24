@@ -28,7 +28,7 @@ class RepeatedQueriesTest {
                 .named("query")
                 .kind(Span.Kind.CLIENT)
                 .durationMs(durationMs)
-                .statement(new SqlStatement(sql, null, List.of(), 0))
+                .statement(new SqlStatement(sql, null, List.of(), 0, false))
                 .build();
     }
 
@@ -231,7 +231,7 @@ class RepeatedQueriesTest {
                 .kind(Span.Kind.CLIENT)
                 .durationMs(1)
                 .tags(tags)
-                .statement(new SqlStatement(tags.get("peekaboot.db.query.text"), null, List.of(), 0))
+                .statement(new SqlStatement(tags.get("peekaboot.db.query.text"), null, List.of(), 0, false))
                 .build();
     }
 }

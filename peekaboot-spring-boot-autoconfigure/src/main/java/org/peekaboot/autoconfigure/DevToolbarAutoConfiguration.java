@@ -10,6 +10,7 @@ import org.peekaboot.backend.security.DashboardAccess;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -47,8 +48,11 @@ public class DevToolbarAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ToolbarDataProvider peekabootToolbarDataProvider(
-            PeekabootTracingProperties tracingProperties, MaskingEngine maskingEngine) {
-        return new ToolbarDataProvider(tracingProperties, maskingEngine);
+            PeekabootTracingProperties tracingProperties,
+            MaskingEngine maskingEngine,
+            ListableBeanFactory beanFactory) {
+        return new ToolbarDataProvider(
+                tracingProperties, maskingEngine, SqlStudioAutoConfiguration.registered(beanFactory));
     }
 
     // the missing-bean check matches the deduced generic FilterRegistrationBean<DevToolbarFilter>,

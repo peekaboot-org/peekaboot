@@ -8,6 +8,8 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.domain.features.Features;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -22,7 +24,7 @@ class ToolbarDataProviderTest {
     @BeforeEach
     void setUp() {
         tracingProperties = new PeekabootTracingProperties();
-        provider = new ToolbarDataProvider(tracingProperties, new MaskingEngine());
+        provider = new ToolbarDataProvider(tracingProperties, new MaskingEngine(), false);
     }
 
     @Test
@@ -111,6 +113,23 @@ class ToolbarDataProviderTest {
             assertThat(features.path("verySlowSpanThresholdMs").asLong()).isEqualTo(900L);
             assertThat(features.path("slowQueryThresholdMs").asLong()).isEqualTo(75L);
             assertThat(features.path("maskLiteral").asString()).isEqualTo(MaskingEngine.MASK_LITERAL);
+        }
+    }
+
+    /** The overlay offers a query to SQL Studio by this, so an application without the feature must read false. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void saysInBothModesWhetherSqlStudioIsServed(boolean served) {
+        ToolbarDataProvider either = new ToolbarDataProvider(tracingProperties, new MaskingEngine(), served);
+
+        for (String json : new String[] {
+            either.getToolbarSummaryJson("/peekaboot", "GET", "/users", 200, null),
+            either.getIdleModeJson("/peekaboot", List.of())
+        }) {
+            JsonNode sqlStudio =
+                    PeekabootJson.MAPPER.readTree(json).path("features").path("sqlStudio");
+            assertThat(sqlStudio.isBoolean()).isTrue();
+            assertThat(sqlStudio.asBoolean()).isEqualTo(served);
         }
     }
 

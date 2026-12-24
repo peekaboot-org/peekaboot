@@ -249,7 +249,7 @@ class QueriesTabIT extends TraceOverlayTestBase {
         Object rows = importModule("trace-detail/tabs/queries.js", """
             (() => {
                 const container = document.createElement('div');
-                m.render(container, JSON.parse(arg));
+                m.render(container, JSON.parse(arg), {sqlStudioLink: () => document.createElement('a')});
                 return Array.from(container.querySelectorAll('.pk-query-item')).map(row =>
                     row.querySelector('.pk-query-system').textContent
                         + '|' + row.querySelector('.pk-code-block').textContent
@@ -262,7 +262,7 @@ class QueriesTabIT extends TraceOverlayTestBase {
                         "1. REDIS|GET|0",
                         "2. REDIS|SET|0",
                         "3. REDIS|Unknown query|0",
-                        "4. H2|SELECT 1|2",
+                        "4. H2|SELECT 1|3",
                         "5. REDIS|GET key<k>|0"));
     }
 

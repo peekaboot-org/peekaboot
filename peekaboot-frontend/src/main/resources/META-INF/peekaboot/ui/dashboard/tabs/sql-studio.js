@@ -5,6 +5,10 @@
  * The data sources and their pools come from the tab's own endpoint, on the self-fetching-tab.js
  * contract, with every refresh and after every statement. Neither touches the editor or the
  * result. A statement outlives a refresh and a tab switch: only its own answer ends it.
+ *
+ * `#sql-studio?trace=<id>&span=<id>` puts a captured query into the editor and runs nothing. It
+ * asks before it replaces another statement. The URL never holds the statement, so no link can
+ * bring one that this application did not run.
  */
 import {badge, disclosure, emptyState, loadingBlock} from '../../shared/components.js';
 import {bindCopyables} from '../../shared/copyable.js';
@@ -13,10 +17,12 @@ import {formatNumber} from '../../shared/format.js';
 import {keyedChildren, renderIfChanged} from '../../shared/keyed.js';
 import {selfFetchingTab} from '../../shared/self-fetching-tab.js';
 import {idleLevelVariant} from '../../shared/severity.js';
+import {isRouteId, replaceAppHash} from '../../shared/url-state.js';
 import {dataSourceCard, unreadDataSourceCard} from '../data-source-card.js';
 import {createHistory} from '../sql-studio/history.js';
 import {planView} from '../sql-studio/plan-view.js';
 import {resultGrid} from '../sql-studio/result-grid.js';
+import {dataSourceOf, openingNote, statementFromTrace} from '../sql-studio/statement-from-trace.js';
 import {createStudioApi, failureText} from '../sql-studio/studio-api.js';
 
 export const id = 'sql-studio';
@@ -39,6 +45,10 @@ const HISTORY_ENTRY_LENGTH = 300;
 /** How long Run ignores a press after a statement ended: it was Cancel until then, and one may be on its way. */
 const LATE_CANCEL_MS = 500;
 
+/** A finger does not hit the same spot twice. */
+const DOUBLE_TAP_PX = 20;
+const DOUBLE_TAP_MS = 400;
+
 export function isAvailable(data, features) {
     return Boolean(features?.sqlStudio);
 }
@@ -58,10 +68,16 @@ export function timingsRefusal(sql) {
     return STARTS_WITHOUT_SELECT.test(sql) ? 'Real timings run the statement, so they need a SELECT or WITH statement.' : null;
 }
 
+/** Whether `sql` in the editor would take the place of another statement. The editor gives every line break back as \n. */
+export function replacesAnother(entered, sql) {
+    return entered.trim() !== '' && entered !== sql.replace(/\r\n?/g, '\n');
+}
+
 export function create(container) {
     const part = name => container.querySelector(`#sql-studio-${name}`);
     const sourceSelect = part('source');
     const editor = part('editor');
+    const replaceHost = part('replace');
     const note = part('note');
     const runButton = part('run');
     const explainButton = part('explain');
@@ -80,6 +96,8 @@ export function create(container) {
     let selected = null;
     // the bean openStatement() asked for, until the data sources are known
     let requested = null;
+    // stands for the link whose query is on its way to the editor, so that a later one wins
+    let opening = null;
     // the id of the statement at work, which Cancel names
     let running = null;
     // the timer that ends the wait after a statement
@@ -112,6 +130,14 @@ export function create(container) {
         renderSource();
     });
     editor.addEventListener('input', renderActions);
+    // an Enter still held from the button that gave the editor the focus would type over the selection
+    let enterBeganHere = false;
+    editor.addEventListener('focus', () => { enterBeganHere = false; });
+    editor.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        enterBeganHere ||= !event.repeat;
+        if (!enterBeganHere) event.preventDefault();
+    });
     editor.addEventListener('keydown', event => {
         if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
         event.preventDefault();
@@ -123,10 +149,10 @@ export function create(container) {
         if (running) cancel();
         else if (!settling) run();
     });
-    // a held Enter would press Run again after every answer, or the Cancel the focus moved to
-    part('actions').addEventListener('keydown', event => {
+    // a held Enter would press Run again after every answer, or the Cancel or "Keep mine" the focus moved to
+    [part('actions'), replaceHost].forEach(buttons => buttons.addEventListener('keydown', event => {
         if (event.key === 'Enter' && event.repeat) event.preventDefault();
-    });
+    }));
     explainButton.addEventListener('click', () => explain(false));
     timingsButton.addEventListener('click', () => explain(true));
     formatButton.addEventListener('click', format);
@@ -138,7 +164,85 @@ export function create(container) {
         payload = data;
         renderCard();
         shown?.showLocale(context.locale);
-        return tab.load(container, context);
+        const loaded = tab.load(container, context);
+        const {trace, span} = context.urlParams ?? {};
+        if (trace === undefined) return loaded;
+        // used up, or the next refresh would bring the query back; setUrlParams skips a hash with a detail
+        replaceAppHash({tab: id});
+        return openFromTrace(trace, span, loaded, context);
+    }
+
+    async function openFromTrace(traceId, spanId, loaded, {client, features, locale}) {
+        const mine = opening = {};
+        endReplaceWarning();
+        const before = editor.value;
+        const focused = document.activeElement;
+        showNote('Loading the query from its trace…');
+        const {trace, trouble: missing} = await capturedTrace(client, traceId);
+        // the data sources tell which times are certain, and the note whether the trace's is one of them
+        await loaded;
+        if (opening !== mine) return;
+        const captured = trace && statementFromTrace(trace, spanId, {maskLiteral: features.maskLiteral, sources});
+        const trouble = missing ?? (captured ? null : 'This query is no longer in its trace.');
+        if (trouble) {
+            showNote(trouble);
+            return;
+        }
+        const open = () => openStatement({
+            sql: captured.sql,
+            dataSource: sources && dataSourceOf(sources, captured.poolName),
+            note: openingNote(captured, {sources, maskLiteral: features.maskLiteral, locale})
+        });
+        const focusFollows = [focused, document.body].includes(document.activeElement);
+        if (replacesAnother(editor.value, captured.sql)) {
+            const keepButton = warnBeforeReplacing(open);
+            // whoever typed meanwhile may still be typing, and must not press a button by it
+            if (focusFollows && editor.value === before) keepButton.focus();
+        } else {
+            open();
+            if (focusFollows) editor.focus();
+        }
+    }
+
+    /** Leaves everything as it is until the reader decides. Returns the button that changes nothing. */
+    function warnBeforeReplacing(replace) {
+        const answer = (text, act, attrs) => {
+            const control = button({className: 'pk-btn', text, attrs});
+            control.addEventListener('click', event => {
+                ignoreRestOfDoubleClick(event);
+                act();
+                editor.focus();
+            });
+            return control;
+        };
+        const keepButton = answer('Keep mine', endReplaceWarning, {'aria-describedby': 'sql-studio-replace-text'});
+        showNote('');
+        replaceHost.replaceChildren(el('div', {className: 'pk-callout pk-callout--warning pk-sql-replace'},
+            el('p', {className: 'pk-sql-replace__text', attrs: {id: 'sql-studio-replace-text'},
+                text: 'The query from the trace will replace the statement you entered.'}),
+            answer('Replace', replace), keepButton));
+        return keepButton;
+    }
+
+    /** What stands below the warning moves up under the pointer, where the second click would press it. */
+    function ignoreRestOfDoubleClick(click) {
+        const types = ['mousedown', 'click'];
+        let previous = click;
+        const ignore = event => {
+            if (belongsToDoubleClick(event, previous)) {
+                previous = event;
+                event.preventDefault();
+                event.stopPropagation();
+            } else {
+                types.forEach(type => window.removeEventListener(type, ignore, true));
+            }
+        };
+        types.forEach(type => window.addEventListener(type, ignore, true));
+    }
+
+    /** Whatever the reader does with the statement in the editor means that they keep it. */
+    function endReplaceWarning() {
+        replaceHost.replaceChildren();
     }
 
     // --- Data source ------------------------------------------------------------------
@@ -244,6 +348,7 @@ export function create(container) {
 
     async function run() {
         if (runButton.disabled || running) return;
+        endReplaceWarning();
         const statement = {dataSource: selected, sql: editor.value};
         const commit = commitBox.checked;
         remember(statement.sql);
@@ -280,6 +385,7 @@ export function create(container) {
 
     async function explain(timings) {
         if (running) return;
+        endReplaceWarning();
         const statement = {dataSource: selected, sql: editor.value};
         const readable = source().explain === 'TREE';
         remember(statement.sql);
@@ -307,6 +413,7 @@ export function create(container) {
     }
 
     async function format() {
+        endReplaceWarning();
         const sql = editor.value;
         const dataSource = selected;
         let message = '';
@@ -372,6 +479,7 @@ export function create(container) {
 
     /** Another statement in the editor. The tick was meant for the one before, and one at work has read it already. */
     function replaceStatement(sql, noteText = '') {
+        endReplaceWarning();
         commitBox.checked = false;
         fillEditor(sql);
         showNote(noteText);
@@ -417,6 +525,18 @@ export function create(container) {
     return {show: load, update: load, hide: tab.stop, openStatement};
 }
 
+/** The trace a link names, as `trace`, or as `trouble` why it is not there. */
+async function capturedTrace(client, traceId) {
+    const gone = {trouble: 'The trace of this query is no longer stored.'};
+    if (!isRouteId(traceId)) return gone;
+    try {
+        // null where a second link to the same trace superseded the request, and with it this link
+        return {trace: await client.get(`/api/traces/${traceId}`)};
+    } catch (error) {
+        return error.status === 404 ? gone : {trouble: `The query could not be loaded: ${failureText(error)}`};
+    }
+}
+
 function newStatementId() {
     // not randomUUID(), which plain HTTP from another host does not have
     return Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, '0')).join('');
@@ -441,6 +561,15 @@ function poolTile(label, value, {status, attrs} = {}) {
             el('div', {className: 'pk-insight-tile__label pk-label', text: label}),
             el('div', {className: 'pk-insight-tile__value', text: value})),
         status);
+}
+
+/**
+ * The browser counts by the system's own time for a double click, but Firefox and WebKit take each tap for a first
+ * click. A detail of 0 is a key.
+ */
+function belongsToDoubleClick(event, previous) {
+    const near = Math.hypot(event.clientX - previous.clientX, event.clientY - previous.clientY) < DOUBLE_TAP_PX;
+    return event.detail > 1 || (event.detail === 1 && near && event.timeStamp - previous.timeStamp < DOUBLE_TAP_MS);
 }
 
 /** The detail in full with its line breaks, and the database's own codes where it gave some. */

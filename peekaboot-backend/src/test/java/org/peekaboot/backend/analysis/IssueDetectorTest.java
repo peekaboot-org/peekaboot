@@ -237,7 +237,7 @@ class IssueDetectorTest {
     @Test
     void raisesRepeatedQueryOnTheParent() {
         properties.setRepeatedQueryThreshold(2);
-        SqlStatement statement = new SqlStatement("select * from t where id = 1", null, List.of(), 0);
+        SqlStatement statement = new SqlStatement("select * from t where id = 1", null, List.of(), 0, false);
         SpanNode parent = node("parent")
                 .children(List.of(
                         node("q1").kind(Span.Kind.CLIENT).statement(statement).build(),
@@ -261,7 +261,7 @@ class IssueDetectorTest {
     private static SpanNode repeatedQuery(String spanId) {
         return node(spanId)
                 .kind(Span.Kind.CLIENT)
-                .statement(new SqlStatement("select * from t where id = 1", null, List.of(), 0))
+                .statement(new SqlStatement("select * from t where id = 1", null, List.of(), 0, false))
                 .build();
     }
 

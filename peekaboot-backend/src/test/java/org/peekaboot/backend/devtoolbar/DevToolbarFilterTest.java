@@ -50,7 +50,7 @@ import org.springframework.web.filter.ServerHttpObservationFilter;
 class DevToolbarFilterTest {
 
     ToolbarDataProvider toolbarDataProvider =
-            new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine());
+            new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine(), false);
 
     @Mock
     Tracer tracer;

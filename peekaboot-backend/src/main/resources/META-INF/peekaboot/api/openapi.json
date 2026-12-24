@@ -1020,7 +1020,7 @@
         "type": "object",
         "description": "A query's SQL, masked.",
         "additionalProperties": false,
-        "required": ["text", "formatted", "parameters", "omittedParameterSets"],
+        "required": ["text", "formatted", "parameters", "omittedParameterSets", "incomplete"],
         "properties": {
           "text": {"type": "string"},
           "formatted": {"type": ["string", "null"]},
@@ -1029,7 +1029,11 @@
             "items": {"type": "array", "items": {"type": "string"}},
             "description": "The bound values, one list per execution. Empty while peekaboot.tracing.bind-parameters.enabled is off, the default on a deployment."
           },
-          "omittedParameterSets": {"type": "integer", "format": "int32"}
+          "omittedParameterSets": {"type": "integer", "format": "int32"},
+          "incomplete": {
+            "type": "boolean",
+            "description": "`true` where `text` lacks a part of the statement: everything after a point where its literals could not be told apart shows as one `?`, and a statement over 16,000 characters is cut."
+          }
         }
       },
       "TraceLog": {

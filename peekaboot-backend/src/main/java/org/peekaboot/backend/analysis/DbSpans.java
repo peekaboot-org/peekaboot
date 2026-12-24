@@ -1,6 +1,7 @@
 package org.peekaboot.backend.analysis;
 
 import io.micrometer.tracing.Span;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -117,26 +118,30 @@ public final class DbSpans {
         return kind == Span.Kind.CLIENT && tags != null && Tags.anyKeyStartsWith(tags, "db.", "jdbc.query");
     }
 
+    /** The {@link #statements} a query span carries as one text. Null when the instrumentation recorded none at all. */
+    public static @Nullable String sql(SpanData span) {
+        List<String> statements = statements(span);
+        return statements.isEmpty() ? null : String.join(STATEMENT_SEPARATOR, statements);
+    }
+
     /**
      * The statement a query span carries, unmasked: {@code db.query.text} (the current
      * OpenTelemetry convention) ahead of {@code db.statement} (its superseded spelling), then
      * Peekaboot's {@link MaskedQueryTextTag#KEY} for a statement the convention could not parse,
-     * then datasource-proxy's {@code jdbc.query[N]} tags - a batch's statements joined in index
-     * order - then the span's own name when it looks like SQL. Null when the
+     * then datasource-proxy's {@code jdbc.query[N]} tags - a batch's statements in index
+     * order - then the span's own name when it looks like SQL. Empty when the
      * instrumentation recorded no statement at all.
      */
-    public static String sql(SpanData span) {
+    public static List<String> statements(SpanData span) {
         Map<String, String> tags = span.tags();
         if (tags != null) {
             String sql = Tags.first(tags, "db.query.text", "db.statement", MaskedQueryTextTag.KEY);
-            if (sql == null) {
-                sql = batchStatements(tags);
-            }
-            if (sql != null) {
-                return sql;
+            List<String> statements = sql == null ? batchStatements(tags) : List.of(sql);
+            if (!statements.isEmpty()) {
+                return statements;
             }
         }
-        return isSqlShaped(span.name()) ? span.name() : null;
+        return isSqlShaped(span.name()) ? List.of(span.name()) : List.of();
     }
 
     /**
@@ -169,7 +174,7 @@ public final class DbSpans {
         return tags.get("jdbc.datasource.name");
     }
 
-    private static String batchStatements(Map<String, String> tags) {
+    private static List<String> batchStatements(Map<String, String> tags) {
         Map<Integer, String> byIndex = new TreeMap<>();
         for (Map.Entry<String, String> entry : tags.entrySet()) {
             Matcher matcher = BATCH_STATEMENT_TAG.matcher(entry.getKey());
@@ -177,7 +182,7 @@ public final class DbSpans {
                 byIndex.put(Integer.parseInt(matcher.group(1)), entry.getValue());
             }
         }
-        return byIndex.isEmpty() ? null : String.join(STATEMENT_SEPARATOR, byIndex.values());
+        return List.copyOf(byIndex.values());
     }
 
     private static boolean isSqlShaped(String name) {

@@ -266,7 +266,7 @@ class DevToolbarAutoConfigurationTest {
     static class UserSameNamedBeansConfig {
 
         static final ToolbarDataProvider TOOLBAR_DATA_PROVIDER =
-                new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine());
+                new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine(), false);
         static final FilterRegistrationBean<DevToolbarFilter> FILTER_REGISTRATION = new FilterRegistrationBean<>();
 
         @Bean

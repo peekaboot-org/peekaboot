@@ -52,7 +52,7 @@ function queryItem(query, index, span, view) {
             el('span', {className: 'pk-query-system', text: `${index + 1}. ${queryLabel(query)}`}),
             meta),
         query.statement
-            ? statementView(query.statement, span?.tags, {locale: view.locale})
+            ? statementView(query.statement, span?.tags, {locale: view.locale, action: spanId ? view.sqlStudioLink?.(spanId) : null})
             : el('div', {className: 'pk-code-block', text: command(span) || 'Unknown query'}));
 }
 

@@ -22,6 +22,9 @@ final class SqlStudioPage {
     static final String POOL = "#sql-studio-pool";
     static final String EDITOR = "#sql-studio-editor";
     static final String NOTE = "#sql-studio-note";
+    static final String REPLACE_WARNING = "#sql-studio-replace .pk-callout--warning";
+    static final String REPLACE = REPLACE_WARNING + " button:text-is('Replace')";
+    static final String KEEP_MINE = REPLACE_WARNING + " button:text-is('Keep mine')";
     static final String RUN = "#sql-studio-run";
     static final String EXPLAIN = "#sql-studio-explain";
     static final String TIMINGS = "#sql-studio-explain-timings";

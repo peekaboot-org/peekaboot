@@ -17,6 +17,7 @@ import static org.peekaboot.testingapp.ui.SqlStudioPage.NOTE;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.ORDERS;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.POOL;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.RAW_PLAN;
+import static org.peekaboot.testingapp.ui.SqlStudioPage.REPLACE_WARNING;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.RESULT;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.RUN;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.SOURCE;
@@ -881,6 +882,15 @@ class SqlStudioTabIT extends PlaywrightTestBase {
         studio.awaitRunnable();
         studio.run("update stock set quantity = quantity");
         assertNoViolations("a change that was rolled back");
+        page.route(
+                "**/peekaboot/api/traces/0123456789abcdef0123456789abcdef",
+                route -> route.fulfill(new Route.FulfillOptions()
+                        .setContentType("application/json")
+                        .setBody("""
+                        {"data": {"queries": [{"spanId": "query", "statement": {"text": "select 2", "parameters": []}}]}}""")));
+        page.evaluate("() => { location.hash = '#sql-studio?trace=0123456789abcdef0123456789abcdef&span=query'; }");
+        page.waitForSelector(REPLACE_WARNING);
+        assertNoViolations("the warning before a query from a trace replaces the statement");
     }
 
     /** The card and the tiles push the result out of a laptop's window, where a run would seem to do nothing. */

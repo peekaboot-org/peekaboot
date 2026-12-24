@@ -8,6 +8,8 @@
 /* Empty, they take no room but stay rendered: a live region that appears with its text can go unannounced. */
 .pk-sql-note { margin: 0; font-size: var(--pk-text-sm); }
 .pk-sql-note:not(:empty) { margin: var(--pk-space-sm) 0; }
+.pk-sql-replace { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-sm); margin: var(--pk-space-sm) 0; }
+.pk-sql-replace__text { margin: 0; }
 .pk-sql-actions { margin-top: var(--pk-space-sm); }
 .pk-sql-commit-note { font-size: var(--pk-text-sm); }
 /* As a disabled .pk-btn, for the moment Run waits after a statement. */

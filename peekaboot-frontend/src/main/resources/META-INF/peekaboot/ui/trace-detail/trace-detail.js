@@ -24,6 +24,7 @@ import {badge, tabStrip} from '../shared/components.js';
 import {copyableId, bindCopyables} from '../shared/copyable.js';
 import {isRouteId} from '../shared/url-state.js';
 import {spanTreeLink} from './span-tree-link.js';
+import {sqlStudioLink} from './sql-studio-link.js';
 import {inProgressBadge, interruptedBadge, isSlowTrace, slowBadge, truncatedBadge} from '../shared/trace-stats.js';
 import * as request from './tabs/request.js';
 import * as spans from './tabs/spans.js';
@@ -100,7 +101,8 @@ export function shownTraceTarget() {
 }
 
 /**
- * options: basePath (the toolbar's server-provided one; the dashboard's own by default),
+ * options: basePath (the toolbar's server-provided one, which also says that the page is not the
+ * dashboard; the dashboard's own by default),
  * urlState (see main.js's buildTraceUrlState), onClose, and the dashboard's display
  * settings - locale, timeZone and the /api/features payload. The toolbar passes its own
  * readLocaleSetting() read for locale and the thresholds its data blob carries as features;
@@ -162,7 +164,14 @@ export function openTraceDetail(traceId, options = {}) {
         el('div', {className: 'pk-overlay__loading', text: 'Loading trace data...'})));
     shadow.appendChild(content);
 
-    const display = {locale: options.locale, timeZone: options.timeZone, features: options.features};
+    const display = {
+        locale: options.locale,
+        timeZone: options.timeZone,
+        features: options.features,
+        sqlStudioLink: options.features?.sqlStudio
+            ? spanId => sqlStudioLink(traceId, spanId, options.basePath ? `${options.basePath}/` : null)
+            : undefined
+    };
     fetchAndRender(content, traceId, {basePath, session, styleReady, urlState: options.urlState, display});
 }
 
@@ -311,7 +320,8 @@ function causeLine(cause, goToSpan) {
  * Builds the tab strip and renders the initial tab. The cross-link back to a span's row
  * (goToSpan, from the Queries and Logs tabs) rides along on the view object every tab
  * receives, so a tab can reach it without a hand-off channel of its own - as do the
- * display settings (locale, timeZone, features) the tabs format and colour by.
+ * display settings (locale, timeZone, features) the tabs format and colour by, and sqlStudioLink,
+ * which builds a query's link to the SQL Studio tab where the application has one.
  * Returns goToSpan, which the header's cause link takes too, and landOnLinkedSpan, which
  * takes a "?span=" deep link to its row.
  */

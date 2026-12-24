@@ -29,6 +29,7 @@ import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.controller.PeekabootController;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
+import org.peekaboot.backend.devtoolbar.ToolbarDataProvider;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.security.DashboardAccess;
 import org.peekaboot.backend.security.DashboardCredentials;
@@ -45,6 +46,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanDefinitionCustomizer;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.support.AbstractBeanDefinition;
+import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.servlet.autoconfigure.MultipartAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
@@ -112,6 +114,37 @@ class SqlStudioAutoConfigurationTest {
         contextRunner
                 .withPropertyValues("peekaboot.sql-studio.enabled=false")
                 .run(context -> assertServed(context, false));
+    }
+
+    /** The overlay on an application page asks no endpoint, so the bar's own data carries the feature. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void theToolbarSaysWhetherSqlStudioIsServed(boolean served) {
+        contextRunner
+                .withConfiguration(AutoConfigurations.of(DevToolbarAutoConfiguration.class))
+                .withPropertyValues("peekaboot.dev-toolbar.enabled=true", "peekaboot.sql-studio.enabled=" + served)
+                .run(context -> assertThat(PeekabootJson.MAPPER
+                                .readTree(context.getBean(ToolbarDataProvider.class)
+                                        .getIdleModeJson("/peekaboot", List.of()))
+                                .at("/features/sqlStudio")
+                                .asBoolean())
+                        .isEqualTo(served));
+    }
+
+    /** The bar is a servlet filter, created with the web server and ahead of the beans SQL Studio needs. */
+    @Test
+    void theToolbarDoesNotCreateTheDataSources() {
+        contextRunner
+                .withConfiguration(AutoConfigurations.of(DevToolbarAutoConfiguration.class))
+                .withPropertyValues("peekaboot.dev-toolbar.enabled=true")
+                .withInitializer(context ->
+                        context.addBeanFactoryPostProcessor(new LazyInitializationBeanFactoryPostProcessor()))
+                .run(context -> {
+                    context.getBean(ToolbarDataProvider.class);
+
+                    assertThat(context.getBeanFactory().containsSingleton("orders"))
+                            .isFalse();
+                });
     }
 
     @Test

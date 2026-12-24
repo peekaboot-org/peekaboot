@@ -53,7 +53,12 @@ export function render(container, trace, context = {}) {
             el('div', {className: 'pk-gantt-header__timeline'}, ...ticks.map(tick => el('span', {text: tick})))),
         entries));
 
-    const display = {locale: context.locale, timeZone: context.timeZone, logsBySpan: logsBySpan(trace.data.logs)};
+    const display = {
+        locale: context.locale,
+        timeZone: context.timeZone,
+        sqlStudioLink: context.sqlStudioLink,
+        logsBySpan: logsBySpan(trace.data.logs)
+    };
     tops.forEach(top => renderSpanEntries(entries, top, 0, traceStart, totalDuration, display));
 
     // Collapsed by default: the subtree's work is not what the caller waited for, so it
@@ -265,7 +270,7 @@ function renderSpanEntries(container, span, depth, traceStart, totalDuration, di
     entry.append(row);
     PANEL_BUILDERS.set(entry, {
         [attrsId]: () => attrsPanel(span, kind, attrsId),
-        [queryId]: () => queryPanel(span, queryId, display.locale),
+        [queryId]: () => queryPanel(span, queryId, display),
         [logsId]: () => logsPanel(span, display, logsId)
     });
     container.appendChild(entry);
@@ -448,10 +453,10 @@ function errorSection(span) {
 }
 
 /** The statement (statement-view.js), plus the row count of the result-set span RowCounts paired to it - opened by the row's query toggle. */
-function queryPanel(span, queryId, locale) {
+function queryPanel(span, queryId, {locale, sqlStudioLink}) {
     return el('div', {className: 'pk-span-panel pk-span-panel--query', attrs: {id: queryId}},
         span.rowCount != null ? el('span', {className: 'pk-span-row-count', text: formatCount(span.rowCount, 'row', {locale})}) : null,
-        statementView(span.statement, span.tags, {locale}));
+        statementView(span.statement, span.tags, {locale, action: sqlStudioLink?.(span.spanId)}));
 }
 
 /** The span's logs as the Logs tab shows them, stack trace included, from the trace's flat list the row's toggle counts. Opened by that toggle. */

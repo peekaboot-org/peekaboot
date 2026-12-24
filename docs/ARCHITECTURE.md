@@ -2339,7 +2339,10 @@ style, `FormatStyle.BASIC`, each statement of a batch on its own) and then maske
 formatter throws, which `BasicFormatterImpl` does on unbalanced closing parentheses. `parameters` are
 the masked literals of `peekaboot.query.parameters`, empty when the tag is absent or malformed.
 `omittedParameterSets` is the count of `peekaboot.query.omitted-parameter-sets`, 0 when that tag
-is absent or not a count. Formatting runs before masking so masking sees the values it sees in the raw text.
+is absent or not a count. `incomplete` is true where the span has
+`peekaboot.db.query.masked-to-the-end` or its SQL, or one statement of a batch, was cut at the
+store's character limit.
+Formatting runs before masking so masking sees the values it sees in the raw text.
 
 The statement tags and the parameter tags are dropped from `SpanNode.tags` rather than served a
 second time beside the statement. A summary's tree keeps them and is never served. A
@@ -2383,7 +2386,9 @@ prepared statement whatever `jdbc.datasource-proxy.include-parameter-values` say
 
 It adds them as one high-cardinality key, `peekaboot.query.parameters`
 (`QueryParameterTags.PARAMETERS_TAG`): a JSON array of parameter sets, one per batch entry, each
-an array of SQL literals (`SqlLiterals`).
+an array of SQL literals (`SqlLiterals`). A value whose class has no literal form, such as an
+`Array`, a `Clob` or a stream, is its `toString()` in quotes and ends with `/* not a literal */`.
+SQL Studio puts no value with such a comment into a statement.
 Values bound by name are skipped, and a statement without parameters gets no key. A filter runs in
 `Observation.stop()` before any handler's `onStop`, so the tracing handler tags the span with it.
 
@@ -2391,7 +2396,8 @@ A date, time or timestamp bound with a `Calendar` is written as the clock of tha
 shows it. Where that zone's offset at that moment is not the JVM's, the literal ends with it, as in
 `'2026-09-29T09:00' /* UTC+00:00 */`. The bare literal is what a `timestamp` column holds, but
 PostgreSQL's driver sends the instant, and a `timestamptz` column reads the bare literal in the
-session's zone (`CalendarBoundTimesIT`).
+session's zone (`CalendarBoundTimesIT`). SQL Studio fills such a value, without the comment, only on
+H2, MySQL and MariaDB, whose drivers send the clock alone.
 
 The key sits on the real span, unmasked. An application that also exports its traces, over OTLP
 say, exports the bind values with them; masking applies only where Peekaboot serves a trace.

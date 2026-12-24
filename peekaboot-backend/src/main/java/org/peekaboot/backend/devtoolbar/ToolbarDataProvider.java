@@ -28,19 +28,27 @@ public class ToolbarDataProvider {
 
     private final PeekabootTracingProperties tracingProperties;
     private final MaskingEngine maskingEngine;
+    private final boolean sqlStudio;
 
-    public ToolbarDataProvider(PeekabootTracingProperties tracingProperties, MaskingEngine maskingEngine) {
+    /** @param sqlStudio whether the application serves SQL Studio, which the overlay then links a query to */
+    public ToolbarDataProvider(
+            PeekabootTracingProperties tracingProperties, MaskingEngine maskingEngine, boolean sqlStudio) {
         this.tracingProperties = tracingProperties;
         this.maskingEngine = maskingEngine;
+        this.sqlStudio = sqlStudio;
     }
 
     /**
-     * The effective thresholds and the mask literal, under the names {@code /api/features}
-     * publishes them: the bar never fetches that endpoint, and the overlay it opens colours
-     * and highlights by these.
+     * The effective thresholds, the mask literal and whether SQL Studio is served, under the names
+     * {@code /api/features} publishes them: the bar never fetches that endpoint, and the overlay it
+     * opens colours, highlights and links by these.
      */
     record ToolbarFeatures(
-            long slowSpanThresholdMs, long verySlowSpanThresholdMs, long slowQueryThresholdMs, String maskLiteral) {}
+            long slowSpanThresholdMs,
+            long verySlowSpanThresholdMs,
+            long slowQueryThresholdMs,
+            String maskLiteral,
+            boolean sqlStudio) {}
 
     /** What toolbar.js shows for the request the page came from. */
     record ToolbarSummary(
@@ -77,7 +85,8 @@ public class ToolbarDataProvider {
                 tracingProperties.getSlowSpanThreshold().toMillis(),
                 tracingProperties.getVerySlowSpanThreshold().toMillis(),
                 tracingProperties.getSlowQueryThreshold().toMillis(),
-                MaskingEngine.MASK_LITERAL);
+                MaskingEngine.MASK_LITERAL,
+                sqlStudio);
     }
 
     private static final class ScriptSafeEscapes extends CharacterEscapes {

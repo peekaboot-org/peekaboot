@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {explainRefusal, timingsRefusal} from '../../main/resources/META-INF/peekaboot/ui/dashboard/tabs/sql-studio.js';
+import {explainRefusal, replacesAnother, timingsRefusal} from '../../main/resources/META-INF/peekaboot/ui/dashboard/tabs/sql-studio.js';
 
 const MYSQL = {product: 'MYSQL', explain: 'TREE', timings: true, explainsChanges: false};
 const MYSQL_ONLY_SELECT = 'MySQL explains only SELECT here, because Explain runs read-only.';
@@ -30,3 +30,12 @@ test('a database without an explain says so for every statement', () => {
 
 ['', 'sel', 'select 1', ' (SELECT 1)', 'select*from a', '/* x */ delete from a', 'with a as (select 1) select * from a'].forEach(sql =>
     test(`the server decides on real timings: '${sql}'`, () => assert.equal(timingsRefusal(sql), null)));
+
+test('a query replaces only another statement', () => {
+    assert.equal(replacesAnother('select 1', 'select 2'), true);
+    assert.equal(replacesAnother('select 1 ', 'select 1'), true);
+    ['', ' \n\t'].forEach(blank => assert.equal(replacesAnother(blank, 'select 1'), false));
+    // as the editor gives it back
+    ['select 1\nfrom a', 'select 1\r\nfrom a', 'select 1\rfrom a'].forEach(sql =>
+        assert.equal(replacesAnother('select 1\nfrom a', sql), false));
+});

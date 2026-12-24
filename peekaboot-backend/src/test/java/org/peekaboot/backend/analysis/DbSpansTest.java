@@ -240,7 +240,7 @@ class DbSpansTest {
         assertThat(DbSpans.isQuery(node("s1")
                         .kind(Span.Kind.CLIENT)
                         .tags(Map.of("jdbc.datasource.name", "primary"))
-                        .statement(new SqlStatement("SELECT 1", null, List.of(), 0))
+                        .statement(new SqlStatement("SELECT 1", null, List.of(), 0, false))
                         .build()))
                 .isTrue();
     }

@@ -171,7 +171,7 @@ class ToolbarShellTest {
     /** The filter encodes the fragment with the page's charset, and a character that charset lacks arrives as "?". */
     @Test
     void theFragmentIsAsciiWhateverItCarries() {
-        String blob = new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine())
+        String blob = new ToolbarDataProvider(new PeekabootTracingProperties(), new MaskingEngine(), false)
                 .getToolbarSummaryJson(BASE_PATH, "GET", "/café", 200, null);
 
         assertThat(shell.render(BASE_PATH, blob)).matches("\\p{ASCII}*");

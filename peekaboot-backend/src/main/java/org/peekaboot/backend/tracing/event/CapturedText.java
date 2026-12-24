@@ -1,6 +1,7 @@
 package org.peekaboot.backend.tracing.event;
 
 import java.util.function.IntPredicate;
+import java.util.regex.Pattern;
 import org.peekaboot.backend.text.CountFormat;
 
 /** The one bound on a text Peekaboot captures whole: a span's tag value, an exception's message, a log line's message. */
@@ -22,6 +23,9 @@ public final class CapturedText {
     /** What a value sits between in text without whitespace, compact JSON above all. */
     private static final String VALUE_DELIMITERS = "\"',";
 
+    /** How {@link #cap} ends a text it cut. */
+    private static final Pattern CUT_NOTE = Pattern.compile("\\.\\.\\. \\d+ characters? omitted$");
+
     private CapturedText() {}
 
     /**
@@ -38,6 +42,12 @@ public final class CapturedText {
         }
         String head = headOfWholeWords(text);
         return head + "... " + CountFormat.of(text.length() - head.length(), "character") + " omitted";
+    }
+
+    /** Whether {@link #cap} cut {@code text}, which its note at the end tells. */
+    public static boolean isCut(String text) {
+        return text.length() > MAX_LENGTH - MAX_BACK_OFF
+                && CUT_NOTE.matcher(text).find();
     }
 
     private static String headOfWholeWords(String text) {

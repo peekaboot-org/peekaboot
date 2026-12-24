@@ -383,12 +383,12 @@ datasource-proxy's `jdbc.datasource.name`, null when neither is tagged.
 `view=full`.
 
 ### SQL Statement
-`SqlStatement(text, formatted, parameters, omittedParameterSets)` is the statement a query span
+`SqlStatement(text, formatted, parameters, omittedParameterSets, incomplete)` is the statement a query span
 carries, served as `SpanNode.statement` and `QueryInfo.statement` and null on every other span. Every part is masked.
 `text` is the SQL as captured, `formatted` the same SQL laid out by `SqlFormatter` (null when
 none is available or it could not lay the SQL out), and `parameters` the bind values as SQL
 literals, one list per parameter set. `omittedParameterSets` counts the sets a capped batch
-left out of that list. The Spans and Queries tabs both render it through `trace-detail/statement-view.js`: SQL with the controls of `shared/sql-view.js`, a Redis statement as plain text.
+left out of that list. `incomplete` says that a part of the SQL itself is missing. The Spans and Queries tabs both render it through `trace-detail/statement-view.js`: SQL with the controls of `shared/sql-view.js`, a Redis statement as plain text.
 
 ## The word "insights"
 

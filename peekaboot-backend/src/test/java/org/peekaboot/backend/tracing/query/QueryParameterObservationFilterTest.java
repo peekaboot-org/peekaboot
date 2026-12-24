@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
+import java.io.StringReader;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.sql.Blob;
 import java.sql.CallableStatement;
+import java.sql.Clob;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -235,6 +238,31 @@ class QueryParameterObservationFilterTest {
         }
 
         assertThat(parameterSets()).containsExactly(stored);
+    }
+
+    /** The driver's own text of such a value reads well, yet the database would take it for a plain string. */
+    @Test
+    void marksADriverObjectAsNoLiteral() throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement select = connection.prepareStatement(
+                        "SELECT CAST(? AS INT ARRAY), CAST(? AS CLOB), CAST(? AS BLOB), CAST(? AS CLOB)")) {
+            Clob clob = connection.createClob();
+            clob.setString(1, "a note");
+            Blob blob = connection.createBlob();
+            blob.setBytes(1, new byte[] {1});
+            select.setArray(1, connection.createArrayOf("INTEGER", new Object[] {1, 2}));
+            select.setClob(2, clob);
+            select.setBlob(3, blob);
+            select.setCharacterStream(4, new StringReader("a note"));
+            select.executeQuery();
+        }
+
+        assertThat(parameterSets()).singleElement().satisfies(literals -> {
+            assertThat(literals)
+                    .hasSize(4)
+                    .allSatisfy(literal -> assertThat(literal).startsWith("'").endsWith("' /* not a literal */"));
+            assertThat(literals.getFirst()).contains("ARRAY [1, 2]");
+        });
     }
 
     @Test

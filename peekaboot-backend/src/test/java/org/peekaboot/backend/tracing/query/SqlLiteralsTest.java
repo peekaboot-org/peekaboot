@@ -45,7 +45,8 @@ class SqlLiteralsTest {
                 Arguments.of(LocalDate.of(2026, 9, 29), "'2026-09-29'"),
                 Arguments.of(Instant.parse("2026-09-29T08:15:30Z"), "'2026-09-29T08:15:30Z'"),
                 Arguments.of(new byte[] {0x0A, (byte) 0xFF}, "X'0AFF'"),
-                Arguments.of(List.of(1, 2), "'[1, 2]'"));
+                Arguments.of(List.of(1, 2), "'[1, 2]' /* not a literal */"),
+                Arguments.of(Duration.ofSeconds(5), "'PT5S' /* not a literal */"));
     }
 
     @ParameterizedTest

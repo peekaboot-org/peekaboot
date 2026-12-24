@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.microsoft.playwright.Page;
 import com.microsoft.playwright.TimeoutError;
 import java.util.List;
 import java.util.Objects;
@@ -23,6 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired;
  * traces.
  */
 class ContextPathToolbarIT extends ContextPathTestBase {
+
+    private static final String SQL_STUDIO_LINK = ".pk-sql__actions a";
 
     private static final String NETWORK_CHANGED = "net::ERR_NETWORK_CHANGED";
 
@@ -78,6 +81,22 @@ class ContextPathToolbarIT extends ContextPathTestBase {
 
         assertThat(failedPeekabootRequests).isEmpty();
         assertThat(pageErrors).isEmpty();
+    }
+
+    /** The one link that leads from an application page into the dashboard with an address of its own. */
+    @Test
+    void aQueryOpensInSqlStudioBehindTheContextPath() {
+        openPersonsPage();
+        awaitQueryCountOnTheBar();
+        toolbar.openOverlay();
+        overlay.openTab("queries");
+        overlay.waitFor(SQL_STUDIO_LINK);
+
+        Page opened = page.context().waitForPage(() -> overlay.click(SQL_STUDIO_LINK));
+        opened.waitForSelector(SqlStudioPage.NOTE + ":text('Opened from a trace')");
+
+        assertThat(opened.url()).startsWith(baseUrl + CONTEXT_PATH + "/peekaboot/");
+        assertThat(opened.inputValue(SqlStudioPage.EDITOR)).containsIgnoringCase("person");
     }
 
     /**

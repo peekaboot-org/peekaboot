@@ -38,8 +38,7 @@ final class RepeatedQueries {
     /** Text masked from some point to the end matches any statement that starts the same way. */
     private static boolean hasAComparableStatement(SpanNode query) {
         Map<String, String> tags = query.tags();
-        return query.statement() != null
-                && (tags == null || !"true".equals(tags.get(MaskedQueryTextTag.MASKED_TO_THE_END_KEY)));
+        return query.statement() != null && !MaskedQueryTextTag.isMaskedToTheEnd(tags);
     }
 
     private static RepeatedQueryIssue issue(SpanNode parent, String statement, List<SpanNode> queries, int threshold) {
