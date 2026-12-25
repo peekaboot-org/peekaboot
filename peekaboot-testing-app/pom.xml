@@ -27,7 +27,7 @@
         <!-- duplicated from peekaboot-parent (different parent pom) -->
         <pmd.version>7.30.0</pmd.version>
         <!-- duplicated from peekaboot-parent (different parent pom) -->
-        <errorprone.version>2.53.0</errorprone.version>
+        <errorprone.version>2.54.0</errorprone.version>
         <!-- the compiler arguments below carry the root pom's placeholder; no module here sets a flag -->
         <errorprone.extraArgs/>
         <!-- duplicated from peekaboot-parent (different parent pom) -->

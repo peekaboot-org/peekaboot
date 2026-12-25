@@ -47,7 +47,7 @@
              bump both in one pull request. -->
         <pmd.version>7.30.0</pmd.version>
         <!-- A property, so the Gradle build reads it instead of spelling a second copy. -->
-        <errorprone.version>2.53.0</errorprone.version>
+        <errorprone.version>2.54.0</errorprone.version>
         <!-- Error Prone takes its flags in the -Xplugin argument itself, so a module that needs one sets this. -->
         <errorprone.extraArgs/>
         <checkstyle.version>14.5.0</checkstyle.version>

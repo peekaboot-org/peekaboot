@@ -99,7 +99,7 @@ class ComposedConditionsTest {
                 combinations.add(combination);
             }
         }
-        return combinations;
+        return List.copyOf(combinations);
     }
 
     @Configuration(proxyBeanMethods = false)

@@ -92,7 +92,7 @@ public class RuntimeMapper {
                 result.add(StorageInfo.of(path, total, free));
             }
         }
-        return result;
+        return List.copyOf(result);
     }
 
     private long getLongValue(Map<String, Object> map, String key) {

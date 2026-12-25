@@ -104,7 +104,7 @@ record TraceFilter(
         for (String token : rootActionType.split(",", -1)) {
             types.add(RequestParameters.enumValue("rootActionType", RootActionType.class, token, EVERY_TYPE_ALONE));
         }
-        return types;
+        return Collections.unmodifiableSet(types);
     }
 
     /** Parses a comma-separated list of {@link CallType} names, refusing a name it does not know. */
@@ -116,7 +116,7 @@ record TraceFilter(
         for (String token : callType.split(",", -1)) {
             types.add(RequestParameters.enumValue("callType", CallType.class, token));
         }
-        return types;
+        return Collections.unmodifiableSet(types);
     }
 
     /** Whether the request narrowed the listing at all. A request naming no type still gets the default view's filter. */

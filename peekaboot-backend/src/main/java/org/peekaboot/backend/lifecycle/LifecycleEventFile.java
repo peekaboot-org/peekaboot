@@ -75,7 +75,7 @@ public final class LifecycleEventFile {
         if (skipped > 0) {
             log.debug("Peekaboot lifecycle: skipped {} unreadable line(s) in {}", skipped, file);
         }
-        return events;
+        return List.copyOf(events);
     }
 
     /** Decoded leniently: a byte that is not UTF-8 becomes U+FFFD and costs its own line, not the read. */

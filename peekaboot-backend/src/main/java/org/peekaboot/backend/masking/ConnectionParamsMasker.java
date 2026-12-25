@@ -1,5 +1,6 @@
 package org.peekaboot.backend.masking;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.osslabz.jdbc.JdbcProperty;
@@ -36,7 +37,7 @@ public final class ConnectionParamsMasker {
             String value = entry.getValue() != null ? entry.getValue().value() : null;
             result.put(key, maskedValue(key, value, unmask));
         }
-        return result;
+        return Collections.unmodifiableMap(result);
     }
 
     private String maskedValue(String key, String value, boolean unmask) {

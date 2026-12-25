@@ -155,7 +155,7 @@ final class LocalDevDetector {
                 for (String entry : MANIFEST_ENTRY_SEPARATOR.split(classPath.trim(), -1)) {
                     resolvedFilePath(jarUri, entry).ifPresent(paths::add);
                 }
-                return paths;
+                return List.copyOf(paths);
             } catch (IOException e) {
                 return List.of();
             }

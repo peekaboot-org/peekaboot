@@ -75,7 +75,7 @@ final class DuplicateFolds {
                 it.remove();
             }
         }
-        return absorbed;
+        return List.copyOf(absorbed);
     }
 
     /** Forgets an evicted span: its place under its parent, its children entry, every redirect into it. */

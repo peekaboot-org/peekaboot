@@ -1,6 +1,7 @@
 package org.peekaboot.backend.insights;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -54,7 +55,7 @@ record InsightsDataQuery(
             }
             ids.add(id.strip());
         }
-        return ids;
+        return Collections.unmodifiableSet(ids);
     }
 
     /**

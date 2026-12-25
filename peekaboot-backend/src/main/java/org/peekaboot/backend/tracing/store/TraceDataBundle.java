@@ -548,7 +548,7 @@ public class TraceDataBundle {
                 entries.add(stored);
             }
         }
-        return entries;
+        return List.copyOf(entries);
     }
 
     public RequestCompletedEvent request() {

@@ -1,5 +1,6 @@
 package org.peekaboot.backend.lifecycle;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -30,6 +31,6 @@ final class InfoEntries {
                 sorted.put(entry.getKey(), entry.getValue());
             }
         });
-        return new LinkedHashMap<>(sorted);
+        return Collections.unmodifiableMap(new LinkedHashMap<>(sorted));
     }
 }

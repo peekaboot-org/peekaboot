@@ -1,5 +1,6 @@
 package org.peekaboot.backend.tracing.store;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +56,6 @@ final class SpanDuplicateMatcher {
         }
         Map<String, String> filtered = new HashMap<>(tags);
         SERVICE_IDENTIFIER_KEYS.forEach(filtered::remove);
-        return filtered;
+        return Collections.unmodifiableMap(filtered);
     }
 }
