@@ -301,6 +301,16 @@ class TraceApiClient {
                 .orElseThrow(() -> new AssertionError("trace " + traceId + " is not listed in " + listing));
     }
 
+    /** The row of the routes listing for {@code method} {@code route}; fails naming the listing when there is none. */
+    static JsonNode routeRowOf(JsonNode routes, String method, String route) {
+        return routes.path("routes")
+                .valueStream()
+                .filter(row -> method.equals(row.path("method").asString(""))
+                        && route.equals(row.path("route").asString("")))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no row for " + method + " " + route + " in " + routes));
+    }
+
     private static String randomHex(int bytes) {
         byte[] random = new byte[bytes];
         ThreadLocalRandom.current().nextBytes(random);

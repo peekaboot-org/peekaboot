@@ -4,6 +4,7 @@ import io.micrometer.tracing.Tracer;
 import jakarta.persistence.EntityManager;
 import javax.sql.DataSource;
 import org.peekaboot.fixtures.DigestFixtureController;
+import org.peekaboot.fixtures.HeldConnectionFixtureController;
 import org.peekaboot.fixtures.HeldRequestController;
 import org.peekaboot.fixtures.LateSpanController;
 import org.peekaboot.fixtures.LiteralStatementsFixtureController;
@@ -18,11 +19,15 @@ import org.peekaboot.fixtures.StoredProcedureFixtureController;
 import org.peekaboot.fixtures.ValidationFixtureController;
 import org.peekaboot.fixtures.VisitorMarkupController;
 import org.peekaboot.testingapp.integration.NestedConfigPropertiesFixture;
+import org.peekaboot.testingapp.order.LocalPortSupplier;
+import org.peekaboot.testingapp.repository.OrderRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.web.client.RestClient;
 
 /**
  * Every test-only bean the ITs assert against, in one place. A class that names its own fixture
@@ -111,5 +116,14 @@ public class SharedFixturesConfig {
     @Bean
     StoredProcedureFixtureController storedProcedureFixtureController(@Qualifier("inventory") DataSource inventory) {
         return new StoredProcedureFixtureController(inventory);
+    }
+
+    @Bean
+    HeldConnectionFixtureController heldConnectionFixtureController(
+            OrderRepository orders,
+            PlatformTransactionManager transactionManager,
+            RestClient.Builder restClientBuilder,
+            LocalPortSupplier localPort) {
+        return new HeldConnectionFixtureController(orders, transactionManager, restClientBuilder, localPort);
     }
 }

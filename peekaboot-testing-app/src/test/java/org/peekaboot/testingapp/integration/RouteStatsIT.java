@@ -44,15 +44,6 @@ class RouteStatsIT extends TestingAppITBase {
                 .toList();
     }
 
-    private static JsonNode rowOf(JsonNode routes, String method, String route) {
-        return routes.path("routes")
-                .valueStream()
-                .filter(row -> method.equals(row.path("method").asString(""))
-                        && route.equals(row.path("route").asString("")))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no row for " + method + " " + route + " in " + routes));
-    }
-
     /**
      * One test sends every request this route sees, in an order that tells the newest failure from
      * the first. The slow request goes last, so no request newer than it can also run slow.
@@ -69,7 +60,7 @@ class RouteStatsIT extends TestingAppITBase {
         List<String> sent = List.of(firstError, firstNotFound, ok, latestError, secondNotFound, thirdNotFound, slow);
 
         JsonNode routes = api.getJson("/peekaboot/api/routes");
-        JsonNode row = rowOf(routes, "GET", ROUTE);
+        JsonNode row = TraceApiClient.routeRowOf(routes, "GET", ROUTE);
         long[] durationsMs = sent.stream()
                 .mapToLong(traceId -> summaryOf(traceId).path("durationMs").asLong())
                 .sorted()
@@ -113,7 +104,8 @@ class RouteStatsIT extends TestingAppITBase {
         JsonNode routes = api.getJson("/peekaboot/api/routes");
 
         assertThat(route).isEqualTo("/**");
-        assertThat(rowOf(routes, "GET", route).path("count").asInt()).isPositive();
+        assertThat(TraceApiClient.routeRowOf(routes, "GET", route).path("count").asInt())
+                .isPositive();
     }
 
     /** The static-resource handler takes a POST no controller matched as well, and answers it with a 404. */
@@ -130,6 +122,9 @@ class RouteStatsIT extends TestingAppITBase {
         assertThat(request.path("method").asString()).isEqualTo("POST");
         assertThat(request.path("route").asString()).isEqualTo("/**");
         assertThat(request.path("statusCode").asInt()).isEqualTo(404);
-        assertThat(rowOf(routes, "POST", "/**").path("count").asInt()).isPositive();
+        assertThat(TraceApiClient.routeRowOf(routes, "POST", "/**")
+                        .path("count")
+                        .asInt())
+                .isPositive();
     }
 }

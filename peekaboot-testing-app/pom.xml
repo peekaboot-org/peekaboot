@@ -67,7 +67,7 @@
              runs it in its own JVM. -->
         <peekaboot.it.otel-conventions>otel-conventions</peekaboot.it.otel-conventions>
         <!-- The SQL and trace *ITs, rerun without the OpenTelemetry JDBC module (failsafe execution plain-jdbc, Gradle plainJdbcIntegrationTest). -->
-        <peekaboot.it.plain-jdbc>**/JdbcObservationModeIT.java, **/OrderTraceCaptureIT.java, **/QueryParameterCaptureIT.java, **/PoolMaintenanceTraceCaptureIT.java, **/MultiDataSourceTraceIT.java, **/OrderStatisticsIT.java, **/TraceSummaryIT.java, **/RequestAndQueryMaskingIT.java, **/DashboardTraceViewIT.java, **/SqlStatementViewIT.java, **/SqlStudioFromTraceIT.java, **/CalendarBoundTimesIT.java</peekaboot.it.plain-jdbc>
+        <peekaboot.it.plain-jdbc>**/JdbcObservationModeIT.java, **/OrderTraceCaptureIT.java, **/QueryParameterCaptureIT.java, **/PoolMaintenanceTraceCaptureIT.java, **/MultiDataSourceTraceIT.java, **/OrderStatisticsIT.java, **/TraceSummaryIT.java, **/RequestAndQueryMaskingIT.java, **/DashboardTraceViewIT.java, **/SqlStatementViewIT.java, **/SqlStudioFromTraceIT.java, **/CalendarBoundTimesIT.java, **/ConnectionHeldIT.java, **/ConnectionHeldOpenInViewIT.java</peekaboot.it.plain-jdbc>
         <!-- A property, not an inline version: the CI workflows key their browser cache on it. -->
         <playwright.version>1.65.2</playwright.version>
         <!-- The JSON Schema validator OpenApiContractIT checks the API's answers with. -->
