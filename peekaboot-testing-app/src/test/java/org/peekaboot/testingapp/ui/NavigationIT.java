@@ -42,6 +42,8 @@ class NavigationIT extends SeededPersonTestBase {
             "partner-feed-import -> GET /orders/import",
             "unknown-product -> POST /api/orders {\"customerId\":1,\"sku\":\"NO-SUCH-PRODUCT\",\"quantity\":1}",
             "out-of-stock -> POST /api/orders {\"customerId\":1,\"sku\":\"GADGET-1\",\"quantity\":100000}",
+            "goods-receipt -> POST /goods-receipts?sku=WIDGET-1&quantity=24"
+                    + "&deliveryNote=Two+pallets+from+the+Tuesday+truck,+one+corner+damaged | page /goods-receipts",
             "forward -> GET /people | page /people",
             "slow-report -> GET /api/orders/1/report",
             "json-vs-view -> GET /api/person/all | page /persons",

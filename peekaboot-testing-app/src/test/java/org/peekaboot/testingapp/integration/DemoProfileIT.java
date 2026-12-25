@@ -410,8 +410,17 @@ class DemoProfileIT {
                         .query(String.class)
                         .list()
                         .contains("REFUNDED"));
+        LinkedMultiValueMap<String, String> received = new LinkedMultiValueMap<>();
+        received.add("sku", "WIDGET-2");
+        received.add("quantity", "24");
+        assertThat(api.postForm("/goods-receipts", received).getStatusCode()).isEqualTo(HttpStatus.FOUND);
 
         reset.reset();
+
+        assertThat(orders.sql("SELECT count(*) FROM goods_receipt")
+                        .query(Long.class)
+                        .single())
+                .isZero();
 
         assertThat(orders.sql("SELECT count(*) FROM return_request")
                         .query(Long.class)

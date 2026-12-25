@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.microsoft.playwright.APIResponse;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
@@ -23,6 +24,7 @@ import org.peekaboot.testingapp.entity.Person;
 import org.peekaboot.testingapp.integration.OrderFixtures;
 import org.peekaboot.testingapp.integration.ProfileServiceSidecar;
 import org.peekaboot.testingapp.integration.ScheduledJobs;
+import org.peekaboot.testingapp.integration.ServerTiming;
 import org.peekaboot.testingapp.integration.StartsContainers;
 import org.peekaboot.testingapp.integration.TrackingFixtures;
 import org.peekaboot.testingapp.order.NewOrder;
@@ -147,6 +149,19 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
     @MethodSource("pageScenarios")
     void aScenarioPageShowsItsBanner(Scenario scenario) {
         new ScenarioWalk(this).assertPageShowsItsBanner(scenario);
+    }
+
+    /** The goods receipt card provokes H2's wording of the refusal, which logback-test.xml keeps off the console. */
+    @Test
+    void theRefusedReceiptIsLoggedOnItsTrace() {
+        String path = catalogue.byId("goods-receipt").orElseThrow().run().path();
+
+        APIResponse refused = page.request().post(baseUrl + path);
+
+        awaitTrace(
+                ServerTiming.traceId(refused.headers().get("server-timing")),
+                "trace => ['HHH000247: ErrorCode: 22001', 'Value too long for column']"
+                        + ".every(start => trace.data.logs.some(log => log.message.startsWith(start)))");
     }
 
     @ParameterizedTest(name = "{0}")

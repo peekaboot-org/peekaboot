@@ -246,6 +246,20 @@ public class ScenarioCatalogue {
                     focus("issue:CLIENT_ERROR", "request"),
                     null),
             new Scenario(
+                    "goods-receipt",
+                    Theme.FAILURES,
+                    "Goods receipt that fails halfway",
+                    "Raises the stock in one database, then writes the receipt to another, where a delivery note too long for its column fails. No transaction spans both, so the stock stays raised and every further try raises it again.",
+                    List.of("Errors", "Two datasources", "Transactions"),
+                    post(
+                            "/goods-receipts?sku=WIDGET-1&quantity=24"
+                                    + "&deliveryNote=Two+pallets+from+the+Tuesday+truck,+one+corner+damaged",
+                            null,
+                            500),
+                    page("/goods-receipts", "/goods-receipts", Map.of()),
+                    focus("cause", "spans"),
+                    null),
+            new Scenario(
                     "forward",
                     Theme.REQUESTS,
                     "Forward: a nested dispatch",
@@ -306,6 +320,7 @@ public class ScenarioCatalogue {
     public ScenarioCatalogue(
             @Value("${app.messaging.enabled:false}") boolean messagingEnabled,
             @Value("${app.showcase.tracking:true}") boolean trackingListed) {
+
         this.scenarios = Stream.concat(
                         Stream.of(placeOrder(messagingEnabled)),
                         AFTER_PLACE_ORDER.stream()

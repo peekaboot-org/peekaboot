@@ -13,6 +13,7 @@ import org.springframework.web.util.UrlPathHelper;
 @ControllerAdvice(
         basePackages = {
             "org.peekaboot.testingapp.controller",
+            "org.peekaboot.testingapp.inventory",
             "org.peekaboot.testingapp.order",
             "org.peekaboot.testingapp.returns",
             "org.peekaboot.testingapp.tracking"

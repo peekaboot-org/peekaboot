@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Goods receipt</title>
+    <style th:replace="~{fragments/styles :: pageStyles}"></style>
+</head>
+<body>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
+    <h1>Goods receipt</h1>
+    <p th:if="${error != null}" role="alert" th:text="${error}"></p>
+    <form id="goods-receipt-form" method="post" th:action="@{/goods-receipts}">
+        <label for="sku">Product</label>
+        <select id="sku" name="sku">
+            <option th:each="product : ${products}" th:value="${product.sku}" th:selected="${product.sku == sku}"
+                    th:text="|${product.sku} ${product.name}|"></option>
+        </select>
+        <label for="quantity">Quantity</label>
+        <input id="quantity" name="quantity" type="number" min="1" th:max="${maxQuantity}" required th:value="${quantity}">
+        <label for="deliveryNote">Delivery note</label>
+        <input id="deliveryNote" name="deliveryNote" th:value="${deliveryNote}">
+        <p><button type="submit">Book receipt</button></p>
+    </form>
+    <h2>Stock</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Stock">
+        <table>
+            <thead>
+                <tr><th>Product number</th><th>Product</th><th>In stock</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="product : ${products}">
+                    <td th:text="${product.sku}"></td>
+                    <td th:text="${product.name}"></td>
+                    <td th:text="${product.quantity}"></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <h2>Latest receipts</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Latest receipts">
+        <table>
+            <thead>
+                <tr><th>Received At</th><th>Product number</th><th>Quantity</th><th>Delivery note</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="receipt : ${receipts}">
+                    <td th:text="${receipt.receivedAt}"></td>
+                    <td th:text="${receipt.sku}"></td>
+                    <td th:text="${receipt.quantity}"></td>
+                    <td th:text="${receipt.deliveryNote}"></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
+</body>
+</html>

@@ -48,8 +48,8 @@ an "Orders placed" panel and Overview tile over the `testingapp.orders.placed` c
 ### Demo endpoints
 
 A small order domain (`CustomerOrder`/`OrderLine` and a `CartLine` cart, seeded by `V3` to `V6`,
-priced from the inventory's `product` table), the parcel `tracking_event` table of `V7` and the
-`return_request` table of `V8` exist purely
+priced from the inventory's `product` table), the parcel `tracking_event` table of `V7`, the
+`return_request` table of `V8` and the `goods_receipt` table of `V9` exist purely
 to give Peekaboot's trace view something worth looking at.
 
 | Endpoint | What it demonstrates |
@@ -65,6 +65,7 @@ to give Peekaboot's trace view something worth looking at.
 | `POST /api/messages/partner` | A message from a partner system without tracing. `PartnerSystem` sends `{"sku":"WIDGET-3","quantity":2}` to `partner.orders` through a template of its own with observation off, so the record carries no trace headers. `PartnerIntake` (group `partner-intake`) reads the SKU's stock in a trace of its own, rooted in its CONSUMER span and listed as Messaging. The record's key is a fresh run key, and the answer waits up to `app.messaging.partner-reply-timeout` (5 s) for that consumer to report its trace: `{"traceId": "..."}`, or 504 when nobody consumed it in time. A record whose key is no run key or whose SKU is malformed is turned away with a `WARN`. |
 | `POST /api/messages/poison` | Publishes an `OrderPlaced` for order 0, which no row backs, on the request thread and answers 202. `FulfilmentListener` fails on it with `UnknownOrderException`; the error handler retries it twice more, 200 ms apart, then logs `dead-lettering orders.placed message PK-POISON` at `ERROR` and publishes it to `orders.placed-dlt`. All three attempts and the dead-letter publish sit in the request's own trace, which lands in Errors with the stack trace in Logs. One poison is worked off at a time: until the error handler gives up on it, or for 30 s should it never arrive, the next answers 429 with a problem detail. |
 | `GET /returns/new?order=PK-1003`, `POST /returns` | A return of an order. The form stores a `return_request` as `REQUESTED` and redirects to `/returns/{id}?via=<traceId>`, which confirms it; an unknown order number or a reason over 200 characters is shown on the form. After the commit the return goes to `returns.requested`, where `RefundListener` (group `refunds`) marks it `REFUNDED`. Order `PK-1003` was never paid, so its refund throws `MissingPaymentReferenceException` on all three attempts and the message goes to `returns.requested-dlt` with one `ERROR` line, all in the trace of the `POST`, which lands in Errors. With messaging off the return is stored and stays `REQUESTED`. |
+| `GET /goods-receipts`, `POST /goods-receipts` | A delivery booked into stock. The page lists each product's stock and the latest 10 receipts. Booking raises the stock on the inventory database with one `UPDATE`, then inserts a `goods_receipt` row on `orders-db`, and no transaction spans the two. Nothing checks the delivery note's length, so one over 40 characters answers 500 on Peekaboot's error page, with the stock already raised; its trace, in Errors, shows the successful `UPDATE` before the failed `INSERT`, and every further try raises the stock again. A quantity outside 1 to 1,000 or an unknown product is shown on the form. A booking redirects to `/goods-receipts?via=<traceId>`. |
 | `GET /persons` | The person lookup behind the page is `@Observed`, so it is a span of its own rather than an anonymous gap above the JDBC spans it triggers, and it logs its result inside that span. Add `?error=true` and the handler logs an `ERROR` of its own. That gives one trace whose logs sit on two different spans, which is what the trace overlay's per-span "N logs" navigation is there to show. |
 | `GET /persons/{id}`, `GET /persons/{id}/edit` | One person, through an `@Observed` lookup by id, so the trace carries a query with one bind parameter under a span of its own. The list's View and Edit buttons lead here; an unknown id answers 404. The detail page calls the profile service and shows the echoed method, URL, `email` argument and the `traceparent` header the server received, whose trace id matches the toolbar's. `?profile=slow` calls `/delay/1.2` and lands the page in the Slow bucket. `?profile=unavailable` calls `/status/503`, so the CLIENT span fails, `ProfileClient` logs a WARN and the section reads "unreachable". Any other value answers 400, and with no URL configured the section reads "not configured". |
 | `PUT /persons/{id}` | The edit form's save, sent as a POST with a hidden `_method=put` (`spring.mvc.hiddenmethod.filter.enabled`). Hibernate flushes one `UPDATE` with four bind parameters when a value changed and none when nothing did, then the page redirects to the detail page with `?via=<traceId>`, naming the save's own trace. |
@@ -183,7 +184,7 @@ the poison message's gate, `DemoProfileSecretsTest` and `DemoLogFileTest` the de
 passwords and log rolling, and `PetClinicPlaywrightVersionTest` that the PetClinic demo pins the
 same Playwright version.
 The ITs activate the `test` profile, which swaps PostgreSQL for in-memory H2 and disables
-Docker Compose, so the suite needs neither Docker nor network access, except in fifteen classes.
+Docker Compose, so the suite needs neither Docker nor network access, except in sixteen classes.
 It also sets `app.messaging.enabled=false`, so no Kafka or mail bean exists and the hub leaves
 the messaging cards out.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
@@ -193,6 +194,7 @@ with it and its dashboard, and `CalendarBoundTimesIT` a PostgreSQL without the a
 `CheckoutTraceIT` starts go-httpbin as the payment service, with Kafka and Mailpit, and
 `CartTraceIT` starts it as a shipping service that refuses.
 `ReturnRefundIT` starts Kafka and Mailpit.
+`GoodsReceiptIT` starts PostgreSQL and MySQL and runs the app on both.
 `LargeDataIT` starts PostgreSQL and runs the app on it with profile `large-data`, seeding 20,000 parcels.
 `MessagingIT`, `MessagingHubIT`, `CheckoutTraceIT` and `ReturnRefundIT` switch messaging on against Kafka and Mailpit,
 which they share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six

@@ -80,6 +80,15 @@ public class InventoryRepository {
                 .single();
     }
 
+    /** Uncached like {@link #stockLevel}, so the page shows what the database holds now. */
+    public List<ProductStock> stockLevels() {
+
+        return jdbcClient
+                .sql("SELECT p.sku, p.name, s.quantity FROM product p JOIN stock s ON s.sku = p.sku ORDER BY p.sku")
+                .query(ProductStock.class)
+                .list();
+    }
+
     /** One batched UPDATE for every SKU, so the trace holds one statement with seven parameter sets. */
     public void restockAll() {
 

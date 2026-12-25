@@ -6,12 +6,15 @@ import com.deque.html.axecore.playwright.AxeBuilder;
 import com.deque.html.axecore.results.AxeResults;
 import com.deque.html.axecore.results.Rule;
 import com.microsoft.playwright.options.ColorScheme;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.testingapp.entity.CustomerOrder;
+import org.peekaboot.testingapp.entity.GoodsReceipt;
 import org.peekaboot.testingapp.integration.OrderFixtures;
 import org.peekaboot.testingapp.integration.TrackingFixtures;
+import org.peekaboot.testingapp.repository.GoodsReceiptRepository;
 import org.peekaboot.testingapp.repository.OrderLineRepository;
 import org.peekaboot.testingapp.repository.OrderRepository;
 import org.peekaboot.testingapp.repository.TrackingEventRepository;
@@ -39,6 +42,9 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
 
     @Autowired
     private OrderLineRepository orderLineRepository;
+
+    @Autowired
+    private GoodsReceiptRepository goodsReceipts;
 
     /** The overlay tabs after its landing Spans tab, each with what it renders once it holds content. */
     private static final Map<String, String> OVERLAY_TAB_CONTENT = Map.of(
@@ -168,6 +174,9 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
         CustomerOrder order = OrderFixtures.seedOrder(orderRepository, orderLineRepository, 1L, "WIDGET-1");
         for (ColorScheme scheme : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
             emulateOsColorScheme(scheme);
+            page.navigate(baseUrl + "/goods-receipts");
+            assertNoViolations("the goods receipt page in " + scheme, sweep());
+
             page.navigate(baseUrl + "/returns/new?order=" + order.getReference());
             assertNoViolations("the return form in " + scheme, sweep());
 
@@ -184,9 +193,16 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
     @Test
     void theScenarioTablesScrollByKeyboardOnAPhone() {
         TrackingFixtures.seedParcel(trackingEvents);
+        seedAReceipt();
         page.setViewportSize(390, 844);
-        for (String path :
-                List.of("/persons", "/orders", "/orders/stats", "/checkout", "/cart", "/tracking/PB-4711-2093")) {
+        for (String path : List.of(
+                "/persons",
+                "/orders",
+                "/orders/stats",
+                "/checkout",
+                "/cart",
+                "/tracking/PB-4711-2093",
+                "/goods-receipts")) {
             page.navigate(baseUrl + path);
 
             assertNoViolations(
@@ -196,6 +212,15 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
                             .withTags(WCAG_AA)
                             .analyze());
         }
+    }
+
+    private void seedAReceipt() {
+        GoodsReceipt receipt = new GoodsReceipt();
+        receipt.setSku("WIDGET-1");
+        receipt.setQuantity(24);
+        receipt.setDeliveryNote("DN-2041");
+        receipt.setReceivedAt(Instant.now());
+        goodsReceipts.save(receipt);
     }
 
     private AxeResults sweep() {

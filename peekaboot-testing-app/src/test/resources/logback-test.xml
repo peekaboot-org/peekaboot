@@ -68,6 +68,11 @@
             <logger>org.peekaboot.testingapp.messaging.MessagingConfiguration</logger>
             <message>dead-lettering returns\.requested message PK-100[13]</message>
         </filter>
+        <!-- GoodsReceiptIT and ScenarioWalkIT send a delivery note too long for its column, on PostgreSQL and H2; each asserts its database's lines on the request's trace. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.hibernate.orm.jdbc.error</logger>
+            <message>(?s)HHH000247: ErrorCode: (0|22001), SQLState: 22001|ERROR: value too long for type character varying\(40\)|Value too long for column "DELIVERY_NOTE .*</message>
+        </filter>
         <!-- OutcomeFixtureController logs on purpose; TraceSummaryIT and TracesTabIT assert the lines on their traces. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
             <logger>org.peekaboot.fixtures.OutcomeFixtureController</logger>
@@ -85,7 +90,7 @@
         <!-- Hides Tomcat's line for every request that ends in an unhandled exception, under its per-instance logger names; Peekaboot still links each to its trace, and ObservationConventionContract asserts one. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
             <logger>org.apache.catalina.core.ContainerBase</logger>
-            <message>Servlet\.service\(\) for servlet \[dispatcherServlet\] in context with path \[\] threw exception .*</message>
+            <message>Servlet\.service\(\) for servlet \[dispatcherServlet\] in context with path \[\] threw exception (?s).*</message>
         </filter>
         <!-- insights-test-panels.yml's absent-subsystem panel names a meter this app lacks, on purpose; InsightsServiceTest asserts the warning. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
