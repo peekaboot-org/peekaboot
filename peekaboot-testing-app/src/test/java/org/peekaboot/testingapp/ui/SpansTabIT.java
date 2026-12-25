@@ -17,6 +17,7 @@ import java.util.Map;
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.domain.api.IssueSeverity;
+import org.peekaboot.backend.domain.trace.ConnectionHeldIssue;
 import org.peekaboot.backend.domain.trace.IssueType;
 import org.peekaboot.backend.domain.trace.IssueUnit;
 import org.peekaboot.backend.domain.trace.RepeatedQueryIssue;
@@ -1646,6 +1647,117 @@ class SpansTabIT extends TraceOverlayTestBase {
                                 "NOT YET INVENTED|pk-badge pk-badge--error|invented\ninvented worse\ninvented again"),
                         "messages",
                         List.of("slow", "repeated", "invented", "repeated again", "invented worse", "invented again")));
+    }
+
+    private static final String HELD_MESSAGE =
+            "This connection of orders-db was held for 883 ms and unused for 814 ms at a stretch, during http post."
+                    + " No other request could use it.";
+
+    private static TracePayloads.SpanPayload heldConnection(String spanId, List<String> callSpanIds) {
+        return span(spanId)
+                .name("connection")
+                .kind(Span.Kind.CLIENT)
+                .tag("jdbc.datasource.name", "orders-db")
+                .durationMs(883)
+                .selfMs(883)
+                .issues(new ConnectionHeldIssue(
+                        IssueType.CONNECTION_HELD,
+                        IssueSeverity.WARNING,
+                        spanId,
+                        814,
+                        100,
+                        IssueUnit.MS,
+                        HELD_MESSAGE,
+                        "orders-db",
+                        883,
+                        814,
+                        callSpanIds));
+    }
+
+    /** A held connection says how long it sat unused, not how long it took, so it is badged and its duration keeps its calm colour. */
+    @Test
+    void aHeldConnectionGetsABadgeAndKeepsItsDuration() {
+        String held = trace(heldConnection("a", List.of())).durationMs(883).json();
+
+        Object facts = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                return {
+                    badges: [...container.querySelectorAll('.pk-gantt-name .pk-badge')]
+                        .map(badge => badge.textContent + '|' + badge.className + '|' + badge.title),
+                    duration: container.querySelector('.pk-gantt-duration').className
+                };
+            })()
+            """, held);
+
+        assertThat(facts)
+                .isEqualTo(Map.of(
+                        "badges",
+                        List.of("CONNECTION HELD|pk-badge pk-badge--warn|" + HELD_MESSAGE),
+                        "duration",
+                        "pk-gantt-duration"));
+    }
+
+    /** Two pools make two connection rows alike, so the row names its pool; any other row keeps its plain name. */
+    @Test
+    void aConnectionRowNamesItsPool() {
+        String pooled = trace(span("root")
+                        .children(heldConnection("a", List.of()), span("b").name("handler")))
+                .json();
+
+        Object facts = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                const name = id => container.querySelector(`.pk-gantt-row[data-span-id="${id}"] .pk-gantt-name__toggle`);
+                return {
+                    connection: name('a').textContent,
+                    connectionLabel: name('a').getAttribute('aria-label'),
+                    other: name('b').textContent + '|' + name('b').getAttribute('aria-label')
+                };
+            })()
+            """, pooled);
+
+        assertThat(facts)
+                .isEqualTo(Map.of(
+                        "connection", "connection · orders-db",
+                        "connectionLabel", "connection · orders-db, client span",
+                        "other", "handler|handler, internal span"));
+    }
+
+    /** The details of a held connection link the calls that ran while it sat unused, each to its own row. */
+    @Test
+    void theHeldConnectionDetailsLinkItsCalls() {
+        String heldAt = stored(id -> List.of(
+                TraceShapes.httpRoot(id, "/orders").at(0, 1000).build(),
+                TestSpans.span(id, "connection")
+                        .parent("root")
+                        .named("connection")
+                        .kind(Span.Kind.CLIENT)
+                        .tag("jdbc.datasource.name", "orders-db")
+                        .tag("jdbc.datasource.pool", "orders-db")
+                        .event("acquired", 5)
+                        .at(5, 895)
+                        .build(),
+                TestSpans.span(id, "call")
+                        .parent("root")
+                        .named("http post")
+                        .kind(Span.Kind.CLIENT)
+                        .at(100, 700)
+                        .build()));
+        openTraceDeepLink(heldAt);
+        overlay.waitFor("#pk-gantt-rows");
+
+        overlay.click(".pk-gantt-row[data-span-id='connection'] .pk-gantt-name__toggle");
+        overlay.waitFor("#pk-span-attrs-connection .pk-span-issues .pk-span-tree-link");
+        Object links = overlay.evaluate("root => [...root.querySelectorAll("
+                + "'#pk-span-attrs-connection .pk-span-issues .pk-span-tree-link')]"
+                + ".map(link => link.dataset.spanId + '|' + link.getAttribute('aria-label'))");
+        overlay.click("#pk-span-attrs-connection .pk-span-issues .pk-span-tree-link");
+
+        assertThat(links).isEqualTo(List.of("call|Show http post in the span tree"));
+        assertThat(awaitJumpLanding()).containsEntry("flashed", "call").containsEntry("focused", "call");
     }
 
     /** A validation failure is the visitor's mistake handled, so its badge takes the calm info tier, below a warning beside it. */

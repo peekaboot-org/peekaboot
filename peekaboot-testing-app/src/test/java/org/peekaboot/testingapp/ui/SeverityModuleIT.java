@@ -50,9 +50,8 @@ class SeverityModuleIT extends PlaywrightTestBase {
     }
 
     /**
-     * The tier is read off the backend's own severity word, so an issue type the frontend has never
-     * heard of still colours, as long as it is measured in milliseconds. A count or a status says
-     * nothing about how long the span took.
+     * The tier is read off the backend's own severity word, but only SLOW, VERY_SLOW and
+     * SLOW_QUERY colour. A count or a status says nothing about how long the span took.
      */
     @Test
     void issueSeverityReportsTheWorstOfASpansLatencyIssues() {
@@ -66,7 +65,8 @@ class SeverityModuleIT extends PlaywrightTestBase {
                 .isEqualTo("very-slow");
         assertThat(evalModule(
                         "severity.js", "m.issueSeverity([{type: 'NOT_YET_INVENTED', severity: 'error', unit: 'ms'}])"))
-                .isEqualTo("very-slow");
+                .as("a type the frontend does not know gets a badge, never a colour")
+                .isEqualTo("");
         assertThat(evalModule(
                         "severity.js",
                         "m.issueSeverity([{type: 'REPEATED_QUERY', severity: 'warning', unit: 'queries'}])"))
@@ -74,6 +74,10 @@ class SeverityModuleIT extends PlaywrightTestBase {
         assertThat(evalModule(
                         "severity.js",
                         "m.issueSeverity([{type: 'CLIENT_ERROR', severity: 'warning', unit: 'status'}])"))
+                .isEqualTo("");
+        assertThat(evalModule(
+                        "severity.js", "m.issueSeverity([{type: 'CONNECTION_HELD', severity: 'warning', unit: 'ms'}])"))
+                .as("a held connection's milliseconds are idle time, not latency")
                 .isEqualTo("");
         assertThat(evalModule("severity.js", "m.issueSeverity([])")).isEqualTo("");
         assertThat(evalModule("severity.js", "m.issueSeverity(undefined)")).isEqualTo("");

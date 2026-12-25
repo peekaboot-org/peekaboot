@@ -21,11 +21,12 @@
  */
 import {el, button} from '../../shared/dom.js';
 import {byKey, formatCount, formatDurationMs, formatTimelineTicks, instantMs} from '../../shared/format.js';
-import {ISSUE_SEVERITIES, issueBadgeVariant, issueSeverity, severityClass} from '../../shared/severity.js';
+import {ISSUE_SEVERITIES, coloursDuration, issueBadgeVariant, issueSeverity, severityClass} from '../../shared/severity.js';
 import {badge} from '../../shared/components.js';
 import {copyableId} from '../../shared/copyable.js';
 import {logEntry, stackTraceParts} from '../../shared/log-entry.js';
 import {statementView} from '../statement-view.js';
+import {spanTreeLink} from '../span-tree-link.js';
 
 const KIND_LABELS = {server: 'Server', client: 'Client', producer: 'Producer', consumer: 'Consumer', internal: 'Internal'};
 
@@ -57,6 +58,8 @@ export function render(container, trace, context = {}) {
         locale: context.locale,
         timeZone: context.timeZone,
         sqlStudioLink: context.sqlStudioLink,
+        goToSpan: context.goToSpan,
+        spanNames: new Map(Array.from(traceSpans(trace), span => [span.spanId, span.name])),
         logsBySpan: logsBySpan(trace.data.logs)
     };
     tops.forEach(top => renderSpanEntries(entries, top, 0, traceStart, totalDuration, display));
@@ -269,7 +272,7 @@ function renderSpanEntries(container, span, depth, traceStart, totalDuration, di
         durationCell(span, totalDuration, display.locale));
     entry.append(row);
     PANEL_BUILDERS.set(entry, {
-        [attrsId]: () => attrsPanel(span, kind, attrsId),
+        [attrsId]: () => attrsPanel(span, kind, attrsId, display),
         [queryId]: () => queryPanel(span, queryId, display),
         [logsId]: () => logsPanel(span, display, logsId)
     });
@@ -285,9 +288,15 @@ function renderSpanEntries(container, span, depth, traceStart, totalDuration, di
         renderSpanEntries(container, child, depth + 1, childrenStart, childrenDuration, display));
 }
 
+/** A connection row names its pool, since a trace can hold connections to several. */
+function displayName(span) {
+    const name = span.name || 'unknown';
+    return span.dataSource ? `${name} · ${span.dataSource}` : name;
+}
+
 function nameCell(span, kind, attrsId, queryId, logsId, hasError, display) {
     const hasChildren = span.children && span.children.length > 0;
-    const name = span.name || 'unknown';
+    const name = displayName(span);
 
     const cell = el('div', {className: 'pk-gantt-name'});
     cell.append(hasChildren
@@ -395,12 +404,12 @@ export function durationText(span, totalDuration, {locale} = {}) {
 }
 
 /**
- * A count or a status says nothing about how long the span took, so those issues get a badge here;
- * the rest colour the duration. A span repeating several statements raises one issue per statement,
+ * Only SLOW, VERY_SLOW and SLOW_QUERY say how long the span took and colour its duration; every
+ * other issue gets a badge here. A span repeating several statements raises one issue per statement,
  * so each type gets one badge whose title lists its issues, and the name keeps its room.
  */
 function issueBadges(issues) {
-    const byType = Map.groupBy((issues || []).filter(issue => issue.unit !== 'ms'), issue => issue.type);
+    const byType = Map.groupBy((issues || []).filter(issue => !coloursDuration(issue)), issue => issue.type);
     return [...byType.values()].map(sameType => badge(issueLabel(sameType[0]), issueBadgeVariant(worstSeverity(sameType)),
         {title: sameType.map(issue => issue.message).join('\n')}));
 }
@@ -417,23 +426,25 @@ function issueLabel(issue) {
 }
 
 /** A span's kind, copyable id, issues, error and tags, opened by its name or track. The backend already keeps the statement tags out (they arrive as span.statement, shown in queryPanel instead), and events sit on the track. */
-function attrsPanel(span, kind, attrsId) {
+function attrsPanel(span, kind, attrsId, display) {
     return el('div', {className: 'pk-span-panel pk-span-panel--attrs', attrs: {id: attrsId}},
         el('div', {className: 'pk-span-details__head'},
             el('span', {className: 'pk-span-details__kind', text: `${KIND_LABELS[kind]} span`}),
             copyableId(span.spanId, {label: 'spanId'})),
-        issueList(span.issues),
+        issueList(span.issues, display),
         errorSection(span),
         tagList(span.tags));
 }
 
-/** Every issue on the span with its sentence, which names the value the badge or the duration colour stands for. */
-function issueList(issues) {
+/** Every issue on the span with its sentence, which names the value the badge or the duration colour stands for, and a link to each call the issue names. */
+function issueList(issues, display) {
     if (!issues?.length) return null;
     return el('ul', {className: 'pk-span-issues', attrs: {'aria-label': 'Issues'}},
         ...issues.map(issue => el('li', {className: 'pk-span-issues__item'},
             badge(issueLabel(issue), issueBadgeVariant(issue.severity)),
-            el('span', {className: 'pk-span-issues__message', text: issue.message}))));
+            el('span', {className: 'pk-span-issues__message', text: issue.message}),
+            ...(issue.callSpanIds || []).map(id => spanTreeLink(id, display.goToSpan,
+                `Show ${display.spanNames.get(id) || id} in the span tree`)))));
 }
 
 /**

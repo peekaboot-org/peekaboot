@@ -45,14 +45,22 @@ const ISSUE_SEVERITY_STYLES = Object.freeze({
 
 export const ISSUE_SEVERITIES = Object.keys(ISSUE_SEVERITY_STYLES);
 
+/** The issue types that say how long a span took; any other type, one the frontend has never heard of included, gets a badge instead. */
+export const DURATION_ISSUE_TYPES = Object.freeze(new Set(['SLOW', 'VERY_SLOW', 'SLOW_QUERY']));
+
+/** Whether an issue colours its span's duration. A held connection is measured in milliseconds too, but of idle time, not of latency. */
+export function coloursDuration(issue) {
+    return DURATION_ISSUE_TYPES.has(issue.type);
+}
+
 /**
  * The worst latency severity among a span's issues, read off each issue's severity. Only an issue
- * measured in milliseconds colours a duration; a repeated query's count says nothing about how
- * long the span took.
+ * that says how long the span took colours a duration; a repeated query's count or a held
+ * connection's idle time say nothing about it.
  */
 export function issueSeverity(issues) {
     const severities = (issues || [])
-        .filter(issue => issue.unit === 'ms')
+        .filter(coloursDuration)
         .map(issue => ISSUE_SEVERITY_STYLES[issue.severity]?.duration || '');
     if (severities.includes('very-slow')) return 'very-slow';
     if (severities.includes('slow')) return 'slow';
