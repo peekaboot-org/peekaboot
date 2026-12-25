@@ -114,6 +114,9 @@ app:
   # PaymentClient's charge, on the same go-httpbin, which answers after the path's seconds.
   payment-service:
     url: http://127.0.0.1:18093/delay/0.8
+  # ShippingRates' server, on the same go-httpbin, at a path that only answers 503.
+  shipping-service:
+    url: http://127.0.0.1:18093/status/503
   # InventoryDataSourceConfiguration's MySQL: compose cannot wire a second DataSource, so it sits on a fixed port.
   datasource:
     inventory:

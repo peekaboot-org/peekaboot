@@ -44,7 +44,7 @@ class CheckoutTraceIT implements MessagingSidecars, ProfileServiceSidecar {
 
     @DynamicPropertySource
     static void paymentOnHttpbin(DynamicPropertyRegistry registry) {
-        registry.add("app.payment-service.url", () -> httpbinUrl() + "/delay/0.8");
+        registry.add("app.payment-service.url", () -> ProfileServiceSidecar.httpbinUrl() + "/delay/0.8");
     }
 
     @BeforeEach
@@ -116,7 +116,7 @@ class CheckoutTraceIT implements MessagingSidecars, ProfileServiceSidecar {
 
         @DynamicPropertySource
         static void paymentFails(DynamicPropertyRegistry registry) {
-            registry.add("app.payment-service.url", () -> httpbinUrl() + "/status/503");
+            registry.add("app.payment-service.url", () -> ProfileServiceSidecar.httpbinUrl() + "/status/503");
         }
 
         @Test
@@ -137,10 +137,6 @@ class CheckoutTraceIT implements MessagingSidecars, ProfileServiceSidecar {
             assertThat(orderRepository.count()).isZero();
             assertThat(orderLineRepository.count()).isZero();
         }
-    }
-
-    private static String httpbinUrl() {
-        return "http://" + HTTPBIN.getHost() + ":" + HTTPBIN.getMappedPort(8080);
     }
 
     /** The one HTTP call the application makes; database spans are CLIENT spans too, without a client.name. */

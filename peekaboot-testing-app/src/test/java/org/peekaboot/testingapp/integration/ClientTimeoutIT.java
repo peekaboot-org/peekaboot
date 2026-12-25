@@ -20,6 +20,7 @@ import org.peekaboot.testingapp.repository.CartLineRepository;
 import org.peekaboot.testingapp.repository.OrderLineRepository;
 import org.peekaboot.testingapp.repository.OrderRepository;
 import org.peekaboot.testingapp.repository.PersonRepository;
+import org.peekaboot.testingapp.shipping.ShippingRates;
 import org.peekaboot.testsupport.LogCapture;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -58,6 +59,7 @@ class ClientTimeoutIT extends TestingAppITBase {
     static void silentServices(DynamicPropertyRegistry registry) {
         registry.add("app.payment-service.url", ClientTimeoutIT::silentUrl);
         registry.add("app.profile-service.url", ClientTimeoutIT::silentUrl);
+        registry.add("app.shipping-service.url", ClientTimeoutIT::silentUrl);
     }
 
     @AfterAll
@@ -93,6 +95,17 @@ class ClientTimeoutIT extends TestingAppITBase {
                     .contains("I/O error on GET request");
         } finally {
             personRepository.delete(person);
+        }
+    }
+
+    @Test
+    void theCartFallsBackToTheFlatRate() {
+        OrderFixtures.fillCart(cartLines);
+
+        try (LogCapture logs = LogCapture.attach(ShippingRates.class)) {
+            assertThat(api.get("/cart")).contains("<td id=\"shipping\">9.90</td>");
+
+            assertThat(logs.events()).hasSize(1);
         }
     }
 

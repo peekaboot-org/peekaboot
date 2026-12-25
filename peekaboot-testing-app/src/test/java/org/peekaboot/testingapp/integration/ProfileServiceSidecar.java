@@ -22,9 +22,12 @@ public interface ProfileServiceSidecar {
                 .waitingFor(Wait.forHttp("/status/200").forPort(8080));
     }
 
+    static String httpbinUrl() {
+        return "http://" + HTTPBIN.getHost() + ":" + HTTPBIN.getMappedPort(8080);
+    }
+
     @DynamicPropertySource
     static void profileServiceOnHttpbin(DynamicPropertyRegistry registry) {
-        registry.add(
-                "app.profile-service.url", () -> "http://" + HTTPBIN.getHost() + ":" + HTTPBIN.getMappedPort(8080));
+        registry.add("app.profile-service.url", ProfileServiceSidecar::httpbinUrl);
     }
 }

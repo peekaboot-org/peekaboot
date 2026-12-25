@@ -34,10 +34,13 @@ import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Walks the hub as a visitor would: every scenario answers as its card declares and lands on the span it promises.
- * The profile service runs, so the profile scenarios reach their outbound call.
+ * The profile service runs, so the profile scenarios reach their outbound call, and the same server refuses the
+ * cart's shipping calls.
  */
 @StartsContainers
 @SpringBootTest(classes = TestingApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -55,6 +58,11 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
                                 .hasMessage("fixedDelay failed");
                         return null;
                     });
+
+    @DynamicPropertySource
+    static void shippingFails(DynamicPropertyRegistry registry) {
+        registry.add("app.shipping-service.url", () -> ProfileServiceSidecar.httpbinUrl() + "/status/503");
+    }
 
     @BeforeEach
     void captureBrowserConsole() {

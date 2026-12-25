@@ -38,6 +38,11 @@
             <logger>org.peekaboot.testingapp.profile.ProfileClient</logger>
             <message>profile lookup for person \d+ failed: 503 Service Unavailable: \[no body\]</message>
         </filter>
+        <!-- ScenarioWalkIT opens the cart against a refusing shipping service; CartTraceIT asserts the line. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.peekaboot.testingapp.shipping.ShippingRates</logger>
+            <message>no shipping rate for \d+ items, using the flat rate: 9\.90</message>
+        </filter>
         <!-- ScenarioWalkIT runs enrich-fail, which needs the line on its trace; AsyncTraceCaptureIT asserts it. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
             <logger>org.springframework.aop.interceptor.SimpleAsyncUncaughtExceptionHandler</logger>

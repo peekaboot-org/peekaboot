@@ -71,8 +71,10 @@ logging:
     org.peekaboot: INFO
 
 app:
-  # Blank: no profile or payment service under this profile, so no page makes an outbound call to one.
+  # Blank: no profile, payment or shipping service under this profile, so no page makes an outbound call to one.
   profile-service:
     url: ""
   payment-service:
+    url: ""
+  shipping-service:
     url: ""

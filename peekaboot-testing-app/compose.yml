@@ -34,7 +34,7 @@ services:
     ports:
       - '127.0.0.1:18093:8080'
     labels:
-      # Boot has no connection details for it; app.profile-service.url and app.payment-service.url point at the fixed port.
+      # Boot has no connection details for it; the app.*-service.url properties point at the fixed port.
       org.springframework.boot.ignore: 'true'
   kafka:
     image: 'apache/kafka-native:4.4.0'

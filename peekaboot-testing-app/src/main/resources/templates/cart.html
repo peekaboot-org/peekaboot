@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart</title>
+    <style th:replace="~{fragments/styles :: pageStyles}"></style>
+</head>
+<body>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
+    <h1>Cart</h1>
+    <div th:replace="~{fragments/cart-table :: cartTable(~{::.footer-row})}">
+        <tr class="footer-row"><th scope="row" colspan="3">Shipping</th><td id="shipping" th:text="${shipping}"></td></tr>
+        <tr class="footer-row"><th scope="row" colspan="3">Total</th><td id="total" th:text="${total}"></td></tr>
+    </div>
+    <p><a th:href="@{/checkout}">Go to checkout</a></p>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
+</body>
+</html>

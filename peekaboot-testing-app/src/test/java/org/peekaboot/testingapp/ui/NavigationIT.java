@@ -30,6 +30,7 @@ class NavigationIT extends SeededPersonTestBase {
             "profile-lookup -> GET /persons/1 | page /persons/1",
             "profile-slow -> GET /persons/1?profile=slow | page /persons/1?profile=slow",
             "profile-down -> GET /persons/1?profile=unavailable | page /persons/1?profile=unavailable",
+            "cart -> page /cart",
             "enrich -> GET /orders/enrich",
             "enrich-fail -> GET /orders/enrich?fail=true",
             "enrich-notify -> GET /orders/enrich?notify=true",
@@ -90,6 +91,7 @@ class NavigationIT extends SeededPersonTestBase {
         scenarioIdByPath.put("/orders", "orders");
         scenarioIdByPath.put("/orders/stats", "order-stats");
         scenarioIdByPath.put("/checkout", "checkout");
+        scenarioIdByPath.put("/cart", "cart");
 
         scenarioIdByPath.forEach((path, scenarioId) -> {
             page.navigate(baseUrl + path);

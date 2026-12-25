@@ -116,6 +116,16 @@ public class ScenarioCatalogue {
                     focus("cause|tag:client.name", "logs"),
                     null),
             new Scenario(
+                    "cart",
+                    Theme.OUTBOUND_HTTP,
+                    "Cart: retrying a dead shipping service",
+                    "The cart asks a shipping service four times, 300 ms apart, and every call gets a 503. The four failed CLIENT spans put the trace in Errors, and a single warning is all the log says.",
+                    List.of("Outbound HTTP", "Retries", "Failed span"),
+                    null,
+                    page("/cart", "/cart", Map.of()),
+                    focus("tag:client.name", "spans"),
+                    null),
+            new Scenario(
                     "enrich",
                     Theme.ASYNC,
                     "Background enrichment",

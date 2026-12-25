@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Cart" th:fragment="cartTable(footer)">
+        <table>
+            <thead>
+                <tr><th>Product</th><th>Quantity</th><th>Price</th><th>Line Total</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="item : ${items}">
+                    <td th:text="${item.product().name()}"></td>
+                    <td th:text="${item.quantity()}"></td>
+                    <td th:text="${item.product().price()}"></td>
+                    <td th:text="${item.total()}"></td>
+                </tr>
+            </tbody>
+            <tfoot th:insert="${footer}"></tfoot>
+        </table>
+    </div>
+</body>
+</html>

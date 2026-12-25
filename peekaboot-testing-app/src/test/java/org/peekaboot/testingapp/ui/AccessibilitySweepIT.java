@@ -153,7 +153,7 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
     @Test
     void theScenarioTablesScrollByKeyboardOnAPhone() {
         page.setViewportSize(390, 844);
-        for (String path : List.of("/persons", "/orders", "/orders/stats", "/checkout")) {
+        for (String path : List.of("/persons", "/orders", "/orders/stats", "/checkout", "/cart")) {
             page.navigate(baseUrl + path);
 
             assertNoViolations(
