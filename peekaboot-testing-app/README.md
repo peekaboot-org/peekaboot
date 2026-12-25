@@ -175,8 +175,9 @@ removes them, with every other row the containers hold. The test profile and the
 ## The automated UI suite (`src/test`)
 
 The Playwright tests and every test that boots a Spring context live here, all in `*IT`
-classes, so they run under failsafe at `verify`. `mvn test` runs eight plain unit test classes
+classes, so they run under failsafe at `verify`. `mvn test` runs nine plain unit test classes
 here. `ColourVisionTest` checks the contrast arithmetic `ComponentPrimitiveIT` measures with.
+`RefusedPortTest` checks the refused port that tests of an unreachable service connect to.
 `ComposeImagesTest`: every image in `compose.yml` must carry a tag past its major version. The
 ITs read their images from that file (`integration/TestImages`). `ScenarioCatalogueTest` checks
 the hub's catalogue, `ConfirmationMailerTest` a mail send without a mail server, `PoisonGateTest`
