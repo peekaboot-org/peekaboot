@@ -172,6 +172,26 @@
     </profile>
     <profile>
       <id>peekaboot</id>
+      <!-- The starter's poms ask for these at -SNAPSHOT, which resolves to the newest build, not the pinned one. -->
+      <dependencyManagement>
+        <dependencies>
+          <dependency>
+            <groupId>org.peekaboot</groupId>
+            <artifactId>peekaboot-spring-boot-autoconfigure</artifactId>
+            <version>${peekaboot.version}</version>
+          </dependency>
+          <dependency>
+            <groupId>org.peekaboot</groupId>
+            <artifactId>peekaboot-backend</artifactId>
+            <version>${peekaboot.version}</version>
+          </dependency>
+          <dependency>
+            <groupId>org.peekaboot</groupId>
+            <artifactId>peekaboot-frontend</artifactId>
+            <version>${peekaboot.version}</version>
+          </dependency>
+        </dependencies>
+      </dependencyManagement>
       <dependencies>
         <dependency>
           <groupId>org.peekaboot</groupId>
