@@ -2,16 +2,39 @@ package org.peekaboot.testingapp.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URI;
 import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.peekaboot.testingapp.entity.CartLine;
+import org.peekaboot.testingapp.entity.CustomerOrder;
+import org.peekaboot.testingapp.integration.OrderFixtures;
+import org.peekaboot.testingapp.inventory.InventoryRepository;
+import org.peekaboot.testingapp.repository.CartLineRepository;
+import org.peekaboot.testingapp.repository.OrderLineRepository;
+import org.peekaboot.testingapp.repository.OrderRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 
 /** The banner tells a visitor what the page demonstrates and links the trace it just made. */
+@ResourceLock(OrderFixtures.CART)
 class ScenarioBannerIT extends SeededPersonTestBase {
 
     private static final String VISIBLE_TRACE_LINK = "#banner-trace:not([hidden])";
+
+    @Autowired
+    private CartLineRepository cartLines;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderLineRepository orderLineRepository;
+
+    @Autowired
+    private InventoryRepository inventoryRepository;
 
     @Test
     void theBannerLinksThePagesOwnTraceOnItsFocusSpan() {
@@ -38,6 +61,28 @@ class ScenarioBannerIT extends SeededPersonTestBase {
         page.waitForSelector("#banner-via:not([hidden])");
         assertThat(page.locator("#banner-via").evaluate("link => link.href"))
                 .isEqualTo(dashboardUrl("#traces/" + save + "/spans"));
+    }
+
+    @Test
+    void theViaLinkOfACheckoutOpensItsSpans() {
+        List<CartLine> cart = OrderFixtures.fillCart(cartLines);
+        try {
+            page.navigate(baseUrl + "/checkout");
+
+            page.click("#pay-form button[type=submit]");
+            page.waitForURL(baseUrl + "/checkout/*?via=*");
+            URI confirmation = URI.create(page.url());
+            try {
+                String payment = confirmation.getQuery().substring("via=".length());
+                page.waitForSelector("#banner-via:not([hidden])");
+                assertThat(page.locator("#banner-via").evaluate("link => link.href"))
+                        .isEqualTo(dashboardUrl("#traces/" + payment + "/spans"));
+            } finally {
+                removeOrder(confirmation.getPath().substring("/checkout/".length()));
+            }
+        } finally {
+            cartLines.deleteAll(cart);
+        }
     }
 
     @Test
@@ -98,6 +143,15 @@ class ScenarioBannerIT extends SeededPersonTestBase {
 
         page.waitForSelector(".pk-error");
         assertThat(page.locator("#scenario-banner").count()).isZero();
+    }
+
+    /** Deletes the order and gives back the stock it took, leaving what other classes put in the database. */
+    private void removeOrder(String reference) {
+        CustomerOrder order = orderRepository.findByReference(reference).orElseThrow();
+        orderLineRepository
+                .findByOrderId(order.getId())
+                .forEach(line -> inventoryRepository.addStock(line.getSku(), line.getQuantity()));
+        OrderFixtures.deleteOrder(orderRepository, orderLineRepository, order);
     }
 
     /** A context of its own, since the property is read once at startup. */

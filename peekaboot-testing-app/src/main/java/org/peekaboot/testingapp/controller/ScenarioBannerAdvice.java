@@ -14,6 +14,7 @@ import org.springframework.web.util.UrlPathHelper;
         basePackages = {
             "org.peekaboot.testingapp.controller",
             "org.peekaboot.testingapp.order",
+            "org.peekaboot.testingapp.returns",
             "org.peekaboot.testingapp.tracking"
         })
 class ScenarioBannerAdvice {

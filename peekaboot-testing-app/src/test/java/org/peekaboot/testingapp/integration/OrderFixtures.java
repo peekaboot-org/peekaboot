@@ -25,13 +25,15 @@ public final class OrderFixtures {
     /** Above the default repeated-query threshold of 5, which the orders page's per-order queries have to reach. */
     private static final int REPEATING_ORDERS = 6;
 
+    /** The {@code @ResourceLock} of a class that writes or reads customer 1's cart in a database it shares. */
+    public static final String CART = "customer 1's cart";
+
     private OrderFixtures() {}
 
-    /** Gives customer 1 the cart the seed gives them: two of one widget and one of another. */
-    public static void fillCart(CartLineRepository cartLines) {
+    /** Gives customer 1 the cart the seed gives them, two of one widget and one of another, and returns its lines. */
+    public static List<CartLine> fillCart(CartLineRepository cartLines) {
         cartLines.deleteAll();
-        cartLines.save(cartLine("WIDGET-1", 2));
-        cartLines.save(cartLine("WIDGET-2", 1));
+        return cartLines.saveAll(List.of(cartLine("WIDGET-1", 2), cartLine("WIDGET-2", 1)));
     }
 
     private static CartLine cartLine(String sku, int quantity) {

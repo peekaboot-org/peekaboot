@@ -17,8 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Puts the public demo's data back to its seed state, so what visitors add never piles up:
- * the persons, orders and carts by replaying the Flyway seed files, the stock by restocking, and the
- * traces, logs and errors Peekaboot recorded by clearing them, since they hold what visitors typed.
+ * the persons, orders and carts by replaying the Flyway seed files, the returns by removing them, the stock
+ * by restocking, and the traces, logs and errors Peekaboot recorded by clearing them, since they hold what visitors typed.
  * The insights stay.
  */
 @Component
@@ -51,15 +51,16 @@ public class DemoDataReset {
         // First, so a reset that fails still forgets what visitors left.
         recordedTraces.clear();
         transaction.executeWithoutResult(status -> {
-            // In the order a checkout or an order locks them, so the reset queues behind one instead of deadlocking.
+            // In the order a checkout, an order or a return locks them, so the reset queues behind one instead of
+            // deadlocking.
             jdbcClient
-                    .sql("TRUNCATE cart_line, customer_order, person, order_line RESTART IDENTITY")
+                    .sql("TRUNCATE cart_line, customer_order, return_request, person, order_line RESTART IDENTITY")
                     .update();
             DatabasePopulatorUtils.execute(seedFiles(), dataSource);
         });
         inventoryRepository.restockAll();
         log.info(
-                "Reset the demo data: persons, orders and carts to their seed, stock to its seeded quantities, traces forgotten");
+                "Reset the demo data: persons, orders and carts to their seed, returns removed, stock to its seeded quantities, traces forgotten");
     }
 
     private static ResourceDatabasePopulator seedFiles() {

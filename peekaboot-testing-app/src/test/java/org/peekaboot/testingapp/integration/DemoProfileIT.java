@@ -401,8 +401,22 @@ class DemoProfileIT {
         // paid through the sidecar the profile names, so the reset also meets a checkout's order
         assertThat(api.postJson("/api/checkout", Map.of()).getStatusCode()).isEqualTo(HttpStatus.CREATED);
         orders.sql("UPDATE cart_line SET quantity = 9").update();
+        LinkedMultiValueMap<String, String> returned = new LinkedMultiValueMap<>();
+        returned.add("order", "PK-1001");
+        assertThat(api.postForm("/returns", returned).getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        // awaited, so the refund is not still on its way when the reset takes its rows away
+        await().atMost(PeekabootApi.ASYNC_TIMEOUT)
+                .until(() -> orders.sql("SELECT status FROM return_request")
+                        .query(String.class)
+                        .list()
+                        .contains("REFUNDED"));
 
         reset.reset();
+
+        assertThat(orders.sql("SELECT count(*) FROM return_request")
+                        .query(Long.class)
+                        .single())
+                .isZero();
 
         assertThat(orders.sql("SELECT id || ' ' || first_name || ' ' || last_name FROM person ORDER BY id")
                         .query(String.class)
@@ -540,6 +554,33 @@ class DemoProfileIT {
                         .query(Long.class)
                         .single())
                 .isEqualTo(8);
+    }
+
+    /** A return reads its order before it writes its row; the reset must lock in that order too. */
+    @Test
+    void theResetWaitsForAReturnInFlight() throws Exception {
+        CompletableFuture<Void> resetting;
+        try (Connection returning = POSTGRES.createConnection("")) {
+            returning.setAutoCommit(false);
+            try (Statement statement = returning.createStatement()) {
+                statement
+                        .executeQuery("SELECT * FROM customer_order WHERE reference = 'PK-1001'")
+                        .close();
+
+                resetting = CompletableFuture.runAsync(reset::reset);
+                await().atMost(PeekabootApi.ASYNC_TIMEOUT).until(() -> theResetWaitsFor("customer_order"));
+
+                statement.executeUpdate("INSERT INTO return_request (order_id, reason, status, requested_at)"
+                        + " VALUES (1, '', 'REQUESTED', now())");
+            }
+            returning.commit();
+        }
+
+        resetting.get(PeekabootApi.ASYNC_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        assertThat(orders.sql("SELECT count(*) FROM return_request")
+                        .query(Long.class)
+                        .single())
+                .isZero();
     }
 
     @Test

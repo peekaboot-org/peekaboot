@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Return an order</title>
+    <style th:replace="~{fragments/styles :: pageStyles}"></style>
+</head>
+<body>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
+    <h1>Return an order</h1>
+    <p th:if="${error != null}" role="alert" th:text="${error}"></p>
+    <form id="return-form" method="post" th:action="@{/returns}">
+        <label for="order">Order number</label>
+        <input id="order" name="order" required th:value="${orderReference}">
+        <label for="reason">Reason (optional)</label>
+        <input id="reason" name="reason" th:maxlength="${reasonLength}" th:value="${reason}">
+        <p><button type="submit">Request return</button></p>
+    </form>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
+</body>
+</html>

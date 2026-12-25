@@ -6,12 +6,14 @@ import static org.awaitility.Awaitility.await;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Response;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
@@ -19,10 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.peekaboot.testingapp.TestingApp;
+import org.peekaboot.testingapp.entity.CustomerOrder;
 import org.peekaboot.testingapp.integration.MessagingSidecars;
 import org.peekaboot.testingapp.integration.ServerTiming;
 import org.peekaboot.testingapp.integration.StartsContainers;
 import org.peekaboot.testingapp.messaging.OrderTopics;
+import org.peekaboot.testingapp.repository.OrderRepository;
 import org.peekaboot.testingapp.showcase.Scenario;
 import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
 import org.peekaboot.testingapp.showcase.Theme;
@@ -72,6 +76,9 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
 
     @Autowired
     private KafkaListenerEndpointRegistry listeners;
+
+    @Autowired
+    private OrderRepository orderRepository;
 
     @BeforeEach
     void captureBrowserConsole() {
@@ -225,6 +232,33 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
                 .hasSize(1);
     }
 
+    /** The return card's text sends the visitor from the confirmation to the request's logs. */
+    @Test
+    void theConfirmationLinksTheReturnsRequestOnItsLogs() {
+        CustomerOrder neverPaid = new CustomerOrder();
+        neverPaid.setReference("PK-1003");
+        neverPaid.setCustomerId(1L);
+        neverPaid.setStatus("PLACED");
+        neverPaid.setPlacedAt(Instant.parse("2026-08-19T08:05:00Z"));
+        orderRepository.save(neverPaid);
+        page.navigate(baseUrl + "/returns/new?order=PK-1003");
+
+        page.click("#return-form button[type=submit]");
+        page.waitForURL(baseUrl + "/returns/*?via=*");
+        String request = page.url().substring(page.url().indexOf("?via=") + "?via=".length());
+        String deadLettered = "dead-lettering returns.requested message PK-1003";
+        awaitTrace(request, "trace => trace.data.logs.some(log => log.message === '" + deadLettered + "')");
+        page.click("#banner-via:not([hidden])");
+
+        overlay.awaitTrace(request);
+        overlay.waitFor(".pk-log");
+        assertThat(overlay.selectedTab()).isEqualTo("logs");
+        assertThat((List<?>) overlay.evaluate(
+                        "root => [...root.querySelectorAll('.pk-log__message')].map(message => message.textContent)"))
+                .extracting(String::valueOf)
+                .contains(deadLettered);
+    }
+
     private MessageListenerContainer fulfilment() {
         return Objects.requireNonNull(listeners.getListenerContainer("fulfilment"), "no fulfilment listener");
     }
@@ -236,16 +270,31 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
                 .toList();
     }
 
-    static Stream<Named<Scenario>> messagingScenarios() {
+    static Stream<Named<Scenario>> messagingRuns() {
+        return messagingScenarios(scenario -> scenario.run() != null);
+    }
+
+    static Stream<Named<Scenario>> messagingPages() {
+        return messagingScenarios(scenario -> scenario.page() != null);
+    }
+
+    private static Stream<Named<Scenario>> messagingScenarios(Predicate<Scenario> wanted) {
         return new ScenarioCatalogue(true, true)
                 .all().stream()
                         .filter(scenario -> scenario.theme() == Theme.MESSAGING)
+                        .filter(wanted)
                         .map(scenario -> Named.of(scenario.id(), scenario));
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("messagingScenarios")
+    @MethodSource("messagingRuns")
     void aMessagingRunLandsWhereItsCardPromises(Scenario scenario) {
         new ScenarioWalk(this).assertRunLandsOnItsFocus(scenario);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("messagingPages")
+    void aMessagingPageShowsItsBanner(Scenario scenario) {
+        new ScenarioWalk(this).assertPageShowsItsBanner(scenario);
     }
 }

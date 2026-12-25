@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -168,7 +169,7 @@ final class ScenarioWalk {
             // the path, not the route: a forward rewrites the root's route to the target's
             assertThat(awaitRequestOf(traceId).path("path").asString())
                     .as("path of the trace the %s banner links", scenario.id())
-                    .isEqualTo(scenario.page().href());
+                    .isEqualTo(URI.create(scenario.page().href()).getPath());
         }
     }
 

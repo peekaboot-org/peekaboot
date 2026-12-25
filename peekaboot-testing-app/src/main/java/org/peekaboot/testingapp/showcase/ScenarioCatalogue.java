@@ -186,6 +186,16 @@ public class ScenarioCatalogue {
                     focus("name:" + OrderTopics.ORDERS_PLACED_DLT + "|cause|kind:CONSUMER", "logs"),
                     null),
             new Scenario(
+                    "return",
+                    Theme.MESSAGING,
+                    "A return whose refund fails later",
+                    "Confirms a return at once and leaves the refund to a Kafka consumer. Order PK-1003 was never paid, so all three attempts fail and the message is dead-lettered, which the Logs tab of the request's trace shows.",
+                    List.of("Kafka", "Errors", "Dead letter", "Logs"),
+                    null,
+                    page("/returns/new?order=PK-1003", "/returns/{*path}", Map.of()),
+                    focus("", "logs"),
+                    null),
+            new Scenario(
                     "logged-error",
                     Theme.FAILURES,
                     "Logged error, page still 200",

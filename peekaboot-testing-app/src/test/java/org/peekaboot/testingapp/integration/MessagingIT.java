@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.Config;
 import org.apache.kafka.common.config.ConfigResource;
@@ -221,7 +222,7 @@ class MessagingIT implements MessagingSidecars {
                         .contains("UnknownOrderException"));
         // The line is logged before the dead-letter publish, so it is on the trace once that span is.
         assertThat(errorLogs(trace)).singleElement().satisfies(log -> {
-            assertThat(log.path("message").asString("")).isEqualTo("dead-lettering order message PK-POISON");
+            assertThat(log.path("message").asString("")).isEqualTo("dead-lettering orders.placed message PK-POISON");
             assertThat(log.path("stackTrace").asString("")).contains("UnknownOrderException");
         });
     }
@@ -258,17 +259,21 @@ class MessagingIT implements MessagingSidecars {
     /** The demo's broker keeps its log in the container's writable layer, so every topic bounds its own disk. */
     @Test
     void everyTopicKeepsAnHourAndFiftyMebibytesAtMost() throws Exception {
-        List<ConfigResource> topics =
-                List.of(OrderTopics.ORDERS_PLACED, OrderTopics.ORDERS_PLACED_DLT, OrderTopics.PARTNER_ORDERS).stream()
-                        .map(topic -> new ConfigResource(ConfigResource.Type.TOPIC, topic))
-                        .toList();
+        List<ConfigResource> topics = Stream.of(
+                        OrderTopics.ORDERS_PLACED,
+                        OrderTopics.ORDERS_PLACED_DLT,
+                        OrderTopics.PARTNER_ORDERS,
+                        OrderTopics.RETURNS_REQUESTED,
+                        OrderTopics.RETURNS_REQUESTED_DLT)
+                .map(topic -> new ConfigResource(ConfigResource.Type.TOPIC, topic))
+                .toList();
 
         Map<ConfigResource, Config> configs;
         try (Admin admin = Admin.create(kafkaAdmin.getConfigurationProperties())) {
             configs = admin.describeConfigs(topics).all().get(10, TimeUnit.SECONDS);
         }
 
-        assertThat(configs).hasSize(3).allSatisfy((topic, config) -> {
+        assertThat(configs).hasSize(5).allSatisfy((topic, config) -> {
             assertThat(config.get("retention.ms").value()).as(topic.name()).isEqualTo("3600000");
             assertThat(config.get("retention.bytes").value()).as(topic.name()).isEqualTo("52428800");
             assertThat(config.get("segment.bytes").value()).as(topic.name()).isEqualTo("1048576");

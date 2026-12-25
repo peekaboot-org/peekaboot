@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Return received</title>
+    <style th:replace="~{fragments/styles :: pageStyles}"></style>
+</head>
+<body>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
+    <h1>We have received your return</h1>
+    <p>Thank you. We will refund your payment once the return is processed.</p>
+    <dl>
+        <dt>Return number</dt>
+        <dd th:text="${returnRequest.id}"></dd>
+        <dt>Order</dt>
+        <dd th:text="${order.reference}"></dd>
+        <dt>Status</dt>
+        <dd th:text="${returnRequest.status}"></dd>
+    </dl>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
+</body>
+</html>

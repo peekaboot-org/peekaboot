@@ -50,8 +50,10 @@ class NavigationIT extends SeededPersonTestBase {
             "job-logs-error -> latest SCHEDULED_JOB scheduler.fixedRate");
 
     /** The cards the hub adds after the async ones where {@code app.messaging.enabled} is on. */
-    static final List<String> MESSAGING_CARDS =
-            List.of("partner-message -> POST /api/messages/partner", "poison-message -> POST /api/messages/poison");
+    static final List<String> MESSAGING_CARDS = List.of(
+            "partner-message -> POST /api/messages/partner",
+            "poison-message -> POST /api/messages/poison",
+            "return -> page /returns/new?order=PK-1003");
 
     /** The scenarios that need no Flyway seed and log nothing by design. */
     private static final List<String> SEED_FREE_QUIET_SCENARIOS = List.of(

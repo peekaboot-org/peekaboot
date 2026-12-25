@@ -9,7 +9,11 @@ import com.microsoft.playwright.options.ColorScheme;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.testingapp.entity.CustomerOrder;
+import org.peekaboot.testingapp.integration.OrderFixtures;
 import org.peekaboot.testingapp.integration.TrackingFixtures;
+import org.peekaboot.testingapp.repository.OrderLineRepository;
+import org.peekaboot.testingapp.repository.OrderRepository;
 import org.peekaboot.testingapp.repository.TrackingEventRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -29,6 +33,12 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
 
     @Autowired
     private TrackingEventRepository trackingEvents;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderLineRepository orderLineRepository;
 
     /** The overlay tabs after its landing Spans tab, each with what it renders once it holds content. */
     private static final Map<String, String> OVERLAY_TAB_CONTENT = Map.of(
@@ -149,6 +159,21 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
                             .include("#scenario-banner")
                             .withTags(WCAG_AA)
                             .analyze());
+        }
+    }
+
+    /** The pages with a form, swept whole: their labels and controls are what a visitor has to get through. */
+    @Test
+    void theFormPagesHaveNoAccessibilityViolations() {
+        CustomerOrder order = OrderFixtures.seedOrder(orderRepository, orderLineRepository, 1L, "WIDGET-1");
+        for (ColorScheme scheme : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            emulateOsColorScheme(scheme);
+            page.navigate(baseUrl + "/returns/new?order=" + order.getReference());
+            assertNoViolations("the return form in " + scheme, sweep());
+
+            page.click("#return-form button");
+            page.waitForURL(url -> url.contains("/returns/") && !url.contains("/returns/new"));
+            assertNoViolations("a return's confirmation in " + scheme, sweep());
         }
     }
 

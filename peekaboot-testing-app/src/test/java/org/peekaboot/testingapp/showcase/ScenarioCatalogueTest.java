@@ -150,6 +150,10 @@ class ScenarioCatalogueTest {
         assertThat(catalogue.forPage("/tracking/PB-4711-2093", Map.of()))
                 .map(Scenario::id)
                 .hasValue("tracking");
+        assertThat(catalogue.forPage("/returns/new", Map.of()))
+                .map(Scenario::id)
+                .hasValue("return");
+        assertThat(catalogue.forPage("/returns/3", Map.of())).map(Scenario::id).hasValue("return");
         assertThat(catalogue.forPage("/nowhere", Map.of())).isEmpty();
         assertThat(catalogue.forPage("/", Map.of()))
                 .as("the hub is no scenario's page")

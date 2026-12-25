@@ -22,7 +22,7 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.util.backoff.FixedBackOff;
 
 /**
- * The order pipeline's topics, its message conversion and its mail sender. The sender is declared
+ * The shop's topics, their message conversion and its mail sender. The sender is declared
  * here rather than through {@code spring.mail.*}, so it sits behind the same switch as Kafka.
  */
 @Configuration(proxyBeanMethods = false)
@@ -47,6 +47,18 @@ class MessagingConfiguration {
     }
 
     @Bean
+    NewTopic returnsRequested() {
+
+        return singlePartition(OrderTopics.RETURNS_REQUESTED);
+    }
+
+    @Bean
+    NewTopic returnsRequestedDeadLetters() {
+
+        return singlePartition(OrderTopics.RETURNS_REQUESTED_DLT);
+    }
+
+    @Bean
     NewTopic partnerOrders() {
 
         return singlePartition(OrderTopics.PARTNER_ORDERS);
@@ -67,14 +79,14 @@ class MessagingConfiguration {
 
     /** Three attempts 200 ms apart, short enough for the demo card's poll, then the record goes to its dead-letter topic. */
     @Bean
-    CommonErrorHandler orderErrorHandler(KafkaTemplate<Object, Object> kafkaTemplate, PoisonGate poisonGate) {
+    CommonErrorHandler deadLetteringErrorHandler(KafkaTemplate<Object, Object> kafkaTemplate, PoisonGate poisonGate) {
 
         DeadLetterPublishingRecoverer deadLetters = new DeadLetterPublishingRecoverer(kafkaTemplate);
         // The container logs nothing at ERROR when it gives up on a record, so the dead-lettering says so itself.
         ConsumerRecordRecoverer logAndDeadLetter = (record, failure) -> {
             // Opened first, so whoever sees the dead-letter publish can already send the next poison.
             poisonGate.deadLettered(record.key());
-            log.error("dead-lettering order message {}", record.key(), failure);
+            log.error("dead-lettering {} message {}", record.topic(), record.key(), failure);
             deadLetters.accept(record, failure);
         };
         return new DefaultErrorHandler(logAndDeadLetter, new FixedBackOff(200L, 2L));

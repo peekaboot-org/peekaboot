@@ -53,10 +53,20 @@
             <logger>org.peekaboot.testingapp.messaging.OrderPublisher</logger>
             <message>could not publish order PK-([0-9a-f]+|POISON) to orders\.placed</message>
         </filter>
+        <!-- MessagingWithoutSidecarsIT requests a return with no broker; it asserts this line on the request's trace. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.peekaboot.testingapp.returns.ReturnPublisher</logger>
+            <message>could not publish the return of order PK-SEED-\d+ to returns\.requested</message>
+        </filter>
         <!-- MessagingIT's poison message is dead-lettered with an ERROR; the test asserts the line on the request's trace. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
             <logger>org.peekaboot.testingapp.messaging.MessagingConfiguration</logger>
-            <message>dead-lettering order message PK-POISON</message>
+            <message>dead-lettering orders\.placed message PK-POISON</message>
+        </filter>
+        <!-- ReturnRefundIT returns an order that was never paid, and sends a message naming another order's return; it asserts both lines. -->
+        <filter class="org.peekaboot.testsupport.IntentionalLogFilter">
+            <logger>org.peekaboot.testingapp.messaging.MessagingConfiguration</logger>
+            <message>dead-lettering returns\.requested message PK-100[13]</message>
         </filter>
         <!-- OutcomeFixtureController logs on purpose; TraceSummaryIT and TracesTabIT assert the lines on their traces. -->
         <filter class="org.peekaboot.testsupport.IntentionalLogFilter">

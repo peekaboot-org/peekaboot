@@ -124,8 +124,8 @@
     }
 
     async function showBanner(banner) {
-        const {dashboard, api} = banner.dataset;
-        const viaHref = traceLink(dashboard, new URLSearchParams(location.search).get('via'), null, 'spans');
+        const {dashboard, api, tab} = banner.dataset;
+        const viaHref = traceLink(dashboard, new URLSearchParams(location.search).get('via'), null, tab);
         if (viaHref) {
             const viaLink = banner.querySelector('#banner-via');
             viaLink.setAttribute('href', viaHref);

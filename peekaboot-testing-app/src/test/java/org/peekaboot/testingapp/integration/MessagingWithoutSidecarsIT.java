@@ -13,7 +13,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.peekaboot.testingapp.TestingApp;
+import org.peekaboot.testingapp.repository.OrderLineRepository;
+import org.peekaboot.testingapp.repository.OrderRepository;
 import org.peekaboot.testsupport.LogCapture;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -26,10 +29,12 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The order pipeline with the sidecars gone: a broker address and a mail address that refuse every
+ * Orders and returns with the sidecars gone: a broker address and a mail address that refuse every
  * connection. Isolated because the refused broker makes the Kafka clients log on their own threads
  * for as long as the context lives, and this class captures that noise JVM-wide.
  */
@@ -59,6 +64,12 @@ class MessagingWithoutSidecarsIT {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderLineRepository orderLineRepository;
 
     @Value("${spring.kafka.producer.properties.max.block.ms}")
     private long metadataWaitMillis;
@@ -90,6 +101,25 @@ class MessagingWithoutSidecarsIT {
         assertThat(springKafka.events())
                 .anyMatch(event -> event.getLevel() == Level.ERROR
                         && event.getFormattedMessage().contains("topic"));
+    }
+
+    @Test
+    void aReturnIsStillConfirmedAndStored() {
+        TraceApiClient traces = new TraceApiClient(port);
+        String reference = OrderFixtures.seedOrder(orderRepository, orderLineRepository, 1L, "WIDGET-1")
+                .getReference();
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("order", reference);
+
+        ResponseEntity<String> requested = traces.api().postForm("/returns", form);
+
+        assertThat(requested.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        traces.awaitTrace(
+                TraceApiClient.traceIdOf(requested.getHeaders()),
+                TraceApiClient.errorLogged(
+                        "could not publish the return of order " + reference + " to returns.requested"));
+        assertThat(traces.api().get(requested.getHeaders().getLocation().getPath()))
+                .contains(reference, "REQUESTED");
     }
 
     @Test

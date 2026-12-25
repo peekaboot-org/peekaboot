@@ -18,7 +18,7 @@ Gradle build must be kept in lockstep.
 | JDK | **25**, the root pom's `peekaboot.java.version`, which both builds compile against. No toolchains, no fallback |
 | Maven / Gradle | The checked-in wrappers. Each fetches its own build tool at the version and SHA-256 pinned in `.mvn/wrapper/maven-wrapper.properties` and `gradle/wrapper/gradle-wrapper.properties`. A local Maven 3.9+ works the same |
 | Git | `git` on PATH when building from a checkout: wherever `.git` exists the testing app reads its git state with native git (see [Things that will bite you](#things-that-will-bite-you)). `git submodule update --init` is needed only for the PetClinic demo; Peekaboot itself builds without it |
-| Docker | Needed by `./mvnw verify`: fourteen testing-app ITs start containers through Testcontainers (see its [README](peekaboot-testing-app/README.md#the-automated-ui-suite-srctest)). Also for running the sample app and for `ScreenshotCapture` |
+| Docker | Needed by `./mvnw verify`: fifteen testing-app ITs start containers through Testcontainers (see its [README](peekaboot-testing-app/README.md#the-automated-ui-suite-srctest)). Also for running the sample app and for `ScreenshotCapture` |
 | Network | First run only: the wrappers fetch their build tool, the frontend gate fetches Node and its npm packages, Playwright fetches Chromium into `~/.cache/ms-playwright`, and Testcontainers pulls the PostgreSQL, MySQL, Redis and go-httpbin images |
 
 ## Commands
@@ -480,7 +480,7 @@ covers only the build mechanics.
   harmless. `peekaboot-testing-app` carries its own copy, since it does not inherit the
   parent.
 - `peekaboot-testing-app`'s tests activate the `test` profile: H2 instead of PostgreSQL,
-  Docker Compose off. Fourteen ITs still start containers through Testcontainers, so
+  Docker Compose off. Fifteen ITs still start containers through Testcontainers, so
   `./mvnw verify` needs Docker (see [Prerequisites](#prerequisites)).
 - Its Playwright tests drive real headless Chromium. The driver downloads it on first use;
   install it explicitly with the `exec:java` invocation in the module README if that fails.

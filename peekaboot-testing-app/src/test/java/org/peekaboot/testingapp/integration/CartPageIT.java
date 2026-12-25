@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.peekaboot.testingapp.inventory.InventoryRepository;
 import org.peekaboot.testingapp.inventory.Product;
 import org.peekaboot.testingapp.repository.CartLineRepository;
@@ -13,6 +14,7 @@ import org.peekaboot.testsupport.LogCapture;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /** The cart page with no shipping service: the test profile leaves its address blank. */
+@ResourceLock(OrderFixtures.CART)
 class CartPageIT extends TestingAppITBase {
 
     @Autowired
