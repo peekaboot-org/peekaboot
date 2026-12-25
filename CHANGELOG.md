@@ -109,6 +109,12 @@
   one `?`. The statement now shows to its end, with the backslash as written and every other literal as
   `?`, and it counts toward a REPEATED_QUERY issue.
 
+### Performance
+
+- **A configured dashboard password no longer slows startup.** Peekaboot hashed
+  `peekaboot.security.password` while the application started, which took 0.15 to 0.7 seconds
+  depending on the machine. It now hashes it on the first sign-in, which takes that much longer.
+
 ## 1.7.0 - 2026-12-19
 
 ### Upgrading from 1.6.0

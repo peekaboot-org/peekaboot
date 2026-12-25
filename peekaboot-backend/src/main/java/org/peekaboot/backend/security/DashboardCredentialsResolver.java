@@ -59,7 +59,7 @@ public class DashboardCredentialsResolver {
         if (configured != null && !configured.isBlank()) {
             return new DashboardCredentials(
                     username,
-                    PasswordHash.of(configured),
+                    PasswordHash.deferred(configured),
                     null,
                     clock.instant(),
                     DashboardCredentials.Origin.CONFIGURED);

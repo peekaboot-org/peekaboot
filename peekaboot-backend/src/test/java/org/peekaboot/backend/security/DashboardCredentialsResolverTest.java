@@ -37,6 +37,19 @@ class DashboardCredentialsResolverTest {
     }
 
     @Test
+    void resolveLeavesAConfiguredPasswordUnhashedUntilItsFirstCheck() {
+        var security = new PeekabootProperties.Security();
+        security.setPassword("from-the-vault");
+
+        var credentials =
+                new DashboardCredentialsResolver(security, CredentialsFile.unpersisted(), "orders-service").resolve();
+
+        assertThat(credentials.passwordHash().isDerived()).isFalse();
+        assertThat(credentials.passwordHash().matches("from-the-vault")).isTrue();
+        assertThat(credentials.passwordHash().isDerived()).isTrue();
+    }
+
+    @Test
     void resolvePersistsNothingForAConfiguredPassword(@TempDir Path dir) {
         var security = new PeekabootProperties.Security();
         security.setPassword("from-the-vault");

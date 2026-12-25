@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A password as it is allowed to reach disk: PBKDF2-HMAC-SHA256 over a random salt.
@@ -33,18 +34,34 @@ public final class PasswordHash {
 
     private final int iterations;
     private final byte[] salt;
-    private final byte[] hash;
+    private final Object derivationLock = new Object();
+    private byte @Nullable [] hash;
+    private @Nullable String pending;
 
-    private PasswordHash(int iterations, byte[] salt, byte[] hash) {
+    private PasswordHash(int iterations, byte[] salt, byte @Nullable [] hash, @Nullable String pending) {
         this.iterations = iterations;
         this.salt = salt;
         this.hash = hash;
+        this.pending = pending;
     }
 
     public static PasswordHash of(String password) {
+        byte[] salt = newSalt();
+        return new PasswordHash(ITERATIONS, salt, derive(password, salt, ITERATIONS), null);
+    }
+
+    /**
+     * For a configured password, so startup pays no PBKDF2 derivation: the first {@link #matches}
+     * or {@link #format} derives it once, and the plaintext is dropped then.
+     */
+    static PasswordHash deferred(String password) {
+        return new PasswordHash(ITERATIONS, newSalt(), null, password);
+    }
+
+    private static byte[] newSalt() {
         byte[] salt = new byte[SALT_BYTES];
         RANDOM.nextBytes(salt);
-        return new PasswordHash(ITERATIONS, salt, derive(password, salt, ITERATIONS));
+        return salt;
     }
 
     /** Empty for anything this class did not write, so a damaged file is a regeneration rather than a crash. */
@@ -69,7 +86,7 @@ public final class PasswordHash {
                 // PBEKeySpec rejects a zero-length salt, and matches() must never throw
                 return Optional.empty();
             }
-            return Optional.of(new PasswordHash(iterations, salt, hash));
+            return Optional.of(new PasswordHash(iterations, salt, hash, null));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
@@ -83,11 +100,29 @@ public final class PasswordHash {
                 + SEPARATOR
                 + encoder.encodeToString(salt)
                 + SEPARATOR
-                + encoder.encodeToString(hash);
+                + encoder.encodeToString(hash());
     }
 
     public boolean matches(String password) {
-        return password != null && MessageDigest.isEqual(hash, derive(password, salt, iterations));
+        return password != null && MessageDigest.isEqual(hash(), derive(password, salt, iterations));
+    }
+
+    boolean isDerived() {
+        synchronized (derivationLock) {
+            return hash != null;
+        }
+    }
+
+    private byte[] hash() {
+        // synchronized, not an interruptible lock: a check on an interrupted thread must still answer
+        synchronized (derivationLock) {
+            if (hash == null) {
+                // a derive that throws changes neither field, so the next check derives again
+                hash = derive(pending, salt, iterations);
+                pending = null;
+            }
+            return hash;
+        }
     }
 
     private static byte[] derive(String password, byte[] salt, int iterations) {

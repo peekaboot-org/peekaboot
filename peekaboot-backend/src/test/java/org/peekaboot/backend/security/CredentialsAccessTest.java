@@ -11,11 +11,14 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.config.PeekabootPaths;
+import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.testsupport.Credentials;
 import org.peekaboot.testsupport.LogCapture;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -56,6 +59,28 @@ class CredentialsAccessTest {
                         .isEqualTo("Peekaboot refused a sign-in unchecked because 1 password checks were already"
                                 + " running. It logs this once.");
             });
+        }
+    }
+
+    /** Each takes one of the gate's slots, and one waits inside its slot for the other's derivation of the hash. */
+    @Test
+    void twoFirstSignInsWithDifferentPasswordsEachGetTheirOwnAnswer() throws Exception {
+        var security = new PeekabootProperties.Security();
+        security.setPassword("s3cret");
+        var credentials = new DashboardCredentialsResolver(security, CredentialsFile.unpersisted(), "orders").resolve();
+        var access = new CredentialsAccess(credentials, new CredentialCache(), PeekabootPaths.defaults());
+        var start = new CountDownLatch(1);
+
+        try (LogCapture logs = LogCapture.attach(DashboardAuthenticationFilter.class, Level.WARN)) {
+            var right = signInOnItsOwnThread(access, "s3cret", start);
+            var wrong = signInOnItsOwnThread(access, "wrong", start);
+            start.countDown();
+
+            assertThat(right.get(10, TimeUnit.SECONDS).admitted()).isTrue();
+            var refused = wrong.get(10, TimeUnit.SECONDS);
+            assertThat(refused.admitted()).isFalse();
+            assertThat(refused.status()).isEqualTo(401);
+            assertThat(logs.appender().list).isEmpty();
         }
     }
 
@@ -302,6 +327,23 @@ class CredentialsAccessTest {
                 }));
         awaitQuietly(entered);
     }
+
+    /** An API sign-in with {@code password} on its own platform thread, started once {@code start} opens. */
+    private static FutureTask<SignIn> signInOnItsOwnThread(
+            CredentialsAccess access, String password, CountDownLatch start) {
+        var signIn = new FutureTask<>(() -> {
+            var request = get("/peekaboot/api/insights");
+            request.addHeader("Authorization", basic(password));
+            var response = new MockHttpServletResponse();
+            awaitQuietly(start);
+            boolean admitted = access.admit(request, response);
+            return new SignIn(admitted, response.getStatus());
+        });
+        Thread.ofPlatform().start(signIn);
+        return signIn;
+    }
+
+    private record SignIn(boolean admitted, int status) {}
 
     private static int statusFor(CredentialsAccess access, String password) throws IOException {
         return statusFor(access, "orders-admin", password);
