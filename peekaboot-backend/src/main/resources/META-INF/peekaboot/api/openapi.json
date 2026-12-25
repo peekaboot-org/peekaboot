@@ -884,10 +884,11 @@
         }
       },
       "TraceIssue": {
-        "description": "An issue on a span. `REPEATED_QUERY` carries the repeated statement besides.",
+        "description": "An issue on a span. `REPEATED_QUERY` carries the repeated statement besides, `CONNECTION_HELD` the held connection's timings.",
         "oneOf": [
           {"$ref": "#/components/schemas/SpanIssue"},
-          {"$ref": "#/components/schemas/RepeatedQueryIssue"}
+          {"$ref": "#/components/schemas/RepeatedQueryIssue"},
+          {"$ref": "#/components/schemas/ConnectionHeldIssue"}
         ]
       },
       "SpanIssue": {
@@ -927,6 +928,28 @@
           "spanIds": {"type": "array", "items": {"type": "string"}}
         }
       },
+      "ConnectionHeldIssue": {
+        "type": "object",
+        "description": "A JDBC connection held while nothing used it for at least the threshold at a stretch.",
+        "additionalProperties": false,
+        "required": [
+          "type", "severity", "spanId", "value", "threshold", "unit", "message", "dataSource", "heldMs",
+          "unusedMs", "callSpanIds"
+        ],
+        "properties": {
+          "type": {"type": "string", "const": "CONNECTION_HELD"},
+          "severity": {"$ref": "#/components/schemas/IssueSeverity"},
+          "spanId": {"type": "string", "description": "The connection span."},
+          "value": {"type": "integer", "format": "int64", "description": "The longest unused stretch, the same number as `unusedMs`."},
+          "threshold": {"type": "integer", "format": "int64"},
+          "unit": {"$ref": "#/components/schemas/IssueUnit"},
+          "message": {"type": "string"},
+          "dataSource": {"type": ["string", "null"], "description": "The connection's data source name; `null` where the instrumentation recorded none."},
+          "heldMs": {"type": "integer", "format": "int64", "description": "From the connection's first acquired event to its end."},
+          "unusedMs": {"type": "integer", "format": "int64", "description": "The longest stretch inside that window with no span of the same pool running."},
+          "callSpanIds": {"type": "array", "items": {"type": "string"}, "description": "The other calls running during that stretch, by start time."}
+        }
+      },
       "IssueSeverity": {"type": "string", "enum": ["info", "warning", "error"]},
       "IssueUnit": {"type": "string", "enum": ["ms", "queries", "status", "errors"]},
       "TraceDetail": {
@@ -955,7 +978,7 @@
         "additionalProperties": false,
         "required": [
           "spanId", "name", "kind", "startTime", "durationMs", "selfMs", "status", "children", "tags",
-          "events", "issues", "exception", "statement", "rowCount", "asyncEntry"
+          "events", "issues", "exception", "statement", "rowCount", "asyncEntry", "dataSource"
         ],
         "properties": {
           "spanId": {"type": "string"},
@@ -980,7 +1003,8 @@
           "exception": {"anyOf": [{"$ref": "#/components/schemas/SpanExceptionInfo"}, {"type": "null"}]},
           "statement": {"anyOf": [{"$ref": "#/components/schemas/SqlStatement"}, {"type": "null"}]},
           "rowCount": {"type": ["integer", "null"], "format": "int64"},
-          "asyncEntry": {"type": "boolean"}
+          "asyncEntry": {"type": "boolean"},
+          "dataSource": {"type": ["string", "null"], "description": "The data source of a JDBC `connection` span; `null` on any other span."}
         }
       },
       "SpanEvent": {
@@ -1177,12 +1201,13 @@
         "type": "object",
         "description": "Per issue type, how many requests carry at least one.",
         "additionalProperties": false,
-        "required": ["SLOW", "VERY_SLOW", "SLOW_QUERY", "REPEATED_QUERY", "CLIENT_ERROR", "VALIDATION_FAILED"],
+        "required": ["SLOW", "VERY_SLOW", "SLOW_QUERY", "REPEATED_QUERY", "CONNECTION_HELD", "CLIENT_ERROR", "VALIDATION_FAILED"],
         "properties": {
           "SLOW": {"type": "integer", "format": "int32"},
           "VERY_SLOW": {"type": "integer", "format": "int32"},
           "SLOW_QUERY": {"type": "integer", "format": "int32"},
           "REPEATED_QUERY": {"type": "integer", "format": "int32"},
+          "CONNECTION_HELD": {"type": "integer", "format": "int32"},
           "CLIENT_ERROR": {"type": "integer", "format": "int32"},
           "VALIDATION_FAILED": {"type": "integer", "format": "int32"}
         }

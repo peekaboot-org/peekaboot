@@ -93,6 +93,7 @@ class RouteStatsIT extends TestingAppITBase {
                 .isEqualTo(durationsMs[3]);
         assertThat(row.path("issueCounts").path("CLIENT_ERROR").asInt()).isEqualTo(3);
         assertThat(row.path("issueCounts").path("REPEATED_QUERY").asInt()).isZero();
+        assertThat(row.path("issueCounts").path("CONNECTION_HELD").asInt()).isZero();
         JsonNode window = routes.path("window");
         assertThat(window.path("traceCount").asInt())
                 .isGreaterThanOrEqualTo(row.path("count").asInt());

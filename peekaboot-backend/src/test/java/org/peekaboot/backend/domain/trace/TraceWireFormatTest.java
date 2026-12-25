@@ -55,4 +55,19 @@ class TraceWireFormatTest {
 
         assertThat(json).contains("\"rowCount\":3");
     }
+
+    @Test
+    void aConnectionSpanServesItsDataSourceAndAQuerySpanServesNull() {
+        String connection = PeekabootJson.MAPPER.writeValueAsString(node("s1")
+                .named("connection")
+                .tags(Map.of("jdbc.datasource.pool", "orders-db", "jdbc.datasource.name", "proxy"))
+                .build());
+        String query = PeekabootJson.MAPPER.writeValueAsString(node("s2")
+                .kind(Span.Kind.CLIENT)
+                .tags(Map.of("db.system", "postgresql", "jdbc.datasource.pool", "orders-db"))
+                .build());
+
+        assertThat(connection).contains("\"dataSource\":\"orders-db\"");
+        assertThat(query).contains("\"dataSource\":null");
+    }
 }

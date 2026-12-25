@@ -1,10 +1,12 @@
 package org.peekaboot.backend.domain.trace;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.micrometer.tracing.Span;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
+import org.peekaboot.backend.analysis.DbSpans;
 
 /**
  * One mapped span with the children it ran.
@@ -36,6 +38,12 @@ public record SpanNode(
         tags = tags == null ? Map.of() : tags;
         events = events == null ? List.of() : events;
         issues = issues == null ? List.of() : issues;
+    }
+
+    /** The data source a JDBC connection span belongs to, for the reader that groups connections by it; null on any other span. */
+    @JsonProperty("dataSource")
+    public @Nullable String dataSource() {
+        return DbSpans.isConnection(this) ? DbSpans.dataSourceName(tags) : null;
     }
 
     /** The issues judged for this span, with the children the same judgement already ran over. */

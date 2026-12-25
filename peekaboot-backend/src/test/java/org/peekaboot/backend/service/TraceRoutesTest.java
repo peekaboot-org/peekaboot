@@ -29,6 +29,7 @@ import org.peekaboot.backend.stacktrace.StackTraceRules;
 import org.peekaboot.backend.testsupport.Spans;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
 import org.peekaboot.backend.tracing.store.TraceStore;
 import org.peekaboot.backend.tracing.tags.ValidationTags;
@@ -205,6 +206,23 @@ class TraceRoutesTest {
         assertThat(issues.get(IssueType.VERY_SLOW)).isEqualTo(1);
         assertThat(issues.get(IssueType.SLOW)).isEqualTo(1);
         assertThat(issues.get(IssueType.REPEATED_QUERY)).isZero();
+        assertThat(issues.get(IssueType.CONNECTION_HELD)).isZero();
+    }
+
+    /** A connection held with nothing using it counts its request on the route. */
+    @Test
+    void countsARequestThatHeldAConnectionUnused() {
+        store.addSpan(jdbcConnection("conn")
+                .in("held")
+                .parent("root-held")
+                .at(0, 400)
+                .events(List.of(new SpanData.Event("acquired", Instant.EPOCH)))
+                .build());
+        store.addSpan(request("held", "GET", "/r", 200, 0, 400).build());
+        add("plain", "GET", "/r", 200, 10);
+
+        assertThat(routeOf("GET", "/r").issueCounts().get(IssueType.CONNECTION_HELD))
+                .isEqualTo(1);
     }
 
     /** A form the handler answered with its validation errors counts on its route, below the request's root. */
