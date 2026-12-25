@@ -3,7 +3,9 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 
 /** The banner tells a visitor what the page demonstrates and links the trace it just made. */
@@ -96,5 +98,23 @@ class ScenarioBannerIT extends SeededPersonTestBase {
 
         page.waitForSelector(".pk-error");
         assertThat(page.locator("#scenario-banner").count()).isZero();
+    }
+
+    /** A context of its own, since the property is read once at startup. */
+    @Nested
+    @TestPropertySource(properties = "app.showcase.banner=false")
+    class WithTheBannerSwitchedOff extends PlaywrightTestBase {
+
+        @Test
+        void theBannerCanBeSwitchedOff() {
+            for (String path : List.of("/persons", "/orders", "/orders/stats")) {
+                page.navigate(baseUrl + path);
+
+                assertThat(page.locator("h1").count()).as("heading of %s", path).isEqualTo(1);
+                assertThat(page.locator("#scenario-banner").count())
+                        .as("banners on %s", path)
+                        .isZero();
+            }
+        }
     }
 }

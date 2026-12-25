@@ -93,6 +93,9 @@ springdoc:
 # actuator endpoints are invoked in-process, so no web exposure is needed
 
 app:
+  showcase:
+    # false hides the banner that names each page's scenario.
+    banner: true
   messaging:
     enabled: true
     # compose.yml's Mailpit, on a fixed port since Boot has no connection details for it.

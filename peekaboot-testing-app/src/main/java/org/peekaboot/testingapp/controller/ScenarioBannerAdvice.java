@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.testingapp.showcase.Scenario;
 import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.util.UrlPathHelper;
@@ -14,9 +15,12 @@ class ScenarioBannerAdvice {
 
     private final ScenarioCatalogue catalogue;
 
-    ScenarioBannerAdvice(ScenarioCatalogue catalogue) {
+    private final boolean bannerShown;
+
+    ScenarioBannerAdvice(ScenarioCatalogue catalogue, @Value("${app.showcase.banner:true}") boolean bannerShown) {
 
         this.catalogue = catalogue;
+        this.bannerShown = bannerShown;
     }
 
     /** Matches the path the visitor asked for, so a forward keeps the banner of the page it started at. */
@@ -24,6 +28,9 @@ class ScenarioBannerAdvice {
     @Nullable
     Scenario scenario(HttpServletRequest request) {
 
+        if (!bannerShown) {
+            return null;
+        }
         UrlPathHelper paths = UrlPathHelper.defaultInstance;
         String path = paths.getOriginatingRequestUri(request)
                 .substring(paths.getOriginatingContextPath(request).length());

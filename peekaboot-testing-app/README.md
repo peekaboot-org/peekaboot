@@ -33,7 +33,8 @@ on `127.0.0.1:1029` for `app.messaging.mail-url` and shows what it received at
 `ScenarioCatalogue`. Place order comes first and links its trace at the Kafka consumer, past the
 response. The Messaging and mail cards are listed only where `app.messaging.enabled` is on, since
 their endpoints exist only there. Every page the app renders opens with a banner from the same catalogue: the
-scenario's title and description, a link back to the hub and a link to the page's own trace. The
+scenario's title and description, a link back to the hub and a link to the page's own trace;
+`app.showcase.banner=false` hides it. The
 place-order and restock forms are on the orders page. All pages share one inline stylesheet
 (`templates/fragments/styles.html`) with a palette of their own, so Peekaboot's toolbar stands out
 against it; light or dark follows the OS.
