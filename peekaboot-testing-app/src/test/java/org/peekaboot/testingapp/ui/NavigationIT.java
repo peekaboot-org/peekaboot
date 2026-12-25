@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.testingapp.integration.TrackingFixtures;
+import org.peekaboot.testingapp.repository.TrackingEventRepository;
 import org.peekaboot.testingapp.showcase.Scenario;
 import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +29,7 @@ class NavigationIT extends SeededPersonTestBase {
             "person-detail -> GET /persons/1",
             "edit-person -> page /persons/1/edit",
             "checkout -> POST /api/checkout | page /checkout",
+            "tracking -> page /tracking/PB-4711-2093",
             "profile-lookup -> GET /persons/1 | page /persons/1",
             "profile-slow -> GET /persons/1?profile=slow | page /persons/1?profile=slow",
             "profile-down -> GET /persons/1?profile=unavailable | page /persons/1?profile=unavailable",
@@ -66,6 +69,9 @@ class NavigationIT extends SeededPersonTestBase {
     @Autowired
     private ScenarioCatalogue catalogue;
 
+    @Autowired
+    private TrackingEventRepository trackingEvents;
+
     private static final String DESCRIBE_FORMS = """
             () => [...document.querySelectorAll('#place-order-form, #restock-form')]
                 .map(form => [form.getAttribute('action'), new URLSearchParams(new FormData(form)).toString()])
@@ -81,6 +87,7 @@ class NavigationIT extends SeededPersonTestBase {
     @Test
     void everyPageTheAppRendersCarriesItsScenariosBanner() {
         String id = String.valueOf(person.getId());
+        TrackingFixtures.seedParcel(trackingEvents);
         Map<String, String> scenarioIdByPath = new LinkedHashMap<>();
         scenarioIdByPath.put("/persons", "json-vs-view");
         scenarioIdByPath.put("/persons?error=true", "logged-error");
@@ -92,6 +99,7 @@ class NavigationIT extends SeededPersonTestBase {
         scenarioIdByPath.put("/orders/stats", "order-stats");
         scenarioIdByPath.put("/checkout", "checkout");
         scenarioIdByPath.put("/cart", "cart");
+        scenarioIdByPath.put("/tracking/PB-4711-2093", "tracking");
 
         scenarioIdByPath.forEach((path, scenarioId) -> {
             page.navigate(baseUrl + path);

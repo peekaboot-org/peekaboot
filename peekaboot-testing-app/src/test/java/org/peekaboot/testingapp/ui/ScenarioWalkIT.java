@@ -24,11 +24,13 @@ import org.peekaboot.testingapp.integration.OrderFixtures;
 import org.peekaboot.testingapp.integration.ProfileServiceSidecar;
 import org.peekaboot.testingapp.integration.ScheduledJobs;
 import org.peekaboot.testingapp.integration.StartsContainers;
+import org.peekaboot.testingapp.integration.TrackingFixtures;
 import org.peekaboot.testingapp.order.NewOrder;
 import org.peekaboot.testingapp.order.OrderReconciler;
 import org.peekaboot.testingapp.order.OrderService;
 import org.peekaboot.testingapp.repository.CartLineRepository;
 import org.peekaboot.testingapp.repository.PersonRepository;
+import org.peekaboot.testingapp.repository.TrackingEventRepository;
 import org.peekaboot.testingapp.showcase.Scenario;
 import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -85,6 +87,9 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
     private CartLineRepository cartLines;
 
     @Autowired
+    private TrackingEventRepository trackingEvents;
+
+    @Autowired
     private PeekabootTracingProperties tracingProperties;
 
     /**
@@ -94,8 +99,8 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
     private static boolean seeded;
 
     /**
-     * The catalogue's runs and pages name person 1 and order 1, and the test profile seeds no data. The orders
-     * scenario repeats its per-order queries once per order, so it needs as many orders as make a repeat count.
+     * The catalogue's runs and pages name person 1, order 1 and a parcel, and the test profile seeds no data. The
+     * orders scenario repeats its per-order queries once per order, so it needs as many orders as make a repeat count.
      */
     @BeforeEach
     void seedPersonAndOrders() {
@@ -113,6 +118,7 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
             placeAnOrder();
         }
         OrderFixtures.fillCart(cartLines);
+        TrackingFixtures.seedParcel(trackingEvents);
         seeded = true;
     }
 
@@ -168,7 +174,7 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
     }
 
     private static Stream<Named<Scenario>> scenarios(Predicate<Scenario> wanted) {
-        return new ScenarioCatalogue(false)
+        return new ScenarioCatalogue(false, true)
                 .all().stream().filter(wanted).map(scenario -> Named.of(scenario.id(), scenario));
     }
 }

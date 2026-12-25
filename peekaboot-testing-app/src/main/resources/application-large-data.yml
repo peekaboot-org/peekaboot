@@ -1,0 +1,8 @@
+# Adds seven million tracking events to the database, which takes the first start some seconds.
+spring:
+  flyway:
+    # A sibling of db/migration, not below it: Flyway scans a location's folders too.
+    locations: classpath:db/migration,classpath:db/large-data
+    placeholders:
+      # Six events each.
+      parcels: 1166667

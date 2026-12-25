@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track parcel</title>
+    <style th:replace="~{fragments/styles :: pageStyles}"></style>
+</head>
+<body>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
+    <h1 th:text="|Parcel ${parcelNumber}|">Parcel</h1>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Parcel history">
+        <table>
+            <thead>
+                <tr><th>Time</th><th>Status</th><th>Location</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="event : ${events}">
+                    <td th:text="${event.happenedAt}"></td>
+                    <td th:text="${event.status}"></td>
+                    <td th:text="${event.location}"></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
+</body>
+</html>

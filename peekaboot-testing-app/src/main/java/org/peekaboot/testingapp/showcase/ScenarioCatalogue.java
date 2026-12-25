@@ -86,6 +86,16 @@ public class ScenarioCatalogue {
                     focus("", "spans"),
                     null),
             new Scenario(
+                    "tracking",
+                    Theme.DATABASE,
+                    "Tracking: a parcel's history",
+                    "Looks a parcel's events up in a table with no index on the parcel number. Under profile large-data, which fills it with millions of rows, the missing index shows: the query reads them all to keep six.",
+                    List.of("Queries", "Bind parameters"),
+                    null,
+                    page("/tracking/PB-4711-2093", "/tracking/{parcelNumber}", Map.of()),
+                    focus("", "queries"),
+                    null),
+            new Scenario(
                     "profile-lookup",
                     Theme.OUTBOUND_HTTP,
                     "Profile lookup over HTTP",
@@ -283,11 +293,14 @@ public class ScenarioCatalogue {
     private final List<Scenario> scenarios;
 
     /** Without messaging its endpoints do not exist, so its scenarios are left out rather than shown dead. */
-    public ScenarioCatalogue(@Value("${app.messaging.enabled:false}") boolean messagingEnabled) {
+    public ScenarioCatalogue(
+            @Value("${app.messaging.enabled:false}") boolean messagingEnabled,
+            @Value("${app.showcase.tracking:true}") boolean trackingListed) {
         this.scenarios = Stream.concat(
                         Stream.of(placeOrder(messagingEnabled)),
                         AFTER_PLACE_ORDER.stream()
-                                .filter(scenario -> messagingEnabled || scenario.theme() != Theme.MESSAGING))
+                                .filter(scenario -> messagingEnabled || scenario.theme() != Theme.MESSAGING)
+                                .filter(scenario -> trackingListed || !"tracking".equals(scenario.id())))
                 .toList();
     }
 

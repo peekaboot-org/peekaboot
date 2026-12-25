@@ -15,7 +15,7 @@ class ScenarioCatalogueTest {
     private static final Pattern FOCUS_RULE = Pattern.compile(
             "cause|hotspot|async|issue:[A-Z_]+|kind:(SERVER|CLIENT|PRODUCER|CONSUMER)|tag:\\S+|name:\\S+");
 
-    private final ScenarioCatalogue catalogue = new ScenarioCatalogue(true);
+    private final ScenarioCatalogue catalogue = new ScenarioCatalogue(true, true);
 
     @Test
     void placeOrderIsListedFirst() {
@@ -97,7 +97,7 @@ class ScenarioCatalogueTest {
     /** Their endpoints exist only where {@code app.messaging.enabled} is on. */
     @Test
     void withoutMessagingTheMessagingScenariosAreLeftOut() {
-        ScenarioCatalogue withoutMessaging = new ScenarioCatalogue(false);
+        ScenarioCatalogue withoutMessaging = new ScenarioCatalogue(false, true);
 
         assertThat(withoutMessaging.byTheme()).doesNotContainKey(Theme.MESSAGING);
         assertThat(withoutMessaging.all()).isNotEmpty().noneMatch(scenario -> scenario.theme() == Theme.MESSAGING);
@@ -111,7 +111,7 @@ class ScenarioCatalogueTest {
                         .byId("place-order")
                         .map(scenario -> scenario.focus().rules()))
                 .hasValue("kind:CONSUMER|name:order.placed");
-        assertThat(new ScenarioCatalogue(false)
+        assertThat(new ScenarioCatalogue(false, true)
                         .byId("place-order")
                         .map(scenario -> scenario.focus().rules()))
                 .hasValue("name:order.placed");
@@ -122,7 +122,7 @@ class ScenarioCatalogueTest {
     void placeOrderNamesKafkaAndMailOnlyWithMessaging() {
         Scenario withMessaging = catalogue.byId("place-order").orElseThrow();
         Scenario withoutMessaging =
-                new ScenarioCatalogue(false).byId("place-order").orElseThrow();
+                new ScenarioCatalogue(false, true).byId("place-order").orElseThrow();
 
         assertThat(withMessaging.chips()).contains("Kafka", "Mail");
         assertThat(withMessaging.description()).contains("Kafka", "mails");
@@ -147,6 +147,9 @@ class ScenarioCatalogueTest {
                 .map(Scenario::id)
                 .hasValue("edit-person");
         assertThat(catalogue.forPage("/cart", Map.of())).map(Scenario::id).hasValue("cart");
+        assertThat(catalogue.forPage("/tracking/PB-4711-2093", Map.of()))
+                .map(Scenario::id)
+                .hasValue("tracking");
         assertThat(catalogue.forPage("/nowhere", Map.of())).isEmpty();
         assertThat(catalogue.forPage("/", Map.of()))
                 .as("the hub is no scenario's page")

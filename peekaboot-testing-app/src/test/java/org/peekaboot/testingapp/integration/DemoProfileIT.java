@@ -292,6 +292,12 @@ class DemoProfileIT {
         assertThat(runtime.path("process").isNull()).isTrue();
     }
 
+    /** The demo loads no parcels to search, so its hub does not offer the case. */
+    @Test
+    void theHubLeavesTheTrackingCaseOut() {
+        assertThat(api.get("/")).contains("id=\"scenario-checkout\"").doesNotContain("id=\"scenario-tracking\"");
+    }
+
     @Test
     void theTraceStoreKeepsTwoHundred() {
         String lastTraceId = null;

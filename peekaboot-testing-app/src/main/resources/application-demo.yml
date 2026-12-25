@@ -73,6 +73,9 @@ peekaboot:
       enabled: true
 
 app:
+  showcase:
+    # Profile large-data fills the parcel table; the demo never loads it, so the case has nothing to show there.
+    tracking: false
   messaging:
     mail-url: smtp://${DEMO_MAIL_ADDRESS}
   profile-service:

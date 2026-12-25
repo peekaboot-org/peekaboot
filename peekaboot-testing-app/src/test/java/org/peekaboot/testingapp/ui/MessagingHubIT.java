@@ -237,7 +237,7 @@ class MessagingHubIT extends PlaywrightTestBase implements MessagingSidecars {
     }
 
     static Stream<Named<Scenario>> messagingScenarios() {
-        return new ScenarioCatalogue(true)
+        return new ScenarioCatalogue(true, true)
                 .all().stream()
                         .filter(scenario -> scenario.theme() == Theme.MESSAGING)
                         .map(scenario -> Named.of(scenario.id(), scenario));

@@ -9,6 +9,9 @@ import com.microsoft.playwright.options.ColorScheme;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.testingapp.integration.TrackingFixtures;
+import org.peekaboot.testingapp.repository.TrackingEventRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * axe-core over Peekaboot's four surfaces and the demo's hub and banner, at the WCAG levels the
@@ -23,6 +26,9 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
 
     /** WCAG 2.1 A and AA, the level the project's contrast work targets; axe's own best practices are advisory. */
     private static final List<String> WCAG_AA = List.of("wcag2a", "wcag2aa", "wcag21a", "wcag21aa");
+
+    @Autowired
+    private TrackingEventRepository trackingEvents;
 
     /** The overlay tabs after its landing Spans tab, each with what it renders once it holds content. */
     private static final Map<String, String> OVERLAY_TAB_CONTENT = Map.of(
@@ -152,8 +158,10 @@ class AccessibilitySweepIT extends PlaywrightTestBase {
      */
     @Test
     void theScenarioTablesScrollByKeyboardOnAPhone() {
+        TrackingFixtures.seedParcel(trackingEvents);
         page.setViewportSize(390, 844);
-        for (String path : List.of("/persons", "/orders", "/orders/stats", "/checkout", "/cart")) {
+        for (String path :
+                List.of("/persons", "/orders", "/orders/stats", "/checkout", "/cart", "/tracking/PB-4711-2093")) {
             page.navigate(baseUrl + path);
 
             assertNoViolations(

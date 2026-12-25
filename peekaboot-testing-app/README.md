@@ -48,8 +48,8 @@ an "Orders placed" panel and Overview tile over the `testingapp.orders.placed` c
 ### Demo endpoints
 
 A small order domain (`CustomerOrder`/`OrderLine` and a `CartLine` cart, seeded by `V3` to `V6`,
-priced from the inventory's `product` table) exists purely to give Peekaboot's trace view something
-worth looking at.
+priced from the inventory's `product` table) and the parcel `tracking_event` table of `V7` exist purely
+to give Peekaboot's trace view something worth looking at.
 
 | Endpoint | What it demonstrates |
 | --- | --- |
@@ -57,6 +57,7 @@ worth looking at.
 | `GET /api/orders/{id}/report` | Three artificially slow, individually `@Observed` stages (`load-lines`, `price-lines`, `apply-discounts`), so the Slow bucket has a trace whose span tree shows where the time went. |
 | `POST /api/orders` | Looks the SKU up in the inventory (unknown SKU: 400), reserves its stock with one conditional `UPDATE` (not enough: 409), then writes the order and its line in one transaction, so the trace shows a single `orders-db` connection for both writes. The reservation is outside that transaction: a failed order insert keeps the stock reserved. Three listeners react to the `OrderPlacedEvent`. `OrderPlacedListener` is `@Observed`, so its span is the application's own `order.placed` and Peekaboot adds none. `OrderConfirmationListener` runs inside the request and its transaction; Peekaboot's span `OrderConfirmationListener#onOrderPlaced` holds its `order_line` count. `StockLevelListener` is `@Async @TransactionalEventListener`: after the commit it reads the remaining stock from MySQL on a task executor, so `StockLevelListener#onOrderPlaced` sits inside the request's `async task` span. That needs `spring.task.execution.propagate-context`, which `application.yml` sets. A second order for the same SKU within 30 s reads the product from Redis, so its trace has Redis's `get` but no inventory `SELECT`. The first order's `get` misses and is followed by the `SELECT` and the `set` that caches the product. |
 | `GET /cart` | Customer 1's cart with a shipping line. The shipping service is asked four times, 300 ms apart, inside the request; when all four fail the page answers 200 with the flat rate of 9.90, one `WARN` is logged and the trace, with four failed CLIENT spans, is filed under Errors. With `app.shipping-service.url` blank no call is made. Links to `/checkout`, which charges the cart without shipping. |
+| `GET /tracking/{parcelNumber}` | A parcel's events in order, from `tracking_event`, which has no index on `parcel_number` on purpose; an unknown number answers 404. The seed holds six events of `PB-4711-2093`, which profile `large-data` surrounds with seven million others, see [below](#profile-large-data). |
 | `GET /checkout`, `POST /checkout` | Customer 1's cart, priced from the inventory. Paying reserves the stock, writes the order, charges it at the payment service and marks it `PAID`, all in one transaction, then redirects to `/checkout/{reference}?via=<traceId>`. The payment call sits inside the transaction, so the trace shows its CLIENT span within the `orders-db` and `inventory-db` connection spans. The order announces itself as a placed order does: one event, one message and one mail, whatever its lines. A cart the stock cannot fill answers 409 and reserves nothing. A failing payment service answers 500 and leaves no order, but the stock stays reserved, since it is outside that transaction. Every outbound call gives up after 1 s of connecting or 3 s without an answer (`spring.http.clients`), so a payment service that hangs ends the same way and frees both connections. `/checkout/{reference}` answers 404 for an order that is not `PAID`. With `app.payment-service.url` blank no call is made. The order limit applies (409). |
 | `POST /api/checkout` | The same payment without a redirect: answers 201 with `{"reference": "..."}`, so the hub reads this request's own trace from its `Server-Timing` header. |
 | `orders.placed` (Kafka) | After the commit, `OrderPublisher` sends each placed order to the topic as JSON keyed by its reference and waits for the broker. `FulfilmentListener` (group `fulfilment`) reads the order back from PostgreSQL and mails the confirmation through Mailpit with the `@Observed` `ConfirmationMailer`, since Boot gives a mail send no span. Template and listener observation are on, so the order's trace runs on past the response: `orders.placed send` (PRODUCER), `orders.placed process` (CONSUMER) and `order.confirmation.mail` under it. Mailpit shows the mail, and the health walk lists the mail server. All three topics keep an hour and 50 MiB at most, in 1 MiB segments, since the demo's broker has no volume. |
@@ -145,6 +146,29 @@ while the broker is down.
 With go-httpbin dead, the checkout answers 500 and keeps the stock it reserved, the cart shows the flat rate of 9.90
 and the person page's profile section reads "unreachable".
 
+The hub leaves the tracking card out (`app.showcase.tracking=false`), since the demo never loads profile `large-data`.
+The page itself still answers.
+
+## Profile `large-data`
+
+```bash
+cd peekaboot-testing-app && mvn spring-boot:run -Dspring-boot.run.profiles=large-data
+```
+
+Adds `db/large-data` to Flyway's locations. Its repeatable migration fills `tracking_event` with seven million rows,
+1,166,667 parcels mixed as they travelled (the `parcels` placeholder in `application-large-data.yml`), and runs
+`ANALYZE`. That takes the first start about 14 s longer and about 700 MB of the PostgreSQL container's disk; later
+starts find it applied. The tracking page's query then scans the whole table, over the 50 ms slow-query threshold, so
+its Queries tab marks it as slow and SQL Studio's plan flags "Scan discards most rows". With an index on
+`parcel_number` it takes a few milliseconds at most:
+
+```sql
+CREATE INDEX tracking_event_parcel ON tracking_event (parcel_number);
+```
+
+The rows and the index stay while the container does, also for a run without the profile; `docker compose down -v`
+removes them, with every other row the containers hold. The test profile and the demo never load them.
+
 ## The automated UI suite (`src/test`)
 
 The Playwright tests and every test that boots a Spring context live here, all in `*IT`
@@ -157,7 +181,7 @@ the poison message's gate, `DemoProfileSecretsTest` and `DemoLogFileTest` the de
 passwords and log rolling, and `PetClinicPlaywrightVersionTest` that the PetClinic demo pins the
 same Playwright version.
 The ITs activate the `test` profile, which swaps PostgreSQL for in-memory H2 and disables
-Docker Compose, so the suite needs neither Docker nor network access, except in thirteen classes.
+Docker Compose, so the suite needs neither Docker nor network access, except in fourteen classes.
 It also sets `app.messaging.enabled=false`, so no Kafka or mail bean exists and the hub leaves
 the messaging cards out.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
@@ -166,6 +190,7 @@ with it and its dashboard, and `CalendarBoundTimesIT` a PostgreSQL without the a
 `ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
 `CheckoutTraceIT` starts go-httpbin as the payment service, with Kafka and Mailpit, and
 `CartTraceIT` starts it as a shipping service that refuses.
+`LargeDataIT` starts PostgreSQL and runs the app on it with profile `large-data`, seeding 20,000 parcels.
 `MessagingIT`, `MessagingHubIT` and `CheckoutTraceIT` switch messaging on against Kafka and Mailpit,
 which they share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six
 sidecars. The test profile leaves

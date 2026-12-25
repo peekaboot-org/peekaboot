@@ -14,6 +14,10 @@ spring:
     hikari:
       # Peekaboot's Queries tab labels a query with its pool name; the generated HikariPool-N says nothing.
       pool-name: orders-db
+  flyway:
+    # A database started once with profile large-data keeps that seed in its history, where a run without it
+    # finds no script. "*:future" is Flyway's default.
+    ignore-migration-patterns: repeatable:missing,*:future
   liquibase:
     change-log: classpath:db/changelog/inventory/db.changelog-master.yaml
     # Liquibase's defaults print to stdout and send usage analytics.
