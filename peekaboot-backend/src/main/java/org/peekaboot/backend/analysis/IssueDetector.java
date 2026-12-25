@@ -2,8 +2,10 @@ package org.peekaboot.backend.analysis;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 import org.peekaboot.backend.domain.api.IssueSeverity;
+import org.peekaboot.backend.domain.trace.ConnectionHeldIssue;
 import org.peekaboot.backend.domain.trace.IssueType;
 import org.peekaboot.backend.domain.trace.IssueUnit;
 import org.peekaboot.backend.domain.trace.SpanIssue;
@@ -25,14 +27,18 @@ public class IssueDetector {
     }
 
     public TraceTree detectIssues(TraceTree trace) {
+        Map<String, List<ConnectionHeldIssue>> heldConnections =
+                ConnectionHeld.in(trace, properties.getHeldConnectionThreshold());
         SpanNode rootSpan = trace.rootSpan();
-        SpanNode root = rootSpan == null ? null : withClientError(processSpan(rootSpan, false));
-        List<SpanNode> orphans =
-                trace.orphans().stream().map(span -> processSpan(span, false)).toList();
+        SpanNode root = rootSpan == null ? null : withClientError(processSpan(rootSpan, false, heldConnections));
+        List<SpanNode> orphans = trace.orphans().stream()
+                .map(span -> processSpan(span, false, heldConnections))
+                .toList();
         return trace.withSpans(root, orphans);
     }
 
-    private SpanNode processSpan(SpanNode span, boolean hasParent) {
+    private SpanNode processSpan(
+            SpanNode span, boolean hasParent, Map<String, List<ConnectionHeldIssue>> heldConnections) {
         List<TraceIssue> issues = new ArrayList<>();
         long selfMs = span.selfMs();
         long verySlowMs = properties.getVerySlowSpanThreshold().toMillis();
@@ -61,13 +67,15 @@ public class IssueDetector {
         if (!hasParent || !DbSpans.isConnection(span)) {
             issues.addAll(RepeatedQueries.under(span, properties.getRepeatedQueryThreshold()));
         }
+        issues.addAll(heldConnections.getOrDefault(span.spanId(), List.of()));
         OptionalInt validationErrors = ValidationTags.errorCount(span.tags());
         if (validationErrors.isPresent() && span.tags().containsKey(ValidationTags.OBJECTS)) {
             issues.add(validationIssue(span, validationErrors.getAsInt()));
         }
 
-        List<SpanNode> processedChildren =
-                span.children().stream().map(child -> processSpan(child, true)).toList();
+        List<SpanNode> processedChildren = span.children().stream()
+                .map(child -> processSpan(child, true, heldConnections))
+                .toList();
 
         return span.withIssues(issues, processedChildren);
     }

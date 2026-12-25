@@ -81,7 +81,8 @@ class ConfigurationMetadataTest {
                         "slow-trace-threshold",
                         "slow-span-threshold",
                         "very-slow-span-threshold",
-                        "slow-query-threshold"))
+                        "slow-query-threshold",
+                        "held-connection-threshold"))
                 .allSatisfy(key -> assertThat(properties
                                 .valueStream()
                                 .filter(property -> ("peekaboot.tracing." + key)

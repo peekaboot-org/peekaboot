@@ -53,6 +53,10 @@ public class PeekabootTracingProperties {
     @DurationUnit(ChronoUnit.MILLIS)
     private Duration slowQueryThreshold = Duration.ofMillis(50);
 
+    /** A JDBC connection that sits unused this long at a stretch while it is held gets the CONNECTION_HELD issue. A bare number is milliseconds. */
+    @DurationUnit(ChronoUnit.MILLIS)
+    private Duration heldConnectionThreshold = Duration.ofMillis(100);
+
     /** Identical statements, literals ignored, among a span's direct children, or under a JDBC {@code connection} child, that give the span the REPEATED_QUERY issue; at least 2. */
     private int repeatedQueryThreshold = 5;
 
@@ -160,6 +164,14 @@ public class PeekabootTracingProperties {
 
     public void setSlowQueryThreshold(Duration slowQueryThreshold) {
         this.slowQueryThreshold = atLeastOneMillisecond("slow-query-threshold", slowQueryThreshold);
+    }
+
+    public Duration getHeldConnectionThreshold() {
+        return heldConnectionThreshold;
+    }
+
+    public void setHeldConnectionThreshold(Duration heldConnectionThreshold) {
+        this.heldConnectionThreshold = atLeastOneMillisecond("held-connection-threshold", heldConnectionThreshold);
     }
 
     /** Refuses a very slow span threshold below the slow one, which would make a span very slow before it is slow. */

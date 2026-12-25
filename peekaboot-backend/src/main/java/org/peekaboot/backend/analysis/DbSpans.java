@@ -174,6 +174,16 @@ public final class DbSpans {
         return tags.get("jdbc.datasource.name");
     }
 
+    /**
+     * The pool a span ran on, for telling pools apart rather than naming them: the pool tag as recorded, a generated
+     * {@code HikariPool-1} included since it is unique per pool, else the datasource name. That name is the database's,
+     * which two pools can share.
+     */
+    static @Nullable String poolOf(Map<String, String> tags) {
+        String pool = tags.get("jdbc.datasource.pool");
+        return pool != null ? pool : tags.get("jdbc.datasource.name");
+    }
+
     private static List<String> batchStatements(Map<String, String> tags) {
         Map<Integer, String> byIndex = new TreeMap<>();
         for (Map.Entry<String, String> entry : tags.entrySet()) {

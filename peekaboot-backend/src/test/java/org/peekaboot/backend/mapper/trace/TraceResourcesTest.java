@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.peekaboot.backend.testsupport.Logs.log;
 import static org.peekaboot.backend.testsupport.Spans.asyncTask;
+import static org.peekaboot.backend.testsupport.Spans.jdbcConnection;
 import static org.peekaboot.backend.testsupport.Spans.jdbcQuery;
 import static org.peekaboot.backend.testsupport.Spans.span;
 import static org.peekaboot.backend.tracing.store.UnstoredBundles.UNFILED;
 import static org.peekaboot.backend.tracing.store.UnstoredBundles.resolvingSpanIds;
 
 import io.micrometer.tracing.Span;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -33,6 +35,7 @@ import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
 import org.peekaboot.backend.tracing.store.TraceBucket;
 import org.peekaboot.backend.tracing.store.TraceDataBundle;
@@ -96,6 +99,13 @@ class TraceResourcesTest {
                     .order(2 + i)
                     .build());
         }
+        store.addSpan(jdbcConnection("held")
+                .in("t1")
+                .parent("root")
+                .at(300, 300)
+                .events(List.of(new SpanData.Event("acquired", Instant.EPOCH.plusMillis(300))))
+                .order(12)
+                .build());
         store.addSpan(span("loop").in("t1").parent("root").at(600, 400).order(7).build());
         store.addSpan(span("failed")
                 .in("t1")

@@ -194,6 +194,32 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
         assertThat(result.spanCount()).isEqualTo(2);
     }
 
+    /** What the span cap evicted could have used a connection, so the tree says spans are missing. */
+    @Test
+    void aTraceTheSpanCapCutIsTruncated() {
+        var root = span("root").kind(Span.Kind.SERVER).at(0, 50).build();
+        var child = span("child").parent("root").at(10, 20).build();
+
+        assertThat(map(mapper, TraceDatas.of("trace1", root, child)).truncated())
+                .isFalse();
+        assertThat(map(mapper, TraceDatas.capped("trace1", 1, root, child)).truncated())
+                .isTrue();
+    }
+
+    @Test
+    void aSubtreeOfATraceTheSpanCapCutIsTruncated() {
+        var root = span("root").kind(Span.Kind.SERVER).at(0, 50).build();
+        var async = asyncTask("async").parent("root").at(40, 1_000).build();
+        var deep = span("deep").parent("async").at(100, 200).build();
+
+        assertThat(mapSubtree(mapper, TraceDatas.of("trace1", root, async, deep), "async")
+                        .truncated())
+                .isFalse();
+        assertThat(mapSubtree(mapper, TraceDatas.capped("trace1", 2, root, async, deep), "async")
+                        .truncated())
+                .isTrue();
+    }
+
     /** {@code RootActionTypesTest} holds the classification itself. */
     @Test
     void theTreeCarriesTheTypeItsRootClassifiesAs() {
@@ -286,6 +312,8 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
                 .kind(Span.Kind.CLIENT)
                 .at(100, 1)
                 .tag("jdbc.query[0]", "insert into owners values (?)")
+                .tag("jdbc.datasource.name", "dataSource")
+                .tag("jdbc.datasource.pool", "HikariPool-1")
                 .build();
         PeekabootTracingProperties properties = new PeekabootTracingProperties();
 

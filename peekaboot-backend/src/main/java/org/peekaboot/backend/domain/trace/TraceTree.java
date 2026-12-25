@@ -11,6 +11,7 @@ import org.peekaboot.backend.tracing.store.TraceData;
  *
  * @param run      the start of the trace's run; see {@link TraceData#run()}
  * @param interrupted see {@link TraceData#interrupted()}
+ * @param truncated the span cap evicted spans, see {@link TraceData#droppedSpans()}; what is left cannot prove a span idle
  * @param request  the root's HTTP request; null where the root is no HTTP request or has not arrived
  * @param rootSpan the span tree; null while the trace is incomplete, and on a complete trace whose root the span cap evicted
  * @param orphans  the stored subtrees while {@code rootSpan} is null, earliest start first; empty otherwise
@@ -24,6 +25,7 @@ public record TraceTree(
         long durationMs,
         boolean complete,
         boolean interrupted,
+        boolean truncated,
         RootActionType rootActionType,
         String rootOperation,
         TraceSummary.@Nullable Request request,
@@ -42,6 +44,7 @@ public record TraceTree(
                 durationMs,
                 complete,
                 interrupted,
+                truncated,
                 rootActionType,
                 rootOperation,
                 request,

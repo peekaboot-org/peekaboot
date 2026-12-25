@@ -28,6 +28,7 @@ public final class TraceTrees {
         private String traceId = "trace-1";
         private RootActionType rootActionType = RootActionType.UNKNOWN;
         private boolean complete = true;
+        private boolean truncated;
         private List<SpanNode> orphans = List.of();
         private SubtreeView subtree;
         private Long durationMs;
@@ -51,6 +52,11 @@ public final class TraceTrees {
             return this;
         }
 
+        public Builder truncated(boolean truncated) {
+            this.truncated = truncated;
+            return this;
+        }
+
         public Builder orphans(List<SpanNode> orphans) {
             this.orphans = orphans;
             return this;
@@ -69,6 +75,7 @@ public final class TraceTrees {
                     durationMs != null ? durationMs : (rootSpan == null ? 0L : rootSpan.durationMs()),
                     complete,
                     false,
+                    truncated,
                     rootActionType,
                     rootSpan == null ? null : rootSpan.name(),
                     null,

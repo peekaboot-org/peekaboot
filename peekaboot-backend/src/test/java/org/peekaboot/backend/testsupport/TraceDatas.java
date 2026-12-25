@@ -17,7 +17,12 @@ public final class TraceDatas {
     private TraceDatas() {}
 
     public static TraceData of(String traceId, SpanData... spans) {
-        TraceDataBundle bundle = bundle(traceId, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        return capped(traceId, Integer.MAX_VALUE, spans);
+    }
+
+    /** Such a trace with the span cap at {@code maxSpans}, so the oldest spans beyond it are dropped. */
+    public static TraceData capped(String traceId, int maxSpans, SpanData... spans) {
+        TraceDataBundle bundle = bundle(traceId, maxSpans, Integer.MAX_VALUE);
         for (SpanData span : spans) {
             bundle.addSpan(span, UNFILED);
         }

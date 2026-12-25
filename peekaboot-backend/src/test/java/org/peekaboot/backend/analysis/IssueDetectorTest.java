@@ -7,6 +7,7 @@ import static org.peekaboot.backend.testsupport.TraceTrees.tree;
 
 import io.micrometer.tracing.Span;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -18,8 +19,10 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.peekaboot.backend.domain.api.IssueSeverity;
+import org.peekaboot.backend.domain.trace.ConnectionHeldIssue;
 import org.peekaboot.backend.domain.trace.IssueType;
 import org.peekaboot.backend.domain.trace.IssueUnit;
+import org.peekaboot.backend.domain.trace.SpanEvent;
 import org.peekaboot.backend.domain.trace.SpanIssue;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SpanStatus;
@@ -48,6 +51,58 @@ class IssueDetectorTest {
         TraceTree result = detector.detectIssues(tree(span).build());
 
         assertThat(result.rootSpan().issues()).containsExactly(expected);
+    }
+
+    /** One connection held 290 ms with nothing running on it, and a query that was fine. */
+    private static TraceTree anIdleConnectionTree() {
+        Instant start = Instant.parse("2026-12-25T10:00:00Z");
+        SpanNode query = node("q1")
+                .named("query")
+                .kind(Span.Kind.CLIENT)
+                .startTime(start)
+                .durationMs(10)
+                .tags(Map.of("jdbc.datasource.name", "orders-db"))
+                .build();
+        SpanNode connection = node("conn")
+                .named("connection")
+                .kind(Span.Kind.CLIENT)
+                .startTime(start)
+                .durationMs(300)
+                .tags(Map.of("jdbc.datasource.name", "orders-db", "jdbc.datasource.pool", "orders-db"))
+                .selfMs(0)
+                .events(List.of(new SpanEvent("acquired", start)))
+                .children(List.of(query))
+                .build();
+        return tree(node("handler")
+                        .startTime(start)
+                        .durationMs(300)
+                        .selfMs(0)
+                        .children(List.of(connection))
+                        .build())
+                .build();
+    }
+
+    @Test
+    void aHeldConnectionGetsItsIssue() {
+        SpanNode handler = detector.detectIssues(anIdleConnectionTree()).rootSpan();
+        SpanNode connection = handler.children().getFirst();
+
+        assertThat(handler.issues()).isEmpty();
+        assertThat(connection.issues()).singleElement().isInstanceOfSatisfying(ConnectionHeldIssue.class, issue -> {
+            assertThat(issue.type()).isEqualTo(IssueType.CONNECTION_HELD);
+            assertThat(issue.unusedMs()).isEqualTo(290);
+            assertThat(issue.threshold()).isEqualTo(100);
+        });
+        assertThat(connection.children().getFirst().issues()).isEmpty();
+    }
+
+    @Test
+    void theHeldConnectionThresholdIsConfigurable() {
+        properties.setHeldConnectionThreshold(Duration.ofSeconds(1));
+
+        SpanNode handler = detector.detectIssues(anIdleConnectionTree()).rootSpan();
+
+        assertThat(handler.children().getFirst().issues()).isEmpty();
     }
 
     @Test

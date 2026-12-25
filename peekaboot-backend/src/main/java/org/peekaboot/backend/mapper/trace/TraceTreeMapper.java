@@ -77,6 +77,7 @@ public class TraceTreeMapper {
                 durationMs,
                 traceData.complete(),
                 traceData.interrupted(),
+                traceData.droppedSpans() > 0,
                 rootActionType,
                 rootOperation,
                 traceRequests.of(rootSpanData),
@@ -136,6 +137,7 @@ public class TraceTreeMapper {
                 // an async row's own root is stored by construction
                 true,
                 false,
+                traceData.droppedSpans() > 0,
                 RootActionTypes.of(subtreeRootData),
                 subtreeRoot.name(),
                 null,

@@ -99,7 +99,13 @@ class PeekabootTracingPropertiesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"slow-trace-threshold", "slow-span-threshold", "very-slow-span-threshold", "slow-query-threshold"})
+    @CsvSource({
+        "slow-trace-threshold",
+        "slow-span-threshold",
+        "very-slow-span-threshold",
+        "slow-query-threshold",
+        "held-connection-threshold"
+    })
     void bindsABareThresholdAsMilliseconds(String key) {
         assertThat(thresholdOf(bind(key, "250"), key)).isEqualTo(Duration.ofMillis(250));
         assertThat(thresholdOf(bind(key, "2s"), key)).isEqualTo(Duration.ofSeconds(2));
@@ -111,7 +117,8 @@ class PeekabootTracingPropertiesTest {
         "slow-trace-threshold,0,PT0S",
         "slow-span-threshold,-5,PT-0.005S",
         "very-slow-span-threshold,500us,PT0.0005S",
-        "slow-query-threshold,0ms,PT0S"
+        "slow-query-threshold,0ms,PT0S",
+        "held-connection-threshold,0ms,PT0S"
     })
     void refusesAThresholdBelowOneMillisecond(String key, String value, String shown) {
         assertThatThrownBy(() -> bind(key, value))
@@ -129,6 +136,7 @@ class PeekabootTracingPropertiesTest {
         assertThat(properties.getSlowSpanThreshold()).isEqualTo(Duration.ofMillis(100));
         assertThat(properties.getVerySlowSpanThreshold()).isEqualTo(Duration.ofMillis(500));
         assertThat(properties.getSlowQueryThreshold()).isEqualTo(Duration.ofMillis(50));
+        assertThat(properties.getHeldConnectionThreshold()).isEqualTo(Duration.ofMillis(100));
         assertThatCode(properties::validate).doesNotThrowAnyException();
     }
 
