@@ -6,9 +6,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.IntStream;
+import org.peekaboot.testingapp.entity.CartLine;
 import org.peekaboot.testingapp.entity.CustomerOrder;
 import org.peekaboot.testingapp.entity.OrderLine;
 import org.peekaboot.testingapp.order.NewOrder;
+import org.peekaboot.testingapp.repository.CartLineRepository;
 import org.peekaboot.testingapp.repository.OrderLineRepository;
 import org.peekaboot.testingapp.repository.OrderRepository;
 import org.springframework.http.HttpStatus;
@@ -24,6 +26,21 @@ public final class OrderFixtures {
     private static final int REPEATING_ORDERS = 6;
 
     private OrderFixtures() {}
+
+    /** Gives customer 1 the cart the seed gives them: two of one widget and one of another. */
+    public static void fillCart(CartLineRepository cartLines) {
+        cartLines.deleteAll();
+        cartLines.save(cartLine("WIDGET-1", 2));
+        cartLines.save(cartLine("WIDGET-2", 1));
+    }
+
+    private static CartLine cartLine(String sku, int quantity) {
+        CartLine line = new CartLine();
+        line.setCustomerId(1L);
+        line.setSku(sku);
+        line.setQuantity(quantity);
+        return line;
+    }
 
     /** A SHIPPED order for {@code customerId} with one line of quantity 1 per SKU, whether the inventory knows it or not. */
     public static CustomerOrder seedOrder(

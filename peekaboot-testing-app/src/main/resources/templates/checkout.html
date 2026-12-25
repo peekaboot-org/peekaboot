@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout</title>
+    <style th:replace="~{fragments/styles :: pageStyles}"></style>
+</head>
+<body>
+    <aside th:replace="~{fragments/banner :: banner}"></aside>
+    <h1>Checkout</h1>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Cart">
+        <table>
+            <thead>
+                <tr><th>Product</th><th>Quantity</th><th>Price</th><th>Line Total</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="item : ${items}">
+                    <td th:text="${item.product().name()}"></td>
+                    <td th:text="${item.quantity()}"></td>
+                    <td th:text="${item.product().price()}"></td>
+                    <td th:text="${item.total()}"></td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr><th scope="row" colspan="3">Total</th><td th:text="${total}"></td></tr>
+            </tfoot>
+        </table>
+    </div>
+    <form id="pay-form" method="post" th:action="@{/checkout}">
+        <button type="submit">Pay now</button>
+    </form>
+    <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
+</body>
+</html>

@@ -77,6 +77,8 @@ app:
     mail-url: smtp://${DEMO_MAIL_ADDRESS}
   profile-service:
     url: http://${DEMO_HTTPBIN_ADDRESS}
+  payment-service:
+    url: http://${DEMO_HTTPBIN_ADDRESS}/delay/0.8
   datasource:
     inventory:
       url: jdbc:mysql://${DEMO_MYSQL_ADDRESS}/inventory

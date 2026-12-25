@@ -1,12 +1,9 @@
 package org.peekaboot.testingapp.order;
 
-import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.peekaboot.testingapp.entity.CustomerOrder;
 import org.peekaboot.testingapp.entity.OrderLine;
@@ -17,7 +14,6 @@ import org.peekaboot.testingapp.repository.OrderLineRepository;
 import org.peekaboot.testingapp.repository.OrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,15 +26,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
-    private static final String ORDERS_PLACED = "testingapp.orders.placed";
 
     private final OrderRepository orderRepository;
     private final OrderLineRepository orderLineRepository;
     private final InventoryRepository inventoryRepository;
     private final OrderReportStages reportStages;
     private final CustomerClient customerClient;
-    private final ApplicationEventPublisher eventPublisher;
-    private final MeterRegistry meterRegistry;
+    private final OrderWriter orderWriter;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -46,18 +40,14 @@ public class OrderService {
             InventoryRepository inventoryRepository,
             OrderReportStages reportStages,
             CustomerClient customerClient,
-            ApplicationEventPublisher eventPublisher,
-            MeterRegistry meterRegistry) {
+            OrderWriter orderWriter) {
 
         this.orderRepository = orderRepository;
         this.orderLineRepository = orderLineRepository;
         this.inventoryRepository = inventoryRepository;
         this.reportStages = reportStages;
         this.customerClient = customerClient;
-        this.eventPublisher = eventPublisher;
-        this.meterRegistry = meterRegistry;
-        // Registered up front, so the Overview tile reads 0 rather than nothing before the first order.
-        meterRegistry.counter(ORDERS_PLACED);
+        this.orderWriter = orderWriter;
     }
 
     /**
@@ -132,23 +122,9 @@ public class OrderService {
         // Another database, outside this transaction: a failed order insert keeps the stock reserved, fine for a demo.
         inventoryRepository.reserveStock(product.sku(), request.quantity());
 
-        CustomerOrder order = new CustomerOrder();
-        order.setReference(newReference());
-        order.setCustomerId(request.customerId());
-        order.setStatus("PLACED");
-        order.setPlacedAt(Instant.now());
-        CustomerOrder saved = orderRepository.save(order);
-
-        OrderLine line = new OrderLine();
-        line.setOrderId(saved.getId());
-        line.setSku(product.sku());
-        line.setQuantity(request.quantity());
-        line.setUnitPrice(product.price());
-        orderLineRepository.save(line);
-
-        log.info("placed order {} for customer {}", saved.getReference(), request.customerId());
-        meterRegistry.counter(ORDERS_PLACED).increment();
-        eventPublisher.publishEvent(OrderPlacedEvent.of(saved, List.of(line)));
+        OrderLine line = new PricedItem(product, request.quantity()).toOrderLine();
+        CustomerOrder saved = orderWriter.write(request.customerId(), List.of(line));
+        orderWriter.announce(saved, List.of(line));
         return new OrderSummary(
                 saved.getId(),
                 saved.getReference(),
@@ -164,10 +140,5 @@ public class OrderService {
     private String productName(String sku) {
 
         return inventoryRepository.findProduct(sku).map(Product::name).orElse(sku);
-    }
-
-    /** Sixteen hex digits of a random UUID: unique across concurrent orders and within the 32-character column. */
-    private static String newReference() {
-        return "PK-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     }
 }

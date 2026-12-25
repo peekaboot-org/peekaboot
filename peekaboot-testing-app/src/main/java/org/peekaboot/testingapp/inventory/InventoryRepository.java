@@ -61,6 +61,15 @@ public class InventoryRepository {
         }
     }
 
+    public void addStock(String sku, int quantity) {
+
+        jdbcClient
+                .sql("UPDATE stock SET quantity = quantity + ? WHERE sku = ?")
+                .param(quantity)
+                .param(sku)
+                .update();
+    }
+
     /** Uncached on purpose, so every order's after-commit check shows its inventory query. */
     public int stockLevel(String sku) {
 

@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: peekaboot-testing-app
+  http:
+    clients:
+      # A service that hangs would otherwise hold the request, and the checkout both database connections.
+      connect-timeout: 1s
+      read-timeout: 3s
   # The primary DataSource's URL and credentials come from spring-boot's compose support.
   datasource:
     hikari:
@@ -106,6 +111,9 @@ app:
   # ProfileClient's server: compose.yml's go-httpbin, on a fixed port since Boot cannot wire it.
   profile-service:
     url: http://127.0.0.1:18093
+  # PaymentClient's charge, on the same go-httpbin, which answers after the path's seconds.
+  payment-service:
+    url: http://127.0.0.1:18093/delay/0.8
   # InventoryDataSourceConfiguration's MySQL: compose cannot wire a second DataSource, so it sits on a fixed port.
   datasource:
     inventory:

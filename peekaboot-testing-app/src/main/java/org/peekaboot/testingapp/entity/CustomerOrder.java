@@ -26,6 +26,9 @@ public class CustomerOrder {
 
     private Instant placedAt;
 
+    @Column(length = 40)
+    private String paymentReference;
+
     public Long getId() {
         return id;
     }
@@ -60,5 +63,13 @@ public class CustomerOrder {
 
     public void setPlacedAt(Instant placedAt) {
         this.placedAt = placedAt;
+    }
+
+    public String getPaymentReference() {
+        return paymentReference;
+    }
+
+    public void setPaymentReference(String paymentReference) {
+        this.paymentReference = paymentReference;
     }
 }

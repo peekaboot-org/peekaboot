@@ -379,6 +379,8 @@ class DemoProfileIT {
         assertThat(lastPlaced.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(refused.getBody()).contains("resets them every hour");
+        assertThat(api.postForm("/checkout", new LinkedMultiValueMap<>()).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
     }
 
     @Test
@@ -390,6 +392,9 @@ class DemoProfileIT {
         ResponseEntity<String> placed = api.postJson("/api/orders", new NewOrder(1L, "WIDGET-1", 1));
         assertThat(placed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(stock()).containsEntry("WIDGET-1", 499);
+        // paid through the sidecar the profile names, so the reset also meets a checkout's order
+        assertThat(api.postJson("/api/checkout", Map.of()).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        orders.sql("UPDATE cart_line SET quantity = 9").update();
 
         reset.reset();
 
@@ -413,6 +418,15 @@ class DemoProfileIT {
                         .query(Long.class)
                         .single())
                 .isEqualTo(15);
+        assertThat(orders.sql(
+                                "SELECT id || ' ' || customer_id || ' ' || sku || ' ' || quantity FROM cart_line ORDER BY id")
+                        .query(String.class)
+                        .list())
+                .containsExactly("1 1 WIDGET-1 2", "2 1 WIDGET-2 1");
+        assertThat(orders.sql("SELECT reference FROM customer_order WHERE payment_reference IS NULL")
+                        .query(String.class)
+                        .list())
+                .containsExactly("PK-1003");
         assertThat(stock())
                 .containsOnly(
                         Map.entry("WIDGET-1", 500),
@@ -478,7 +492,7 @@ class DemoProfileIT {
             }
 
             resetting = CompletableFuture.runAsync(reset::reset);
-            await().atMost(PeekabootApi.ASYNC_TIMEOUT).until(this::theResetWaitsForCustomerOrder);
+            await().atMost(PeekabootApi.ASYNC_TIMEOUT).until(() -> theResetWaitsFor("customer_order"));
 
             try (PreparedStatement line = order.prepareStatement(
                     "INSERT INTO order_line (order_id, sku, quantity, unit_price) VALUES (?, 'WIDGET-1', 1, 9.99)")) {
@@ -486,6 +500,33 @@ class DemoProfileIT {
                 line.executeUpdate();
             }
             order.commit();
+        }
+
+        resetting.get(PeekabootApi.ASYNC_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        assertThat(orders.sql("SELECT count(*) FROM customer_order")
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(8);
+    }
+
+    /** A checkout reads the cart before it writes its order; the reset must lock in that order too. */
+    @Test
+    void theResetWaitsForACheckoutInFlight() throws Exception {
+        CompletableFuture<Void> resetting;
+        try (Connection checkout = POSTGRES.createConnection("")) {
+            checkout.setAutoCommit(false);
+            try (Statement statement = checkout.createStatement()) {
+                statement
+                        .executeQuery("SELECT * FROM cart_line WHERE customer_id = 1")
+                        .close();
+
+                resetting = CompletableFuture.runAsync(reset::reset);
+                await().atMost(PeekabootApi.ASYNC_TIMEOUT).until(() -> theResetWaitsFor("cart_line"));
+
+                statement.executeUpdate("INSERT INTO customer_order (reference, customer_id, status, placed_at)"
+                        + " VALUES ('DEMO-IT-CHECKOUT', 1, 'PLACED', now())");
+            }
+            checkout.commit();
         }
 
         resetting.get(PeekabootApi.ASYNC_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
@@ -545,8 +586,9 @@ class DemoProfileIT {
         }
     }
 
-    private boolean theResetWaitsForCustomerOrder() {
-        return orders.sql("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'customer_order'::regclass")
+    private boolean theResetWaitsFor(String table) {
+        return orders.sql("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = ?::regclass")
+                        .param(table)
                         .query(Long.class)
                         .single()
                 > 0;

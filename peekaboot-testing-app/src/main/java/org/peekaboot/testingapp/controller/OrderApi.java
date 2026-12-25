@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.controller;
 import jakarta.validation.Valid;
 import org.peekaboot.testingapp.inventory.InsufficientStockException;
 import org.peekaboot.testingapp.inventory.UnknownProductException;
+import org.peekaboot.testingapp.order.CheckoutService;
 import org.peekaboot.testingapp.order.NewOrder;
 import org.peekaboot.testingapp.order.OrderLimit;
 import org.peekaboot.testingapp.order.OrderLimitReachedException;
@@ -27,10 +28,22 @@ public class OrderApi {
 
     private final OrderLimit orderLimit;
 
-    public OrderApi(OrderService orderService, OrderLimit orderLimit) {
+    private final CheckoutService checkoutService;
+
+    public OrderApi(OrderService orderService, OrderLimit orderLimit, CheckoutService checkoutService) {
 
         this.orderService = orderService;
         this.orderLimit = orderLimit;
+        this.checkoutService = checkoutService;
+    }
+
+    /** The checkout page's payment without its redirect, so a script reads this request's own trace. */
+    @PostMapping("/api/checkout")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PaidOrder checkout() {
+
+        orderLimit.checkRoomForAnotherOrder();
+        return new PaidOrder(checkoutService.checkout(CheckoutService.CUSTOMER_ID));
     }
 
     @GetMapping("/api/orders/{id}/report")
@@ -71,4 +84,6 @@ public class OrderApi {
 
         return invalid.getBody();
     }
+
+    public record PaidOrder(String reference) {}
 }

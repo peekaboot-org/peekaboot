@@ -76,6 +76,16 @@ public class ScenarioCatalogue {
                     focus("", "queries"),
                     null),
             new Scenario(
+                    "checkout",
+                    Theme.DATABASE,
+                    "Checkout: paying inside the transaction",
+                    "Calls the payment service inside the transaction that writes the order. Both databases' connections stay taken until it answers, which the Spans tab shows around the CLIENT span.",
+                    List.of("Transactions", "Connections", "Outbound HTTP"),
+                    post("/api/checkout", null, 201),
+                    page("/checkout", "/checkout/{*reference}", Map.of()),
+                    focus("", "spans"),
+                    null),
+            new Scenario(
                     "profile-lookup",
                     Theme.OUTBOUND_HTTP,
                     "Profile lookup over HTTP",

@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.util.UrlPathHelper;
 
 /** Gives every page the scenario it demonstrates, for the banner at its top. */
-@ControllerAdvice(basePackages = "org.peekaboot.testingapp.controller")
+@ControllerAdvice(basePackages = {"org.peekaboot.testingapp.controller", "org.peekaboot.testingapp.order"})
 class ScenarioBannerAdvice {
 
     private final ScenarioCatalogue catalogue;

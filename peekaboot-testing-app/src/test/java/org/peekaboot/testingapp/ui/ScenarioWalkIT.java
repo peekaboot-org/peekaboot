@@ -20,12 +20,14 @@ import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.testingapp.Scheduler;
 import org.peekaboot.testingapp.TestingApp;
 import org.peekaboot.testingapp.entity.Person;
+import org.peekaboot.testingapp.integration.OrderFixtures;
 import org.peekaboot.testingapp.integration.ProfileServiceSidecar;
 import org.peekaboot.testingapp.integration.ScheduledJobs;
 import org.peekaboot.testingapp.integration.StartsContainers;
 import org.peekaboot.testingapp.order.NewOrder;
 import org.peekaboot.testingapp.order.OrderReconciler;
 import org.peekaboot.testingapp.order.OrderService;
+import org.peekaboot.testingapp.repository.CartLineRepository;
 import org.peekaboot.testingapp.repository.PersonRepository;
 import org.peekaboot.testingapp.showcase.Scenario;
 import org.peekaboot.testingapp.showcase.ScenarioCatalogue;
@@ -72,6 +74,9 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
     private OrderService orderService;
 
     @Autowired
+    private CartLineRepository cartLines;
+
+    @Autowired
     private PeekabootTracingProperties tracingProperties;
 
     /**
@@ -99,6 +104,7 @@ class ScenarioWalkIT extends PlaywrightTestBase implements ProfileServiceSidecar
         for (int order = 2; order <= tracingProperties.getRepeatedQueryThreshold(); order++) {
             placeAnOrder();
         }
+        OrderFixtures.fillCart(cartLines);
         seeded = true;
     }
 

@@ -24,6 +24,7 @@ Product lookups are cached in Redis (`@Cacheable("products")`, 30 s TTL, unknown
 cached, written synchronously), a third compose service on a random port that Boot wires up itself.
 A fourth compose service, go-httpbin, publishes the fixed port `127.0.0.1:18093` with the
 `org.springframework.boot.ignore` label, and `app.profile-service.url` points `ProfileClient` at it.
+`app.payment-service.url` points the checkout's `PaymentClient` at its `/delay/0.8`, a full address.
 Kafka (`apache/kafka-native`) and Mailpit carry the same label: Boot's compose support wires
 neither. Kafka publishes `127.0.0.1:19092` for `spring.kafka.bootstrap-servers`; Mailpit takes SMTP
 on `127.0.0.1:1029` for `app.messaging.mail-url` and shows what it received at
@@ -45,15 +46,17 @@ an "Orders placed" panel and Overview tile over the `testingapp.orders.placed` c
 
 ### Demo endpoints
 
-A small order domain (`CustomerOrder`/`OrderLine`, seeded by `V3`/`V4`, priced from the
-inventory's `product` table) exists purely to give Peekaboot's trace view something worth
-looking at.
+A small order domain (`CustomerOrder`/`OrderLine` and a `CartLine` cart, seeded by `V3` to `V6`,
+priced from the inventory's `product` table) exists purely to give Peekaboot's trace view something
+worth looking at.
 
 | Endpoint | What it demonstrates |
 | --- | --- |
 | `GET /orders` | A deliberate N+1: one query for all orders, then three more per order and one inventory lookup per product on the second DataSource; Redis answers them for 30 s after, plus an outbound HTTP call per page load. On a first load its Queries tab shows both pools, `POSTGRESQL · orders-db` and `MYSQL · inventory-db`. The Traces tab lists it with all of those counted in the row's query stat. |
 | `GET /api/orders/{id}/report` | Three artificially slow, individually `@Observed` stages (`load-lines`, `price-lines`, `apply-discounts`), so the Slow bucket has a trace whose span tree shows where the time went. |
 | `POST /api/orders` | Looks the SKU up in the inventory (unknown SKU: 400), reserves its stock with one conditional `UPDATE` (not enough: 409), then writes the order and its line in one transaction, so the trace shows a single `orders-db` connection for both writes. The reservation is outside that transaction: a failed order insert keeps the stock reserved. Three listeners react to the `OrderPlacedEvent`. `OrderPlacedListener` is `@Observed`, so its span is the application's own `order.placed` and Peekaboot adds none. `OrderConfirmationListener` runs inside the request and its transaction; Peekaboot's span `OrderConfirmationListener#onOrderPlaced` holds its `order_line` count. `StockLevelListener` is `@Async @TransactionalEventListener`: after the commit it reads the remaining stock from MySQL on a task executor, so `StockLevelListener#onOrderPlaced` sits inside the request's `async task` span. That needs `spring.task.execution.propagate-context`, which `application.yml` sets. A second order for the same SKU within 30 s reads the product from Redis, so its trace has Redis's `get` but no inventory `SELECT`. The first order's `get` misses and is followed by the `SELECT` and the `set` that caches the product. |
+| `GET /checkout`, `POST /checkout` | Customer 1's cart, priced from the inventory. Paying reserves the stock, writes the order, charges it at the payment service and marks it `PAID`, all in one transaction, then redirects to `/checkout/{reference}?via=<traceId>`. The payment call sits inside the transaction, so the trace shows its CLIENT span within the `orders-db` and `inventory-db` connection spans. The order announces itself as a placed order does: one event, one message and one mail, whatever its lines. A cart the stock cannot fill answers 409 and reserves nothing. A failing payment service answers 500 and leaves no order, but the stock stays reserved, since it is outside that transaction. Every outbound call gives up after 1 s of connecting or 3 s without an answer (`spring.http.clients`), so a payment service that hangs ends the same way and frees both connections. `/checkout/{reference}` answers 404 for an order that is not `PAID`. With `app.payment-service.url` blank no call is made. The order limit applies (409). |
+| `POST /api/checkout` | The same payment without a redirect: answers 201 with `{"reference": "..."}`, so the hub reads this request's own trace from its `Server-Timing` header. |
 | `orders.placed` (Kafka) | After the commit, `OrderPublisher` sends each placed order to the topic as JSON keyed by its reference and waits for the broker. `FulfilmentListener` (group `fulfilment`) reads the order back from PostgreSQL and mails the confirmation through Mailpit with the `@Observed` `ConfirmationMailer`, since Boot gives a mail send no span. Template and listener observation are on, so the order's trace runs on past the response: `orders.placed send` (PRODUCER), `orders.placed process` (CONSUMER) and `order.confirmation.mail` under it. Mailpit shows the mail, and the health walk lists the mail server. All three topics keep an hour and 50 MiB at most, in 1 MiB segments, since the demo's broker has no volume. |
 | `POST /api/messages/partner` | A message from a partner system without tracing. `PartnerSystem` sends `{"sku":"WIDGET-3","quantity":2}` to `partner.orders` through a template of its own with observation off, so the record carries no trace headers. `PartnerIntake` (group `partner-intake`) reads the SKU's stock in a trace of its own, rooted in its CONSUMER span and listed as Messaging. The record's key is a fresh run key, and the answer waits up to `app.messaging.partner-reply-timeout` (5 s) for that consumer to report its trace: `{"traceId": "..."}`, or 504 when nobody consumed it in time. A record whose key is no run key or whose SKU is malformed is turned away with a `WARN`. |
 | `POST /api/messages/poison` | Publishes an `OrderPlaced` for order 0, which no row backs, on the request thread and answers 202. `FulfilmentListener` fails on it with `UnknownOrderException`; the error handler retries it twice more, 200 ms apart, then logs `dead-lettering order message PK-POISON` at `ERROR` and publishes it to `orders.placed-dlt`. All three attempts and the dead-letter publish sit in the request's own trace, which lands in Errors with the stack trace in Logs. One poison is worked off at a time: until the error handler gives up on it, or for 30 s should it never arrive, the next answers 429 with a problem detail. |
@@ -121,7 +124,7 @@ most 200 orders. Tomcat applies the proxy's `X-Forwarded-*` headers. Docker Comp
 
 | Expects | What |
 | --- | --- |
-| `DEMO_POSTGRES_ADDRESS`, `DEMO_MYSQL_ADDRESS`, `DEMO_REDIS_ADDRESS`, `DEMO_HTTPBIN_ADDRESS` | Each sidecar's `host:port`. PostgreSQL serves database `sample_app_db` to user `sample_app_db_user`; MySQL serves database `inventory` to user `inventory`. |
+| `DEMO_POSTGRES_ADDRESS`, `DEMO_MYSQL_ADDRESS`, `DEMO_REDIS_ADDRESS`, `DEMO_HTTPBIN_ADDRESS` | Each sidecar's `host:port`. go-httpbin serves both the profile and the payment service. PostgreSQL serves database `sample_app_db` to user `sample_app_db_user`; MySQL serves database `inventory` to user `inventory`. |
 | `DEMO_KAFKA_ADDRESS` | The Kafka broker's `host:port`, which must also be the listener it advertises. The app creates its topics at start and gives up on them within seconds, so start it once the broker answers. |
 | `DEMO_MAIL_ADDRESS` | The SMTP server's `host:port` (Mailpit in the demo), where order confirmations go. |
 | `/run/secrets/spring.datasource.password`, `/run/secrets/app.datasource.inventory.password` | The two database passwords, one file each. Without them both passwords are empty and the connections fail. |
@@ -149,15 +152,16 @@ the poison message's gate, `DemoProfileSecretsTest` and `DemoLogFileTest` the de
 passwords and log rolling, and `PetClinicPlaywrightVersionTest` that the PetClinic demo pins the
 same Playwright version.
 The ITs activate the `test` profile, which swaps PostgreSQL for in-memory H2 and disables
-Docker Compose, so the suite needs neither Docker nor network access, except in eleven classes.
+Docker Compose, so the suite needs neither Docker nor network access, except in twelve classes.
 It also sets `app.messaging.enabled=false`, so no Kafka or mail bean exists and the hub leaves
 the messaging cards out.
 `MultiDataSourceTraceIT` and `RedisTraceIT` start MySQL and Redis through Testcontainers and
 need Docker. `SqlStudioDatabasesIT` starts PostgreSQL and MySQL without the app, `SqlStudioPlansIT`
 with it and its dashboard, and `CalendarBoundTimesIT` a PostgreSQL without the app.
 `ProfileLookupTraceIT`, `ProfileBannerIT` and `ScenarioWalkIT` start go-httpbin the same way.
-`MessagingIT` and `MessagingHubIT` switch messaging on against Kafka and Mailpit, which they
-share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six
+`CheckoutTraceIT` starts go-httpbin as the payment service, with Kafka and Mailpit.
+`MessagingIT`, `MessagingHubIT` and `CheckoutTraceIT` switch messaging on against Kafka and Mailpit,
+which they share through `integration/MessagingSidecars`. `DemoProfileIT` runs the `demo` profile against all six
 sidecars. The test profile leaves
 `app.profile-service.url` blank, so no other test makes an outbound profile call. The
 Playwright browser is described below. Under the test profiles the inventory is a second H2 in
