@@ -120,11 +120,14 @@ trace `ERROR` without its reason. `TraceSummary.buckets` names the Errors and Sl
 
 ### Issue
 `SpanNode.issues` holds `TraceIssue`s. Each is a `SpanIssue(type, severity, spanId, value,
-threshold, unit, message)` or a `RepeatedQueryIssue`, which adds `statement`, `count`, `totalMs`
-and `spanIds`. `IssueType`'s constants are `SLOW`, `VERY_SLOW`, `SLOW_QUERY`, `REPEATED_QUERY`,
-`CLIENT_ERROR` and `VALIDATION_FAILED`; `IssueSeverity` has three, `info` mildest, and it and
-`IssueUnit` serialise lowercase through `@JsonValue`. The UI colours a span's duration by `severity` alone (`severity.js`'s
-`issueSeverity`), never by `type`, and only for issues with `unit: ms`.
+threshold, unit, message)`, a `RepeatedQueryIssue`, which adds `statement`, `count`, `totalMs`
+and `spanIds`, or a `ConnectionHeldIssue`, which adds `dataSource`, `heldMs`, `unusedMs` and
+`callSpanIds`. `IssueType`'s constants are `SLOW`, `VERY_SLOW`, `SLOW_QUERY`, `REPEATED_QUERY`,
+`CONNECTION_HELD`, `CLIENT_ERROR` and `VALIDATION_FAILED`. `CONNECTION_HELD` is raised
+trace-wide by `analysis/ConnectionHeld` from `IssueDetector.detectIssues`. `IssueSeverity` has
+three, `info` mildest, and it and `IssueUnit` serialise lowercase through `@JsonValue`. The UI
+colours a span's duration by `severity`, and only for SLOW, VERY_SLOW and SLOW_QUERY
+(`severity.js`'s `issueSeverity`, `coloursDuration`). Every other type badges.
 
 Detection is `IssueDetector`, called from `TraceRows`. `TraceTreeMapper` leaves
 `issues` empty on every node it builds. A summary row (`TraceView.SUMMARY`) serves no span, so

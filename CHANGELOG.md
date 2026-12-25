@@ -2,16 +2,16 @@
 
 ### Upgrading from 1.7.0
 
-- **Eight public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
+- **Nine public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
   as its last constructor argument, `HealthController` takes a `HealthHistoryService` as its
   second, and `ToolbarDataProvider` takes `boolean sqlStudio` as its last. `Features` gains
   `health` and `sqlStudio` after `lifecycle`, `LogSearchParameters` gains `traced` after
-  `traceId`, `SqlStatement` gains `incomplete` as its last component, and `HealthReport.Component`
-  and `HealthResponse.ComponentDescriptor` each gain `timedOut` after `durationMs`. An application
-  that creates any of these itself must change its call and pass the starter's beans. One that
-  declares its own `HealthReportService` must pass the context's `HealthCallHistory` bean, or the
-  history endpoints and the Health tab stay empty. For `sqlStudio`, pass `true` where the application
-  serves SQL Studio.
+  `traceId`, `SqlStatement` gains `incomplete` as its last component, `TraceTree` gains `truncated`
+  after `interrupted`, and `HealthReport.Component` and `HealthResponse.ComponentDescriptor` each
+  gain `timedOut` after `durationMs`. An application that creates any of these itself must change
+  its call and pass the starter's beans. One that declares its own `HealthReportService` must pass
+  the context's `HealthCallHistory` bean, or the history endpoints and the Health tab stay empty.
+  For `sqlStudio`, pass `true` where the application serves SQL Studio.
 - **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
   component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
   `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
@@ -22,6 +22,13 @@
   `incomplete` is `true` where a part of the statement's `text` is missing, because its literals
   could not be told apart or because it is longer than 16,000 characters. `sqlStudio` is `true` where
   the dashboard has its SQL Studio tab. A client that rejects unknown keys must accept both.
+- **Traces can carry a new issue type, `CONNECTION_HELD`.** It appears in a span's `issues` and as a
+  key of `issueCounts` in `/peekaboot/api/routes`. Its entry has the extra fields `dataSource`,
+  `heldMs`, `unusedMs` and `callSpanIds`. Every span in the trace API has a new `dataSource` key, the
+  pool's name on a JDBC connection span and `null` on any other. A client that rejects unknown issue
+  types or keys must accept all of them. In Java, `TraceIssue` is sealed and has a new permitted
+  record, `ConnectionHeldIssue`, so an exhaustive `switch` over `TraceIssue` no longer compiles
+  until it handles the new case.
 - **A bind value without a literal form says so.** The trace view and `parameters` show an array, a
   LOB, a stream or a driver's own object as its class's text in quotes. That text now ends with
   `/* not a literal */`. A client that compares such values must expect the comment.
@@ -41,6 +48,18 @@
 
 ### New
 
+- **A connection held while nothing uses it is flagged as `CONNECTION_HELD`.** The warning sits on a
+  JDBC connection span that sat unused for at least `peekaboot.tracing.held-connection-threshold` at
+  a stretch while the application held it. The default is `100ms`, a bare number is milliseconds,
+  and the value must be at least `1ms`. Only the longest single stretch counts, so many short gaps
+  raise nothing. A truncated trace raises nothing, and the first request after a start can raise it
+  once without a call. Typical causes are a call to another service inside `@Transactional`, slow
+  work in a transaction, and `spring.jpa.open-in-view=true`, Boot's default, which keeps the
+  connection of a repository read until the request ends. With `false` it goes back after the read.
+  The connection row shows a CONNECTION HELD badge, the issue in the span's details links to the
+  calls in the stretch, and connection rows name their pool, as in `connection · orders-db`. Of the
+  issues measured in ms, only SLOW, VERY_SLOW and SLOW_QUERY colour a span's duration now. Any other
+  type shows as a badge.
 - **The SQL Studio tab runs SQL on the application's data sources.** It is there on a local run of a
   servlet application with a `DataSource`, and off on a test or a deployment unless
   `peekaboot.sql-studio.enabled` is `true`. It runs one statement at a time per data source on the
