@@ -228,7 +228,7 @@ jobs:
   boot-line:
     name: boot-${{ matrix.boot-line }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     permissions:
       contents: read

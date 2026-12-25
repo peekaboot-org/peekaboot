@@ -40,8 +40,8 @@ jobs:
     # failure.
     if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
-    # Waits for the build, which is bounded at 30 minutes.
-    timeout-minutes: 40
+    # Waits for the build, which is bounded at 45 minutes.
+    timeout-minutes: 55
     # Scoped to the pull request: a Dependabot push that supersedes an in-progress merge
     # attempt for it cancels that attempt rather than racing it. Job-level and left off
     # build-merged-dev, so cancelling an attempt here never cancels the dispatch that follows
