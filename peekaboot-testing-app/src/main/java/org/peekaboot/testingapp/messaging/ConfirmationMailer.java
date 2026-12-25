@@ -1,6 +1,7 @@
 package org.peekaboot.testingapp.messaging;
 
 import io.micrometer.observation.annotation.Observed;
+import org.peekaboot.testingapp.order.OrderedItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailException;
@@ -29,7 +30,7 @@ public class ConfirmationMailer {
         mail.setFrom("orders@example.com");
         mail.setTo("customer-" + message.customerId() + "@example.com");
         mail.setSubject("Order " + message.reference() + " confirmed");
-        mail.setText("We are packing " + message.quantity() + " x " + message.sku() + " for you.");
+        mail.setText("We are packing " + OrderedItem.describe(message.items()) + " for you.");
         try {
             mailSender.send(mail);
         } catch (MailException e) {

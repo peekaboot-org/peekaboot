@@ -1,6 +1,7 @@
 package org.peekaboot.testingapp.messaging;
 
 import org.peekaboot.testingapp.entity.CustomerOrder;
+import org.peekaboot.testingapp.order.OrderedItem;
 import org.peekaboot.testingapp.repository.OrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,7 +30,7 @@ public class FulfilmentListener {
         CustomerOrder order = orderRepository
                 .findById(message.orderId())
                 .orElseThrow(() -> new UnknownOrderException(message.orderId()));
-        log.info("fulfilling order {}: {} x {}", order.getReference(), message.quantity(), message.sku());
+        log.info("fulfilling order {}: {}", order.getReference(), OrderedItem.describe(message.items()));
         confirmationMailer.sendConfirmation(message);
     }
 }

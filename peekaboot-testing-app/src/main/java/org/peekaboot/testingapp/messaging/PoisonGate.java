@@ -3,8 +3,10 @@ package org.peekaboot.testingapp.messaging;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
+import org.peekaboot.testingapp.order.OrderedItem;
 
 /**
  * Lets one poison order at a time onto the fulfilment consumer every visitor shares, so nobody can queue failures
@@ -14,7 +16,8 @@ import org.jspecify.annotations.Nullable;
 public class PoisonGate {
 
     /** An order no row backs (no identity column yields id 0), so the listener fails on it. */
-    public static final OrderPlaced POISON = new OrderPlaced(0, "PK-POISON", 1, "WIDGET-1", 1);
+    public static final OrderPlaced POISON =
+            new OrderPlaced(0, "PK-POISON", 1, List.of(new OrderedItem("WIDGET-1", 1)));
 
     /** Covers a publish that waits out the broker, so a poison lost on the way can't shut the gate for good. */
     private static final Duration HOLD = Duration.ofSeconds(30);

@@ -24,7 +24,9 @@ public class StockLevelListener {
     @TransactionalEventListener
     public void onOrderPlaced(OrderPlacedEvent event) {
 
-        int remaining = inventoryRepository.stockLevel(event.sku());
-        log.info("{} has {} left after order {}", event.sku(), remaining, event.reference());
+        for (OrderedItem item : event.items()) {
+            int remaining = inventoryRepository.stockLevel(item.sku());
+            log.info("{} has {} left after order {}", item.sku(), remaining, event.reference());
+        }
     }
 }
