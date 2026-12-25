@@ -90,7 +90,8 @@ default. On rootless podman, cpuset must be delegated to the user; preflight che
    echo $! >"$BENCH_OUT/bench.pid"
    ```
 
-   Then `run`, `startup` and `jmh` the same way, one after the other.
+   Then `run`, `startup` and `jmh` the same way, one after the other. `startup` interleaves the
+   variants, so each round starts every variant once.
 4. A detached script may have INT ignored, so Ctrl-C and `kill -INT` do nothing. Abort with
    `kill -TERM "$(cat "$BENCH_OUT/bench.pid")"`, or run
    `BENCH_CLI=podman overhead/bench.sh cleanup` from a second login. Cleanup removes the bench
@@ -116,7 +117,7 @@ CPUs and leave at least one CPU outside them for the noise samples.
 
 Preflight aborts when the CPUs outside the three bench cpusets are more than `BENCH_NOISE_MAX`
 (25) percent busy on average over 60 s, or when the CLI's storage or the session directory has
-less than `BENCH_DISK_MIN` (5g) free. Every run, every startup variant and JMH first take one
+less than `BENCH_DISK_MIN` (5g) free. Every run, every startup round and JMH first take one
 10 s sample and abort above the same limit.
 
 To split a session over several nights, keep `BENCH_OUT` and split `BENCH_RATES`, for example

@@ -660,10 +660,11 @@ cmd_startup() {
   cleanup
   ensure_network
   local variant n t0 t1 boot probe_out
-  for variant in $VARIANTS; do
-    select_variant "$variant"
-    noise_check >"$OUT/startup/$variant.noise"
-    for ((n = 1; n <= STARTS; n++)); do
+  # Rounds go outside so host drift spreads over all variants instead of landing on one.
+  for ((n = 1; n <= STARTS; n++)); do
+    noise_check >"$OUT/startup/round-$n.noise"
+    for variant in $VARIANTS; do
+      select_variant "$variant"
       log "startup $variant #$n"
       start_db
       probe_out=$OUT/startup/.probe
