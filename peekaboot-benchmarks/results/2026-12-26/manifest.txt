@@ -1,0 +1,58 @@
+session=s5, one session on a dedicated host split over two parts, host time
+part 1 (500 req/s runs, startup, JMH): 2026-12-26 08:44 to 12:55
+part 2 (50 and 200 req/s runs): 2026-12-26 18:30 to 2026-12-27 02:12
+snapshot=1.7.1-20261225.141627-18, built from commit e4fba98d; every Peekaboot module pinned to it
+The lines below are the host record of part 1. Part 2 used the same images, settings and host.
+---
+date=2026-12-26T07:44:23Z
+commit=1.7.1-20261225.141627-18-e4fba98d
+cli=podman version 5.8.2
+nproc=16
+cpus_app=3,4,11,12 cpus_db=5,13 cpus_load=6,7,14,15
+mem_app=2g mem_db=1g mem_load=2g java_opts=-Xmx1g -XX:+UseG1GC
+variants=V0 V1 V2 V3 V4 rates=500 repeats=3 warmup=5m measure=10m starts=20
+image peekaboot-bench-app:baseline id=5c3cb0024b17d3cdcc22ccc452114b2c01ca42eebc5b62b046d52b5a104491be peekaboot_version=1.7.1-20261225.141627-18
+image peekaboot-bench-app:otel id=e8eda490a49689eb32a3d86dccdb7c8d4f56777c69a90b149d39a43322068ecc peekaboot_version=1.7.1-20261225.141627-18
+image peekaboot-bench-app:peekaboot id=19d7fac9688c84ad185299994f10fcadfd389c23b815095e06d357f60b07c0f9 peekaboot_version=1.7.1-20261225.141627-18
+--- java -version of peekaboot-bench-app:baseline, the base of every app image and the JMH image
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+image docker.io/library/postgres:19.0 repodigests=["docker.io/library/postgres@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8","docker.io/library/postgres@sha256:d455254c50c665d80688ad9e17f061fcb1ce9c317a213ef8a3816022f10efd81","docker.io/library/postgres@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6"]
+image docker.io/curlimages/curl:8.22.0 repodigests=["docker.io/curlimages/curl@sha256:43366cd60f226c7655181a0f7e85c468a41d182fdd2dc2c1c3b872a2b9d05d7a","docker.io/curlimages/curl@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777"]
+image docker.io/grafana/k6:2.4.0 repodigests=["docker.io/grafana/k6@sha256:70949facc324f13a8903d24ee5b817ff32aca02bda3458389611e6aa4b38a097","docker.io/grafana/k6@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276"]
+--- lscpu
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           48 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  16
+On-line CPU(s) list:                     0-15
+Vendor ID:                               AuthenticAMD
+Model name:                              AMD Ryzen 7 PRO 8700GE w/ Radeon 780M Graphics
+CPU family:                              25
+Model:                                   117
+Thread(s) per core:                      2
+Core(s) per socket:                      8
+Socket(s):                               1
+Stepping:                                2
+Frequency boost:                         enabled
+CPU(s) scaling MHz:                      76%
+CPU max MHz:                             5185.4790
+CPU min MHz:                             423.3050
+BogoMIPS:                                7299.85
+Virtualization:                          AMD-V
+L1d cache:                               256 KiB (8 instances)
+L1i cache:                               256 KiB (8 instances)
+L2 cache:                                8 MiB (8 instances)
+L3 cache:                                16 MiB (1 instance)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-15
+--- busy % of CPUs 0,1,2,8,9,10, one 10 s sample per line
+3.4
+3.3
+2.6
+4.7
+3.7
+3.8
+noise_mean=3.6 noise_max=4.7

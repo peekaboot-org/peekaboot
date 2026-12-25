@@ -797,6 +797,8 @@ alone (see [Snapshots](#snapshots)). `maven-release-plugin` is configured in the
 
 A local build activates neither profile nor a `deploy` goal, so it never signs or publishes
 anything. Releases start by hand. First run the [manual browser checks](#manual-browser-checks).
+Then check that the site's overhead figures still hold: diff the request-path code against the
+measured commit, as [peekaboot-benchmarks](peekaboot-benchmarks/README.md#before-a-release) says.
 Then write the release's notes into `CHANGELOG.md` and push them to `dev` (see
 [Release notes](#release-notes)). Then run the `release` workflow
 from the Actions tab with `dev` selected. It fails immediately if dispatched from anything
