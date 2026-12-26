@@ -131,7 +131,7 @@ checkstyle {
 pmd {
     toolVersion = pomProperty("pmd.version")
     ruleSets = listOf() // the built-in default ruleset must not leak in beside ours
-    ruleSetFiles = files(rootProject.file("config/pmd-ruleset.xml"))
+    ruleSetFiles = files(rootProject.file("config/pmd-ruleset.xml"), rootProject.file("config/pmd-ruleset-main-only.xml"))
 }
 
 spotbugs {
@@ -139,8 +139,8 @@ spotbugs {
     excludeFilter = rootProject.file("config/spotbugs-exclude.xml")
 }
 
-// Checkstyle judges tests too; PMD and SpotBugs still gate main sources only.
-tasks.matching { it.name.matches(Regex("(pmd|spotbugs)Test")) }
+// Checkstyle and PMD judge tests too; SpotBugs still gates main sources only.
+tasks.matching { it.name == "spotbugsTest" }
     .configureEach { enabled = false }
 
 spotless {

@@ -522,7 +522,9 @@
                     <targetJdk>${peekaboot.java.version}</targetJdk>
                     <rulesets>
                         <ruleset>${maven.multiModuleProjectDirectory}/config/pmd-ruleset.xml</ruleset>
+                        <ruleset>${maven.multiModuleProjectDirectory}/config/pmd-ruleset-main-only.xml</ruleset>
                     </rulesets>
+                    <includeTests>true</includeTests>
                     <printFailingErrors>true</printFailingErrors>
                 </configuration>
                 <executions>

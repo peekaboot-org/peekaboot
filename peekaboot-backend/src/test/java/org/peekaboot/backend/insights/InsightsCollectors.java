@@ -9,8 +9,6 @@ final class InsightsCollectors {
 
     private InsightsCollectors() {}
 
-    // UncommentedEmptyMethodBody: the method's name is the documentation
-    @SuppressWarnings("PMD.UncommentedEmptyMethodBody")
     static InsightsCollector.Listener noOpListener() {
         return new InsightsCollector.Listener() {
             @Override

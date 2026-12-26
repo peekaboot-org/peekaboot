@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="peekaboot-main-only"
+    xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+    <description>Quickstart rules that do not fit test code. Listed beside pmd-ruleset.xml,
+        which drops them; the exclude pattern keeps them on main sources only.</description>
+
+    <exclude-pattern>.*[\\/]src[\\/]test[\\/].*</exclude-pattern>
+
+    <!-- Test data: 76 hits, all addresses in fixtures that parse, mask or route them. -->
+    <rule ref="category/java/bestpractices.xml/AvoidUsingHardCodedIP"/>
+    <!-- 57 hits, all Testcontainers, JDBC connections and Spring contexts that the
+         framework or the test's own lifecycle closes; the rule cannot see that. -->
+    <rule ref="category/java/errorprone.xml/CloseResource"/>
+    <!-- 41 hits, all empty stubs of an interface a test has to implement. -->
+    <rule ref="category/java/documentation.xml/UncommentedEmptyMethodBody"/>
+
+</ruleset>

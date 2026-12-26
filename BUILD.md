@@ -284,7 +284,7 @@ worth having on both sides.
 | Bug patterns, compile-time | `compile` | `error_prone_core` via the compiler plugin | defaults | main + test |
 | Bug patterns, bytecode | `verify` | `spotbugs-maven-plugin` | `config/spotbugs-exclude.xml` | main classes |
 | Complexity metrics | `verify` | `maven-checkstyle-plugin` (checkstyle) | `config/checkstyle.xml` | main and test Java |
-| Code smells | `verify` | `maven-pmd-plugin` (PMD) | `config/pmd-ruleset.xml` | main Java |
+| Code smells | `verify` | `maven-pmd-plugin` (PMD) | `config/pmd-ruleset.xml`, `config/pmd-ruleset-main-only.xml` | main and test Java |
 | Frontend gate | `verify` | `frontend-maven-plugin` (ESLint, stylelint, html-validate, `node --test`) | `eslint.config.mjs`, `stylelint.config.mjs`, `.htmlvalidate.json` in `peekaboot-frontend/` | that module's JS, CSS and HTML, `vendor/` excluded, and its Node tests under `src/test/js` |
 | Coverage floor | `verify` | `jacoco-maven-plugin` | inline in `peekaboot-coverage/pom.xml` | all measured classes, reactor-wide |
 | Dependency upper bounds | `validate` | `maven-enforcer-plugin` | inline in the parent POM | every module's resolved closure |
@@ -321,6 +321,12 @@ Each config file explains its own exclusions; the short version:
   Added: `InvalidLogMessageFormat`, because a placeholder that does not match its arguments
   compiles and runs, and `UnnecessaryWarningSuppression`, which fails the build on a PMD
   suppression that no longer suppresses anything.
+  Test sources are judged too, minus three rules that flag test data and test idiom:
+  `AvoidUsingHardCodedIP` (fixtures that parse, mask or route addresses), `CloseResource`
+  (Testcontainers, JDBC connections and Spring contexts that the framework closes) and
+  `UncommentedEmptyMethodBody` (stubs of interfaces a test has to implement). The ruleset
+  drops them, and `config/pmd-ruleset-main-only.xml` adds them back with an exclude pattern
+  for `src/test`, so a rule that is listed there still judges main sources.
 - **SpotBugs** excludes `EI_EXPOSE_REP`/`EI_EXPOSE_REP2` globally. Measured on 2026-11-16:
   without the exclusion the pair reports 227 exposures in 95 backend classes, and every one
   falls in a category the rule cannot help with. 182 are on records, which hold what they
