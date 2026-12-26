@@ -110,6 +110,7 @@ public final class RecordingObservations {
     }
 
     /** Runs the task with an observation named {@code parent} current. */
+    @SuppressWarnings("PMD.AvoidCatchingGenericException") // unchecked failures of the task pass through unwrapped
     public void runInsideParentObservation(Runnable task) {
         try {
             insideParentObservation(() -> {

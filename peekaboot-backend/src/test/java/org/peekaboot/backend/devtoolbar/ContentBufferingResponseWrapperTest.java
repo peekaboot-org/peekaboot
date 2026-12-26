@@ -570,6 +570,7 @@ class ContentBufferingResponseWrapperTest {
         private final CountDownLatch done = new CountDownLatch(1);
         private final AtomicReference<Throwable> failure = new AtomicReference<>();
 
+        @SuppressWarnings("PMD.AvoidCatchingGenericException") // hands any failure of the writer thread to the test
         Worker(ThrowingCallable body) {
             thread = new Thread(
                     () -> {

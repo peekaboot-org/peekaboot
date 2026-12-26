@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /** Listener beans for the instrumentation tests, outside every package it skips, so they stand for an application's. */
+@SuppressWarnings("PMD.MissingStaticMethodInNonInstantiatableClass") // only a holder for the nested listener fixtures
 public final class Listeners {
 
     private Listeners() {}
@@ -76,6 +77,7 @@ public final class Listeners {
         public void onOrderPlaced(OrderPlaced event) {}
     }
 
+    @SuppressWarnings("PMD.InstantiableUtilityClass") // a listener whose only method is static is the case under test
     public static class StaticListener {
 
         @EventListener
@@ -128,6 +130,7 @@ public final class Listeners {
             return "email";
         }
 
+        @SuppressWarnings("PMD.UnnecessaryModifier") // the private final method is the case under test
         private final String describe(OrderPlaced event) {
             return channel() + " " + event.reference();
         }
@@ -142,7 +145,8 @@ public final class Listeners {
             heard.add(event);
         }
 
-        @SuppressWarnings("UnusedMethod") // Spring's event multicaster calls it reflectively
+        // Spring's event multicaster calls it reflectively
+        @SuppressWarnings({"UnusedMethod", "PMD.UnusedPrivateMethod"})
         @EventListener
         private void onRejectedOrder(RejectedOrder event) {
             heard.add(event);
@@ -201,6 +205,7 @@ public final class Listeners {
         public void onOrderPlaced(OrderPlaced event) {}
     }
 
+    @SuppressWarnings("PMD.ClassWithOnlyPrivateConstructorsShouldBeFinal") // non-final is the case under test
     public static class PrivateConstructor {
 
         private PrivateConstructor() {}

@@ -183,6 +183,7 @@ class PasswordHashTest {
         assertThat(outcome.stillInterrupted()).isTrue();
     }
 
+    @SuppressWarnings("PMD.DoNotCallGarbageCollectionExplicitly") // the test is about what the collector reclaims
     @Test
     void deferredLetsGoOfThePlaintextOnceDerived() {
         var deferred = deferredWithoutKeepingThePlaintext();

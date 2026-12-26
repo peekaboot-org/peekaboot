@@ -157,6 +157,7 @@ class EventListenerInstrumentationAutoConfigurationTest {
         }
     }
 
+    @SuppressWarnings("PMD.InstantiableUtilityClass") // a configuration class holds only static beans
     @Configuration
     static class UserPostProcessorConfig {
 

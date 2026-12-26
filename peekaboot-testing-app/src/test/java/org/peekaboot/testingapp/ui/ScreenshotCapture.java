@@ -56,6 +56,7 @@ import org.springframework.test.context.DynamicPropertySource;
 // merging that in (the default) would activate both "test" and "screenshots", and Spring Boot's
 // last-profile-wins rule applies to the *resolved* order rather than declaration order,
 // so "test"'s H2/Flyway-disabled settings would override this profile's Postgres config.
+@SuppressWarnings("PMD.ClassNamingConventions") // run on demand, so deliberately not named *Test
 @ActiveProfiles(profiles = "screenshots", inheritProfiles = false)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ScreenshotCapture extends PlaywrightTestBase {

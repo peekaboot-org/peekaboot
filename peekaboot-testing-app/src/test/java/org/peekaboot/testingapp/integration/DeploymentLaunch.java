@@ -15,6 +15,7 @@ final class DeploymentLaunch {
      * framework and the thread is not {@code main}, so the detection finds neither a test nor a
      * local developer launch and reads a deployment.
      */
+    @SuppressWarnings("PMD.PreserveStackTrace") // the ExecutionException only wraps the launch failure
     static ConfigurableApplicationContext start(SpringApplicationBuilder application, String... args) {
         FutureTask<ConfigurableApplicationContext> launch = new FutureTask<>(() -> application.run(args));
         new Thread(launch, "deployment-launch").start();

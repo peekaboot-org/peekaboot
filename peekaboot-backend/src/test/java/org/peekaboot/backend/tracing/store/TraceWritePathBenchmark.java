@@ -41,6 +41,7 @@ import org.peekaboot.backend.tracing.event.SpanData;
  *
  * <p>Numbers vary by machine and JIT warmup.
  */
+@SuppressWarnings("PMD.ClassNamingConventions") // run on demand, so deliberately not named *Test
 class TraceWritePathBenchmark {
 
     /** 500 real queries -&gt; 1001 raw spans (each query doubled, plus the root): roughly a

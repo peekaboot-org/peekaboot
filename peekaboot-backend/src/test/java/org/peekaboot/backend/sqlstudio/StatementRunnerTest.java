@@ -626,6 +626,7 @@ class StatementRunnerTest {
         return runner.run("next", "db", pool, sql, commit);
     }
 
+    @SuppressWarnings("PMD.AvoidCatchingGenericException") // hands any failure of the run to the future
     private CompletableFuture<RunResult> inBackground(String id, String sql) {
         CompletableFuture<RunResult> result = new CompletableFuture<>();
         Thread.ofPlatform().daemon().start(() -> {

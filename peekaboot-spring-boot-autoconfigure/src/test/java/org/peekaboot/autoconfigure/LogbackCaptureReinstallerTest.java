@@ -16,6 +16,7 @@ import org.springframework.core.env.StandardEnvironment;
 class LogbackCaptureReinstallerTest {
 
     /** spring.factories registers the listener for every application, so it must run where Logback is absent. */
+    @SuppressWarnings("PMD.AvoidAccessibilityAlteration") // the class is loaded reflectively, and is not public
     @Test
     void resolvesNoLogbackTypeWhereLogbackIsAbsent() throws ReflectiveOperationException {
         Class<?> reinstaller = new LogbackHidingClassLoader(getClass().getClassLoader())

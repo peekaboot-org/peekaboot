@@ -645,6 +645,7 @@ class SqlStudioAutoConfigurationTest {
         }
     }
 
+    @SuppressWarnings("PMD.InstantiableUtilityClass") // a configuration class holds only static beans
     @Configuration(proxyBeanMethods = false)
     static class EarlyMapping {
 

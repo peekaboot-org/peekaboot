@@ -88,6 +88,7 @@ class FailedRequestThrowablesTest {
         assertThat(failures.find(selfCaused)).isEqualTo(OTHER_REQUEST);
     }
 
+    @SuppressWarnings("PMD.DoNotCallGarbageCollectionExplicitly") // the test is about what the collector reclaims
     @Test
     void anEntryWhoseThrowableWasCollectedIsDroppedAtTheNextRecording() {
         WeakReference<Throwable> sentinel = recordWithoutKeepingTheThrowable();

@@ -36,6 +36,7 @@ public final class RefusedPort implements AutoCloseable {
     }
 
     @Override
+    @SuppressWarnings("PMD.EmptyControlStatement") // the resources are the statement
     public void close() {
         try (held;
                 peer) {
