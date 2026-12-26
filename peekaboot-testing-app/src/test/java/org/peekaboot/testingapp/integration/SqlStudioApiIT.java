@@ -39,7 +39,7 @@ class SqlStudioApiIT extends TestingAppITBase {
     private static final String ORDERS = "dataSource";
     private static final String INVENTORY = "inventoryDataSource";
 
-    private static final List<String> READING = List.of("/data-sources", "/csrf");
+    private static final List<String> READING = List.of("/data-sources", "/data-sources/match", "/csrf");
     private static final List<String> RUNNING = List.of("/run", "/count", "/explain", "/format", "/cancel");
 
     @Autowired
@@ -93,6 +93,22 @@ class SqlStudioApiIT extends TestingAppITBase {
                         .path("sqlState")
                         .asString())
                 .isEqualTo("42S02");
+    }
+
+    /** The same match as the span's call target, which names the data source on a trace of this run. */
+    @Test
+    void aQueryOfThisRunMatchesTheDataSourceItsCallTargetNames() {
+        String traceId = traces.getAndAwaitComplete("/persons");
+        JsonNode trace = traces.awaitTrace(traceId, TraceApiClient.COMPLETE);
+        String spanId =
+                trace.path("data").path("queries").path(0).path("spanId").asString();
+        JsonNode span = SpanTree.spanWithId(trace, spanId);
+
+        assertThat(span.path("call").path("dataSource").path("value").asString())
+                .as("the call target")
+                .isEqualTo(ORDERS);
+        assertThat(ok(studio.get("/data-sources/match?trace=" + traceId + "&span=" + spanId)))
+                .isEqualTo(PeekabootApi.readJson("{\"dataSource\": \"" + ORDERS + "\", \"earlierRun\": false}"));
     }
 
     @Test

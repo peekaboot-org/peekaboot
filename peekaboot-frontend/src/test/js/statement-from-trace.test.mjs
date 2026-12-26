@@ -2,15 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-    dataSourceOf, openingNote, statementFromTrace
+    capturedStatement, openingNote, statementFromTrace
 } from '../../main/resources/META-INF/peekaboot/ui/dashboard/sql-studio/statement-from-trace.js';
 
 const MASK = '******';
 
-function traceOf(text, parameters = [], {dbSystem = 'H2', omittedParameterSets = 0, incomplete = false} = {}) {
+/** The span of the query as the server serves it: `call.dataSource` is the bean it matched, or null. */
+function databaseSpan(spanId, matched) {
+    const dataSource = matched ? {value: matched, origin: 'CONFIGURATION'} : null;
+    return {spanId, children: [], callType: 'DATABASE', call: matched === undefined ? null : {dataSource}};
+}
+
+function traceOf(text, parameters = [], {dbSystem = 'H2', omittedParameterSets = 0, incomplete = false, matched = undefined, orphaned = false} = {}) {
     const statement = {text, formatted: null, parameters, omittedParameterSets, incomplete};
-    return {data: {queries: [{spanId: 'other', statement: {text: 'select 0', parameters: []}},
-        {spanId: 'q1', dbSystem, dataSourceName: 'orders-db', statement}]}};
+    const spans = {children: [{spanId: 'mid', children: [databaseSpan('q1', matched)]}], spanId: 'root'};
+    return {data: {
+        rootSpan: orphaned ? null : spans,
+        orphans: orphaned ? [spans] : [],
+        queries: [{spanId: 'other', statement: {text: 'select 0', parameters: []}},
+            {spanId: 'q1', dbSystem, dataSourceName: 'orders-db', statement}]
+    }};
 }
 
 /** What the editor gets for a statement that ran once with these values. */
@@ -22,12 +33,13 @@ const filled = (text, values, options) => {
 test('every complete value takes its placeholder, in order', () => {
     assert.deepEqual(
         statementFromTrace(traceOf('select * from t where a = ? and b in (?, ?)', [['1', "'x'", 'NULL']]), 'q1'),
-        {sql: "select * from t where a = 1 and b in ('x', NULL)", poolName: 'orders-db', remaining: 0, incomplete: false});
+        {sql: "select * from t where a = 1 and b in ('x', NULL)", poolName: 'orders-db', dataSource: null, earlierRun: false,
+            remaining: 0, incomplete: false});
 });
 
 test('a statement without placeholders stays as it is', () => {
     assert.deepEqual(statementFromTrace(traceOf('select 1'), 'q1'),
-        {sql: 'select 1', poolName: 'orders-db', remaining: 0, incomplete: false});
+        {sql: 'select 1', poolName: 'orders-db', dataSource: null, earlierRun: false, remaining: 0, incomplete: false});
 });
 
 test('a span the trace does not hold, or one without a statement, has none', () => {
@@ -110,7 +122,7 @@ const ORDERS = {name: 'orders', poolName: 'orders-db'};
 /** What the editor gets for `value` where the server says this of the driver behind the data source. */
 function filledOver(keepsJvmClock, value, dbSystem = 'MYSQL') {
     const sources = [{...ORDERS, keepsJvmClock}];
-    return statementFromTrace(traceOf('select ?, ?', [[value, '2']], {dbSystem}), 'q1', {sources}).sql;
+    return statementFromTrace(traceOf('select ?, ?', [[value, '2']], {dbSystem, matched: 'orders'}), 'q1', {sources}).sql;
 }
 
 // Connector/J can send the clock of the connection's zone, the trace has the one of the JVM
@@ -131,10 +143,69 @@ test('a time is filled where the driver of MySQL keeps the clock of the JVM', ()
 });
 
 test('a time is left out where nobody knows how MySQL is connected', () => {
-    for (const sources of [undefined, null, [], [ORDERS], [{...ORDERS, poolName: 'other-db', keepsJvmClock: true}]]) {
-        const trace = traceOf('select ?', [[CLOCKS[0]]], {dbSystem: 'MYSQL'});
+    for (const sources of [undefined, null, [], [ORDERS], [{...ORDERS, name: 'inventory', keepsJvmClock: true}]]) {
+        const trace = traceOf('select ?', [[CLOCKS[0]]], {dbSystem: 'MYSQL', matched: 'orders'});
         assert.equal(statementFromTrace(trace, 'q1', {sources}).sql, 'select ?', JSON.stringify(sources));
     }
+});
+
+test('keepsJvmClockFollowsTheServersMatch', () => {
+    const sources = [{...ORDERS, keepsJvmClock: true}, {name: 'inventory', poolName: 'inventory-db', keepsJvmClock: false}];
+    const sqlFor = matched => statementFromTrace(traceOf('select ?', [[CLOCKS[0]]], {dbSystem: 'MYSQL', matched}), 'q1', {sources}).sql;
+
+    assert.equal(sqlFor('orders'), `select ${CLOCKS[0]}`);
+    assert.equal(sqlFor('inventory'), 'select ?');
+    // on a trace of the run in progress the pool name alone does not decide, the call target's match does
+    assert.equal(sqlFor(null), 'select ?');
+    assert.equal(sqlFor(undefined), 'select ?');
+});
+
+/** The server's answer for a span whose trace names no data source: its match among this run's data sources. */
+const matchedNow = (dataSource, earlierRun = true) => ({dataSource, earlierRun});
+
+test('anEarlierRunsTraceTakesTheServersMatchAmongThisRunsDataSources', () => {
+    const read = (now, matched = null) => {
+        const {dataSource, earlierRun} = statementFromTrace(traceOf('select 1', [], {matched}), 'q1', {matchedNow: now});
+        return {dataSource, earlierRun};
+    };
+
+    assert.deepEqual(read(matchedNow('orders')), {dataSource: 'orders', earlierRun: true});
+    assert.deepEqual(read(matchedNow(null)), {dataSource: null, earlierRun: true}, 'none or several fit');
+    assert.deepEqual(read(matchedNow('orders', false)), {dataSource: null, earlierRun: false},
+        'on a trace of the run in progress the call target decides');
+    assert.deepEqual(read(null), {dataSource: null, earlierRun: false}, 'no answer');
+});
+
+// the trace has the clock of the earlier run's JVM, and keepsJvmClock describes this run's driver
+test('aTimeIsLeftOutOnAnEarlierRunsMatch', () => {
+    const trace = traceOf('select ?', [[CLOCKS[0]]], {dbSystem: 'MYSQL', matched: null});
+    const sources = [{...ORDERS, keepsJvmClock: true}];
+
+    assert.equal(statementFromTrace(trace, 'q1', {sources, matchedNow: matchedNow('orders')}).sql, 'select ?');
+    assert.equal(statementFromTrace(traceOf('select ?', [["'x'"]], {dbSystem: 'MYSQL', matched: null}), 'q1',
+        {sources, matchedNow: matchedNow('orders')}).sql, "select 'x'", 'any other value');
+});
+
+test('capturedStatementAsksTheServerOnlyWhereTheSpanNamesNoDataSource', async () => {
+    const asked = [];
+    const answering = answer => async () => {
+        asked.push(answer);
+        return answer;
+    };
+
+    const named = await capturedStatement(traceOf('select 1', [], {matched: 'inventory'}), 'q1', {matchNow: answering(matchedNow('orders'))});
+    assert.equal(named.dataSource, 'inventory');
+    assert.deepEqual(asked, []);
+
+    const restored = await capturedStatement(traceOf('select 1', [], {matched: null}), 'q1', {matchNow: answering(matchedNow('orders'))});
+    assert.deepEqual([restored.dataSource, restored.earlierRun], ['orders', true]);
+    assert.equal(asked.length, 1);
+
+    const unanswered = await capturedStatement(traceOf('select 1'), 'q1', {matchNow: answering(null)});
+    assert.deepEqual([unanswered.dataSource, unanswered.earlierRun], [null, false], 'a failed request answers null');
+
+    assert.equal(await capturedStatement(traceOf('select 1'), 'gone', {matchNow: answering(matchedNow('orders'))}), null);
+    assert.equal(asked.length, 2, 'nothing to match for a query the trace does not hold');
 });
 
 // PostgreSQL compares the instant with a timestamptz column and the clock with a timestamp column, so no literal fits both
@@ -279,50 +350,29 @@ test('a long statement is read in no time', () => {
     assert.ok(performance.now() - started < 1_000);
 });
 
-test('the data source is the one whose pool the trace names', () => {
-    const sources = [{name: 'dataSource', poolName: 'orders-db'}, {name: 'inventory', poolName: 'inventory-db'}];
+test('statementFromTrace takes the data source the server matched', () => {
+    const trace = traceOf('select 1', [], {matched: 'orders'});
 
-    assert.equal(dataSourceOf(sources, 'orders-db'), 'dataSource');
-    assert.equal(dataSourceOf(sources, 'gone'), null);
-    assert.equal(dataSourceOf(sources, null), null);
-    assert.equal(dataSourceOf([{name: 'a', poolName: null}, {name: 'b', poolName: null}], null), null);
+    assert.equal(statementFromTrace(trace, 'q1').dataSource, 'orders');
+    assert.equal(statementFromTrace(traceOf('select 1', [], {matched: 'inventoryDataSource', orphaned: true}), 'q1').dataSource,
+        'inventoryDataSource', 'a subtree whose root has not arrived');
 });
 
-test('a name that fits two data sources fits none', () => {
-    assert.equal(dataSourceOf([{name: 'a', poolName: 'shared'}, {name: 'b', poolName: 'shared'}], 'shared'), null);
-    assert.equal(dataSourceOf([{name: 'orders', poolName: null}, {name: 'b', poolName: 'orders'}], 'orders'), null);
-});
-
-test('only a pool name that Hikari made up counts as none', () => {
-    const sources = [{name: 'orders', poolName: 'HikariPool-orders'}, {name: 'inventory', poolName: 'HikariPool-12'}];
-
-    assert.equal(dataSourceOf(sources, 'HikariPool-orders'), 'orders');
-    assert.equal(dataSourceOf(sources, 'orders'), null);
-    assert.equal(dataSourceOf(sources, 'inventory'), 'inventory');
-    assert.equal(dataSourceOf([sources[0]], 'petclinic'), null);
-});
-
-// a trace never names a source with a pool name after its bean, so there the name is another one's database
-test('a bean name fits only a data source whose pool has no name of its own', () => {
-    const named = {name: 'inventory', poolName: 'inventory-db'};
-    const unnamed = {name: 'orders', poolName: 'HikariPool-1'};
-
-    assert.equal(dataSourceOf([named, unnamed], 'inventory'), null);
-    assert.equal(dataSourceOf([named, unnamed], 'orders'), 'orders');
-    assert.equal(dataSourceOf([named, {name: 'orders', poolName: null}], 'orders'), 'orders');
-});
-
-// a trace names such a pool after its database, which the list of data sources does not have
-test('an only data source whose pool has no name of its own is the one', () => {
-    for (const poolName of ['HikariPool-1', null]) {
-        assert.equal(dataSourceOf([{name: 'dataSource', poolName}], 'petclinic'), 'dataSource');
+test('noMatchOnTheServerMeansNoDataSource', () => {
+    // call is null on a server that found no match, and everywhere on one without actuator
+    for (const matched of [undefined, null]) {
+        assert.equal(statementFromTrace(traceOf('select 1', [], {matched}), 'q1').dataSource, null);
     }
-    assert.equal(dataSourceOf([{name: 'dataSource', poolName: 'orders-db'}], 'reporting-db'), null);
-    assert.equal(dataSourceOf([], 'petclinic'), null);
+    const bare = traceOf('select 1');
+    delete bare.data.rootSpan.children[0].children[0].call;
+    assert.equal(statementFromTrace(bare, 'q1').dataSource, null, 'a span without call at all');
+    bare.data.rootSpan = null;
+    delete bare.data.orphans;
+    assert.equal(statementFromTrace(bare, 'q1').dataSource, null, 'a trace without a tree');
 });
 
 test('the note says what is left to do', () => {
-    const captured = {sql: 'select ?', poolName: 'orders-db', remaining: 0, incomplete: false};
+    const captured = {sql: 'select ?', poolName: 'orders-db', dataSource: 'dataSource', remaining: 0, incomplete: false};
     const known = [{name: 'dataSource', poolName: 'orders-db'}];
     const note = (changes, sources = known) => openingNote({...captured, ...changes}, {sources, maskLiteral: MASK, locale: 'en-US'});
 
@@ -333,12 +383,33 @@ test('the note says what is left to do', () => {
     assert.match(note({incomplete: true, remaining: 1}), /incomplete/);
     assert.doesNotMatch(note({incomplete: true, remaining: 1}), /left to fill in/);
     assert.match(note({sql: `select '${MASK}'`}), /masked as \*{6}/);
-    assert.match(note({poolName: 'gone'}), /ran on “gone”, which matches no single data source here\. Check the selected one/);
-    assert.match(note({poolName: null}), /does not name the data source/);
+    assert.match(note({poolName: 'gone', dataSource: null}), /ran on “gone”, which matches no single data source here\. Check the selected one/);
+    assert.match(note({poolName: null, dataSource: null}), /does not name the data source/);
 });
 
-test('a bean name that can be the database of another data source is to be checked', () => {
-    const captured = {sql: 'select 1', poolName: 'orders', remaining: 0, incomplete: false};
+test('theNoteSaysNoSingleSourceMatchesWhenTheServerFoundNone', () => {
+    const captured = {sql: 'select 1', poolName: 'orders-db', dataSource: null, remaining: 0, incomplete: false};
+    // the pool name fits a source on the list, but the server's rule decides
+    const sources = [{name: 'dataSource', poolName: 'orders-db'}];
+
+    assert.match(openingNote(captured, {sources, maskLiteral: MASK}), /ran on “orders-db”, which matches no single data source here/);
+});
+
+test('theNoteIsSilentOnACertainMatch', () => {
+    const captured = {sql: 'select 1', poolName: 'orders-db', dataSource: 'inventoryDataSource', remaining: 0, incomplete: false};
+    const sources = [{name: 'inventoryDataSource', poolName: 'orders-db'}, {name: 'dataSource', poolName: 'HikariPool-1'}];
+
+    assert.equal(openingNote(captured, {sources, maskLiteral: MASK}), 'Opened from a trace. Nothing has run.');
+});
+
+test('theNoteIsSilentOnAMatchBeforeTheDataSourcesAreKnown', () => {
+    const captured = {sql: 'select 1', poolName: 'orders-db', dataSource: 'inventoryDataSource', remaining: 0, incomplete: false};
+
+    assert.equal(openingNote(captured, {sources: null, maskLiteral: MASK}), 'Opened from a trace. Nothing has run.');
+});
+
+test('theNoteWarnsWhenTheMatchCanBeAnotherSourcesDatabase', () => {
+    const captured = {sql: 'select 1', poolName: 'orders', dataSource: 'orders', remaining: 0, incomplete: false};
     const orders = {name: 'orders', poolName: 'HikariPool-1'};
     const note = other => openingNote(captured, {sources: [orders, other], maskLiteral: MASK});
 
@@ -347,8 +418,31 @@ test('a bean name that can be the database of another data source is to be check
     assert.equal(note({name: 'inventory', poolName: 'inventory-db'}), 'Opened from a trace. Nothing has run.');
 });
 
+const EARLIER_RUN = 'The trace is from an earlier run. Peekaboot matched the query to this run’s data sources.';
+
+test('theNoteSaysAnEarlierRunsMatchIsAgainstThisRun', () => {
+    const captured = {sql: 'select 1', poolName: 'orders-db', dataSource: 'dataSource', earlierRun: true, remaining: 0, incomplete: false};
+    const sources = [{name: 'dataSource', poolName: 'orders-db'}, {name: 'inventory', poolName: 'inventory-db'}];
+
+    assert.equal(openingNote(captured, {sources, maskLiteral: MASK}), `Opened from a trace. Nothing has run. ${EARLIER_RUN}`);
+    assert.equal(openingNote(captured, {sources: null, maskLiteral: MASK}), `Opened from a trace. Nothing has run. ${EARLIER_RUN}`,
+        'before the data sources are known');
+    const unnamed = [{name: 'orders', poolName: 'HikariPool-1'}, {name: 'inventory', poolName: 'HikariPool-2'}];
+    assert.equal(openingNote({...captured, poolName: 'orders', dataSource: 'orders'}, {sources: unnamed, maskLiteral: MASK}),
+        `Opened from a trace. Nothing has run. ${EARLIER_RUN} The query ran on “orders”, which can also be the database of another `
+        + 'data source. Check the selected one before you run it.');
+});
+
+test('theNoteSaysNoSingleSourceMatchesOnAnEarlierRunWithoutAMatch', () => {
+    const captured = {sql: 'select 1', poolName: 'orders-db', dataSource: null, earlierRun: true, remaining: 0, incomplete: false};
+
+    assert.equal(openingNote(captured, {sources: [{name: 'dataSource', poolName: 'orders-db'}], maskLiteral: MASK}),
+        'Opened from a trace. Nothing has run. The query ran on “orders-db”, which matches no single data source here. '
+        + 'Check the selected one before you run it.');
+});
+
 test('without the list of data sources the note does not claim there is no match', () => {
-    const captured = {sql: 'select 1', poolName: 'orders-db', remaining: 0, incomplete: false};
+    const captured = {sql: 'select 1', poolName: 'orders-db', dataSource: null, remaining: 0, incomplete: false};
 
     assert.equal(openingNote(captured, {sources: null, maskLiteral: MASK}),
         'Opened from a trace. Nothing has run. The query ran on “orders-db”. Check the selected data source before you run it.');

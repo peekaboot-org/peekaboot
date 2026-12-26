@@ -131,6 +131,15 @@ class TracePersistenceIT {
         }
     }
 
+    /** SQL Studio's match for the trace's first query among the data sources of {@code app}'s run. */
+    private static JsonNode studioMatchOfFirstQuery(ConfigurableApplicationContext app, JsonNode trace) {
+        String traceId = trace.path("summary").path("traceId").asString();
+        String spanId =
+                trace.path("data").path("queries").path(0).path("spanId").asString();
+        int port = ((WebServerApplicationContext) app).getWebServer().getPort();
+        return SqlStudioApi.ok(SqlStudioApi.on(port).get("/data-sources/match?trace=" + traceId + "&span=" + spanId));
+    }
+
     private List<String> taggedMessages(PeekabootApi api) {
         List<String> messages = new ArrayList<>();
         api.getJson("/peekaboot/api/logs?q={q}", tag)
@@ -255,6 +264,7 @@ class TracePersistenceIT {
         JsonNode failedBefore;
         String rowCursorBefore;
         String logCursorBefore;
+        JsonNode matchedBefore;
 
         try (ConfigurableApplicationContext first = boot(storageDir)) {
             TraceApiClient traces = tracesOf(first);
@@ -286,6 +296,7 @@ class TracePersistenceIT {
             assertThat(logCursorBefore).as("the log search's page token").isNotBlank();
             okBefore = traces.awaitTrace(okId, TraceApiClient.COMPLETE);
             failedBefore = traces.awaitTrace(failedId, TraceApiClient.COMPLETE);
+            matchedBefore = studioMatchOfFirstQuery(first, okBefore);
         }
 
         try (ConfigurableApplicationContext second = boot(storageDir)) {
@@ -310,6 +321,12 @@ class TracePersistenceIT {
             assertThat(failedAfter)
                     .as("the /boom trace, as the first run served it")
                     .isEqualTo(failedBefore);
+            assertThat(matchedBefore.path("earlierRun").asBoolean(true)).isFalse();
+            assertThat(matchedBefore.path("dataSource").asString("")).isNotBlank();
+            assertThat(studioMatchOfFirstQuery(second, okAfter))
+                    .as("SQL Studio still matches the query among the data sources of this run")
+                    .isEqualTo(PeekabootApi.readJson("{\"dataSource\": \""
+                            + matchedBefore.path("dataSource").asString() + "\", \"earlierRun\": true}"));
             assertThat(cutOff.path("summary").path("complete").asBoolean(true)).isFalse();
             ApiContract.servedBy(api).assertOk("/peekaboot/api/traces/{traceId}", cutOff);
             assertThat(run(cutOff)).isEqualTo(run(okBefore)).isNotBlank();

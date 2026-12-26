@@ -35,12 +35,14 @@ import org.peekaboot.backend.security.DashboardAccess;
 import org.peekaboot.backend.security.DashboardCredentials;
 import org.peekaboot.backend.security.SecurityPosture;
 import org.peekaboot.backend.sqlstudio.web.CsrfTokenReader;
+import org.peekaboot.backend.sqlstudio.web.DataSourceMatchController;
 import org.peekaboot.backend.sqlstudio.web.OwnPageOnly;
 import org.peekaboot.backend.sqlstudio.web.SqlStudioController;
 import org.peekaboot.backend.sqlstudio.web.Studio;
 import org.peekaboot.backend.sqlstudio.web.StudioDataSources;
 import org.peekaboot.backend.sqlstudio.web.StudioFormatter;
 import org.peekaboot.backend.sqlstudio.web.StudioStatements;
+import org.peekaboot.backend.sqlstudio.web.TracedDataSources;
 import org.peekaboot.testsupport.LogCapture;
 import org.peekaboot.testsupport.ReducedClassPath;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -107,7 +109,10 @@ class SqlStudioAutoConfigurationTest {
     void staysOffWithASwitchOff(String property) {
         contextRunner
                 .withPropertyValues(property)
-                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(SqlStudioController.class));
+                .run(context -> assertThat(context)
+                        .hasNotFailed()
+                        .doesNotHaveBean(SqlStudioController.class)
+                        .doesNotHaveBean(DataSourceMatchController.class));
     }
 
     @Test
@@ -351,7 +356,7 @@ class SqlStudioAutoConfigurationTest {
                     bodies.set(0);
 
                     List<RequestMappingInfo> routes = studioRoutes(context);
-                    assertThat(routes).hasSizeGreaterThanOrEqualTo(7);
+                    assertThat(routes).hasSizeGreaterThanOrEqualTo(8);
                     for (RequestMappingInfo route : routes) {
                         HttpMethod method = HttpMethod.valueOf(route.getMethodsCondition()
                                 .getMethods()
@@ -505,6 +510,7 @@ class SqlStudioAutoConfigurationTest {
     private static void assertServed(AssertableWebApplicationContext context, boolean served) throws Exception {
         assertThat(context).hasNotFailed();
         assertThat(context.getBeansOfType(SqlStudioController.class)).hasSize(served ? 1 : 0);
+        assertThat(context.getBeansOfType(DataSourceMatchController.class)).hasSize(served ? 1 : 0);
         assertThat(context.getBean(PeekabootController.class).getFeatures().sqlStudio())
                 .isEqualTo(served);
         try (LogCapture notFound = LogCapture.attach("org.springframework.web.servlet.PageNotFound", null)) {
@@ -548,8 +554,9 @@ class SqlStudioAutoConfigurationTest {
                 .getHandlerMethods()
                 .entrySet()
                 .stream()
-                .filter(route -> route.getValue().getBeanType().equals(SqlStudioController.class))
                 .map(Map.Entry::getKey)
+                .filter(route -> route.getPatternValues().stream()
+                        .anyMatch(path -> path.startsWith(SqlStudioController.PATH + "/")))
                 .toList();
     }
 
@@ -597,6 +604,7 @@ class SqlStudioAutoConfigurationTest {
                     new OwnPageOnly(paths),
                     new Studio(
                             dataSources,
+                            new TracedDataSources(() -> null, () -> null),
                             statements,
                             new StudioFormatter(SqlFormatter.NONE, dataSources),
                             CsrfTokenReader.NONE));

@@ -39,6 +39,7 @@ import org.peekaboot.backend.tracing.tags.DatabaseProductTag;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
 import org.peekaboot.fixtures.PersonSearchFixtureController;
 import org.peekaboot.testingapp.integration.TraceShapes;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -727,6 +728,29 @@ class SqlStudioFromTraceIT extends TraceOverlayTestBase {
         assertThat(page.textContent(NOTE))
                 .contains("The query ran on “reporting-db”, which matches no single data source here."
                         + " Check the selected one before you run it.");
+    }
+
+    /** As after a restart: the trace's call target names no data source, and the server matches it to this run's. */
+    @Test
+    void anEarlierRunsQueryTakesTheServersMatchAndSaysSo() {
+        String traceId = storedQuery("inventory-db");
+        serveJsonRewrittenBy(
+                "**/peekaboot/api/traces/" + traceId,
+                trace -> trace.findParents("call").stream()
+                        .map(span -> span.path("call"))
+                        .filter(JsonNode::isObject)
+                        .forEach(call -> ((ObjectNode) call).remove("dataSource")));
+        serveJsonRewrittenBy(
+                "**/peekaboot/api/sql-studio/data-sources/match?**", match -> match.put("earlierRun", true));
+        openDashboard("#sql-studio", Dashboard.tabReadySelector("sql-studio"));
+        studio.selectSource(ORDERS);
+
+        followLink(traceId, "query");
+        awaitOpened();
+
+        assertThat(page.inputValue(SOURCE)).isEqualTo(INVENTORY);
+        assertThat(page.textContent(NOTE))
+                .contains("The trace is from an earlier run. Peekaboot matched the query to this run’s data sources.");
     }
 
     /** Whoever still types must not press a button by it, so the focus stays in the editor. */

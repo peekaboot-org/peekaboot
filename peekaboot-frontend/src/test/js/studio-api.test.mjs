@@ -31,6 +31,15 @@ test('every request says it comes from the page', async t => {
     assert.deepEqual(requests.map(({headers}) => headers['x-peekaboot-sql-studio']), ['1', '1', '1']);
 });
 
+test('a read takes its parameters and still says it comes from the page', async t => {
+    const {client, requests} = await clientOf(t, application({accepted: null}));
+
+    await createStudioApi(client, {cookies: () => ''}).get('/data-sources/match', {params: {trace: 't1', span: 'a&b'}});
+
+    assert.equal(requests[0].path.split('/').slice(-2).join('/'), 'data-sources/match?trace=t1&span=a%26b');
+    assert.equal(requests[0].headers['x-peekaboot-sql-studio'], '1');
+});
+
 test('the token is asked for before the first post and never again', async t => {
     const {client, requests} = await clientOf(t, application({accepted: 'from-the-route'}));
     const api = createStudioApi(client, {cookies: () => ''});

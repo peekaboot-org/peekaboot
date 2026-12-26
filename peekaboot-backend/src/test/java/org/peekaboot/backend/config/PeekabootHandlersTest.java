@@ -12,7 +12,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.controller.PeekabootApiController;
 import org.peekaboot.backend.domain.api.ApiDocument;
+import org.peekaboot.backend.sqlstudio.web.DataSourceMatchController;
 import org.peekaboot.backend.sqlstudio.web.SqlStudioController;
+import org.peekaboot.backend.sqlstudio.web.Studio;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
@@ -44,6 +46,15 @@ class PeekabootHandlersTest {
                         .filter(method -> method.isAnnotationPresent(PostMapping.class))
                         .findFirst()
                         .orElseThrow());
+
+        assertThat(PeekabootHandlers.isApi(handler)).isTrue();
+        assertThat(PeekabootHandlers.isPublishedApi(handler)).isFalse();
+    }
+
+    @Test
+    void sqlStudiosDataSourceMatchIsNoPartOfThePublishedApi() throws Exception {
+        Object handler = new HandlerMethod(
+                new DataSourceMatchController(null, null), "match", Studio.class, String.class, String.class);
 
         assertThat(PeekabootHandlers.isApi(handler)).isTrue();
         assertThat(PeekabootHandlers.isPublishedApi(handler)).isFalse();

@@ -13,10 +13,10 @@ import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 
 /**
- * Admits a request to {@link SqlStudioController} only at the dashboard's own path, with {@link #HEADER} and from the
- * dashboard's own origin. It does not tell which page of that origin asks. A page of another site, or of another port
- * on this machine, could otherwise run SQL through the browser of a signed-in user, and whatever guards the dashboard's
- * path may not guard another.
+ * Admits a request to SQL Studio's controllers ({@link OwnPageController}) only at the dashboard's own path, with
+ * {@link #HEADER} and from the dashboard's own origin. It does not tell which page of that origin asks. A page of
+ * another site, or of another port on this machine, could otherwise run SQL through the browser of a signed-in user,
+ * and whatever guards the dashboard's path may not guard another.
  *
  * <p>Another origin cannot send the header without asking first. That a request comes from the same origin is the
  * browser's word. That is {@code Sec-Fetch-Site}, which a browser leaves out on plain HTTP to

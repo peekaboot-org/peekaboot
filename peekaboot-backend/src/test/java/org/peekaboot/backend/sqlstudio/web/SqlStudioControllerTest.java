@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +34,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.config.PeekabootWebConfig;
+import org.peekaboot.backend.datasource.DataSourceMatcher;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
 import org.peekaboot.backend.mapper.trace.HibernateSqlFormatter;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
@@ -45,6 +47,9 @@ import org.peekaboot.backend.sqlstudio.StudioConnections;
 import org.peekaboot.backend.sqlstudio.plan.PlanReaders;
 import org.peekaboot.backend.sqlstudio.plan.RawPlanReader;
 import org.peekaboot.backend.sqlstudio.plan.StatementExplainer;
+import org.peekaboot.backend.testsupport.Spans;
+import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
+import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
 import org.peekaboot.testsupport.LogCapture;
 import org.peekaboot.testsupport.SettledHikariDataSource;
 import org.springframework.core.Ordered;
@@ -74,6 +79,7 @@ class SqlStudioControllerTest {
     private final HikariDataSource pool = new SettledHikariDataSource();
     private final Map<String, DataSource> dataSources = new LinkedHashMap<>();
     private final HikariPoolInfo hikari = new HikariPoolInfo();
+    private final InMemoryTraceStore traces = new InMemoryTraceStore(new PeekabootTracingProperties());
 
     @BeforeEach
     void createDatabase() throws SQLException {
@@ -105,6 +111,30 @@ class SqlStudioControllerTest {
                           "pool": {"idle": 0, "active": 0, "waiting": 0, "total": 0, "max": 2,
                                    "autoCommit": true, "level": "OK"}}],
                          "formatter": false}"""));
+        assertThat(pool.isRunning()).isFalse();
+    }
+
+    /** As a restart leaves it: the trace's own call target names no data source, since its run has ended. */
+    @Test
+    void matchesAQueryOfAnEarlierRunToThisRunsDataSource() throws Exception {
+        traces.beginRun(Instant.parse("2026-12-26T08:00:00Z"));
+        traces.addSpan(Spans.jdbcQuery("q1", "select 1")
+                .in("t1")
+                .tag("jdbc.datasource.pool", "orders-db")
+                .build());
+        traces.beginRun(null);
+
+        assertThat(json(get(mvc(), "/data-sources/match?trace=t1&span=q1")))
+                .isEqualTo(PeekabootJson.MAPPER.readTree("{\"dataSource\": \"orders\", \"earlierRun\": true}"));
+        assertThat(problem(get(mvc(), "/data-sources/match?trace=t1&span=gone"), 404)
+                        .path("detail")
+                        .asString())
+                .isEqualTo("No SQL query gone in trace t1 in the store."
+                        + " The id is unknown, evicted or not a SQL query, or tracing is off.");
+        assertThat(problem(get(mvc(), "/data-sources/match?trace=t1"), 400)
+                        .path("detail")
+                        .asString())
+                .isEqualTo("span is required.");
         assertThat(pool.isRunning()).isFalse();
     }
 
@@ -562,17 +592,19 @@ class SqlStudioControllerTest {
                 new StatementRunner(connections, running, timeout),
                 new StatementExplainer(connections, running, new PlanReaders(List.of(new RawPlanReader())), timeout),
                 running);
-        SqlStudioController controller = new SqlStudioController(
-                new OwnPageOnly(PeekabootPaths.defaults()),
-                new Studio(
-                        studioDataSources,
-                        statements,
-                        new StudioFormatter(formatter, studioDataSources),
-                        CsrfTokenReader.NONE));
+        Studio studio = new Studio(
+                studioDataSources,
+                new TracedDataSources(() -> traces, () -> new DataSourceMatcher(dataSources, hikari::poolNameOf)),
+                statements,
+                new StudioFormatter(formatter, studioDataSources),
+                CsrfTokenReader.NONE);
+        OwnPageOnly ownPageOnly = new OwnPageOnly(PeekabootPaths.defaults());
         HttpMessageConverters.ServerBuilder converters =
                 HttpMessageConverters.forServer().registerDefaults();
         new PeekabootWebConfig().configureMessageConverters(converters);
-        return MockMvcBuilders.standaloneSetup(controller)
+        return MockMvcBuilders.standaloneSetup(
+                        new SqlStudioController(ownPageOnly, studio),
+                        new DataSourceMatchController(ownPageOnly, studio))
                 .setControllerAdvice(new ApiProblemHandler(), new ApplicationsAdvice())
                 .defaultRequest(MockMvcRequestBuilders.get("/")
                         .header(OwnPageOnly.HEADER, "1")

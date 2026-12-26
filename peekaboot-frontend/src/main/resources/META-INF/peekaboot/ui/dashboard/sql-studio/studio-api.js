@@ -11,8 +11,9 @@ export function createStudioApi(client, {cookies = () => document.cookie} = {}) 
     // Spring Security's csrf.spa() refuses the token and takes the cookie's raw value.
     let takesCookie = false;
 
-    function get(route) {
-        return client.get(PATH + route, {headers: FROM_THE_PAGE});
+    /** `options` are the client's own, `params` and `dedupeKey`. */
+    function get(route, options = {}) {
+        return client.get(PATH + route, {...options, headers: FROM_THE_PAGE});
     }
 
     function csrfToken() {

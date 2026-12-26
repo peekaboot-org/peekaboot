@@ -919,11 +919,13 @@ cannot hold itself at `503` through its own request.
 ### SQL Studio
 
 The dashboard's SQL Studio tab runs SQL on the application's DataSources through
-`SqlStudioController`, under `/peekaboot/api/sql-studio`:
+`SqlStudioController` and, for the data source match, `DataSourceMatchController`, under
+`/peekaboot/api/sql-studio`:
 
 | Endpoint | Answers |
 |---|---|
 | `GET /data-sources` | Each DataSource with its pool's name and state, its product, what the database can explain and whether the driver keeps the JVM's clock |
+| `GET /data-sources/match?trace=&span=` | The bean of this run that a traced SQL query's recorded data source name fits, and whether the trace is of an earlier run |
 | `GET /csrf` | The application's CSRF token, for the tab's POSTs |
 | `POST /run`, `/count`, `/explain` | Up to 1,000 rows or an update count, a query's row count, a plan |
 | `POST /format` | The statement laid out, or none where the layout would change it |
@@ -932,7 +934,7 @@ The dashboard's SQL Studio tab runs SQL on the application's DataSources through
 They are the only endpoints of Peekaboot that change the application's data, so they are no part of
 the published API: the index, `openapi.json` and the agent skill leave them out, and
 `OpenApiContractIT` holds the document to the rest. `/api/features` publishes `sqlStudio` from
-whether the controller bean exists. `SqlStudioAutoConfiguration` registers it for a servlet
+whether the controller bean exists. `SqlStudioAutoConfiguration` registers both for a servlet
 application with a DataSource, `defaultCandidate = false` ones included, while
 `peekaboot.sql-studio.enabled` is on. It also asks for the access interceptor and Spring MVC's own
 configuration, because the endpoints must not exist where nothing checks access.
@@ -1008,6 +1010,12 @@ datasource-proxy's, still logs the statements.
 value. The tab reads the trace again and puts in only the values whose literal is certain. Over another
 statement it asks first, and until the answer the editor, the data source and the tick stay as they
 are. The rules are in [`peekaboot-frontend/README.md`](../peekaboot-frontend/README.md).
+The tab selects the data source the span's call target names. A call target names one only on a trace
+of the run in progress, so for a span without one the tab asks `GET /data-sources/match`.
+`TracedDataSources` reads the span from the store and matches its recorded name to this run's
+DataSources by the call target's rule (`DataSourceMatcher`). The answer says whether the trace is of
+an earlier run, so the call target itself never carries a value from a configuration that may have
+changed since.
 
 ### In-Process Actuator Invocation
 
@@ -2525,7 +2533,8 @@ JVM's clock, but Connector/J sends another where `connectionTimeZone` or `server
 another zone. `DriverClock` therefore reads the pool's JDBC URL and its data source properties, and
 `GET /data-sources` answers `keepsJvmClock` for each DataSource, never the zone itself. SQL Studio
 fills no time on MySQL, on MariaDB or on a product the trace does not name unless that is `true`. It
-is `false` where nobody knows, as for a pool other than HikariCP.
+is `false` where nobody knows, as for a pool other than HikariCP. On a trace of an earlier run it fills
+none there at all, because `keepsJvmClock` describes this run's driver.
 
 The key sits on the real span, unmasked. An application that also exports its traces, over OTLP
 say, exports the bind values with them; masking applies only where Peekaboot serves a trace.

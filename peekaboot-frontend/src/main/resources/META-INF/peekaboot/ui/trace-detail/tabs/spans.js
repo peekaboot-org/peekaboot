@@ -25,6 +25,7 @@ import {ISSUE_SEVERITIES, coloursDuration, issueBadgeVariant, issueSeverity, sev
 import {badge} from '../../shared/components.js';
 import {copyableId} from '../../shared/copyable.js';
 import {logEntry, stackTraceParts} from '../../shared/log-entry.js';
+import {findSpan, spansOf, topLevelSpans, traceSpans} from '../../shared/trace-spans.js';
 import {statementView} from '../statement-view.js';
 import {spanTreeLink} from '../span-tree-link.js';
 
@@ -176,30 +177,6 @@ export function revealRow(row) {
         const collapsed = above.querySelector('.pk-gantt-toggle[aria-expanded="false"]');
         if (collapsed) toggleSubtree(collapsed);
     }
-}
-
-/** The trees the tab draws: the span tree, or for a trace whose root has not arrived, each subtree that has. */
-function topLevelSpans(trace) {
-    return trace.data.rootSpan ? [trace.data.rootSpan] : (trace.data.orphans || []);
-}
-
-/** Every span of the trace, depth first: the root's tree, or each arrived subtree in turn. */
-export function* traceSpans(trace) {
-    for (const top of topLevelSpans(trace)) yield* spansOf(top);
-}
-
-/** Every span of the tree under `root`, `root` first, depth first. */
-function* spansOf(root) {
-    if (!root) return;
-    yield root;
-    for (const child of root.children || []) yield* spansOf(child);
-}
-
-function findSpan(trace, spanId) {
-    for (const span of traceSpans(trace)) {
-        if (span.spanId === spanId) return span;
-    }
-    return null;
 }
 
 /** A span's start as epoch milliseconds, 0 for none: the falsy start the fallbacks below test for. */

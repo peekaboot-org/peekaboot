@@ -22,7 +22,7 @@ import {dataSourceCard, unreadDataSourceCard} from '../data-source-card.js';
 import {createHistory} from '../sql-studio/history.js';
 import {planView} from '../sql-studio/plan-view.js';
 import {resultGrid} from '../sql-studio/result-grid.js';
-import {dataSourceOf, openingNote, statementFromTrace} from '../sql-studio/statement-from-trace.js';
+import {capturedStatement, openingNote} from '../sql-studio/statement-from-trace.js';
 import {createStudioApi, failureText} from '../sql-studio/studio-api.js';
 
 export const id = 'sql-studio';
@@ -182,7 +182,9 @@ export function create(container) {
         // the data sources tell which times are certain, and the note whether the trace's is one of them
         await loaded;
         if (opening !== mine) return;
-        const captured = trace && statementFromTrace(trace, spanId, {maskLiteral: features.maskLiteral, sources});
+        const captured = trace && await capturedStatement(trace, spanId,
+            {maskLiteral: features.maskLiteral, sources, matchNow: () => matchedNow(traceId, spanId)});
+        if (opening !== mine) return;
         const trouble = missing ?? (captured ? null : 'This query is no longer in its trace.');
         if (trouble) {
             showNote(trouble);
@@ -190,7 +192,7 @@ export function create(container) {
         }
         const open = () => openStatement({
             sql: captured.sql,
-            dataSource: sources && dataSourceOf(sources, captured.poolName),
+            dataSource: captured.dataSource,
             note: openingNote(captured, {sources, maskLiteral: features.maskLiteral, locale})
         });
         const focusFollows = [focused, document.body].includes(document.activeElement);
@@ -201,6 +203,16 @@ export function create(container) {
         } else {
             open();
             if (focusFollows) editor.focus();
+        }
+    }
+
+    /** The server's match of the span among this run's data sources, or null where it could not answer. */
+    async function matchedNow(traceId, spanId) {
+        try {
+            return await api.get('/data-sources/match', {params: {trace: traceId, span: spanId}}) ?? null;
+        } catch (error) {
+            console.warn('SQL Studio could not match the data source:', error);
+            return null;
         }
     }
 

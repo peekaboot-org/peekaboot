@@ -6,6 +6,7 @@ import java.util.Objects;
 import javax.sql.DataSource;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.config.PeekabootProperties;
+import org.peekaboot.backend.datasource.DataSourceMatcher;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
 import org.peekaboot.backend.lifecycle.ContextEvents;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
@@ -18,6 +19,7 @@ import org.peekaboot.backend.sqlstudio.plan.PostgresPlanReader;
 import org.peekaboot.backend.sqlstudio.plan.RawPlanReader;
 import org.peekaboot.backend.sqlstudio.plan.StatementExplainer;
 import org.peekaboot.backend.sqlstudio.web.CsrfTokenReader;
+import org.peekaboot.backend.sqlstudio.web.DataSourceMatchController;
 import org.peekaboot.backend.sqlstudio.web.OwnPageOnly;
 import org.peekaboot.backend.sqlstudio.web.SpringSecurityCsrfTokenReader;
 import org.peekaboot.backend.sqlstudio.web.SqlStudioController;
@@ -25,6 +27,8 @@ import org.peekaboot.backend.sqlstudio.web.Studio;
 import org.peekaboot.backend.sqlstudio.web.StudioDataSources;
 import org.peekaboot.backend.sqlstudio.web.StudioFormatter;
 import org.peekaboot.backend.sqlstudio.web.StudioStatements;
+import org.peekaboot.backend.sqlstudio.web.TracedDataSources;
+import org.peekaboot.backend.tracing.store.TraceStore;
 import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -73,21 +77,18 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class SqlStudioAutoConfiguration {
 
     @Bean
-    public SqlStudioController peekabootSqlStudioController(
-            PeekabootPaths paths,
+    public Studio peekabootSqlStudio(
             StudioDataSources studioDataSources,
+            TracedDataSources tracedDataSources,
             StudioStatements studioStatements,
-            ObjectProvider<SqlFormatter> sqlFormatter,
-            ObjectProvider<CsrfTokenReader> csrfTokenReader,
-            ConfigurableApplicationContext context) {
-        context.addApplicationListener(new ShutdownListener(context, studioStatements));
-        return new SqlStudioController(
-                new OwnPageOnly(paths),
-                new Studio(
-                        studioDataSources,
-                        studioStatements,
-                        new StudioFormatter(sqlFormatter.getIfAvailable(() -> SqlFormatter.NONE), studioDataSources),
-                        csrfTokenReader.getIfAvailable(() -> CsrfTokenReader.NONE)));
+            StudioFormatter studioFormatter,
+            ObjectProvider<CsrfTokenReader> csrfTokenReader) {
+        return new Studio(
+                studioDataSources,
+                tracedDataSources,
+                studioStatements,
+                studioFormatter,
+                csrfTokenReader.getIfAvailable(() -> CsrfTokenReader.NONE));
     }
 
     /**
@@ -113,7 +114,24 @@ public class SqlStudioAutoConfiguration {
         }
     }
 
-    /** What runs the statements, and on which connections. */
+    @Configuration(proxyBeanMethods = false)
+    static class EndpointConfiguration {
+
+        @Bean
+        public SqlStudioController peekabootSqlStudioController(
+                PeekabootPaths paths, Studio studio, ConfigurableApplicationContext context) {
+            context.addApplicationListener(new ShutdownListener(context, studio.statements()));
+            return new SqlStudioController(new OwnPageOnly(paths), studio);
+        }
+
+        @Bean
+        public DataSourceMatchController peekabootSqlStudioDataSourceMatchController(
+                PeekabootPaths paths, Studio studio) {
+            return new DataSourceMatchController(new OwnPageOnly(paths), studio);
+        }
+    }
+
+    /** What runs, lays out and matches the statements, and on which connections. */
     @Configuration(proxyBeanMethods = false)
     static class EngineConfiguration {
 
@@ -148,6 +166,20 @@ public class SqlStudioAutoConfiguration {
                     new StatementRunner(connections, running, timeout),
                     new StatementExplainer(connections, running, planReaders, timeout),
                     running);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        StudioFormatter peekabootStudioFormatter(
+                StudioDataSources studioDataSources, ObjectProvider<SqlFormatter> sqlFormatter) {
+            return new StudioFormatter(sqlFormatter.getIfAvailable(() -> SqlFormatter.NONE), studioDataSources);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        TracedDataSources peekabootTracedDataSources(
+                ObjectProvider<TraceStore> traceStore, ObjectProvider<DataSourceMatcher> dataSourceMatcher) {
+            return new TracedDataSources(traceStore::getIfAvailable, dataSourceMatcher::getIfAvailable);
         }
     }
 

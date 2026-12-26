@@ -7,6 +7,7 @@
  * is not certain to be whole and safe leaves its `?`, for the reader to fill in.
  */
 import {formatCount} from '../../shared/format.js';
+import {findSpan} from '../../shared/trace-spans.js';
 
 const SPACE = /\s+/y;
 const LINE_COMMENT = /--(?=[ \t\r\n]|$)[^\r\n]*(?=\r?\n|$)/y;
@@ -64,15 +65,21 @@ const BINARY_PRODUCTS = ['H2', 'MYSQL', 'MARIADB'];
  * The query of the span `spanId`, or null where the trace has none. `sql` has every value filled in
  * that is certain, `remaining` counts the placeholders left and is null where they cannot be told
  * apart, and `incomplete` says that the SQL itself lacks a part. `poolName` is the name the trace
- * has for the data source.
+ * has for the data source, `dataSource` the bean the server matched to the span, or null.
+ * `earlierRun` says that the trace is of an earlier run, so `dataSource` is from `matchedNow`.
  *
- * `sources` are the tab's data sources, which tell whether a time is certain.
+ * `sources` are the tab's data sources, which tell whether a time is certain. `matchedNow` is the
+ * server's match among this run's data sources, for a span that names none.
  */
-export function statementFromTrace(trace, spanId, {maskLiteral = '******', sources} = {}) {
+export function statementFromTrace(trace, spanId, {maskLiteral = '******', sources, matchedNow} = {}) {
     const query = trace.data.queries?.find(candidate => candidate.spanId === spanId);
     if (!query?.statement) return null;
     const {text, parameters, omittedParameterSets, incomplete} = query.statement;
-    const captured = {sql: text, poolName: query.dataSourceName, remaining: 0, incomplete};
+    const named = findSpan(trace, spanId)?.call?.dataSource?.value ?? null;
+    // a call target names the data source only for a trace of the run in progress
+    const earlierRun = named === null && Boolean(matchedNow?.earlierRun);
+    const dataSource = earlierRun ? matchedNow.dataSource : named;
+    const captured = {sql: text, poolName: query.dataSourceName, dataSource, earlierRun, remaining: 0, incomplete};
 
     const placeholders = findPlaceholders(text, query.dbSystem);
     if (!placeholders) return {...captured, remaining: text.includes('?') ? null : 0};
@@ -81,8 +88,9 @@ export function statementFromTrace(trace, spanId, {maskLiteral = '******', sourc
         && parameters.length === 1 && parameters[0].length === placeholders.length;
     if (!fits) return {...captured, remaining: placeholders.length};
 
+    // keepsJvmClock describes this run's driver, which need not be the one an earlier run sent the time with
     const convertsTimes = !JVM_CLOCK_PRODUCTS.includes(query.dbSystem)
-        && !keepsJvmClock(sources, query.dataSourceName);
+        && (earlierRun || !keepsJvmClock(sources, dataSource));
     let end = 0;
     let sql = '';
     placeholders.forEach(({index, inList}, position) => {
@@ -96,10 +104,19 @@ export function statementFromTrace(trace, spanId, {maskLiteral = '******', sourc
     return {...captured, sql: sql + text.slice(end)};
 }
 
-/** Whether the driver behind the data source a trace calls `poolName` is known to send the clock of the JVM. */
-function keepsJvmClock(sources, poolName) {
-    const bean = sources && dataSourceOf(sources, poolName);
-    return Boolean(sources?.find(({name}) => name === bean)?.keepsJvmClock);
+/**
+ * `statementFromTrace`, and where the span names no data source, as on every trace of an earlier run,
+ * with the server's match among this run's: `matchNow()` answers it, or null.
+ */
+export async function capturedStatement(trace, spanId, {matchNow, ...options}) {
+    const captured = statementFromTrace(trace, spanId, options);
+    if (captured?.dataSource !== null) return captured;
+    return statementFromTrace(trace, spanId, {...options, matchedNow: await matchNow()});
+}
+
+/** Whether the driver behind the data source bean `dataSource` is known to send the clock of the JVM. */
+function keepsJvmClock(sources, dataSource) {
+    return Boolean(sources?.find(({name}) => name === dataSource)?.keepsJvmClock);
 }
 
 /**
@@ -176,35 +193,25 @@ function safeLiteral(value, dbSystem, maskLiteral) {
     return TEXT.test(value) ? value : null;
 }
 
-/**
- * The bean of the data source a trace calls `name`, or null where that is not certain. A trace has
- * the pool's name. Only where the pool has none of its own, it has the database's or the bean's.
- */
-export function dataSourceOf(sources, name) {
-    if (sources.length === 1 && isUnnamed(sources[0])) return sources[0].name;
-    const matching = sources.filter(source => (isUnnamed(source) ? source.name : source.poolName) === name);
-    return name != null && matching.length === 1 ? matching[0].name : null;
-}
-
 function isUnnamed({poolName}) {
     return poolName == null || /^HikariPool-\d+$/.test(poolName);
 }
 
 /** What the reader has to know about a captured statement now in the editor. `sources` is null while they are unknown. */
-export function openingNote({sql, poolName, remaining, incomplete}, {sources, maskLiteral, locale}) {
+export function openingNote({sql, poolName, dataSource, earlierRun, remaining, incomplete}, {sources, maskLiteral, locale}) {
     return [
         'Opened from a trace. Nothing has run.',
         incomplete ? 'The recorded statement is incomplete, so complete it before you run it.' : leftToFillIn(remaining, locale),
         sql.includes(maskLiteral) && `A part of it is masked as ${maskLiteral}.`,
-        whereItRan(sources, poolName)
+        earlierRun && dataSource !== null && 'The trace is from an earlier run. Peekaboot matched the query to this run’s data sources.',
+        whereItRan(sources, poolName, dataSource)
     ].filter(Boolean).join(' ');
 }
 
-function whereItRan(sources, poolName) {
-    const found = sources && dataSourceOf(sources, poolName);
-    if (found != null) {
-        const unnamed = sources.filter(isUnnamed);
-        const canBeAnother = unnamed.length > 1 && unnamed.some(({name}) => name === found);
+function whereItRan(sources, poolName, dataSource) {
+    if (dataSource != null) {
+        const unnamed = sources && sources.filter(isUnnamed);
+        const canBeAnother = unnamed && unnamed.length > 1 && unnamed.some(({name}) => name === dataSource);
         return canBeAnother
             ? `The query ran on “${poolName}”, which can also be the database of another data source. Check the selected one before you run it.`
             : null;

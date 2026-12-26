@@ -42,7 +42,8 @@ unambiguously, such as the host of a connection span, which has no `server.*` ta
 of the run in progress. The UI shows the whole target under the heading "Peekaboot's reading", values of both
 origins included. A value with neither stays null. Several Redis connection factories name no database index
 unless exactly one is configured with the span's host and port. Factories that share one host and port, a Sentinel
-factory and a cluster never give one. Two data sources with one pool name name no bean.
+factory and a cluster never give one. Two data sources with one pool name name no bean. SQL Studio
+matches an earlier run's query to this run's data sources on its own endpoint, never on the call target.
 
 ### Root Span
 `TraceDataBundle` chooses it, once: the earliest-created stored span without a parent, else the

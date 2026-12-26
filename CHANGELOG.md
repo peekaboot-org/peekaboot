@@ -126,7 +126,10 @@
   runs nothing. It asks before it replaces another statement you entered. A value that is masked,
   cut or not certain stays a `?`, such as a time on MySQL where the JDBC URL or the pool's data
   source properties name a time zone other than the JVM's, or where the pool is not HikariCP. The
-  values need `peekaboot.tracing.bind-parameters.enabled`, the default on a local run.
+  values need `peekaboot.tracing.bind-parameters.enabled`, the default on a local run. It selects
+  the data source the query ran on. For a trace from before a restart it selects the data source
+  of the running application that the recorded pool name fits, and its note says so. A time on
+  MySQL or MariaDB then stays a `?`.
 - **The Health tab charts the calls to `/peekaboot/api/health`.** It plots every call of the last 24
   hours by its duration and lists them newest first with the time, duration, status, HTTP code and the
   checks that ran slow. "Slow from" sets the slow threshold to 500 ms, 1 s or 5 s, and "Show" keeps all

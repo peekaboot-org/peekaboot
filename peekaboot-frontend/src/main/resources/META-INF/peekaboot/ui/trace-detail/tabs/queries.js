@@ -12,7 +12,7 @@ import {formatCount, formatDurationMs} from '../../shared/format.js';
 import {slowBadge} from '../../shared/trace-stats.js';
 import {spanTreeLink} from '../span-tree-link.js';
 import {statementView} from '../statement-view.js';
-import {traceSpans} from './spans.js';
+import {traceSpans} from '../../shared/trace-spans.js';
 
 export function render(container, trace, view = {}) {
     const queries = trace.data.queries || [];

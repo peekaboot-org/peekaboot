@@ -11,7 +11,7 @@ import {copyableId} from '../../shared/copyable.js';
 import {emptyState} from '../../shared/components.js';
 import {logEntry} from '../../shared/log-entry.js';
 import {spanTreeLink} from '../span-tree-link.js';
-import {traceSpans} from './spans.js';
+import {traceSpans} from '../../shared/trace-spans.js';
 
 /** A spanId -> name lookup over every span of the trace, to name the span each log row belongs to. */
 function buildSpanNames(trace) {
