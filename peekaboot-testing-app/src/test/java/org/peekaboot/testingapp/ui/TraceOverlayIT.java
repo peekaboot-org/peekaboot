@@ -228,7 +228,7 @@ class TraceOverlayIT extends TraceOverlayTestBase {
      */
     @Test
     void closeButtonDismissesTheOverlayOnTheErrorPath() {
-        page.route("**/api/traces/*", route -> route.abort());
+        page.route("**/api/traces/*", Route::abort);
         openOverlayFromToolbar();
 
         overlay.waitFor(".pk-overlay__error");

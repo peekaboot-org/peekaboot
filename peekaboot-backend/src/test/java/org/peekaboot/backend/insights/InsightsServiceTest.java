@@ -3,6 +3,7 @@ package org.peekaboot.backend.insights;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.ArrayList;
@@ -155,12 +156,12 @@ class InsightsServiceTest {
 
             assertThat(logs.appender().list)
                     .filteredOn(event -> event.getLevel() == Level.WARN)
-                    .extracting(event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getFormattedMessage)
                     .containsExactly("Peekaboot insights: series 'custom.typo': meter 'my.typo.meter' did not resolve"
                             + " to any meter across 3 ticks");
             assertThat(logs.appender().list)
                     .filteredOn(event -> event.getLevel() == Level.DEBUG)
-                    .extracting(event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getFormattedMessage)
                     .anySatisfy(message -> assertThat(message).contains("series 'load.load1m'"))
                     .anySatisfy(message -> assertThat(message).contains("series 'db-pool.total'"));
         }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -195,7 +196,7 @@ class MetersTabIT extends PlaywrightTestBase {
      */
     @Test
     void theMetersTabSaysSoWhenItsOwnFetchFails() {
-        page.route("**/peekaboot/api/metrics", route -> route.abort());
+        page.route("**/peekaboot/api/metrics", Route::abort);
 
         openDashboard();
         page.click(Dashboard.tabButton("meters"));

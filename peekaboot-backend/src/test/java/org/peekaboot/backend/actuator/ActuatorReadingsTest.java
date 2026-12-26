@@ -26,7 +26,7 @@ class ActuatorReadingsTest {
     void readAllLeavesOutASourceThatReadsNullWithoutLogging() {
         try (LogCapture capture = LogCapture.attach(ActuatorReadings.class, Level.DEBUG)) {
             ActuatorReadings readings = new ActuatorReadings(
-                    List.of(new InsightsSource("health", () -> null), new InsightsSource("info", () -> Map.of())));
+                    List.of(new InsightsSource("health", () -> null), new InsightsSource("info", Map::of)));
 
             assertThat(readings.readAll()).doesNotContainKey("health").containsKey("info");
             assertThat(capture.appender().list).isEmpty();

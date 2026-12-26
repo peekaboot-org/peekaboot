@@ -15,6 +15,7 @@ import static org.peekaboot.testingapp.ui.SqlStudioPage.UNREAD;
 
 import com.deque.html.axecore.playwright.AxeBuilder;
 import com.deque.html.axecore.results.AxeResults;
+import com.deque.html.axecore.results.CheckedNode;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Route;
@@ -442,7 +443,7 @@ class SqlStudioPlanViewIT extends PlaywrightTestBase {
             assertThat(Stream.concat(results.getViolations().stream(), results.getIncomplete().stream()))
                     .extracting(rule -> Map.of(
                             rule.getId(),
-                            rule.getNodes().stream().map(node -> node.getHtml()).toList()))
+                            rule.getNodes().stream().map(CheckedNode::getHtml).toList()))
                     .as(recorded.name())
                     .isEmpty();
         }

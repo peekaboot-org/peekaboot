@@ -3,6 +3,7 @@ package org.peekaboot.testingapp.ui;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.ColorScheme;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -231,7 +232,7 @@ class ToolbarIT extends PlaywrightTestBase {
      */
     @Test
     void toolbarShowsPendingWhenTheTraceRequestFails() {
-        page.route("**/api/traces/*", route -> route.abort());
+        page.route("**/api/traces/*", Route::abort);
 
         openPersonsPage();
 
@@ -278,7 +279,7 @@ class ToolbarIT extends PlaywrightTestBase {
     void openOverlayImportFailureIsCaughtAndLeavesTheBarUsable() {
         List<String> pageErrors = new ArrayList<>();
         page.onPageError(pageErrors::add);
-        page.route("**/trace-detail/trace-detail.js", route -> route.abort());
+        page.route("**/trace-detail/trace-detail.js", Route::abort);
 
         openPersonsPage();
         toolbar.traceId();
@@ -612,7 +613,7 @@ class ToolbarIT extends PlaywrightTestBase {
      */
     @Test
     void aPendingPhoneBarShowsNoPlaceholderCount() {
-        page.route("**/api/traces/*", route -> route.abort());
+        page.route("**/api/traces/*", Route::abort);
         page.setViewportSize(390, 800);
 
         openPersonsPage();

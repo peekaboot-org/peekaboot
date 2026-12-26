@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.BoundingBox;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.WaitForSelectorState;
@@ -163,12 +164,12 @@ class DashboardShellIT extends PlaywrightTestBase {
     void insightsResyncFailureIsCaughtRatherThanEscapingAsAPageError() {
         List<String> pageErrors = new ArrayList<>();
         page.onPageError(pageErrors::add);
-        page.route("**/api/insights/stream", route -> route.abort());
+        page.route("**/api/insights/stream", Route::abort);
 
         openDashboard();
         dashboard.openTab("insights");
         page.waitForSelector("#insights-panels .pk-insight-panel[data-panel-id='cpu'] canvas");
-        page.route("**/api/insights/data*", route -> route.abort());
+        page.route("**/api/insights/data*", Route::abort);
 
         page.waitForConsoleMessage(
                 new Page.WaitForConsoleMessageOptions()
@@ -194,7 +195,7 @@ class DashboardShellIT extends PlaywrightTestBase {
     @Test
     void aScriptThatNeverArrivesRaisesTheBannerAfterTheReloadFailsToo() {
         List<String> documents = recordDocumentRequests();
-        page.route("**/peekaboot/ui/dashboard/tabs/meters.js", route -> route.abort());
+        page.route("**/peekaboot/ui/dashboard/tabs/meters.js", Route::abort);
 
         page.navigate(dashboardUrl());
 
@@ -266,7 +267,7 @@ class DashboardShellIT extends PlaywrightTestBase {
      */
     @Test
     void theBannerRaisedWhenTheShellNeverStartedCanBeDismissed() {
-        page.route("**/peekaboot/ui/dashboard/tabs/meters.js", route -> route.abort());
+        page.route("**/peekaboot/ui/dashboard/tabs/meters.js", Route::abort);
         page.navigate(dashboardUrl());
         page.waitForSelector("#error:not(.hidden)");
 
@@ -279,7 +280,7 @@ class DashboardShellIT extends PlaywrightTestBase {
     /** The banner spans the page, so a close button at its right end is a long way for the mouse. */
     @Test
     void theBannerCloseSitsLeftOfTheMessage() {
-        page.route("**/peekaboot/ui/dashboard/tabs/meters.js", route -> route.abort());
+        page.route("**/peekaboot/ui/dashboard/tabs/meters.js", Route::abort);
         page.navigate(dashboardUrl());
         page.waitForSelector("#error:not(.hidden)");
 
@@ -397,7 +398,7 @@ class DashboardShellIT extends PlaywrightTestBase {
     @Test
     void aFailedRefreshRaisesTheErrorBannerAndTheCloseButtonDismissesIt() {
         openDashboard();
-        page.route("**/peekaboot/api/actuator/all/insights**", route -> route.abort());
+        page.route("**/peekaboot/api/actuator/all/insights**", Route::abort);
 
         page.click("#refresh-btn");
 

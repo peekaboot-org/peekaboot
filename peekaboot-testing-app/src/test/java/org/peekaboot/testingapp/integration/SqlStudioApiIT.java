@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -160,7 +161,7 @@ class SqlStudioApiIT extends TestingAppITBase {
                 .contentType(MediaType.TEXT_PLAIN)
                 .body("{}")
                 .retrieve()
-                .onStatus(status -> status.isError(), (request, response) -> {})
+                .onStatus(HttpStatusCode::isError, (request, response) -> {})
                 .toEntity(String.class);
         problem(text, 415);
     }

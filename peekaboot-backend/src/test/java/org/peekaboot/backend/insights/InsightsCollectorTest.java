@@ -10,6 +10,7 @@ import static org.peekaboot.backend.testsupport.Latches.awaitQuietly;
 import static org.peekaboot.backend.testsupport.SeriesDefs.value;
 
 import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
@@ -327,7 +328,7 @@ class InsightsCollectorTest {
             assertThat(data.values().get("f")).containsExactly(Double.NaN, Double.NaN);
             assertThat(events).containsExactly("tick:5.0", "tick:7.0");
             assertThat(capture.appender().list)
-                    .extracting(event -> event.getLevel(), event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
                     .containsExactly(tuple(
                             Level.WARN,
                             "Peekaboot insights: series 'f': reading meter 'test.throwing' failed;"
@@ -346,7 +347,7 @@ class InsightsCollectorTest {
             assertThat(tiled.tileValues().get("broken")).isNaN();
 
             assertThat(capture.appender().list)
-                    .extracting(event -> event.getLevel(), event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
                     .containsExactly(tuple(
                             Level.WARN,
                             "Peekaboot insights: series 'broken': reading meter 'test.throwing' failed;"

@@ -707,7 +707,7 @@ class SqlStudioFromTraceIT extends TraceOverlayTestBase {
     void aFailedRequestSaysWhy() {
         String traceId = storedQuery("orders-db");
         openDashboard("#sql-studio", Dashboard.tabReadySelector("sql-studio"));
-        page.route("**/peekaboot/api/traces/" + traceId, route -> route.abort());
+        page.route("**/peekaboot/api/traces/" + traceId, Route::abort);
 
         followLink(traceId, "query");
         page.waitForSelector(NOTE + ":text('could not be loaded')");

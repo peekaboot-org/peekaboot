@@ -194,6 +194,10 @@ class TracePersistenceIT {
         AtomicBoolean closing = new AtomicBoolean();
         List<String> exportedBeforeClose = new CopyOnWriteArrayList<>();
         List<String> exportedAtClose = new CopyOnWriteArrayList<>();
+        // A method reference would evaluate the conditional receiver once; PMD false positive:
+        // https://github.com/pmd/pmd/pull/7596
+        @SuppressWarnings("PMD.LambdaCanBeMethodReference")
+        Consumer<String> exportedTo = traceId -> (closing.get() ? exportedAtClose : exportedBeforeClose).add(traceId);
         try (ConfigurableApplicationContext first = bootHoldingSpans(
                 storageDir,
                 event -> {
@@ -201,8 +205,7 @@ class TracePersistenceIT {
                         closing.set(true);
                     }
                 },
-                new RecordingSpanExporter(
-                        traceId -> (closing.get() ? exportedAtClose : exportedBeforeClose).add(traceId)))) {
+                new RecordingSpanExporter(exportedTo))) {
             TraceStore firstStore = first.getBean(TraceStore.class);
             String id = tracesOf(first).get("/persons");
             first.close();

@@ -7,6 +7,7 @@ import static org.peekaboot.backend.insights.InsightsCollectorBuilder.collector;
 import static org.peekaboot.backend.testsupport.SeriesDefs.value;
 
 import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
@@ -87,8 +88,8 @@ class InsightsCollectorLifecycleTest {
 
                 assertThat(capture.appender().list)
                         .extracting(
-                                event -> event.getLevel(),
-                                event -> event.getFormattedMessage(),
+                                ILoggingEvent::getLevel,
+                                ILoggingEvent::getFormattedMessage,
                                 event -> event.getThrowableProxy().getMessage())
                         .containsExactly(tuple(
                                 Level.ERROR,
@@ -144,7 +145,7 @@ class InsightsCollectorLifecycleTest {
                     .isFalse();
             assertThat(capture.appender().list)
                     .extracting(
-                            event -> event.getLevel(),
+                            ILoggingEvent::getLevel,
                             event -> event.getThrowableProxy().getMessage())
                     .containsExactly(tuple(Level.ERROR, "listener broke"));
             assertThat(collector.isRunning()).isFalse();
@@ -208,7 +209,7 @@ class InsightsCollectorLifecycleTest {
 
             assertThat(capture.appender().list)
                     .extracting(
-                            event -> event.getLevel(),
+                            ILoggingEvent::getLevel,
                             event -> event.getThrowableProxy().getMessage())
                     .containsExactly(tuple(Level.ERROR, "listener broke"));
         }

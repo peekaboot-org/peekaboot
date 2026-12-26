@@ -130,7 +130,7 @@ class ContentBufferingResponseWrapperTest {
     void preventsGetWriterAfterGetOutputStream() throws IOException {
         wrapper.getOutputStream();
 
-        assertThatThrownBy(() -> wrapper.getWriter())
+        assertThatThrownBy(wrapper::getWriter)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("getOutputStream() has already been called");
     }
@@ -139,7 +139,7 @@ class ContentBufferingResponseWrapperTest {
     void preventsGetOutputStreamAfterGetWriter() throws IOException {
         wrapper.getWriter();
 
-        assertThatThrownBy(() -> wrapper.getOutputStream())
+        assertThatThrownBy(wrapper::getOutputStream)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("getWriter() has already been called");
     }
@@ -396,7 +396,7 @@ class ContentBufferingResponseWrapperTest {
         wrapper.resetBuffer();
 
         assertThat(wrapper.getWriter()).isSameAs(writer);
-        assertThatThrownBy(() -> wrapper.getOutputStream()).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(wrapper::getOutputStream).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

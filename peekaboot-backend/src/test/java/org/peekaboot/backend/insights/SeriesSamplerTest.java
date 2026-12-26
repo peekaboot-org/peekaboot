@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.FunctionTimer;
@@ -288,7 +289,7 @@ class SeriesSamplerTest {
                 assertThat(sampler.sample(10_000)).isNaN();
             }
             assertThat(capture.appender().list)
-                    .extracting(event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getFormattedMessage)
                     .containsExactly("Peekaboot insights: series 'used': meter 'disk.total' did not resolve"
                             + " to any meter across 3 ticks");
         }
@@ -355,7 +356,7 @@ class SeriesSamplerTest {
             }
 
             assertThat(capture.appender().list)
-                    .extracting(event -> event.getLevel(), event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
                     .containsExactly(
                             tuple(
                                     Level.DEBUG,
@@ -419,7 +420,7 @@ class SeriesSamplerTest {
             }
 
             assertThat(capture.appender().list)
-                    .extracting(event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getFormattedMessage)
                     .containsExactly(
                             "Peekaboot insights: series 'used' (meter 'disk.total'): "
                                     + "subtract-meter 'disk.free' did not resolve to any meter across 3 ticks",
@@ -549,7 +550,7 @@ class SeriesSamplerTest {
             assertThat(sampler.sample(10_000)).isNaN();
 
             assertThat(capture.appender().list)
-                    .extracting(event -> event.getLevel(), event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
                     .containsExactly(tuple(Level.WARN, FAILED_READ_OF_BROKEN));
         }
     }
@@ -745,7 +746,7 @@ class SeriesSamplerTest {
             assertThat(sampler.sample(10_000)).isNaN();
 
             assertThat(capture.appender().list)
-                    .extracting(event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getFormattedMessage)
                     .containsExactly("Peekaboot insights: series 's': reading meter 'a' or 'b' failed; recording a"
                             + " gap until it reads again");
         }
@@ -773,7 +774,7 @@ class SeriesSamplerTest {
             }
 
             assertThat(capture.appender().list)
-                    .extracting(event -> event.getFormattedMessage())
+                    .extracting(ILoggingEvent::getFormattedMessage)
                     .containsExactly("Peekaboot insights: series 's' (meter 'a' or 'b'): subtract-meter 'free' did"
                             + " not resolve to any meter across 3 ticks");
         }

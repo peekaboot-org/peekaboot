@@ -27,6 +27,7 @@ import static org.peekaboot.testingapp.ui.SqlStudioPage.SUMMARY;
 import static org.peekaboot.testingapp.ui.SqlStudioPage.TIMINGS;
 
 import com.deque.html.axecore.playwright.AxeBuilder;
+import com.deque.html.axecore.results.CheckedNode;
 import com.deque.html.axecore.results.Rule;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -254,7 +255,7 @@ class SqlStudioTabIT extends PlaywrightTestBase {
     void failedPoolNumbersLeaveTheRestAlone() {
         openStudio();
         studio.run("select 42 as answer");
-        page.route(DATA_SOURCES, route -> route.abort());
+        page.route(DATA_SOURCES, Route::abort);
 
         page.click("#refresh-btn");
 
@@ -958,7 +959,7 @@ class SqlStudioTabIT extends PlaywrightTestBase {
         assertThat(violations)
                 .extracting(rule -> Map.of(
                         rule.getId(),
-                        rule.getNodes().stream().map(node -> node.getHtml()).toList()))
+                        rule.getNodes().stream().map(CheckedNode::getHtml).toList()))
                 .as(state)
                 .isEmpty();
     }

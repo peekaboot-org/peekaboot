@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Map;
 import java.util.UUID;
 import org.peekaboot.backend.sqlstudio.web.SqlStudioController;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
 
@@ -38,7 +39,7 @@ public final class SqlStudioApi {
                 .get()
                 .uri(PATH + route)
                 .retrieve()
-                .onStatus(status -> status.isError(), (request, response) -> {})
+                .onStatus(HttpStatusCode::isError, (request, response) -> {})
                 .toEntity(String.class);
     }
 
