@@ -561,9 +561,7 @@
                 </dependencies>
                 <configuration>
                     <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle.xml</configLocation>
-                    <!-- main sources only: test data builders legitimately mirror the
-                         wide domain records they construct -->
-                    <includeTestSourceDirectory>false</includeTestSourceDirectory>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
                 </configuration>
                 <executions>
                     <execution>

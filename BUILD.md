@@ -283,7 +283,7 @@ worth having on both sides.
 | Formatting | `verify` | `spotless-maven-plugin` (palantir-java-format) | inline in the POM | Java |
 | Bug patterns, compile-time | `compile` | `error_prone_core` via the compiler plugin | defaults | main + test |
 | Bug patterns, bytecode | `verify` | `spotbugs-maven-plugin` | `config/spotbugs-exclude.xml` | main classes |
-| Complexity metrics | `verify` | `maven-checkstyle-plugin` (checkstyle) | `config/checkstyle.xml` | main only |
+| Complexity metrics | `verify` | `maven-checkstyle-plugin` (checkstyle) | `config/checkstyle.xml` | main and test Java |
 | Code smells | `verify` | `maven-pmd-plugin` (PMD) | `config/pmd-ruleset.xml` | main Java |
 | Frontend gate | `verify` | `frontend-maven-plugin` (ESLint, stylelint, html-validate, `node --test`) | `eslint.config.mjs`, `stylelint.config.mjs`, `.htmlvalidate.json` in `peekaboot-frontend/` | that module's JS, CSS and HTML, `vendor/` excluded, and its Node tests under `src/test/js` |
 | Coverage floor | `verify` | `jacoco-maven-plugin` | inline in `peekaboot-coverage/pom.xml` | all measured classes, reactor-wide |
@@ -310,7 +310,10 @@ Each config file explains its own exclusions; the short version:
 - **Checkstyle is metrics-only** (cyclomatic/NPath/boolean complexity, NCSS, method
   length, parameter count, fan-out) at stock thresholds. Formatting belongs to Spotless and
   bug patterns to Error Prone/SpotBugs; none of it is duplicated. Test sources are
-  excluded, because test data builders legitimately mirror wide domain records.
+  judged too, minus `ClassFanOutComplexity` (a test reaches the application it exercises) and
+  `ParameterNumber` (a `@CsvSource` row is one parameter per column, and builders mirror wide
+  records), and `CyclomaticComplexity` in the SQL fuzz generator's switch tables; each
+  suppression is in `config/checkstyle.xml` with its reason.
 - **PMD** is `rulesets/java/quickstart.xml` with two rules dropped and two added.
   `AvoidUsingVolatile` is dropped because SpotBugs' `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`
   demands exactly that modifier, so the two tools would deadlock. `GuardLogStatement` is

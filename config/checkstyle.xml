@@ -30,4 +30,18 @@
         <property name="files" value="PeekabootAutoConfiguration\.java"/>
         <property name="checks" value="ClassFanOutComplexity"/>
     </module>
+    <!-- Test sources. ClassFanOutComplexity (48 hits on the probe) measures how many classes
+         a class couples to; an integration test reaches the whole application by design.
+         ParameterNumber (4): a @CsvSource row is one parameter per column, and test builders
+         mirror the wide records they construct. -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="[\\/]src[\\/]test[\\/]"/>
+        <property name="checks" value="ClassFanOutComplexity|ParameterNumber"/>
+    </module>
+    <!-- Each case of the fuzz generators' switch is one SQL token shape; splitting a switch
+         to meet the limit would only scatter the table. Measured: 3 methods (23, 13, 13). -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="MaskerFuzzStatements\.java"/>
+        <property name="checks" value="CyclomaticComplexity"/>
+    </module>
 </module>

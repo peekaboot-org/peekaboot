@@ -139,9 +139,8 @@ spotbugs {
     excludeFilter = rootProject.file("config/spotbugs-exclude.xml")
 }
 
-// Main sources only, like the Maven gates: test data builders legitimately mirror the
-// wide domain records they construct (checkstyle), and PMD/SpotBugs gate main too.
-tasks.matching { it.name.matches(Regex("(checkstyle|pmd|spotbugs)Test")) }
+// Checkstyle judges tests too; PMD and SpotBugs still gate main sources only.
+tasks.matching { it.name.matches(Regex("(pmd|spotbugs)Test")) }
     .configureEach { enabled = false }
 
 spotless {
