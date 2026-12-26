@@ -733,7 +733,7 @@ class InsightsSnapshotStoreTest {
         InsightsJournalCodec.Header withUnconfigured =
                 new InsightsJournalCodec.Header(GEOMETRY, List.of("cpu.process", "gone.series"));
         Map<String, List<double[][]>> series = new LinkedHashMap<>();
-        series.put("cpu.process", List.<double[][]>of(new double[][] {{3.0}}));
+        series.put("cpu.process", ringsOf(3.0));
         series.put("gone.series", List.<double[][]>of(new double[][] {{9.0}}));
         writeJournal(
                 withUnconfigured,
@@ -1267,7 +1267,7 @@ class InsightsSnapshotStoreTest {
         return new InsightsSnapshot(
                 writtenAt,
                 List.of(new InsightsSnapshot.Level(10_000, 90, end, values.length)),
-                Map.of("cpu.process", List.<double[][]>of(new double[][] {values})));
+                Map.of("cpu.process", ringsOf(values)));
     }
 
     /** One level of the configured interval, with rings far larger than the configured 90. */
@@ -1279,14 +1279,20 @@ class InsightsSnapshotStoreTest {
                 new InsightsSnapshot(
                         NOW,
                         List.of(new InsightsSnapshot.Level(10_000, size, 30_000, 1)),
-                        Map.of("cpu.process", List.<double[][]>of(new double[][] {{3.0}}))));
+                        Map.of("cpu.process", ringsOf(3.0))));
     }
 
     private static InsightsSnapshot zeroIntervalEntries(long end, double... values) {
         return new InsightsSnapshot(
                 NOW,
                 List.of(new InsightsSnapshot.Level(0, 90, end, values.length)),
-                Map.of("cpu.process", List.<double[][]>of(new double[][] {values})));
+                Map.of("cpu.process", ringsOf(values)));
+    }
+
+    /** The rings of one series: a single ring holding {@code values}. */
+    private static List<double[][]> ringsOf(double... values) {
+        double[][] ring = {values};
+        return List.<double[][]>of(ring);
     }
 
     private static double[] level0(InsightsSnapshot history) {
