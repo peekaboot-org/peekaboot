@@ -513,7 +513,7 @@ class SqlStudioAutoConfigurationTest {
         assertThat(context.getBeansOfType(DataSourceMatchController.class)).hasSize(served ? 1 : 0);
         assertThat(context.getBean(PeekabootController.class).getFeatures().sqlStudio())
                 .isEqualTo(served);
-        try (LogCapture notFound = LogCapture.attach("org.springframework.web.servlet.PageNotFound", null)) {
+        try (LogCapture _ = LogCapture.attach("org.springframework.web.servlet.PageNotFound", null)) {
             assertThat(webAppContextSetup(context)
                             .build()
                             .perform(get(SqlStudioController.PATH + "/data-sources")

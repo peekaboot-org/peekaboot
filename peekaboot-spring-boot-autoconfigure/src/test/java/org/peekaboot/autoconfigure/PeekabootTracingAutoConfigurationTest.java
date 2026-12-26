@@ -300,7 +300,7 @@ class PeekabootTracingAutoConfigurationTest {
      */
     @Test
     void aSecondInstanceOnAStorageDirectoryWritesNoTraceFiles() throws Exception {
-        try (WritingInstance first = WritingInstance.on(storageDir, scratch);
+        try (WritingInstance _ = WritingInstance.on(storageDir, scratch);
                 LogCapture warning = LogCapture.attach(StorageDirectory.class)) {
             storageRunner
                     .withPropertyValues("peekaboot.storage.enabled=true", "peekaboot.storage.dir=" + storageDir)
@@ -328,7 +328,7 @@ class PeekabootTracingAutoConfigurationTest {
     /** A host's tracer provider is made to depend on the journal bean, which a second instance leaves null. */
     @Test
     void aHostTracerProviderStartsOnASecondInstance() throws Exception {
-        try (WritingInstance first = WritingInstance.on(storageDir, scratch);
+        try (WritingInstance _ = WritingInstance.on(storageDir, scratch);
                 LogCapture warning = LogCapture.attach(StorageDirectory.class)) {
             storageRunner
                     .withPropertyValues("peekaboot.storage.enabled=true", "peekaboot.storage.dir=" + storageDir)

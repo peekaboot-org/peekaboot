@@ -55,8 +55,8 @@ class PeekabootOffByDefaultTest {
     /** The control: the same context wires Peekaboot once the master switch is on. */
     @Test
     void theSameContextWiresPeekabootOnceEnabled() {
-        try (LogCapture insightsStartup = LogCapture.attach(InsightsService.class);
-                LogCapture stopBanner = LogCapture.attach(ApplicationStoppedListener.class)) {
+        try (LogCapture _ = LogCapture.attach(InsightsService.class);
+                LogCapture _ = LogCapture.attach(ApplicationStoppedListener.class)) {
             contextRunner.withPropertyValues("peekaboot.enabled=true").run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(peekabootBeans(context)).isNotEmpty();

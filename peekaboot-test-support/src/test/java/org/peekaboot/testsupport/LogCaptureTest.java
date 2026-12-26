@@ -115,7 +115,7 @@ class LogCaptureTest {
     void restoresALevelItRaised() {
         logger.setLevel(Level.WARN);
 
-        try (LogCapture capture = LogCapture.attach(Emitter.class, Level.DEBUG)) {
+        try (LogCapture _ = LogCapture.attach(Emitter.class, Level.DEBUG)) {
             assertThat(logger.getLevel()).isEqualTo(Level.DEBUG);
         }
 
@@ -125,7 +125,7 @@ class LogCaptureTest {
     /** An unset level inherits from the parent; restoring it as anything else would pin the logger. */
     @Test
     void restoresAnUnsetLevelItRaised() {
-        try (LogCapture capture = LogCapture.attach(Emitter.class, Level.DEBUG)) {
+        try (LogCapture _ = LogCapture.attach(Emitter.class, Level.DEBUG)) {
             assertThat(logger.getLevel()).isEqualTo(Level.DEBUG);
         }
 

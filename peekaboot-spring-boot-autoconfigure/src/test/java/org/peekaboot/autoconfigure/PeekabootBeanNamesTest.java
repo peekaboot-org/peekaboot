@@ -41,8 +41,8 @@ class PeekabootBeanNamesTest {
 
     @Test
     void startsBesideHostControllersNamedInsightsAndLifecycleController() {
-        try (LogCapture insightsStartup = LogCapture.attach(InsightsService.class);
-                LogCapture stopBanner = LogCapture.attach(ApplicationStoppedListener.class)) {
+        try (LogCapture _ = LogCapture.attach(InsightsService.class);
+                LogCapture _ = LogCapture.attach(ApplicationStoppedListener.class)) {
             contextRunner.withUserConfiguration(HostControllersConfig.class).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBean("insightsController")).isInstanceOf(HostInsightsController.class);
@@ -56,8 +56,8 @@ class PeekabootBeanNamesTest {
     /** A controller added later is held to the same rule. */
     @Test
     void everyPeekabootControllerTakesThePeekabootPrefix() {
-        try (LogCapture insightsStartup = LogCapture.attach(InsightsService.class);
-                LogCapture stopBanner = LogCapture.attach(ApplicationStoppedListener.class)) {
+        try (LogCapture _ = LogCapture.attach(InsightsService.class);
+                LogCapture _ = LogCapture.attach(ApplicationStoppedListener.class)) {
             contextRunner.run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBeansWithAnnotation(RestController.class).entrySet().stream()
@@ -97,8 +97,8 @@ class PeekabootBeanNamesTest {
         for (String name : unprefixedNames()) {
             runner = runner.withBean(name, HostBean.class, HostBean::new);
         }
-        try (LogCapture insightsStartup = LogCapture.attach(InsightsService.class);
-                LogCapture stopBanner = LogCapture.attach(ApplicationStoppedListener.class)) {
+        try (LogCapture _ = LogCapture.attach(InsightsService.class);
+                LogCapture _ = LogCapture.attach(ApplicationStoppedListener.class)) {
             runner.run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context).hasSingleBean(TraceStore.class);
@@ -113,8 +113,8 @@ class PeekabootBeanNamesTest {
      */
     @Test
     void everyPeekabootFilterRegistersUnderItsBeanName() {
-        try (LogCapture insightsStartup = LogCapture.attach(InsightsService.class);
-                LogCapture stopBanner = LogCapture.attach(ApplicationStoppedListener.class)) {
+        try (LogCapture _ = LogCapture.attach(InsightsService.class);
+                LogCapture _ = LogCapture.attach(ApplicationStoppedListener.class)) {
             contextRunner
                     .withPropertyValues(
                             "peekaboot.dev-toolbar.enabled=true",

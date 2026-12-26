@@ -652,7 +652,7 @@ class PeekabootAutoConfigurationTest {
             Path resources = Files.createDirectories(directory.resolve("resources"));
             Files.writeString(resources.resolve("git.properties"), "git.branch=main\n");
             // closing the context logs the stop banner at INFO
-            try (LogCapture stopBanner = LogCapture.attach(ApplicationStoppedListener.class)) {
+            try (LogCapture _ = LogCapture.attach(ApplicationStoppedListener.class)) {
                 overviewContextRunner
                         .withConfiguration(AutoConfigurations.of(
                                 PeekabootStorageAutoConfiguration.class, PeekabootLifecycleAutoConfiguration.class))

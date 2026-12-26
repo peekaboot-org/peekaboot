@@ -102,7 +102,7 @@ public final class RecordingObservations {
     /** Runs the call with an observation named {@code parent} current. */
     public <T> T insideParentObservation(Callable<T> call) throws Exception {
         Observation parent = Observation.createNotStarted("parent", registry).start();
-        try (Observation.Scope scope = parent.openScope()) {
+        try (Observation.Scope _ = parent.openScope()) {
             return call.call();
         } finally {
             parent.stop();
