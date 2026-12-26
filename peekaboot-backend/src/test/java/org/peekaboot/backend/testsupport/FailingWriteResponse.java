@@ -65,7 +65,8 @@ public final class FailingWriteResponse extends MockHttpServletResponse {
     }
 
     private void attempt() throws IOException {
-        if (++writeAttempts <= failingWrites) {
+        writeAttempts++;
+        if (writeAttempts <= failingWrites) {
             setCommitted(commitsOnFailure);
             throw failure;
         }

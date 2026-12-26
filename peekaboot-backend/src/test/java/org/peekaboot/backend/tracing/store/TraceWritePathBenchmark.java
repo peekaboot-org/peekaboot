@@ -134,20 +134,20 @@ class TraceWritePathBenchmark {
     private static List<SpanData> buildNPlusOneShapedTrace(int realQueryCount) {
         List<SpanData> spans = new ArrayList<>(realQueryCount * 2 + 1);
         String rootId = "root";
-        long order = 1;
         for (int i = 0; i < realQueryCount; i++) {
+            long duplicateOrder = 2L * i + 1;
             String realId = "q" + i;
             String sql = "SELECT * FROM order_line WHERE order_id = " + i;
             spans.add(jdbcDuplicate("dup" + i, realId, sql)
                     .in(TRACE_ID)
-                    .at(order, 1)
-                    .order(order++)
+                    .at(duplicateOrder, 1)
+                    .order(duplicateOrder)
                     .build());
             spans.add(jdbcQuery(realId, sql)
                     .in(TRACE_ID)
                     .parent(rootId)
-                    .at(order, 1)
-                    .order(order++)
+                    .at(duplicateOrder + 1, 1)
+                    .order(duplicateOrder + 1)
                     .build());
         }
         spans.add(span(rootId)
@@ -156,7 +156,7 @@ class TraceWritePathBenchmark {
                 .kind(Span.Kind.SERVER)
                 .at(0, realQueryCount)
                 .tags(Map.of("http.method", "GET", "http.target", "/orders"))
-                .order(order)
+                .order(2L * realQueryCount + 1)
                 .build());
         return spans;
     }

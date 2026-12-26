@@ -147,7 +147,8 @@ final class MaskerFuzzStatements {
     }
 
     private void secret(StringBuilder sql) {
-        sql.append("'secret").append(secrets++).append('\'');
+        sql.append("'secret").append(secrets).append('\'');
+        secrets++;
     }
 
     private void fragment(DatabaseProduct product, StringBuilder sql) {

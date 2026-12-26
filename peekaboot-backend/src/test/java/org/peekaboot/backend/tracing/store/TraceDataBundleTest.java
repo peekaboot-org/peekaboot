@@ -297,15 +297,16 @@ class TraceDataBundleTest {
         // first (as in production) - ten raw addSpan calls against a cap of five. If the
         // cap counted raw arrivals rather than folded spans, this trace would truncate.
         TraceDataBundle bundle = bundle("trace1", 5, NO_CAP);
-        long order = 1;
         for (int i = 0; i < 5; i++) {
             String realId = "real" + i;
+            long duplicateOrder = 2L * i + 1;
             bundle.addSpan(
                     jdbcDuplicate("dup" + i, realId, "SELECT " + i)
-                            .order(order++)
+                            .order(duplicateOrder)
                             .build(),
                     UNFILED);
-            bundle.addSpan(jdbcQuery(realId, "SELECT " + i).order(order++).build(), UNFILED);
+            bundle.addSpan(
+                    jdbcQuery(realId, "SELECT " + i).order(duplicateOrder + 1).build(), UNFILED);
         }
 
         assertThat(bundle.snapshot().spans())
@@ -323,15 +324,16 @@ class TraceDataBundleTest {
         int cap = 10;
         TraceDataBundle bundle = bundle("trace1", cap, NO_CAP);
         int pairs = 500;
-        long order = 1;
         for (int i = 0; i < pairs; i++) {
             String realId = "real" + i;
+            long duplicateOrder = 2L * i + 1;
             bundle.addSpan(
                     jdbcDuplicate("dup" + i, realId, "SELECT " + i)
-                            .order(order++)
+                            .order(duplicateOrder)
                             .build(),
                     UNFILED);
-            bundle.addSpan(jdbcQuery(realId, "SELECT " + i).order(order++).build(), UNFILED);
+            bundle.addSpan(
+                    jdbcQuery(realId, "SELECT " + i).order(duplicateOrder + 1).build(), UNFILED);
         }
 
         assertThat(bundle.snapshot().spans()).hasSize(cap);
@@ -346,8 +348,8 @@ class TraceDataBundleTest {
         int cap = 10;
         TraceDataBundle bundle = bundle("trace1", cap, NO_CAP);
         int triples = 500;
-        long order = 1;
         for (int i = 0; i < triples; i++) {
+            long innermostOrder = 3L * i + 1;
             String survivorId = "survivor" + i;
             String dup1Id = "dup1-" + i;
             String gcId = "gc-" + i;
@@ -357,17 +359,21 @@ class TraceDataBundleTest {
                     jdbcQuery(gcId, "SELECT " + i)
                             .parent(dup1Id)
                             .tag("peer.service", "ds-inner")
-                            .order(order++)
+                            .order(innermostOrder)
                             .build(),
                     UNFILED);
             bundle.addSpan(
                     jdbcQuery(dup1Id, "SELECT " + i)
                             .parent(survivorId)
                             .tag("peer.service", "ds-mid")
-                            .order(order++)
+                            .order(innermostOrder + 1)
                             .build(),
                     UNFILED);
-            bundle.addSpan(jdbcQuery(survivorId, "SELECT " + i).order(order++).build(), UNFILED);
+            bundle.addSpan(
+                    jdbcQuery(survivorId, "SELECT " + i)
+                            .order(innermostOrder + 2)
+                            .build(),
+                    UNFILED);
         }
 
         assertThat(bundle.snapshot().spans()).hasSize(cap);

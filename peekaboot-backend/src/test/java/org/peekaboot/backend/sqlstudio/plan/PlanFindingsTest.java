@@ -338,8 +338,10 @@ class PlanFindingsTest {
             @Nullable Bounds collectedRows,
             Set<PlanTrait> traits,
             PlanNode[] children) {
+        int id = nextId;
+        nextId++;
         return new PlanNode(
-                nextId++,
+                id,
                 "Step",
                 "public.big",
                 null,
