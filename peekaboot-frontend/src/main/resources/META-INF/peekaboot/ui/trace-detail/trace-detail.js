@@ -33,12 +33,13 @@ import * as logs from './tabs/logs.js';
 
 // label/count feed the tab strip built in wireTabs() below - label becomes each
 // button's text, count (when present) the small badge next to it. The counts are the
-// summary's, the same numbers the Traces tab and the toolbar show. narrowedBy names the params
+// summary's, the same numbers the Traces tab and the toolbar show. hideZero drops a badge that
+// would read 0, which for Queries is a trace with no SQL. narrowedBy names the params
 // that leave a part of the tab out.
 const TABS = [
     {id: 'request', label: 'Request', render: request.render},
-    {id: 'spans',   label: 'Spans',   render: spans.render,   count: t => t.summary.counts.spans, narrowedBy: ['root']},
-    {id: 'queries', label: 'Queries', render: queries.render, count: t => t.summary.counts.queries.count},
+    {id: 'spans',   label: 'Spans',   render: spans.render,   count: t => t.summary.counts.spans, narrowedBy: ['root', 'type']},
+    {id: 'queries', label: 'Queries', render: queries.render, count: t => t.summary.counts.queries.count, hideZero: true},
     {id: 'logs',    label: 'Logs',    render: logs.render,    count: t => t.summary.counts.logs.count, narrowedBy: ['q', 'level', 'span']}
 ];
 
@@ -419,9 +420,10 @@ function wireTabs(container, trace, urlState, display) {
     }
 
     /**
-     * "#traces/<id>/spans?span=<spanId>": lands on that span's row once the tab is drawn. It neither
-     * switches tabs nor writes the URL, so the link stays shareable as opened, and a span the
-     * (possibly root-scoped) tab does not hold opens the trace as if the link had none.
+     * "#traces/<id>/spans?span=<spanId>": lands on that span's row once the tab is drawn. It does not
+     * switch tabs. It writes the URL only to clear a call-type filter that hides the span, which keeps
+     * "?root=" and drops "span"; otherwise the link stays as opened. A span the (possibly
+     * root-scoped) tab does not hold opens the trace as if the link had none.
      */
     function landOnLinkedSpan() {
         const spanId = urlState?.initial?.params?.span;
@@ -433,7 +435,7 @@ function wireTabs(container, trace, urlState, display) {
     tabApi = tabStrip(container.querySelector('.pk-tabs'), TABS.map(tab => ({
         id: tab.id,
         label: tab.label,
-        count: tab.count ? formatNumber(tab.count(trace), {locale: display.locale}) : undefined
+        count: badgeCount(tab, trace, display.locale)
     })), {
         onSelect: tabId => {
             if (tabId !== activeTabId) switchTo(tabId);
@@ -444,6 +446,12 @@ function wireTabs(container, trace, urlState, display) {
 
     renderTabContent(tabContent, initialTab, trace, tabView(initialTab, urlState?.initial?.params || {}));
     return {goToSpan, landOnLinkedSpan};
+}
+
+function badgeCount(tab, trace, locale) {
+    if (!tab.count) return undefined;
+    const count = tab.count(trace);
+    return tab.hideZero && count === 0 ? undefined : formatNumber(count, {locale});
 }
 
 function renderTabContent(container, tabId, trace, view) {

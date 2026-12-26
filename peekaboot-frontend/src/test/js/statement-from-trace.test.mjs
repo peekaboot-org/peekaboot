@@ -8,14 +8,14 @@ import {
 const MASK = '******';
 
 /** The span of the query as the server serves it: `call.dataSource` is the bean it matched, or null. */
-function databaseSpan(spanId, matched) {
+function sqlSpan(spanId, matched) {
     const dataSource = matched ? {value: matched, origin: 'CONFIGURATION'} : null;
-    return {spanId, children: [], callType: 'DATABASE', call: matched === undefined ? null : {dataSource}};
+    return {spanId, children: [], callType: 'SQL', call: matched === undefined ? null : {dataSource}};
 }
 
 function traceOf(text, parameters = [], {dbSystem = 'H2', omittedParameterSets = 0, incomplete = false, matched = undefined, orphaned = false} = {}) {
     const statement = {text, formatted: null, parameters, omittedParameterSets, incomplete};
-    const spans = {children: [{spanId: 'mid', children: [databaseSpan('q1', matched)]}], spanId: 'root'};
+    const spans = {children: [{spanId: 'mid', children: [sqlSpan('q1', matched)]}], spanId: 'root'};
     return {data: {
         rootSpan: orphaned ? null : spans,
         orphans: orphaned ? [spans] : [],

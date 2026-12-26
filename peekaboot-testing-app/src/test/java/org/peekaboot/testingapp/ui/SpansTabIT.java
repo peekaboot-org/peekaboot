@@ -6,17 +6,22 @@ import static org.peekaboot.testingapp.ui.TracePayloads.span;
 import static org.peekaboot.testingapp.ui.TracePayloads.trace;
 
 import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.BoundingBox;
 import io.micrometer.tracing.Span;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.domain.api.IssueSeverity;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.ConnectionHeldIssue;
 import org.peekaboot.backend.domain.trace.IssueType;
 import org.peekaboot.backend.domain.trace.IssueUnit;
@@ -27,8 +32,13 @@ import org.peekaboot.backend.domain.trace.SpanStatus;
 import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.domain.trace.TraceIssue;
 import org.peekaboot.backend.domain.trace.TraceSummary;
+import org.peekaboot.backend.domain.trace.call.Attributed;
+import org.peekaboot.backend.domain.trace.call.DataStoreTarget;
+import org.peekaboot.backend.domain.trace.call.HttpTarget;
+import org.peekaboot.backend.domain.trace.call.SqlTarget;
 import org.peekaboot.backend.stacktrace.StackTraceFolding.Range;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
+import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.testingapp.integration.TestSpans;
 import org.peekaboot.testingapp.integration.TraceShapes;
 import tools.jackson.databind.JsonNode;
@@ -574,6 +584,12 @@ class SpansTabIT extends TraceOverlayTestBase {
                                 "root => getComputedStyle(root.querySelector('.pk-gantt-span[data-depth=\"2\"]')).backgroundSize"))
                 .as("a span two levels down draws two indent guides")
                 .isEqualTo("32px 100%");
+        overlay.click(".pk-gantt-legend__button");
+        assertThat((Boolean) overlay.evaluate("root => {"
+                        + "const filteredOut = root.querySelector('.pk-gantt-span--filtered-out');"
+                        + "return filteredOut !== null && getComputedStyle(filteredOut).display === 'none'; }"))
+                .as("pressing a type hides the rows it does not match, with no style attribute")
+                .isTrue();
         assertThat(cspViolations).isEmpty();
 
         // style-src-attr falls back to style-src, so a parsed style attribute is refused
@@ -612,6 +628,14 @@ class SpansTabIT extends TraceOverlayTestBase {
                         .doubleValue())
                 .as("the track keeps a usable width")
                 .isGreaterThan(40.0);
+        assertThat((Boolean) overlay.evaluate("root => {"
+                        + "const toolbar = root.querySelector('.pk-gantt-toolbar');"
+                        + "const buttons = [...root.querySelectorAll('.pk-gantt-legend__button')];"
+                        + "return buttons.length > 0 && toolbar.scrollWidth <= toolbar.clientWidth"
+                        + "  && buttons.every(button => button.getBoundingClientRect().right <= 375.5"
+                        + "    && button.getBoundingClientRect().height >= 24); }"))
+                .as("the legend wraps inside the viewport and its buttons keep the 24px target")
+                .isTrue();
     }
 
     /**
@@ -730,14 +754,27 @@ class SpansTabIT extends TraceOverlayTestBase {
         assertThat(note).isEqualTo("1.234 parameter sets omitted");
     }
 
-    /** Under either name of the system tag a Redis statement is plain text; the SQL one keeps its controls. */
+    /** A data-store statement is plain text, whatever the store; the SQL one keeps its controls. */
     @Test
-    void theQueryPanelOffersNoSqlControlsForARedisStatement() {
+    void theQueryPanelOffersNoSqlControlsForADataStoreStatement() {
         String queries = trace(span("root")
                         .children(
-                                span("micrometer").tag("db.system", "redis").statement(statement("GET key<a>")),
-                                span("otel").tag("db.system.name", "redis").statement(statement("GET key<b>")),
-                                span("sql").tag("db.system", "h2").statement(statement("SELECT 1"))))
+                                span("micrometer")
+                                        .tag("db.system", "redis")
+                                        .callType(CallType.DATA_STORE)
+                                        .statement(statement("GET key<a>")),
+                                span("otel")
+                                        .tag("db.system.name", "redis")
+                                        .callType(CallType.DATA_STORE)
+                                        .statement(statement("GET key<b>")),
+                                span("mongo")
+                                        .tag("db.system.name", "mongodb")
+                                        .callType(CallType.DATA_STORE)
+                                        .statement(statement("{find: 1}")),
+                                span("sql")
+                                        .tag("db.system", "h2")
+                                        .callType(CallType.SQL)
+                                        .statement(statement("SELECT 1"))))
                 .json();
 
         Object panels = importModule("trace-detail/tabs/spans.js", """
@@ -750,7 +787,7 @@ class SpansTabIT extends TraceOverlayTestBase {
             })()
             """, queries);
 
-        assertThat(panels).isEqualTo(List.of("GET key<a>|0", "GET key<b>|0", "SELECT 1|2"));
+        assertThat(panels).isEqualTo(List.of("GET key<a>|0", "GET key<b>|0", "{find: 1}|0", "SELECT 1|2"));
     }
 
     @Test
@@ -1036,43 +1073,496 @@ class SpansTabIT extends TraceOverlayTestBase {
     }
 
     /**
-     * A span's kind is its dot's and its bar's colour, keyed by a legend of only the kinds the
-     * trace has. Colour never carries it alone: the name button's accessible name and the
-     * details panel say the kind in words. A kind the tab does not know reads as internal
-     * rather than as a colour with no legend entry.
+     * A span's call type is its icon's and its bar's colour, keyed by a legend of only the types
+     * the trace has. Colour never carries it alone: the icon's shape and the name button's
+     * accessible name say it too, and the details panel still names the span's kind. A type the
+     * tab does not know, or an older server's span without one, reads as app code rather than
+     * as a colour with no legend entry.
      */
     @Test
-    void spanKindsAreColouredAndKeyedByTheLegend() {
-        String everyKind = trace(span("a")
+    void spanCallTypesAreColouredIconedAndKeyedByTheLegend() {
+        String everyType = trace(span("a")
+                        .name("GET /people")
                         .kind(Span.Kind.SERVER)
-                        .children(span("b").name("SELECT person").kind(Span.Kind.CLIENT), span("c"), span("d")))
+                        .callType(CallType.INCOMING)
+                        .children(
+                                span("b")
+                                        .name("http get")
+                                        .kind(Span.Kind.CLIENT)
+                                        .callType(CallType.OUTGOING),
+                                span("c").name("SELECT person").callType(CallType.SQL),
+                                span("d").name("redis get").callType(CallType.DATA_STORE),
+                                span("e").name("kafka send").callType(CallType.MESSAGING),
+                                span("f").name("nightly job").callType(CallType.BACKGROUND),
+                                span("g").name("PersonService.find").callType(CallType.APP_CODE),
+                                span("h").name("from a newer server"),
+                                span("i").name("from an older server")))
                 .json();
 
         Object facts = importModule("trace-detail/tabs/spans.js", """
             (() => {
                 const container = document.createElement('div');
                 const trace = JSON.parse(arg);
-                // no record can hold a kind the backend has yet to learn
-                trace.data.rootSpan.children[2].kind = 'SOMETHING_NEW';
+                // no record can hold a type the backend has yet to learn, or lack one
+                const children = trace.data.rootSpan.children;
+                children[6].callType = 'SOMETHING_NEW';
+                delete children[7].callType;
                 m.render(container, trace);
                 container.querySelector('.pk-gantt-all-details').click();
                 const entry = id => container.querySelector(`.pk-gantt-row[data-span-id="${id}"]`).closest('.pk-gantt-span');
+                const icons = id => Array.from(entry(id).querySelectorAll('.pk-gantt-row svg'));
+                const iconIsHidden = id => icons(id).length === 1 && icons(id)[0].getAttribute('aria-hidden') === 'true';
+                const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
                 return [
                     Array.from(container.querySelectorAll('.pk-gantt-legend__item')).map(el => el.textContent).join(','),
-                    entry('b').classList.contains('pk-gantt-kind--client'),
-                    entry('b').querySelector('.pk-gantt-name__toggle').getAttribute('aria-label'),
+                    container.querySelector('.pk-gantt-legend').getAttribute('aria-label'),
+                    ids.map(id => Array.from(entry(id).classList).find(name => name.startsWith('pk-gantt-type--'))).join(','),
+                    ids.every(iconIsHidden),
+                    ids.map(id => entry(id).querySelector('.pk-gantt-name__toggle').getAttribute('aria-label')).join(' | '),
                     entry('b').querySelector('.pk-span-details__kind').textContent,
-                    entry('d').classList.contains('pk-gantt-kind--internal'),
                     container.querySelectorAll('.pk-gantt-kind').length === 0
                 ];
             })()
-            """, everyKind);
+            """, everyType);
 
         @SuppressWarnings("unchecked")
-        List<Object> spanKindFacts = (List<Object>) facts;
-        assertThat(spanKindFacts)
+        List<Object> callTypeFacts = (List<Object>) facts;
+        assertThat(callTypeFacts)
                 .containsExactly(
-                        "Server,Client,Internal", true, "SELECT person, client span", "Client span", true, true);
+                        "Incoming request,Outgoing call,SQL,Data store,Messaging,Background,App code",
+                        "Call types",
+                        "pk-gantt-type--incoming,pk-gantt-type--outgoing,pk-gantt-type--sql,pk-gantt-type--data-store,"
+                                + "pk-gantt-type--messaging,pk-gantt-type--background,pk-gantt-type--app-code,"
+                                + "pk-gantt-type--app-code,pk-gantt-type--app-code",
+                        true,
+                        "GET /people, Incoming request | http get, Outgoing call | SELECT person, SQL"
+                                + " | redis get, Data store | kafka send, Messaging | nightly job, Background"
+                                + " | PersonService.find, App code | from a newer server, App code"
+                                + " | from an older server, App code",
+                        "Client span",
+                        true);
+    }
+
+    /**
+     * Background work is drawn as diagonal stripes of app code's grey, so it differs from app
+     * code by pattern and not by colour alone. The gradient is a class rule, so the CSP holds.
+     */
+    @Test
+    void aBackgroundSpansBarIsStripedWhereAnAppCodeBarIsSolid() {
+        String twoTypes = trace(span("a")
+                        .name("GET /people")
+                        .kind(Span.Kind.SERVER)
+                        .callType(CallType.INCOMING)
+                        .children(
+                                span("b").name("nightly job").callType(CallType.BACKGROUND),
+                                span("c").name("PersonService.find").callType(CallType.APP_CODE)))
+                .json();
+
+        openBlankFixture();
+        page.addStyleTag(new Page.AddStyleTagOptions().setUrl(contextPath() + "/peekaboot/ui/assets/tokens.css"));
+        page.addStyleTag(new Page.AddStyleTagOptions().setUrl(contextPath() + "/peekaboot/ui/assets/components.css"));
+        page.addStyleTag(
+                new Page.AddStyleTagOptions().setUrl(contextPath() + "/peekaboot/ui/trace-detail/trace-detail.css"));
+        Object bars = importModuleIntoOpenPage("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                document.body.appendChild(container);
+                m.render(container, JSON.parse(arg));
+                const bar = id => getComputedStyle(container.querySelector(
+                    `.pk-gantt-row[data-span-id="${id}"] .pk-gantt-bar`));
+                const appCodeGrey = getComputedStyle(container.querySelector(
+                    '.pk-gantt-row[data-span-id="c"] .pk-gantt-type-icon')).color;
+                return [bar('b').backgroundImage, bar('b').backgroundColor, bar('c').backgroundImage, appCodeGrey];
+            })()
+            """, twoTypes);
+
+        @SuppressWarnings("unchecked")
+        List<String> facts = (List<String>) bars;
+        assertThat(facts.get(0))
+                .as("background's bar is stripes of app code's grey")
+                .startsWith("repeating-linear-gradient(135deg, " + facts.get(3));
+        assertThat(facts.get(1)).as("with no solid fill under them").isEqualTo("rgba(0, 0, 0, 0)");
+        assertThat(facts.get(2)).as("app code's bar is solid").isEqualTo("none");
+    }
+
+    /**
+     * The icon of an SQL or data store span names the system on hover, as a title inside the SVG
+     * (no style attribute, so the CSP holds), and the name button's accessible name ends in it, since
+     * the icon itself stays hidden from assistive technology. A span without a system says nothing.
+     */
+    @Test
+    void aDataStoreIconNamesItsSystemOnHover() {
+        String payload = trace(span("a")
+                        .name("GET /people")
+                        .kind(Span.Kind.SERVER)
+                        .callType(CallType.INCOMING)
+                        .children(
+                                span("b")
+                                        .name("redis get")
+                                        .callType(CallType.DATA_STORE)
+                                        .call(new DataStoreTarget(Attributed.fromSpan("redis"), null, null)),
+                                span("c")
+                                        .name("SELECT person")
+                                        .callType(CallType.SQL)
+                                        .call(new SqlTarget(Attributed.fromSpan("mysql"), null, null, null)),
+                                span("d").name("unknown store").callType(CallType.DATA_STORE)))
+                .json();
+
+        Object facts = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                const toggle = id => container.querySelector(`.pk-gantt-row[data-span-id="${id}"] .pk-gantt-name__toggle`);
+                const icon = id => toggle(id).querySelector('svg');
+                const title = id => icon(id).querySelector('title')?.textContent ?? null;
+                return [
+                    title('b'), toggle('b').getAttribute('aria-label'),
+                    title('c'), toggle('c').getAttribute('aria-label'),
+                    title('d'), toggle('d').getAttribute('aria-label'),
+                    icon('b').hasAttribute('style') || icon('b').querySelector('[style]') !== null
+                ];
+            })()
+            """, payload);
+
+        assertThat(facts)
+                .isEqualTo(Arrays.asList(
+                        "Data store · Redis",
+                        "redis get, Data store, Redis",
+                        "SQL · MySQL",
+                        "SELECT person, SQL, MySQL",
+                        null,
+                        "unknown store, Data store",
+                        false));
+    }
+
+    /**
+     * The legend lists only the call types the trace has, in legend order whatever order the
+     * spans come in: a type with no span would be a key to a colour nobody can see.
+     */
+    @Test
+    void theLegendListsOnlyThePresentCallTypesInLegendOrder() {
+        String someTypes = trace(span("a")
+                        .name("GET /people")
+                        .kind(Span.Kind.SERVER)
+                        .callType(CallType.INCOMING)
+                        .children(
+                                span("b").name("nightly job").callType(CallType.BACKGROUND),
+                                span("c").name("SELECT person").callType(CallType.SQL)))
+                .json();
+
+        Object legend = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                return Array.from(container.querySelectorAll('.pk-gantt-legend__item')).map(el => el.textContent).join(',');
+            })()
+            """, someTypes);
+
+        assertThat(legend).isEqualTo("Incoming request,SQL,Background");
+    }
+
+    /**
+     * A request whose handler calls a service that queries, a data store and a render: an SQL call
+     * and a data store call under app code, so each type's ancestors and its unrelated siblings are
+     * distinct.
+     */
+    private static List<SpanData> filterableTrace(String traceId) {
+        return List.of(
+                TraceShapes.httpRoot(traceId, "/people").at(0, 40).build(),
+                TraceShapes.handler(traceId, "root").at(1, 38).build(),
+                TestSpans.span(traceId, "service")
+                        .parent("handler")
+                        .named("PersonService.find")
+                        .at(2, 20)
+                        .build(),
+                TraceShapes.query(traceId, "query", "service", "postgresql", "select * from person")
+                        .named("SELECT person")
+                        .at(3, 5)
+                        .build(),
+                TraceShapes.query(traceId, "dataStore", "handler", "redis", "get person:1")
+                        .named("redis get")
+                        .at(25, 3)
+                        .build(),
+                TestSpans.span(traceId, "render")
+                        .parent("handler")
+                        .named("render people")
+                        .at(30, 5)
+                        .build());
+    }
+
+    /** Opens {@link #filterableTrace} on the Spans tab with {@code query} ("?type=DATA_STORE", say) and returns its id. */
+    private String openFilterableTrace(String query) {
+        String traceId = stored(SpansTabIT::filterableTrace);
+        openTraceDeepLink(traceId, "/spans" + query);
+        overlay.waitFor("#pk-gantt-rows .pk-gantt-row");
+        return traceId;
+    }
+
+    /** Each rendered row's state as the reader sees it: hidden, context (shown dimmed) or match. */
+    @SuppressWarnings("unchecked")
+    private Map<String, String> rowStates() {
+        return (Map<String, String>) overlay.evaluate("""
+                root => Object.fromEntries([...root.querySelectorAll('#pk-gantt-rows .pk-gantt-span')].map(entry => [
+                    entry.querySelector('.pk-gantt-row').dataset.spanId,
+                    !entry.checkVisibility() ? 'hidden' : entry.classList.contains('pk-gantt-span--context') ? 'context' : 'match']))
+                """);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> pressedTypes() {
+        return (List<String>) overlay.evaluate("""
+                root => [...root.querySelectorAll('.pk-gantt-legend__button[aria-pressed="true"]')].map(button => button.dataset.callType)
+                """);
+    }
+
+    private void pressType(String callType) {
+        overlay.click(".pk-gantt-legend__button[data-call-type='" + callType + "']");
+    }
+
+    /** The URL as the reader sees it: the hash's comma is percent-encoded on the wire. */
+    private String decodedUrl() {
+        return URLDecoder.decode(page.url(), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void pressingATypeShowsItsSpansAndDimsTheirAncestors() {
+        openFilterableTrace("");
+
+        pressType("SQL");
+
+        assertThat(rowStates())
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        "root", "context",
+                        "handler", "context",
+                        "service", "context",
+                        "query", "match",
+                        "dataStore", "hidden",
+                        "render", "hidden"));
+        assertThat(pressedTypes()).containsExactly("SQL");
+    }
+
+    @Test
+    void twoTypesShowTheirUnion() {
+        openFilterableTrace("");
+
+        pressType("DATA_STORE");
+        pressType("SQL");
+
+        assertThat(rowStates())
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        "root", "context",
+                        "handler", "context",
+                        "service", "context",
+                        "query", "match",
+                        "dataStore", "match",
+                        "render", "hidden"));
+        assertThat(pressedTypes()).containsExactlyInAnyOrder("SQL", "DATA_STORE");
+        assertThat(decodedUrl()).endsWith("/spans?type=SQL,DATA_STORE");
+    }
+
+    @Test
+    void pressingAgainClearsTheFilter() {
+        openFilterableTrace("");
+
+        pressType("SQL");
+        pressType("SQL");
+
+        assertThat(rowStates().values()).containsOnly("match");
+        assertThat(pressedTypes()).isEmpty();
+        assertThat(page.url()).doesNotContain("type=");
+    }
+
+    /** A hidden row stays hidden when its parent re-expands: setSubtreeVisible clears the inline display, so the class rule has to win. */
+    @Test
+    void contextRowsCanStillBeExpanded() {
+        openFilterableTrace("?type=SQL");
+        String handlerToggle = ".pk-gantt-row[data-span-id='handler'] .pk-gantt-toggle";
+
+        overlay.click(handlerToggle);
+        assertThat(rowStates())
+                .as("collapsing a context row hides what it holds")
+                .containsEntry("handler", "context")
+                .containsEntry("service", "hidden")
+                .containsEntry("query", "hidden");
+        overlay.click(handlerToggle);
+
+        assertThat(rowStates())
+                .as("expanding it shows the match again and leaves the filtered-out rows hidden")
+                .containsEntry("service", "context")
+                .containsEntry("query", "match")
+                .containsEntry("dataStore", "hidden")
+                .containsEntry("render", "hidden");
+    }
+
+    @Test
+    void theFilterRoundTripsThroughTheUrl() {
+        openPersonsPage();
+        String traceId = toolbar.traceId();
+        awaitTrace(traceId, "trace => (trace.data.queries || []).length > 0");
+
+        openTraceDeepLink(traceId, "/spans?type=SQL,INCOMING");
+        overlay.waitFor("#pk-gantt-rows .pk-gantt-row");
+
+        assertThat(pressedTypes()).containsExactlyInAnyOrder("INCOMING", "SQL");
+        pressType("INCOMING");
+        assertThat(pressedTypes()).containsExactly("SQL");
+        assertThat(decodedUrl()).endsWith("#traces/" + traceId + "/spans?type=SQL");
+    }
+
+    @Test
+    void pressingATypeKeepsTheRootParam() {
+        openFilterableTrace("?root=handler");
+
+        pressType("DATA_STORE");
+
+        assertThat(decodedUrl()).endsWith("/spans?root=handler&type=DATA_STORE");
+        pressType("DATA_STORE");
+        assertThat(decodedUrl()).endsWith("/spans?root=handler");
+    }
+
+    @Test
+    void aTypeNotInTheScopedTreeIsIgnored() {
+        openFilterableTrace("?root=service&type=DATA_STORE");
+
+        assertThat(pressedTypes()).isEmpty();
+        assertThat(rowStates().values()).containsOnly("match");
+        assertThat(decodedUrl()).endsWith("/spans?root=service&type=DATA_STORE");
+    }
+
+    @Test
+    void onlyUnknownTypesFilterNothing() {
+        openFilterableTrace("?type=SOMETHING_NEW,OTHER");
+
+        assertThat(pressedTypes()).isEmpty();
+        assertThat(rowStates().values()).containsOnly("match");
+        assertThat(decodedUrl()).endsWith("/spans?type=SOMETHING_NEW,OTHER");
+    }
+
+    @Test
+    void anUnknownTypeParamIsIgnored() {
+        openFilterableTrace("?type=SOMETHING_NEW,SQL,SQL,MESSAGING");
+
+        assertThat(pressedTypes()).containsExactly("SQL");
+        assertThat(rowStates()).containsEntry("query", "match").containsEntry("dataStore", "hidden");
+    }
+
+    @Test
+    void jumpingToAHiddenSpanFromTheQueriesTabClearsTheFilter() {
+        String traceId = openFilterableTrace("?type=DATA_STORE");
+        assertThat(rowStates()).containsEntry("query", "hidden");
+
+        overlay.openTab("queries");
+        overlay.waitFor(".pk-query-item .pk-span-tree-link[data-span-id='query']");
+        overlay.click(".pk-query-item .pk-span-tree-link[data-span-id='query']");
+
+        assertThat(awaitJumpLanding()).containsEntry("flashed", "query").containsEntry("visible", true);
+        assertThat(pressedTypes()).isEmpty();
+        assertThat(page.url()).contains("#traces/" + traceId + "/spans").doesNotContain("type=");
+    }
+
+    @Test
+    void jumpingToAHiddenSpanFromAHotspotClearsTheFilter() {
+        openFilterableTrace("?type=DATA_STORE");
+        @SuppressWarnings("unchecked")
+        List<String> hiddenHotspots = (List<String>) overlay.evaluate("""
+                root => [...root.querySelectorAll('.pk-gantt-hotspot')].map(hotspot => hotspot.dataset.spanId)
+                    .filter(spanId => !root.querySelector(`.pk-gantt-row[data-span-id="${spanId}"]`).checkVisibility())
+                """);
+        assertThat(hiddenHotspots).as("a hotspot whose span the filter hides").isNotEmpty();
+
+        overlay.click(".pk-gantt-hotspot[data-span-id='" + hiddenHotspots.getFirst() + "']");
+
+        assertThat(awaitJumpLanding())
+                .containsEntry("flashed", hiddenHotspots.getFirst())
+                .containsEntry("visible", true);
+        assertThat(page.url()).doesNotContain("type=");
+    }
+
+    @Test
+    void aDeepLinkToAHiddenSpanClearsTheFilter() {
+        openFilterableTrace("?type=DATA_STORE&span=query");
+
+        assertThat(awaitJumpLanding()).containsEntry("flashed", "query").containsEntry("visible", true);
+        assertThat(pressedTypes()).isEmpty();
+        assertThat(page.url()).doesNotContain("type=");
+    }
+
+    /** What the module does when asked to reveal a hidden row, whatever drives it: the filter clears and the view hears of it. */
+    @Test
+    void revealingAHiddenRowClearsTheFilterThroughTheView() {
+        String trace = trace(span("a")
+                        .name("GET /people")
+                        .kind(Span.Kind.SERVER)
+                        .callType(CallType.INCOMING)
+                        .children(
+                                span("b").name("SELECT person").callType(CallType.SQL),
+                                span("c").name("redis get").callType(CallType.DATA_STORE)))
+                .json();
+
+        Object facts = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                const published = [];
+                m.render(container, JSON.parse(arg),
+                    {filters: {root: 'a', type: 'DATA_STORE'}, setFilters: next => published.push(next)});
+                const row = id => container.querySelector(`.pk-gantt-row[data-span-id="${id}"]`);
+                const before = row('b').closest('.pk-gantt-span').classList.contains('pk-gantt-span--filtered-out');
+                m.revealRow(row('b'));
+                return [before, row('b').closest('.pk-gantt-span').classList.contains('pk-gantt-span--filtered-out'), published];
+            })()
+            """, trace);
+
+        assertThat(facts).isEqualTo(List.of(true, false, List.of(Map.of("root", "a"))));
+    }
+
+    /** The match is under a collapsed async entry: opening what is above it is what shows it. */
+    @Test
+    void aMatchInsideACollapsedAsyncSubtreeIsShownByOpeningItsAncestors() {
+        String traceId = stored(TraceShapes::asyncQuery);
+        openTraceDeepLink(traceId, "/spans?type=SQL");
+        overlay.waitFor("#pk-gantt-rows .pk-gantt-row");
+
+        assertThat(rowStates())
+                .containsEntry("async-query", "match")
+                .containsEntry("enrich", "context")
+                .containsEntry("async-task", "context")
+                .containsEntry("handler", "context");
+        assertThat(
+                        overlay.evaluate(
+                                "root => root.querySelector('.pk-gantt-span--async .pk-gantt-toggle').getAttribute('aria-expanded')"))
+                .isEqualTo("true");
+    }
+
+    @Test
+    void showAllDetailsOpensOnlyShownRows() {
+        openFilterableTrace("?type=SQL");
+
+        overlay.click(".pk-gantt-all-details");
+
+        assertThat(overlay.evaluate("""
+                        root => [...root.querySelectorAll('.pk-gantt-span')]
+                            .filter(entry => entry.querySelector('.pk-span-panel--open'))
+                            .map(entry => entry.querySelector('.pk-gantt-row').dataset.spanId)
+                        """)).asList().containsExactlyInAnyOrder("root", "handler", "service", "query");
+        assertThat(overlay.text(".pk-gantt-all-details")).isEqualTo("Hide all details");
+    }
+
+    @Test
+    void theFilterStatusAnnouncesTheCount() {
+        openFilterableTrace("");
+        assertThat(overlay.text(".pk-gantt-filter-status")).isEmpty();
+
+        pressType("SQL");
+        assertThat(overlay.text(".pk-gantt-filter-status")).isEqualTo("1 of 6 spans match");
+        assertThat(overlay.evaluate("root => root.querySelector('.pk-gantt-filter-status').getAttribute('role')"))
+                .isEqualTo("status");
+
+        pressType("DATA_STORE");
+        assertThat(overlay.text(".pk-gantt-filter-status")).isEqualTo("2 of 6 spans match");
+
+        pressType("DATA_STORE");
+        pressType("SQL");
+        assertThat(overlay.text(".pk-gantt-filter-status")).isEmpty();
     }
 
     /**
@@ -1145,13 +1635,13 @@ class SpansTabIT extends TraceOverlayTestBase {
                         "2 frames hidden",
                         true,
                         true,
-                        "http get, internal span, error",
+                        "http get, App code, error",
                         1,
                         "error",
                         "true",
                         false,
                         true,
-                        "ok, internal span",
+                        "ok, App code",
                         0);
     }
 
@@ -1420,7 +1910,7 @@ class SpansTabIT extends TraceOverlayTestBase {
                         false,
                         "background",
                         "true",
-                        "async task, internal span, background work",
+                        "async task, App code, background work",
                         "10.0",
                         "5.0",
                         "9.1",
@@ -1722,8 +2212,8 @@ class SpansTabIT extends TraceOverlayTestBase {
         assertThat(facts)
                 .isEqualTo(Map.of(
                         "connection", "connection · orders-db",
-                        "connectionLabel", "connection · orders-db, client span",
-                        "other", "handler|handler, internal span"));
+                        "connectionLabel", "connection · orders-db, App code",
+                        "other", "handler|handler, App code"));
     }
 
     /** The details of a held connection link the calls that ran while it sat unused, each to its own row. */
@@ -1782,6 +2272,148 @@ class SpansTabIT extends TraceOverlayTestBase {
                 .isEqualTo(List.of(
                         "VALIDATION FAILED|pk-badge pk-badge--info|invalid",
                         "REPEATED QUERY|pk-badge pk-badge--warn|repeated"));
+    }
+
+    /**
+     * The details panel keeps what the server worked out apart from what the span recorded, under
+     * a heading each: the call type, its target and the issues in one, the kind, id, exception and
+     * tags in the other. The statement stays in the query panel.
+     */
+    @Test
+    void theDetailsPanelSeparatesPeekabootsReadingFromWhatWasRecorded() {
+        HttpTarget target = new HttpTarget(
+                Attributed.fromSpan("GET"),
+                Attributed.fromSpan("http://localhost:8081"),
+                Attributed.fromSpan("/anything/profiles/7"),
+                Attributed.fromSpan(List.of(new HttpTarget.Parameter("email", "******@example.com"))));
+        String payload = trace(span("a")
+                        .name("GET /people")
+                        .kind(Span.Kind.SERVER)
+                        .callType(CallType.INCOMING)
+                        .children(
+                                span("b")
+                                        .name("http get")
+                                        .kind(Span.Kind.CLIENT)
+                                        .callType(CallType.OUTGOING)
+                                        .call(target)
+                                        .status(SpanStatus.ERROR)
+                                        .exception(new SpanExceptionInfo(
+                                                "java.io.IOException", "reset", null, List.of(), List.of()))
+                                        .tag("http.url", "http://localhost:8081/anything/profiles/7?email=a")
+                                        .issues(issue(
+                                                IssueType.SLOW, IssueSeverity.WARNING, IssueUnit.MS, "took 900ms")),
+                                span("c")
+                                        .name("SELECT person")
+                                        .kind(Span.Kind.CLIENT)
+                                        .callType(CallType.SQL)
+                                        .statement(statement("select 1"))))
+                .json();
+
+        Object facts = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                container.querySelector('.pk-gantt-all-details').click();
+                const panel = id => container.querySelector(`.pk-gantt-row[data-span-id="${id}"]`).closest('.pk-gantt-span')
+                    .querySelector('.pk-span-panel--attrs');
+                const [reading, recorded] = panel('b').querySelectorAll(':scope > section');
+                const texts = (section, selector) => Array.from(section.querySelectorAll(selector)).map(el => el.textContent);
+                const heading = section => section.querySelector('h3');
+                const labelled = section => section.getAttribute('aria-labelledby') === heading(section).id;
+                const has = (section, selector) => section.querySelector(selector) !== null;
+                return [
+                    panel('b').querySelectorAll(':scope > section').length,
+                    texts(panel('b'), 'h3').join(' | '),
+                    labelled(reading) && labelled(recorded),
+                    texts(reading, '.pk-span-details__type').concat(texts(reading, '.pk-span-details__method')).join(' / '),
+                    texts(reading, '.pk-call-target__label').join(),
+                    texts(reading, '.pk-call-target__part').join(' | '),
+                    texts(reading, '.pk-span-issues__message').join(),
+                    ['.pk-span-details__kind', '.pk-copy', '.pk-span-details__exception', '.pk-span-tags'].map(sel => has(reading, sel)).join(),
+                    texts(recorded, '.pk-span-details__kind').join(),
+                    ['.pk-copy', '.pk-span-details__exception', '.pk-span-tags__key'].map(sel => has(recorded, sel)).join(),
+                    ['.pk-span-details__type', '.pk-call-target', '.pk-span-issues'].map(sel => has(recorded, sel)).join(),
+                    has(panel('c'), '.pk-code-block')
+                ];
+            })()
+            """, payload);
+
+        @SuppressWarnings("unchecked")
+        List<Object> panelFacts = (List<Object>) facts;
+        assertThat(panelFacts)
+                .containsExactly(
+                        2,
+                        "Peekaboot's reading | Recorded on the span",
+                        true,
+                        "Outgoing call / GET",
+                        "Base URL,Path,Query",
+                        "http://localhost:8081 | /anything/profiles/7 | email = ******@example.com",
+                        "took 900ms",
+                        "false,false,false,false",
+                        "Client span",
+                        "true,true,true",
+                        "false,false,false",
+                        false);
+    }
+
+    /** Nothing was derived for application code but its type, so the reading has no target rows. */
+    @Test
+    void anAppCodeSpanShowsOnlyItsTypeAndIssues() {
+        String payload = trace(span("a")
+                        .name("PersonService.find")
+                        .callType(CallType.APP_CODE)
+                        .issues(issue(IssueType.SLOW, IssueSeverity.WARNING, IssueUnit.MS, "took 900ms")))
+                .json();
+
+        Object facts = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                container.querySelector('.pk-gantt-all-details').click();
+                const reading = container.querySelector('.pk-span-panel--attrs > section');
+                return [
+                    reading.querySelector('.pk-span-details__type').textContent,
+                    reading.querySelector('.pk-call-target') === null,
+                    Array.from(reading.querySelectorAll('.pk-span-issues__message')).map(el => el.textContent).join()
+                ];
+            })()
+            """, payload);
+
+        @SuppressWarnings("unchecked")
+        List<Object> appCodeFacts = (List<Object>) facts;
+        assertThat(appCodeFacts).containsExactly("App code", true, "took 900ms");
+    }
+
+    /** The panel's longest values wrap or break inside a phone-sized viewport instead of pushing the page sideways. */
+    @Test
+    void thePanelStaysWithinANarrowViewport() {
+        String url = "http://localhost:8081/anything/" + "segment/".repeat(20) + "?email=" + "x".repeat(150);
+        String traceId = stored(id -> List.of(
+                TraceShapes.httpRoot(id, "/long").at(0, 20).build(),
+                TestSpans.span(id, "call")
+                        .parent("root")
+                        .named("http get")
+                        .kind(Span.Kind.CLIENT)
+                        .at(1, 10)
+                        .tag("http.url", url)
+                        .tag("method", "GET")
+                        .build()));
+        page.setViewportSize(375, 667);
+        openTraceDeepLink(traceId);
+        overlay.waitFor(".pk-gantt-all-details");
+        overlay.click(".pk-gantt-all-details");
+
+        overlay.waitFor(".pk-call-target__part");
+        assertThat((Boolean) overlay.evaluate("""
+                        root => {
+                            const panel = root.querySelector('.pk-gantt-row[data-span-id="call"]').closest('.pk-gantt-span')
+                                .querySelector('.pk-span-panel--attrs');
+                            const part = panel.querySelector('.pk-call-target__part');
+                            return panel.scrollWidth <= panel.clientWidth && part.getBoundingClientRect().right <= 375.5
+                                && document.scrollingElement.scrollWidth <= 375;
+                        }"""))
+                .as("the panel and its longest value stay inside the viewport")
+                .isTrue();
     }
 
     private String storeATraceWithASpanEvent() {

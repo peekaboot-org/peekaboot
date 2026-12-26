@@ -5,6 +5,7 @@
  * via view.goToSpan (see trace-detail.js's jumpToElement). Its statement is the query's own
  * `statement`, the same one its span carries. A query without one shows its span's command.
  */
+import {isDataStoreCall} from '../../shared/call-types.js';
 import {emptyState} from '../../shared/components.js';
 import {el} from '../../shared/dom.js';
 import {querySeverity, severityClass} from '../../shared/severity.js';
@@ -28,7 +29,7 @@ export function render(container, trace, view = {}) {
 
 function queryItem(query, index, span, view) {
     const duration = query.durationMs || 0;
-    const durationClass = querySeverity(duration, view.features);
+    const durationClass = isDataStoreCall(span) ? null : querySeverity(duration, view.features);
     const spanId = query.spanId || '';
 
     const meta = el('span', {className: 'pk-query-meta'},
@@ -52,7 +53,7 @@ function queryItem(query, index, span, view) {
             el('span', {className: 'pk-query-system', text: `${index + 1}. ${queryLabel(query)}`}),
             meta),
         query.statement
-            ? statementView(query.statement, span?.tags, {locale: view.locale, action: spanId ? view.sqlStudioLink?.(spanId) : null})
+            ? statementView(query.statement, span, {locale: view.locale, action: spanId ? view.sqlStudioLink?.(spanId) : null})
             : el('div', {className: 'pk-code-block', text: command(span) || 'Unknown query'}));
 }
 

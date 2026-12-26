@@ -31,6 +31,8 @@ the server by `CallTypes`: `INCOMING`, `OUTGOING`, `SQL`, `DATA_STORE`, `MESSAGI
 `INCOMING`, and a Redis command is `DATA_STORE`, never `SQL`. Every store that is not relational is a data store, and its
 specific system (Redis, MongoDB, ...) is the target's `system`. The span's `kind` no longer colours
 anything in the Spans tab; the call type does.
+The trace listing takes it as `callType` (comma-separated, like `rootActionType`) and keeps the rows
+with a span of any of the types. The Traces tab's chips write it.
 
 ### Call Target
 What a span called, served as `SpanNode.call` and read by `CallTargets` and `HttpTargets`: an
@@ -204,7 +206,7 @@ Each row is a place a grep for the UI's word will not find the code, or the reve
 |---|---|---|
 | `metrics` on `/api/features`, `MetricsInfo`, `GET /api/metrics` | **Meters** tab | The tab module is `tabs/meters.js` and its `isAvailable` reads `features.metrics`. |
 | `rootOperation` | **Target** in the Traces tab's filter banner | The banner shortens the value to its last two dot-segments, as the Scheduled Tasks tab does (`shortTarget`). |
-| `rootActionType`, `rootOperation` query parameters | `type`, `op` in the dashboard hash | `traces.js` translates between them; the hash is the shareable form. |
+| `rootActionType`, `callType`, `rootOperation` query parameters | `type`, `calls`, `op` in the dashboard hash | `traces.js` translates between them; the hash is the shareable form. |
 | a `SLOW` entry in `TraceSummary.reasons` | **SLOW** badge | `isSlowTrace` in `shared/trace-stats.js` reads it. On a whole trace the Slow bucket admits by the same rule; an async row is judged on its own window while its buckets are the trace's. |
 | `TraceOutcome.ERROR` | **ERROR** badge | Rendered instead of SLOW, never beside it. |
 | `TraceSummary.counts.droppedSpans` above zero | **TRUNCATED** badge | The per-trace span cap dropped a real span. |

@@ -20,6 +20,8 @@
  * depth 0 and every bar to the left edge.
  */
 import {el, button} from '../../shared/dom.js';
+import {CALL_TYPES, callTypeOf, cssClass} from '../../shared/call-types.js';
+import {callTypeIcon, callTypeLegend, pressedTypeOf, showPressed, toggled} from '../../shared/call-type-legend.js';
 import {byKey, formatCount, formatDurationMs, formatTimelineTicks, instantMs} from '../../shared/format.js';
 import {ISSUE_SEVERITIES, coloursDuration, issueBadgeVariant, issueSeverity, severityClass} from '../../shared/severity.js';
 import {badge} from '../../shared/components.js';
@@ -27,13 +29,26 @@ import {copyableId} from '../../shared/copyable.js';
 import {logEntry, stackTraceParts} from '../../shared/log-entry.js';
 import {findSpan, spansOf, topLevelSpans, traceSpans} from '../../shared/trace-spans.js';
 import {statementView} from '../statement-view.js';
+import {rowStates} from '../call-type-filter.js';
+import {formatTypes, parseTypes} from '../../shared/call-type-param.js';
 import {spanTreeLink} from '../span-tree-link.js';
+import {configurationNote, targetRows} from '../call-target-view.js';
+import {systemName} from '../../shared/system-names.js';
 
+const CALL_TYPES_BY_ID = new Map(CALL_TYPES.map(type => [type.id, type]));
+
+// the details panel still names the OTel kind; colour, icon and legend run on the call type
 const KIND_LABELS = {server: 'Server', client: 'Client', producer: 'Producer', consumer: 'Consumer', internal: 'Internal'};
 
 // A span entry's panel builders by panel id. A trace of thousands of spans would otherwise
 // build three hidden panels per row that the reader never opens.
 const PANEL_BUILDERS = new WeakMap();
+
+// What clears the call-type filter of the render an entry belongs to. revealRow is exported and
+// handed only a row, so it reaches the render's filter, and through it the URL, from the entry.
+const FILTER_CLEARERS = new WeakMap();
+
+const SHOWN_ENTRY = '.pk-gantt-span:not(.pk-gantt-span--filtered-out)';
 
 export function render(container, trace, context = {}) {
     // "?root=<spanId>" narrows the tab to one subtree. Scoped to this tab like every other
@@ -44,12 +59,18 @@ export function render(container, trace, context = {}) {
     const totalDuration = (scopedRoot ? subtreeWindowMs(scopedRoot) : trace.summary.durationMs) || 1;
     const traceStart = startMs(scopedRoot || trace.summary);
     const ticks = formatTimelineTicks(totalDuration, {locale: context.locale});
+    const presentTypes = new Set(tops.flatMap(top => Array.from(spansOf(top), callTypeOf)));
+    // an unknown, repeated or absent "?type=" value selects nothing, so a stale link shows the whole tree
+    let selectedTypes = parseTypes(context.filters?.type, presentTypes);
 
     const entries = el('div', {className: 'pk-gantt-rows', attrs: {id: 'pk-gantt-rows'}});
     const allDetailsToggle = button({className: 'pk-btn pk-btn--small pk-gantt-all-details', text: 'Show all details'});
+    const legend = callTypeLegend(presentTypes);
+    const filterStatus = el('div', {className: 'pk-gantt-filter-status', attrs: {role: 'status'}});
     container.replaceChildren(el('div', {className: 'pk-gantt'},
         hotspotList(trace.summary.hotspots, context.goToSpan, context.locale),
-        el('div', {className: 'pk-gantt-toolbar'}, kindLegend(tops), allDetailsToggle),
+        el('div', {className: 'pk-gantt-toolbar'}, legend, allDetailsToggle),
+        filterStatus,
         el('div', {className: 'pk-gantt-header'},
             el('div', {className: 'pk-gantt-header__name pk-label', text: 'Span'}),
             el('div', {className: 'pk-gantt-header__timeline'}, ...ticks.map(tick => el('span', {text: tick})))),
@@ -74,6 +95,48 @@ export function render(container, trace, context = {}) {
     entries.querySelectorAll('.pk-gantt-span--async .pk-gantt-toggle').forEach(toggle => {
         if (toggle.closest('.pk-gantt-span') === firstEntry) return;
         if (toggle.getAttribute('aria-expanded') === 'true') toggleSubtree(toggle);
+    });
+
+    /** Marks each row as a match, context or filtered out in one pass, so open panels and the scroll position stay. */
+    function applyTypeFilter() {
+        const states = rowStates(tops, selectedTypes);
+        // collapsed entries above the current one that no match has opened yet, outermost first
+        const closedAbove = [];
+        for (const entry of entries.children) {
+            const state = states.get(entry.firstElementChild.dataset.spanId);
+            entry.classList.toggle('pk-gantt-span--filtered-out', state === 'hidden');
+            entry.classList.toggle('pk-gantt-span--context', state === 'context');
+
+            const depth = Number(entry.dataset.depth);
+            while (closedAbove.length && closedAbove.at(-1).depth >= depth) closedAbove.pop();
+            // a match inside a collapsed subtree is shown by opening what is above it, as revealRow does
+            if (state === 'match' && selectedTypes.size) closedAbove.splice(0).forEach(above => toggleSubtree(above.toggle));
+            const collapsed = entry.querySelector('.pk-gantt-toggle[aria-expanded="false"]');
+            if (collapsed) closedAbove.push({depth, toggle: collapsed});
+        }
+        showPressed(legend, selectedTypes);
+        const matches = Array.from(states.values()).filter(state => state === 'match').length;
+        filterStatus.textContent = selectedTypes.size ? `${matches} of ${states.size} spans match` : '';
+        syncAllDetailsToggle(entries, allDetailsToggle);
+    }
+
+    /** Applies `types` and writes them to the URL, keeping the "?root=" that scopes the tab. */
+    function selectTypes(types) {
+        selectedTypes = types;
+        applyTypeFilter();
+        context.setFilters?.({
+            ...(scopedRoot && {root: scopedRoot.spanId}),
+            ...(types.size && {type: formatTypes(types)})
+        });
+    }
+
+    applyTypeFilter();
+    const clearTypeFilter = () => selectTypes(new Set());
+    for (const entry of entries.children) FILTER_CLEARERS.set(entry, clearTypeFilter);
+
+    legend.addEventListener('click', (e) => {
+        const id = pressedTypeOf(e);
+        if (id) selectTypes(toggled(selectedTypes, id));
     });
 
     allDetailsToggle.addEventListener('click', () => {
@@ -102,9 +165,12 @@ export function render(container, trace, context = {}) {
     });
 }
 
-/** Every span's panel-toggle button (attributes, query, logs) under `scope` - not the subtree toggle, which carries no aria-controls. */
+/**
+ * Every shown span's panel-toggle button (attributes, query, logs) under `scope` - not the subtree
+ * toggle, which carries no aria-controls, and not a span the call-type filter hides.
+ */
 function panelToggles(scope) {
-    return Array.from(scope.querySelectorAll('.pk-gantt-name [aria-controls]'));
+    return Array.from(scope.querySelectorAll(`${SHOWN_ENTRY} .pk-gantt-name [aria-controls]`));
 }
 
 /** Opens or closes the panel `toggle` names, building it on first open, and keeps the entry's own open state - the row's hover tint - in step with its panels. */
@@ -131,7 +197,7 @@ function placePanel(entry, toggle) {
 
 /** True once every panel that exists, on every span, is open - what "Hide all details" then offers to undo. */
 function allDetailsOpen(entries) {
-    return !entries.querySelector('.pk-gantt-name [aria-controls][aria-expanded="false"]');
+    return !entries.querySelector(`${SHOWN_ENTRY} .pk-gantt-name [aria-controls][aria-expanded="false"]`);
 }
 
 /** The label names what the next click does, so it reads true after a panel is opened or closed by hand. */
@@ -166,9 +232,13 @@ function nextOutsideSubtree(entry) {
     return next;
 }
 
-/** Opens every collapsed span above `row`, so a cross-link can land on a row inside a collapsed subtree. */
+/**
+ * Makes `row` visible for a cross-link: clears the call-type filter if it hides the row, then opens
+ * every collapsed span above it.
+ */
 export function revealRow(row) {
     const entry = row.closest('.pk-gantt-span');
+    if (entry.classList.contains('pk-gantt-span--filtered-out')) FILTER_CLEARERS.get(entry)();
     let depth = Number(entry.dataset.depth);
     for (let above = entry.previousElementSibling; above && depth > 0; above = above.previousElementSibling) {
         const aboveDepth = Number(above.dataset.depth);
@@ -196,16 +266,10 @@ function spanKind(span) {
     return Object.hasOwn(KIND_LABELS, kind) ? kind : 'internal';
 }
 
-/** The kinds this trace has, in KIND_LABELS order: the key to the row dots and bar colours. */
-function kindLegend(tops) {
-    const present = new Set(tops.flatMap(top => Array.from(spansOf(top), spanKind)));
-    return el('ul', {className: 'pk-gantt-legend', attrs: {'aria-label': 'Span kinds'}},
-        ...Object.keys(KIND_LABELS).filter(kind => present.has(kind)).map(kind =>
-            el('li', {className: `pk-gantt-legend__item pk-gantt-kind--${kind}`}, kindDot(), KIND_LABELS[kind])));
-}
-
-function kindDot() {
-    return el('span', {className: 'pk-gantt-kind-dot', attrs: {'aria-hidden': 'true'}});
+/** The display name of the system an SQL or data store span called, when the server read one. */
+function systemOf(span, callType) {
+    const system = callType.id === 'SQL' || callType.id === 'DATA_STORE' ? span.call?.system?.value : null;
+    return system ? systemName(system) : null;
 }
 
 /** The spans with the most self time, largest first, as the summary names them; nothing without them. */
@@ -229,6 +293,7 @@ function hotspotButton(hotspot, goToSpan, locale) {
 function renderSpanEntries(container, span, depth, traceStart, totalDuration, display) {
     if (!span) return;
     const kind = spanKind(span);
+    const callType = CALL_TYPES_BY_ID.get(callTypeOf(span));
     const attrsId = `pk-span-attrs-${span.spanId}`;
     const queryId = `pk-span-query-${span.spanId}`;
     const logsId = `pk-span-logs-${span.spanId}`;
@@ -237,19 +302,19 @@ function renderSpanEntries(container, span, depth, traceStart, totalDuration, di
     // than re-deriving it.
     const hasError = span.status === 'ERROR';
 
-    const entry = el('div', {className: `pk-gantt-span pk-gantt-kind--${kind}${span.asyncEntry ? ' pk-gantt-span--async' : ''}`});
+    const entry = el('div', {className: `pk-gantt-span ${cssClass(callType.id)}${span.asyncEntry ? ' pk-gantt-span--async' : ''}`});
     entry.dataset.depth = depth;
     entry.style.setProperty('--pk-gantt-depth', depth);
 
     const row = el('div', {className: 'pk-gantt-row'});
     row.dataset.spanId = span.spanId;
     row.append(
-        nameCell(span, kind, attrsId, queryId, logsId, hasError, display),
+        nameCell(span, callType, attrsId, queryId, logsId, hasError, display),
         track(span, traceStart, totalDuration, hasError),
         durationCell(span, totalDuration, display.locale));
     entry.append(row);
     PANEL_BUILDERS.set(entry, {
-        [attrsId]: () => attrsPanel(span, kind, attrsId, display),
+        [attrsId]: () => attrsPanel(span, kind, callType, attrsId, display),
         [queryId]: () => queryPanel(span, queryId, display),
         [logsId]: () => logsPanel(span, display, logsId)
     });
@@ -271,9 +336,10 @@ function displayName(span) {
     return span.dataSource ? `${name} · ${span.dataSource}` : name;
 }
 
-function nameCell(span, kind, attrsId, queryId, logsId, hasError, display) {
+function nameCell(span, callType, attrsId, queryId, logsId, hasError, display) {
     const hasChildren = span.children && span.children.length > 0;
     const name = displayName(span);
+    const system = systemOf(span, callType);
 
     const cell = el('div', {className: 'pk-gantt-name'});
     cell.append(hasChildren
@@ -285,9 +351,9 @@ function nameCell(span, kind, attrsId, queryId, logsId, hasError, display) {
         attrs: {
             'aria-expanded': 'false',
             'aria-controls': attrsId,
-            'aria-label': `${name}, ${kind} span${hasError ? ', error' : ''}${span.asyncEntry ? ', background work' : ''}`
+            'aria-label': `${name}, ${callType.label}${system ? `, ${system}` : ''}${hasError ? ', error' : ''}${span.asyncEntry ? ', background work' : ''}`
         }
-    }, kindDot(), el('span', {className: 'pk-gantt-name__text', text: name})));
+    }, callTypeIcon(callType, system), el('span', {className: 'pk-gantt-name__text', text: name})));
     // aria-hidden: the name button's accessible name above already ends in ", error".
     if (hasError) {
         cell.append(el('span', {className: 'pk-span-error-chip', text: 'error', attrs: {'aria-hidden': 'true'}}));
@@ -402,15 +468,59 @@ function issueLabel(issue) {
     return issue.type.replaceAll('_', ' ');
 }
 
-/** A span's kind, copyable id, issues, error and tags, opened by its name or track. The backend already keeps the statement tags out (they arrive as span.statement, shown in queryPanel instead), and events sit on the track. */
-function attrsPanel(span, kind, attrsId, display) {
+/**
+ * A span's details in two sections, opened by its name or track: what Peekaboot made of it (call
+ * type, target, issues) and what the span itself recorded (kind, id, exception, tags). The
+ * backend already keeps the statement tags out (they arrive as span.statement, shown in queryPanel
+ * instead), and events sit on the track.
+ */
+function attrsPanel(span, kind, callType, attrsId, display) {
     return el('div', {className: 'pk-span-panel pk-span-panel--attrs', attrs: {id: attrsId}},
-        el('div', {className: 'pk-span-details__head'},
-            el('span', {className: 'pk-span-details__kind', text: `${KIND_LABELS[kind]} span`}),
-            copyableId(span.spanId, {label: 'spanId'})),
-        issueList(span.issues, display),
-        errorSection(span),
-        tagList(span.tags));
+        detailsSection(`pk-span-reading-${span.spanId}`, "Peekaboot's reading",
+            readingHead(span, callType),
+            callTargetList(span, callType.id),
+            issueList(span.issues, display)),
+        detailsSection(`pk-span-recorded-${span.spanId}`, 'Recorded on the span',
+            el('div', {className: 'pk-span-details__head'},
+                el('span', {className: 'pk-span-details__kind', text: `${KIND_LABELS[kind]} span`}),
+                copyableId(span.spanId, {label: 'spanId'})),
+            errorSection(span),
+            tagList(span.tags)));
+}
+
+function detailsSection(headingId, title, ...content) {
+    return el('section', {className: 'pk-span-section', attrs: {'aria-labelledby': headingId}},
+        el('h3', {className: 'pk-label', text: title, attrs: {id: headingId}}),
+        ...content);
+}
+
+/** The call type's label, and the method of an outgoing HTTP call. */
+function readingHead(span, callType) {
+    const method = callType.id === 'OUTGOING' ? span.call?.method?.value : null;
+    return el('div', {className: 'pk-span-details__head pk-span-details__head--type'},
+        el('span', {className: 'pk-span-details__type', text: callType.label}),
+        method ? el('span', {className: 'pk-span-details__method', text: method}) : null);
+}
+
+function callTargetList(span, callTypeId) {
+    const rows = targetRows(callTypeId, span.call);
+    if (rows.length === 0) return null;
+    return el('dl', {className: 'pk-call-target'},
+        ...rows.map((row, rowIndex) => el('div', {className: 'pk-call-target__row'},
+            el('dt', {className: 'pk-call-target__label', text: row.label}),
+            el('dd', {className: 'pk-call-target__value'},
+                ...row.parts.map((part, partIndex) => el('div', {className: 'pk-call-target__part'},
+                    part.text,
+                    part.origin === 'CONFIGURATION'
+                        ? configurationMarker(`pk-call-note-${span.spanId}-${rowIndex}-${partIndex}`, configurationNote(callTypeId))
+                        : null))))));
+}
+
+/** The marker names where the value came from; its explanation shows on hover and focus, like an event marker's name. */
+function configurationMarker(noteId, note) {
+    return el('span', {className: 'pk-call-target__origin'},
+        button({className: 'pk-unbutton pk-call-target__marker', attrs: {'aria-describedby': noteId}, text: 'from configuration'}),
+        el('span', {className: 'pk-call-target__note', text: note, attrs: {id: noteId, role: 'tooltip'}}));
 }
 
 /** Every issue on the span with its sentence, which names the value the badge or the duration colour stands for, and a link to each call the issue names. */
@@ -444,7 +554,7 @@ function errorSection(span) {
 function queryPanel(span, queryId, {locale, sqlStudioLink}) {
     return el('div', {className: 'pk-span-panel pk-span-panel--query', attrs: {id: queryId}},
         span.rowCount != null ? el('span', {className: 'pk-span-row-count', text: formatCount(span.rowCount, 'row', {locale})}) : null,
-        statementView(span.statement, span.tags, {locale, action: sqlStudioLink?.(span.spanId)}));
+        statementView(span.statement, span, {locale, action: sqlStudioLink?.(span.spanId)}));
 }
 
 /** The span's logs as the Logs tab shows them, stack trace included, from the trace's flat list the row's toggle counts. Opened by that toggle. */

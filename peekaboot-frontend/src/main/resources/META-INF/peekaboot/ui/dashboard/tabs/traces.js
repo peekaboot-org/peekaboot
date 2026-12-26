@@ -1,6 +1,6 @@
 /**
  * The "Traces" tab: recent request/job/message traces, bucketed (all/errors/slow) and
- * filterable by root action type, each opening the shared trace-detail overlay when
+ * filterable by root action type and by the call types a trace holds, each opening the shared trace-detail overlay when
  * clicked. Owns its bucket control, type filter and list; another tab pre-selects a
  * filter here with a plain "#traces?type=...&op=..." link, which the URL reconciliation
  * below restores like any deep link.
@@ -14,6 +14,9 @@ import {el, button} from '../../shared/dom.js';
 import {keyedChildren} from '../../shared/keyed.js';
 import {formatDurationMs, formatDateTime, formatNumber, shortTarget} from '../../shared/format.js';
 import {ROOT_ACTION_TYPES, rootActionIcon, rootActionLabel} from '../../shared/root-actions.js';
+import {CALL_TYPES} from '../../shared/call-types.js';
+import {callTypeLegend, pressedTypeOf, showPressed, toggled} from '../../shared/call-type-legend.js';
+import {formatTypes, parseTypes} from '../../shared/call-type-param.js';
 import {copyableId, bindCopyables} from '../../shared/copyable.js';
 import {interruptedBadge, isSlowTrace, slowBadge, traceStatParts, truncatedBadge} from '../../shared/trace-stats.js';
 import {parseAppHash, buildAppHash} from '../../shared/url-state.js';
@@ -28,6 +31,7 @@ const EXCLUDABLE_TYPE = 'MAINTENANCE';
 const SELECTABLE_TYPES = ROOT_ACTION_TYPES.filter(type => type !== EXCLUDABLE_TYPE);
 const TYPE_CHIPS = '#traces-filter input[name="type"]';
 const EXCLUSION_LIFTED = 'none';
+const ALL_CALL_TYPE_IDS = new Set(CALL_TYPES.map(type => type.id));
 
 const PAGE_SIZE = 50;
 // The listing's own bound on one answer (PageLimit.MAX).
@@ -50,6 +54,7 @@ export function create(container) {
     // Empty set with the exclusion in place means no type in the request, which the backend
     // answers with its default view - every type except the excludable one.
     let selectedRootActionTypes = new Set();
+    let selectedCallTypes = new Set();
     let maintenanceExcluded = true;
     let currentRootOperationFilter = null;
     let currentBucket = 'all';
@@ -80,9 +85,11 @@ export function create(container) {
         }
     });
 
-    /** Bucket, types, root operation and the exclusion as URL state (see shared/url-filter.js). */
+    const callTypeChips = callTypeLegend(ALL_CALL_TYPE_IDS, 'Call types the trace holds');
+
+    /** Bucket, types, call types, root operation and the exclusion as URL state (see shared/url-filter.js). */
     const filterState = urlState({
-        keys: ['bucket', 'type', 'op', 'excluded'],
+        keys: ['bucket', 'type', 'calls', 'op', 'excluded'],
         read: filterFromUrl,
         apply: applyFilter,
         params: filterParams
@@ -120,6 +127,7 @@ export function create(container) {
         const currentTypesJoined = Array.from(selectedRootActionTypes).sort().join(',');
         const typesJoined = [...filter.types].sort().join(',');
         if (filter.bucket === currentBucket && typesJoined === currentTypesJoined
+            && formatTypes(filter.callTypes) === formatTypes(selectedCallTypes)
             && filter.rootOperation === currentRootOperationFilter
             && filter.maintenanceExcluded === maintenanceExcluded) {
             return;
@@ -127,6 +135,7 @@ export function create(container) {
 
         currentBucket = filter.bucket;
         selectedRootActionTypes = new Set(filter.types);
+        selectedCallTypes = new Set(filter.callTypes);
         currentRootOperationFilter = filter.rootOperation;
         maintenanceExcluded = filter.maintenanceExcluded;
         depth = PAGE_SIZE;
@@ -145,10 +154,11 @@ export function create(container) {
             cb.checked = selectedRootActionTypes.has(cb.value);
         });
         container.querySelector('#traces-filter-exclude-maintenance').checked = maintenanceExcluded;
+        showPressed(callTypeChips, selectedCallTypes);
     }
 
     function isUserFiltered() {
-        return selectedRootActionTypes.size > 0 || currentRootOperationFilter !== null || !maintenanceExcluded;
+        return selectedRootActionTypes.size > 0 || selectedCallTypes.size > 0 || currentRootOperationFilter !== null || !maintenanceExcluded;
     }
 
     /**
@@ -159,6 +169,7 @@ export function create(container) {
         const params = {};
         if (currentBucket !== 'all') params.bucket = currentBucket;
         if (selectedRootActionTypes.size > 0) params.type = Array.from(selectedRootActionTypes).join(',');
+        if (selectedCallTypes.size > 0) params.calls = formatTypes(selectedCallTypes);
         if (currentRootOperationFilter) params.op = currentRootOperationFilter;
         if (!maintenanceExcluded) params.excluded = EXCLUSION_LIFTED;
         return params;
@@ -170,6 +181,7 @@ export function create(container) {
         if (currentBucket !== 'all') params.bucket = currentBucket;
         const rootActionType = requestedRootActionType();
         if (rootActionType) params.rootActionType = rootActionType;
+        if (selectedCallTypes.size > 0) params.callType = formatTypes(selectedCallTypes);
         if (currentRootOperationFilter) params.rootOperation = currentRootOperationFilter;
         return params;
     }
@@ -196,6 +208,14 @@ export function create(container) {
         });
 
         renderTypeFilterCheckboxes();
+        container.querySelector('#traces-call-filter').append(callTypeChips);
+        callTypeChips.addEventListener('click', event => {
+            const id = pressedTypeOf(event);
+            if (!id) return;
+            selectedCallTypes = toggled(selectedCallTypes, id);
+            showPressed(callTypeChips, selectedCallTypes);
+            listChangedFilter();
+        });
 
         const clearBtn = container.querySelector('#traces-filter-clear');
         if (clearBtn) clearBtn.addEventListener('click', resetFilter);
@@ -260,6 +280,7 @@ export function create(container) {
 
     function resetFilter() {
         selectedRootActionTypes.clear();
+        selectedCallTypes.clear();
         currentRootOperationFilter = null;
         maintenanceExcluded = true;
         syncFilterCheckboxes();
@@ -351,6 +372,10 @@ export function create(container) {
                 const activeFilters = Array.from(selectedRootActionTypes).map(type => rootActionLabel(type)).join(', ');
                 filterParts.push(`Type: ${activeFilters}`);
             }
+            if (selectedCallTypes.size > 0) {
+                const heldTypes = CALL_TYPES.filter(type => selectedCallTypes.has(type.id)).map(type => type.label).join(', ');
+                filterParts.push(`Calls: ${heldTypes}`);
+            }
             if (currentRootOperationFilter !== null) {
                 filterParts.push(`Target: ${shortTarget(currentRootOperationFilter)}`);
             }
@@ -386,6 +411,7 @@ function filterFromUrl(urlParams) {
         types: (urlParams.type ? urlParams.type.split(',') : [])
             .map(type => type.toUpperCase())
             .filter(type => SELECTABLE_TYPES.includes(type)),
+        callTypes: parseTypes((urlParams.calls || '').toUpperCase(), ALL_CALL_TYPE_IDS),
         rootOperation: urlParams.op || null,
         maintenanceExcluded: urlParams.excluded !== EXCLUSION_LIFTED
     };

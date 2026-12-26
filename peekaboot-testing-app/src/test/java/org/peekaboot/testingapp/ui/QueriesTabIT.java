@@ -156,12 +156,48 @@ class QueriesTabIT extends TraceOverlayTestBase {
         assertThat(durationLabels).containsExactly("49ms|", "50ms|SLOW", "49ms|", "50ms|");
     }
 
+    /** The server judges only SQL slow (SLOW_QUERY), so a data store command at the same duration gets no pill. */
+    @Test
+    void aSlowDataStoreCommandGetsNoSlowPill() {
+        String traceId = stored(traceOf -> List.of(
+                TestSpans.span(traceOf, "root")
+                        .named("http get")
+                        .kind(Span.Kind.SERVER)
+                        .at(0, 200)
+                        .build(),
+                command(traceOf, "redis", 1)
+                        .at(1, 60)
+                        .tag("db.system", "redis")
+                        .tag("db.operation", "GET")
+                        .build(),
+                command(traceOf, "sql", 70)
+                        .at(70, 60)
+                        .tag("db.system", "h2")
+                        .tag("db.operation", "SELECT")
+                        .tag("db.statement", "SELECT 1")
+                        .build()));
+        String trace =
+                awaitTrace(traceId, "trace => trace.data.queries.length === 2").toString();
+
+        Object labels = importModule("trace-detail/tabs/queries.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg), {features: {slowQueryThresholdMs: 50}});
+                return Array.from(container.querySelectorAll('.pk-query-meta'), meta =>
+                    meta.querySelector('.pk-query__duration').textContent + '|'
+                        + Array.from(meta.querySelectorAll('.pk-badge.pk-badge--warn'), pill => pill.textContent).join());
+            })()
+            """, trace);
+
+        assertThat(labels).isEqualTo(List.of("60ms|", "60ms|SLOW"));
+    }
+
     /**
-     * The tab's count is the trace's SQL query count, so a trace of Redis commands alone counts none
-     * while the tab still lists them.
+     * The tab's badge is the trace's SQL query count and shows nothing at zero, so a trace of Redis
+     * commands alone has no badge while the tab still lists them.
      */
     @Test
-    void aTraceOfDataStoreCommandsOnlyCountsNoQueriesButListsThem() {
+    void aTraceOfDataStoreCommandsOnlyHasNoQueriesBadgeButListsThem() {
         String traceId = stored(traceOf -> List.of(
                 TestSpans.span(traceOf, "root")
                         .named("http get")
@@ -181,7 +217,7 @@ class QueriesTabIT extends TraceOverlayTestBase {
         openTraceDeepLink(traceId, "/queries");
         overlay.waitFor(".pk-query-item");
 
-        assertThat(overlay.text(".pk-tab[data-tab='queries']")).isEqualTo("Queries 0");
+        assertThat(overlay.text(".pk-tab[data-tab='queries']")).isEqualTo("Queries");
         assertThat(overlay.evaluate("root => root.querySelectorAll('.pk-query-item').length"))
                 .isEqualTo(2);
     }
@@ -294,6 +330,41 @@ class QueriesTabIT extends TraceOverlayTestBase {
                         "3. REDIS|Unknown query|0",
                         "4. H2|SELECT 1|3",
                         "5. REDIS|GET key<k>|0"));
+    }
+
+    /** A statement of a store other than Redis has no SQL to copy and no data source for Studio to run it on. */
+    @Test
+    void aMongoDbStatementOffersNoSqlControls() {
+        String traceId = stored(traceOf -> List.of(
+                TestSpans.span(traceOf, "root")
+                        .named("http get")
+                        .kind(Span.Kind.SERVER)
+                        .at(0, 20)
+                        .build(),
+                command(traceOf, "mongo", 1)
+                        .tag("db.system.name", "mongodb")
+                        .tag("db.operation.name", "find")
+                        .tag("db.query.text", "{\"find\": \"person\"}")
+                        .build(),
+                command(traceOf, "sql", 2)
+                        .tag("db.system", "h2")
+                        .tag("db.operation", "SELECT")
+                        .tag("db.statement", "SELECT 1")
+                        .build()));
+        String trace =
+                awaitTrace(traceId, "trace => trace.data.queries.length === 2").toString();
+
+        Object rows = importModule("trace-detail/tabs/queries.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg), {sqlStudioLink: () => document.createElement('a')});
+                return Array.from(container.querySelectorAll('.pk-query-item')).map(row =>
+                    row.querySelector('.pk-code-block').textContent
+                        + '|' + row.querySelectorAll('button, a').length);
+            })()
+            """, trace);
+
+        assertThat(rows).isEqualTo(List.of("{\"find\": \"person\"}|0", "SELECT 1|3"));
     }
 
     private static TestSpans.SpanBuilder command(String traceId, String spanId, long startMs) {

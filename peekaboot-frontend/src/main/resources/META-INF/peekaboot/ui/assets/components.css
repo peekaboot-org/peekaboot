@@ -458,3 +458,26 @@
 .pk-stack-trace__hidden { display: block; }
 .pk-stack-trace__hidden-summary { cursor: pointer; color: var(--pk-text-muted); font-style: italic; padding-left: 2ch; }
 .pk-stack-trace__hidden-summary:hover, .pk-stack-trace__hidden[open] .pk-stack-trace__hidden-summary { color: var(--pk-text); }
+
+/* The seven call types as one row of chips: the legend and filter of the Spans tab and of the Traces
+   list's call-type filter. */
+.pk-gantt-legend { display: flex; flex-wrap: wrap; gap: var(--pk-space-md); margin: 0; padding: 0; list-style: none; font-size: var(--pk-text-xs); color: var(--pk-text-muted); }
+.pk-gantt-legend__item { display: inline-flex; align-items: center; gap: 6px; }
+/* A type's filter button at the 24px hit-target floor. Pressed adds an outline as well as the tint,
+   so the state does not rest on colour alone. */
+.pk-gantt-legend__button { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 var(--pk-space-xs); border-radius: var(--pk-radius-sm); }
+.pk-gantt-legend__button:hover { background: var(--pk-bg-hover); }
+.pk-gantt-legend__button[aria-pressed="true"] { background: var(--pk-bg-hover); color: var(--pk-text); box-shadow: inset 0 0 0 1px var(--pk-text-muted); }
+
+/* A span's colour scope, set by its call type: its legend icon, row icon, bar and details edge
+   all read it. --pk-gantt-type-icon overrides the icon alone, falling back to --pk-gantt-type,
+   so a thin stroke takes the text-tuned -text token where its wide bar keeps the plain fill -
+   one icon rule below serves every type either way. --pk-pink is newer than 1.7.0, so it keeps
+   a literal fallback. Background shares app code's grey; its bar is striped (see .pk-gantt-bar). */
+.pk-gantt-type--incoming { --pk-gantt-type: var(--pk-primary); --pk-gantt-type-icon: var(--pk-primary-text); }
+.pk-gantt-type--outgoing { --pk-gantt-type: var(--pk-purple); }
+.pk-gantt-type--sql { --pk-gantt-type: var(--pk-info); --pk-gantt-type-icon: var(--pk-info-text); }
+.pk-gantt-type--data-store { --pk-gantt-type: var(--pk-pink, #db2777); }
+.pk-gantt-type--messaging { --pk-gantt-type: var(--pk-success); --pk-gantt-type-icon: var(--pk-success-text); }
+.pk-gantt-type--background, .pk-gantt-type--app-code { --pk-gantt-type: var(--pk-text-muted); }
+.pk-gantt-type-icon { flex: none; width: 14px; height: 14px; color: var(--pk-gantt-type-icon, var(--pk-gantt-type)); }

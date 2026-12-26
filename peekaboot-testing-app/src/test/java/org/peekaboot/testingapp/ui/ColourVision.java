@@ -57,6 +57,11 @@ final class ColourVision {
         return ciede2000(lab(deficiency.simulate(linearRgb(first))), lab(deficiency.simulate(linearRgb(second))));
     }
 
+    /** CIEDE2000 between {@code first} and {@code second}, both {@code getComputedStyle} colours, as a typical eye sees them. */
+    static double difference(String first, String second) {
+        return ciede2000(lab(linearRgb(first)), lab(linearRgb(second)));
+    }
+
     /** The WCAG 2.x contrast ratio between two {@code getComputedStyle} colours, whichever is the lighter. */
     static double contrastRatio(String first, String second) {
         return contrastRatio(channels(first), channels(second));

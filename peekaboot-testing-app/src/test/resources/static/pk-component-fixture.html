@@ -28,14 +28,34 @@
     </div>
     <span class="pk-span-row-count" id="span-row-count">8 rows</span>
 
-    <!-- the gantt legend, exactly as kindLegend() in tabs/spans.js builds it -->
-    <ul class="pk-gantt-legend" aria-label="Span kinds">
-        <li class="pk-gantt-legend__item pk-gantt-kind--server"><span class="pk-gantt-kind-dot" id="kind-dot-server" aria-hidden="true"></span>Server</li>
-        <li class="pk-gantt-legend__item pk-gantt-kind--producer"><span class="pk-gantt-kind-dot" id="kind-dot-producer" aria-hidden="true"></span>Producer</li>
-        <li class="pk-gantt-legend__item pk-gantt-kind--consumer"><span class="pk-gantt-kind-dot" id="kind-dot-consumer" aria-hidden="true"></span>Consumer</li>
+    <!-- the gantt legend, exactly as callTypeLegend() in tabs/spans.js builds it -->
+    <ul class="pk-gantt-legend" aria-label="Call types">
+        <li class="pk-gantt-legend__item pk-gantt-type--incoming"><svg class="pk-gantt-type-icon" id="type-icon-incoming" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>Incoming request</li>
+        <li class="pk-gantt-legend__item pk-gantt-type--outgoing"><svg class="pk-gantt-type-icon" id="type-icon-outgoing" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>Outgoing call</li>
+        <li class="pk-gantt-legend__item pk-gantt-type--sql"><svg class="pk-gantt-type-icon" id="type-icon-sql" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>SQL</li>
+        <li class="pk-gantt-legend__item pk-gantt-type--data-store"><svg class="pk-gantt-type-icon" id="type-icon-data-store" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>Data store</li>
+        <li class="pk-gantt-legend__item pk-gantt-type--messaging"><svg class="pk-gantt-type-icon" id="type-icon-messaging" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>Messaging</li>
+        <li class="pk-gantt-legend__item pk-gantt-type--background"><svg class="pk-gantt-type-icon" id="type-icon-background" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>Background</li>
+        <li class="pk-gantt-legend__item pk-gantt-type--app-code"><svg class="pk-gantt-type-icon" id="type-icon-app-code" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>App code</li>
     </ul>
-    <!-- a span row's bar, scoped by kind the way spans.js's track() draws it -->
-    <span class="pk-gantt-kind--server"><span class="pk-gantt-bar" id="kind-bar-server"></span></span>
+    <!-- a span row's bar, scoped by call type the way spans.js's track() draws it -->
+    <span class="pk-gantt-type--incoming"><span class="pk-gantt-bar" id="type-bar-incoming"></span></span>
+    <span class="pk-gantt-type--outgoing"><span class="pk-gantt-bar" id="type-bar-outgoing"></span></span>
+    <span class="pk-gantt-type--sql"><span class="pk-gantt-bar" id="type-bar-sql"></span></span>
+    <span class="pk-gantt-type--data-store"><span class="pk-gantt-bar" id="type-bar-data-store"></span></span>
+    <span class="pk-gantt-type--messaging"><span class="pk-gantt-bar" id="type-bar-messaging"></span></span>
+    <span class="pk-gantt-type--background"><span class="pk-gantt-bar" id="type-bar-background"></span></span>
+    <span class="pk-gantt-type--app-code"><span class="pk-gantt-bar" id="type-bar-app-code"></span></span>
+    <!-- a bar the call-type filter keeps only as the way to a match -->
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--incoming"><span class="pk-gantt-bar" id="context-bar-incoming"></span></span>
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--outgoing"><span class="pk-gantt-bar" id="context-bar-outgoing"></span></span>
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--sql"><span class="pk-gantt-bar" id="context-bar-sql"></span></span>
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--data-store"><span class="pk-gantt-bar" id="context-bar-data-store"></span></span>
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--messaging"><span class="pk-gantt-bar" id="context-bar-messaging"></span></span>
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--background"><span class="pk-gantt-bar" id="context-bar-background"></span></span>
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--app-code"><span class="pk-gantt-bar" id="context-bar-app-code"></span></span>
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--incoming"><button class="pk-unbutton pk-gantt-name__toggle" id="context-label">context</button></span>
+    <span class="pk-gantt-span pk-gantt-type--incoming"><button class="pk-unbutton pk-gantt-name__toggle" id="match-label">match</button></span>
     <span class="pk-query-rows" id="query-rows">3 rows</span>
     <!-- sql-view.js's highlighted statement, on the code block's own ground -->
     <pre class="pk-code-block pk-sql__code"><span class="pk-sql__keyword" id="sql-keyword">select</span> <span class="pk-sql__string" id="sql-string">'x'</span><span class="pk-sql__punctuation" id="sql-punctuation">,</span> <span class="pk-sql__number" id="sql-number">42</span> <span class="pk-sql__operator" id="sql-operator">=</span> <span class="pk-sql__placeholder" id="sql-placeholder">?</span> <span class="pk-sql__comment" id="sql-comment">-- why</span></pre>

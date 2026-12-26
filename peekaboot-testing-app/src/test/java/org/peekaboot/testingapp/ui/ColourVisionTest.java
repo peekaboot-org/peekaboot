@@ -27,4 +27,10 @@ class ColourVisionTest {
         assertThat(ColourVision.contrastRatio("rgba(0, 0, 0, 0.5)", "rgb(255, 255, 255)"))
                 .isCloseTo(21.0, within(1e-9));
     }
+
+    @Test
+    void blackAndWhiteAreAHundredApartToATypicalEye() {
+        assertThat(ColourVision.difference("rgb(0, 0, 0)", "rgb(255, 255, 255)"))
+                .isCloseTo(100.0, within(0.01));
+    }
 }

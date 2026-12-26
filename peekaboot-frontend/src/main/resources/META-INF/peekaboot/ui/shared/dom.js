@@ -62,19 +62,27 @@ export function highlighted(text, query) {
 /**
  * A decorative line icon on a 24x24 grid, drawn in the surrounding text colour so it follows
  * the theme with no token of its own. `shapes` is `[[tag, attributes], ...]`, one SVG shape each.
+ * A `title` shows on hover as the icon's tooltip; the icon stays hidden from assistive technology, so
+ * whatever carries the icon names the same thing in its own accessible name.
  */
-export function svgIcon(shapes, {size = 18, strokeWidth = 1.75, className} = {}) {
+export function svgIcon(shapes, {size = 18, strokeWidth = 1.75, className, title} = {}) {
     const icon = svgElement('svg', {
         class: className, viewBox: '0 0 24 24', width: size, height: size,
         fill: 'none', stroke: 'currentColor', 'stroke-width': strokeWidth,
         'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'
     });
+    if (title) {
+        icon.append(svgElement('title', {}, title));
+    }
     icon.append(...shapes.map(([tag, attributes]) => svgElement(tag, attributes)));
     return icon;
 }
 
-function svgElement(tag, attributes) {
+function svgElement(tag, attributes, text) {
     const element = document.createElementNS(SVG_NAMESPACE, tag);
     setAttributes(element, attributes);
+    if (text) {
+        element.textContent = text;
+    }
     return element;
 }

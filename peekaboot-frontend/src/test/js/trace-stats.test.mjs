@@ -13,8 +13,8 @@ test('the stores keep the order the API gave them', () => {
 
 test('every known store has its display name', () => {
     const names = {
-        redis: 'Redis', memcached: 'Memcached', mongodb: 'MongoDB', cassandra: 'Cassandra',
-        elasticsearch: 'Elasticsearch', couchbase: 'Couchbase', dynamodb: 'DynamoDB'
+        redis: 'Redis', mongodb: 'MongoDB', cassandra: 'Cassandra',
+        elasticsearch: 'Elasticsearch', couchbase: 'Couchbase', neo4j: 'Neo4j'
     };
     for (const [system, name] of Object.entries(names)) {
         assert.deepEqual(commandCountTexts({[system]: 2}), [`2 ${name} commands`]);
@@ -22,7 +22,7 @@ test('every known store has its display name', () => {
 });
 
 test('an unknown system shows as the API names it', () => {
-    assert.deepEqual(commandCountTexts({neo4j: 5}), ['5 neo4j commands']);
+    assert.deepEqual(commandCountTexts({riak: 5}), ['5 riak commands']);
     assert.deepEqual(commandCountTexts({toString: 1}), ['1 toString command']);
 });
 

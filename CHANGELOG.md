@@ -42,6 +42,9 @@
   `incomplete` is `true` where a part of the statement's `text` is missing, because its literals
   could not be told apart or because it is longer than 16,000 characters. `sqlStudio` is `true` where
   the dashboard has its SQL Studio tab. A client that rejects unknown keys must accept both.
+- **The Spans tab no longer colours spans by their kind.** Colour, icon and legend follow the call
+  type now, so spans that shared a colour as `client` spans differ by type. The details still name
+  the kind, under "Recorded on the span".
 - **Traces can carry a new issue type, `CONNECTION_HELD`.** It appears in a span's `issues` and as a
   key of `issueCounts` in `/peekaboot/api/routes`. Its entry has the extra fields `dataSource`,
   `heldMs`, `unusedMs` and `callSpanIds`. Every span in the trace API has a new `dataSource` key, the
@@ -87,10 +90,27 @@
   names are compared as written, so `localhost` does not match `127.0.0.1`. A trace an earlier run
   recorded, as one restored from storage, shows only what its spans recorded and no `CONFIGURATION`
   value, because the configuration may have changed after it ran.
+- **The Spans tab colours and marks each span by its call type.** A span is an incoming request, an
+  outgoing call, an SQL call, a data store call, a message, background work or app code, each with
+  its own colour and icon, and the legend above the tree names the types the trace has. Hovering
+  the icon names the type and the system, as in `SQL · PostgreSQL`. A background span's bar is
+  striped in app code's grey, so the two differ by pattern as well as by icon. Pressing a
+  type in the legend shows only its spans, with the spans leading to them shown with a faded bar
+  and a dimmed name. The choice is the `type` parameter of the link, so a link keeps it.
 - **`GET /peekaboot/api/traces` takes `callType`.** It lists the traces with a span of one of the
   given call types, separated by commas as `rootActionType`'s are: `callType=SQL,DATA_STORE`. A
   task's own row matches on the spans of the task. An unknown type is refused, naming the accepted
   ones.
+- **The Traces tab filters by call type.** It shows the Spans legend's chips under the type
+  filter. Press one or more to list the traces with a span of any of them. The choice is the
+  `calls` parameter of the link, and Clear filter lifts it.
+- **A span's details show what Peekaboot derived apart from what the span recorded.** "Peekaboot's
+  reading" holds the call type, the call target (the URL, path and query of an outgoing call, the
+  system, host, database and data source of an SQL call, the system, host and Redis index of a
+  data store call, a message's
+  destination and direction) and the issues. "Recorded on the span" holds the span's kind, id,
+  exception and tags. A value that comes from the application's configuration instead of the span
+  says "from configuration", with its explanation on hover and focus.
 - **Each DataSource in `/peekaboot/api/health` names its pool.** Its `connection` has a `poolName`,
   `null` where the name is unknown or HikariCP generated it (`HikariPool-1`).
 - **A connection held while nothing uses it is flagged as `CONNECTION_HELD`.** The warning sits on a
@@ -158,7 +178,8 @@
   `2 MongoDB commands`. A call is SQL when it is JDBC, names a relational system, or names none. In
   the API, `summary.counts.queries.count` is the SQL count and the new `commandCounts` beside it
   maps each other system, lower case, to its commands, in order of first appearance in the trace;
-  it is empty when there are none. The Queries tab still lists each of those commands. A store
+  it is empty when there are none. The Queries tab still lists each of those commands, and no
+  longer marks one SLOW. A trace with no SQL queries shows no badge on its Queries tab. A store
   command whose span records its text still raises `REPEATED_QUERY` when one span runs it again and
   again, since that is an N+1 as much as a repeated query is.
 - **A parameter or header with a very long name is masked by its whole name.** When a name was

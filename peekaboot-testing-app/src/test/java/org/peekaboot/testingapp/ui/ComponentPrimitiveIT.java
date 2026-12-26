@@ -1,10 +1,14 @@
 package org.peekaboot.testingapp.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 class ComponentPrimitiveIT extends PlaywrightTestBase {
@@ -37,6 +41,27 @@ class ComponentPrimitiveIT extends PlaywrightTestBase {
 
     private String backgroundColor(String selector) {
         return (String) page.evalOnSelector(selector, "el => getComputedStyle(el).backgroundColor");
+    }
+
+    /** A computed colour as 0-255 red, green, blue and alpha, read back through a canvas so any colour syntax parses. */
+    @SuppressWarnings("unchecked")
+    private List<Number> rgba(String cssColour) {
+        return (List<Number>) page.evaluate("""
+                colour => {
+                    const context = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+                    context.fillStyle = colour;
+                    context.fillRect(0, 0, 1, 1);
+                    return Array.from(context.getImageData(0, 0, 1, 1).data);
+                }
+                """, cssColour);
+    }
+
+    private String backgroundImage(String selector) {
+        return (String) page.evalOnSelector(selector, "el => getComputedStyle(el).backgroundImage");
+    }
+
+    private String iconColor(String selector) {
+        return (String) page.evalOnSelector(selector, "el => getComputedStyle(el).color");
     }
 
     /** Moves the pointer clear of every button and waits for the resting paint. */
@@ -203,52 +228,169 @@ class ComponentPrimitiveIT extends PlaywrightTestBase {
     }
 
     /**
-     * A span's kind sets its dot's fill. Producer and consumer are visually distinct kinds
-     * even though neither is the trace's primary server/client axis, so each reads its own
-     * token. The server dot takes the higher-contrast --pk-primary-text rather than the
-     * bar's plain --pk-primary: an 8px dot needs more contrast against the page than a wide
-     * bar does, and the legend and every row share the one dot rule (trace-detail.css). Pins
-     * the server bar too, in both themes: reading only elements with their own fill (never a
-     * transitioning ancestor) keeps the sweep free of a transition race.
+     * A span's call type sets its icon's ink and its bar's fill. Background takes app code's grey
+     * and is told apart by its striped bar and its icon's shape. The two differ where a small
+     * stroke needs more contrast than a wide bar: INCOMING's icon takes the text-tuned
+     * --pk-primary-text while its bar keeps the plain --pk-primary, and the legend and every row
+     * share the one icon rule (components.css). Reading only elements with their own colour
+     * (never a transitioning ancestor) keeps the sweep free of a transition race.
      */
     @Test
-    void kindDotsUseDistinctFills() {
+    void callTypeIconsUseDistinctTokens() {
         openFixture();
-
-        assertThat(backgroundColor("#kind-dot-producer"))
-                .as("producer and consumer dots differ")
-                .isNotEqualTo(backgroundColor("#kind-dot-consumer"));
+        Map<String, String> iconTokens = Map.of(
+                "incoming", "--pk-primary-text",
+                "outgoing", "--pk-purple",
+                "sql", "--pk-info-text",
+                "data-store", "--pk-pink",
+                "messaging", "--pk-success-text",
+                "background", "--pk-text-muted",
+                "app-code", "--pk-text-muted");
 
         for (String theme : List.of("light", "dark")) {
             page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme);
-            assertThat(backgroundColor("#kind-dot-server"))
-                    .as("server dot uses the text-tuned green, not the bar's plain fill (%s theme)", theme)
-                    .isEqualTo(resolvedVar(null, "--pk-primary-text"));
-            assertThat(backgroundColor("#kind-bar-server"))
-                    .as("server bar keeps the plain fill the dot deliberately does not use (%s theme)", theme)
+            iconTokens.forEach((type, token) -> {
+                assertThat(resolvedVar(null, token))
+                        .as("%s resolves (%s theme)", token, theme)
+                        .isNotEqualTo("rgba(0, 0, 0, 0)");
+                assertThat(iconColor("#type-icon-" + type))
+                        .as("%s icon reads %s (%s theme)", type, token, theme)
+                        .isEqualTo(resolvedVar(null, token));
+            });
+            assertThat(backgroundColor("#type-bar-incoming"))
+                    .as("incoming bar keeps the plain fill the icon deliberately does not use (%s theme)", theme)
                     .isEqualTo(resolvedVar(null, "--pk-primary"));
+            assertThat(iconTokens.keySet().stream()
+                            .map(type -> iconColor("#type-icon-" + type))
+                            .distinct())
+                    .as("six icon inks, background sharing app code's (%s theme)", theme)
+                    .hasSize(6);
         }
     }
 
     /**
-     * Producer and consumer spans sit side by side in one tree and differ by their fill
-     * alone, so the two kinds must stay apart for a reader with any of the three
-     * dichromacies, in both themes. A CIEDE2000 distance of 12 reads as a clearly different
-     * colour at a glance.
+     * The call types sit side by side in one tree and differ by their fill (and icon shape), so
+     * the six solid fills must stay apart for a reader with any of the three dichromacies, in
+     * both themes: every pair by CIEDE2000 6.0 or more (measured floor 6.68, the lowest pair of
+     * the old tokens), the SQL/data store pair, both calls to a database, by 12.
+     * BACKGROUND is the deliberate exception: diagonal stripes of APP_CODE's grey, so it differs
+     * by pattern and not by colour. Its stripes keep 3:1 against every surface (WCAG 1.4.11)
+     * and the gaps between them leave the track bare.
      */
     @Test
-    void producerAndConsumerFillsStayApartForColourBlindReaders() {
+    void callTypeFillsStayApartForColourBlindReaders() {
         openFixture();
+        List<String> types = List.of("incoming", "outgoing", "sql", "data-store", "messaging", "app-code");
 
         for (String theme : List.of("light", "dark")) {
             page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme);
-            String producer = backgroundColor("#kind-dot-producer");
-            String consumer = backgroundColor("#kind-dot-consumer");
             for (ColourVision.Deficiency deficiency : ColourVision.Deficiency.values()) {
-                assertThat(ColourVision.difference(producer, consumer, deficiency))
-                        .as("producer %s vs consumer %s under %s (%s theme)", producer, consumer, deficiency, theme)
+                for (int first = 0; first < types.size(); first++) {
+                    for (int second = first + 1; second < types.size(); second++) {
+                        String firstFill = backgroundColor("#type-bar-" + types.get(first));
+                        String secondFill = backgroundColor("#type-bar-" + types.get(second));
+                        assertThat(ColourVision.difference(firstFill, secondFill, deficiency))
+                                .as(
+                                        "%s %s vs %s %s under %s (%s theme)",
+                                        types.get(first), firstFill, types.get(second), secondFill, deficiency, theme)
+                                .isGreaterThanOrEqualTo(6.0);
+                    }
+                }
+                assertThat(ColourVision.difference(
+                                backgroundColor("#type-bar-sql"), backgroundColor("#type-bar-data-store"), deficiency))
+                        .as("sql vs data store under %s (%s theme)", deficiency, theme)
                         .isGreaterThanOrEqualTo(12.0);
             }
+
+            String appCode = backgroundColor("#type-bar-app-code");
+            String stripes = backgroundImage("#type-bar-background");
+            assertThat(backgroundImage("#type-bar-app-code"))
+                    .as("app code is solid (%s theme)", theme)
+                    .isEqualTo("none");
+            assertThat(backgroundColor("#type-bar-background"))
+                    .as("background paints no solid fill (%s theme)", theme)
+                    .isEqualTo("rgba(0, 0, 0, 0)");
+            assertThat(stripes)
+                    .as("background is diagonal stripes (%s theme)", theme)
+                    .startsWith("repeating-linear-gradient(135deg, " + appCode);
+            assertThat(stripes)
+                    .as("the stripes leave gaps, so the track shows between them (%s theme)", theme)
+                    .contains("rgba(0, 0, 0, 0)");
+            for (String surface : List.of("--pk-bg", "--pk-bg-alt", "--pk-bg-hover")) {
+                assertThat(ColourVision.contrastRatio(appCode, resolvedVar(null, surface)))
+                        .as("background stripes %s on %s (%s theme)", appCode, surface, theme)
+                        .isGreaterThanOrEqualTo(3.0);
+            }
+        }
+    }
+
+    /**
+     * A bar the call-type filter keeps only as the way to a match is still the span's duration and
+     * its details switch, so it keeps 3:1 on its track (WCAG 1.4.11), resting and hovered. It is a
+     * faded fill of the span's own colour; the fill alone falls well short of that, so a 1px edge in the
+     * type's icon ink (the thin-stroke token) carries the boundary. Its label is dimmed.
+     */
+    @Test
+    void aContextBarIsAFadedOwnColourFillWhoseEdgeKeepsThreeToOneOnItsTrack() {
+        openFixture();
+        // type -> {edge token, fill token}: the edge is the icon ink where a type has one
+        Map<String, List<String>> tokens = new LinkedHashMap<>();
+        tokens.put("background", List.of("--pk-text-muted", "--pk-text-muted"));
+        tokens.put("incoming", List.of("--pk-primary-text", "--pk-primary"));
+        tokens.put("outgoing", List.of("--pk-purple", "--pk-purple"));
+        tokens.put("sql", List.of("--pk-info-text", "--pk-info"));
+        tokens.put("data-store", List.of("--pk-pink", "--pk-pink"));
+        tokens.put("messaging", List.of("--pk-success-text", "--pk-success"));
+        tokens.put("app-code", List.of("--pk-text-muted", "--pk-text-muted"));
+
+        for (String theme : List.of("light", "dark")) {
+            page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme);
+            tokens.forEach((type, pair) -> {
+                String bar = "#context-bar-" + type;
+                String edge = (String) page.evalOnSelector(bar, "el => getComputedStyle(el).boxShadow");
+                assertThat(edge)
+                        .as("%s edge is its type's icon ink (%s theme)", type, theme)
+                        .startsWith(resolvedVar(null, pair.get(0)));
+                // the fade is the fill itself, or the ink of a background bar's stripes
+                String image = backgroundImage(bar);
+                String fadedColour;
+                if (type.equals("background")) {
+                    Matcher stripes = Pattern.compile(
+                                    "^repeating-linear-gradient\\(135deg, (color\\([^)]*\\)|rgba?\\([^)]*\\))")
+                            .matcher(image);
+                    assertThat(stripes.find())
+                            .as("background context bar is faded stripes, not %s (%s theme)", image, theme)
+                            .isTrue();
+                    fadedColour = stripes.group(1);
+                    assertThat(backgroundColor(bar)).isEqualTo("rgba(0, 0, 0, 0)");
+                } else {
+                    assertThat(image)
+                            .as("%s context bar is a flat fill (%s theme)", type, theme)
+                            .isEqualTo("none");
+                    fadedColour = backgroundColor(bar);
+                }
+                List<Number> fill = rgba(fadedColour);
+                List<Number> own = rgba(resolvedVar(null, pair.get(1)));
+                assertThat(fill.get(3).doubleValue())
+                        .as("%s fill is faded (%s theme)", type, theme)
+                        .isStrictlyBetween(0.0, 128.0);
+                for (int channel = 0; channel < 3; channel++) {
+                    assertThat(fill.get(channel).doubleValue())
+                            .as("%s fill channel %d is its own colour (%s theme)", type, channel, theme)
+                            .isCloseTo(own.get(channel).doubleValue(), within(4.0));
+                }
+                assertThat(page.evalOnSelector(bar, "el => getComputedStyle(el).opacity"))
+                        .isEqualTo("1");
+                for (String track : List.of("--pk-bg-alt", "--pk-bg-hover")) {
+                    assertThat(ColourVision.contrastRatio(edge, resolvedVar(null, track)))
+                            .as("%s edge %s on %s (%s theme)", type, edge, track, theme)
+                            .isGreaterThanOrEqualTo(3.0);
+                }
+            });
+            assertThat(iconColor("#context-label"))
+                    .as("a context label is dimmed (%s theme)", theme)
+                    .isEqualTo(resolvedVar(null, "--pk-text-muted"))
+                    .isNotEqualTo(iconColor("#match-label"));
         }
     }
 

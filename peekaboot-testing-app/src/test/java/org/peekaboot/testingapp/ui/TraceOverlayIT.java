@@ -320,7 +320,7 @@ class TraceOverlayIT extends TraceOverlayTestBase {
         // as soon as the response arrives, but the SQL query span reaches the trace
         // store asynchronously after the response is written. On a fast machine the
         // store wins; on slower ones (observed on macOS) the overlay fetch can read
-        // the trace before its query landed and render "Queries 0". Wait for the
+        // the trace before its query landed and render the tab without its count. Wait for the
         // backend to actually serve the query before opening the overlay - the same
         // endpoint the overlay reads, until its data lists the query.
         openPersonsPage();

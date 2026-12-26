@@ -23,6 +23,7 @@ export default {
             {
                 importFrom: [
                     `${UI}/assets/tokens.css`,
+                    `${UI}/assets/components.css`,
                     'js-defined-css-tokens.json',
                 ],
             },

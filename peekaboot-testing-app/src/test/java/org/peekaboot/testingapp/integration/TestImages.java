@@ -28,7 +28,7 @@ public final class TestImages {
     /** Not in the demo. */
     static final String MARIADB = "mariadb:13.1.2";
 
-    static final String REDIS = image("redis");
+    public static final String REDIS = image("redis");
 
     static final String HTTPBIN = image("httpbin");
 

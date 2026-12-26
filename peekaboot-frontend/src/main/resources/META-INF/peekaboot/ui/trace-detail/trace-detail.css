@@ -97,10 +97,10 @@
    start/end of the bars they describe instead of further out. */
 .pk-gantt-header__timeline { display: flex; justify-content: space-between; font-size: var(--pk-text-xs); color: var(--pk-text-muted); font-family: var(--pk-font-mono); margin: 0 var(--pk-space-sm); }
 
-/* The legend of the trace's span kinds on the left, the all-details switch on the right. */
+/* The legend of the trace's call types (components.css) on the left, the all-details switch on the right. */
 .pk-gantt-toolbar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--pk-space-md); flex-wrap: wrap; margin-bottom: var(--pk-space-sm); }
-.pk-gantt-legend { display: flex; flex-wrap: wrap; gap: var(--pk-space-md); margin: 0; padding: 0; list-style: none; font-size: var(--pk-text-xs); color: var(--pk-text-muted); }
-.pk-gantt-legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.pk-gantt-filter-status { grid-column: 1 / -1; margin-bottom: var(--pk-space-sm); font-size: var(--pk-text-xs); color: var(--pk-text-muted); }
+.pk-gantt-filter-status:empty { display: none; }
 
 /* The summary's hotspots above the tree, each a .pk-unbutton at the 24px hit-target floor in the link ink. */
 .pk-gantt-hotspots { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: var(--pk-space-sm); margin-bottom: var(--pk-space-sm); font-size: var(--pk-text-xs); }
@@ -108,17 +108,6 @@
 .pk-gantt-hotspot { display: inline-flex; align-items: center; gap: var(--pk-space-xs); min-height: 24px; padding: 0 var(--pk-space-xs); color: var(--pk-primary-text); font-family: var(--pk-font-mono); }
 .pk-gantt-hotspot:hover { color: var(--pk-text); }
 .pk-gantt-hotspot__name { max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* A span's colour scope: its legend dot, row dot, bar and details edge all read it.
-   --pk-gantt-kind-dot overrides the dot alone, falling back to --pk-gantt-kind, so the
-   server's small dot can take the higher-contrast --pk-primary-text while its wide bar
-   keeps the plain --pk-primary - one dot rule below serves every kind either way. */
-.pk-gantt-kind--server { --pk-gantt-kind: var(--pk-primary); --pk-gantt-kind-dot: var(--pk-primary-text); }
-.pk-gantt-kind--client { --pk-gantt-kind: var(--pk-purple); }
-.pk-gantt-kind--producer { --pk-gantt-kind: var(--pk-info); }
-.pk-gantt-kind--consumer { --pk-gantt-kind: var(--pk-pink, #db2777); }
-.pk-gantt-kind--internal { --pk-gantt-kind: var(--pk-text-muted); }
-.pk-gantt-kind-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pk-gantt-kind-dot, var(--pk-gantt-kind)); }
 
 /* One entry per span: its row and its details panel. spans.js sets only --pk-gantt-depth
    per entry; the indent guides below - a repeating stripe, one per ancestor - and every
@@ -154,15 +143,30 @@
 /* A .pk-unbutton: the span's dot and name, and the switch for its details panel. It takes
    the cell's free width, which pushes the chips to the cell's right edge. Its floor keeps
    the name in sight, since the chips never shrink. padding-left gives the inset focus ring
-   above room to clear the kind dot. */
+   above room to clear the call-type icon. */
 .pk-gantt-name__toggle { flex: 1; min-width: 6em; min-height: 24px; display: flex; align-items: center; gap: var(--pk-space-sm); padding-left: var(--pk-space-xs); padding-right: var(--pk-space-xs); font-size: var(--pk-text-sm); color: var(--pk-text); text-align: left; border-radius: var(--pk-radius-sm); }
 .pk-gantt-name__toggle--error { color: var(--pk-danger); }
 .pk-gantt-name__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Also the pointer's switch for the span's details (see spans.js). */
 .pk-gantt-track { align-self: stretch; margin: 3px var(--pk-space-sm); position: relative; background: var(--pk-bg-alt); border-radius: 3px; cursor: pointer; }
 .pk-gantt-row:hover .pk-gantt-track, .pk-gantt-span--open > .pk-gantt-row .pk-gantt-track { background: var(--pk-bg-hover); }
-.pk-gantt-bar { position: absolute; height: 100%; border-radius: 3px; min-width: 3px; background: var(--pk-gantt-kind); }
+.pk-gantt-bar { --pk-gantt-bar-ink: var(--pk-gantt-type); position: absolute; height: 100%; border-radius: 3px; min-width: 3px; background: var(--pk-gantt-bar-ink); }
+/* Background work is app code's grey in diagonal stripes, so it differs from app code by pattern
+   and not by colour alone. */
+.pk-gantt-type--background .pk-gantt-bar:not(.pk-gantt-bar--error) { background: repeating-linear-gradient(135deg, var(--pk-gantt-bar-ink) 0 3px, transparent 3px 6px); }
 .pk-gantt-bar--error { background: var(--pk-danger); }
+
+/* A span the call-type filter keeps only as the way to a match shows a faded fill of its own colour
+   and a dimmed name. The fill alone falls well short of 3:1 on the track, so a 1px edge in the icon ink
+   (the thin-stroke token) keeps 3:1; a failed bar keeps its red. A filtered-out span leaves the
+   layout. Both are class rules, so the inline display that expanding a parent writes cannot bring a
+   filtered-out span back. */
+.pk-gantt-span--filtered-out { display: none; }
+.pk-gantt-span--context .pk-gantt-bar:not(.pk-gantt-bar--error) {
+    --pk-gantt-bar-ink: color-mix(in srgb, var(--pk-gantt-type) 35%, transparent);
+    box-shadow: inset 0 0 0 1px var(--pk-gantt-type-icon, var(--pk-gantt-type));
+}
+.pk-gantt-span--context .pk-gantt-name__toggle:not(.pk-gantt-name__toggle--error) { color: var(--pk-text-muted); }
 
 .pk-gantt-duration { white-space: nowrap; font-size: var(--pk-text-xs); font-family: var(--pk-font-mono); color: var(--pk-text-muted); text-align: right; }
 
@@ -199,9 +203,9 @@
 
 /* One of a span's three panels - attributes, query or logs - each indented to sit under its
    span's name (past its ancestors' indent and its own toggle column) and lightly set apart
-   from the row above with its kind's own left border and the page's alt background, closed
+   from the row above with its call type's own left border and the page's alt background, closed
    until its own toggle opens it. */
-.pk-span-panel { grid-column: 1 / -1; display: none; margin: 0 0 var(--pk-space-sm) calc(var(--pk-gantt-depth) * var(--pk-gantt-indent) + var(--pk-gantt-toggle)); padding: var(--pk-space-sm) var(--pk-space-md); border-left: 2px solid var(--pk-gantt-kind); border-radius: 0 0 var(--pk-radius-sm) 0; background: var(--pk-bg-alt); font-size: var(--pk-text-xs); }
+.pk-span-panel { grid-column: 1 / -1; display: none; margin: 0 0 var(--pk-space-sm) calc(var(--pk-gantt-depth) * var(--pk-gantt-indent) + var(--pk-gantt-toggle)); padding: var(--pk-space-sm) var(--pk-space-md); border-left: 2px solid var(--pk-gantt-type); border-radius: 0 0 var(--pk-radius-sm) 0; background: var(--pk-bg-alt); font-size: var(--pk-text-xs); }
 .pk-span-panel--open { display: flex; flex-direction: column; gap: var(--pk-space-sm); }
 .pk-span-panel--query.pk-span-panel--open, .pk-span-panel--logs.pk-span-panel--open { align-items: flex-start; gap: var(--pk-space-xs); }
 .pk-span-panel--query .pk-sql, .pk-span-panel--query .pk-code-block { align-self: stretch; }
@@ -215,6 +219,25 @@
 .pk-span-tags { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--pk-space-md); row-gap: 2px; margin: 0; font-family: var(--pk-font-mono); }
 .pk-span-tags__key { color: var(--pk-text-muted); overflow-wrap: anywhere; }
 .pk-span-tags__value { margin: 0; color: var(--pk-text); overflow-wrap: anywhere; }
+
+/* One of the details panel's two sections: what Peekaboot made of the span, then what it recorded. */
+.pk-span-section { display: flex; flex-direction: column; gap: var(--pk-space-sm); }
+.pk-span-section + .pk-span-section { padding-top: var(--pk-space-sm); border-top: 1px solid var(--pk-border); }
+.pk-span-section > .pk-label { margin: 0; }
+.pk-span-details__head--type { color: var(--pk-text); }
+.pk-span-details__type { font-weight: 600; }
+.pk-span-details__method { font-family: var(--pk-font-mono); color: var(--pk-text-muted); }
+.pk-call-target { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.pk-call-target__row { position: relative; display: flex; flex-wrap: wrap; column-gap: var(--pk-space-md); }
+.pk-call-target__label { flex: 0 0 7.5rem; color: var(--pk-text-muted); }
+.pk-call-target__value { flex: 1 1 12rem; min-width: 0; margin: 0; font-family: var(--pk-font-mono); color: var(--pk-text); }
+.pk-call-target__part { overflow-wrap: anywhere; }
+/* The explanation sits below its row, as wide as the row at most, so a narrow viewport never clips it. */
+.pk-call-target__origin { margin-left: var(--pk-space-sm); font-family: var(--pk-font); }
+.pk-call-target__marker { color: var(--pk-text-muted); text-decoration: underline dotted; cursor: help; }
+/* Hidden while closed, so browse mode does not read it after every marker; aria-describedby still reaches it. */
+.pk-call-target__note { position: absolute; top: 100%; left: 0; max-width: 100%; width: max-content; background: var(--pk-bg-alt); border: 1px solid var(--pk-border); border-radius: 3px; padding: var(--pk-space-xs) var(--pk-space-sm); font-family: var(--pk-font); font-size: var(--pk-text-xs); color: var(--pk-text); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--pk-transition), visibility var(--pk-transition); z-index: 10; }
+.pk-call-target__origin:hover .pk-call-target__note, .pk-call-target__marker:focus-visible + .pk-call-target__note { opacity: 1; visibility: visible; }
 
 /* A span's issues in its details: the badge names the kind, the sentence the value. */
 .pk-span-issues { display: flex; flex-direction: column; gap: var(--pk-space-xs); margin: 0; padding: 0; list-style: none; }
