@@ -37,6 +37,11 @@ class HealthCallHistoryTest {
         return new HealthReport.Component("UP", 1L, false, details, Map.of(), null);
     }
 
+    // copyValueOf copies the chars into a new String, so two calls give equal strings, not one instance.
+    private static String distinctCopy(String text) {
+        return String.copyValueOf(text.toCharArray());
+    }
+
     private static HealthCall recordUp(HealthCallHistory history) {
         return history.start().record(200, "UP", Map.of());
     }
@@ -171,14 +176,14 @@ class HealthCallHistoryTest {
                         200,
                         "UP",
                         Map.of(
-                                "db", composite(Map.of("pool", withDetails(Map.of("size", new String("10"))))),
+                                "db", composite(Map.of("pool", withDetails(Map.of("size", distinctCopy("10"))))),
                                 "disk", withDetails(Map.of("free", 1L))));
         history.start()
                 .record(
                         200,
                         "UP",
                         Map.of(
-                                "db", composite(Map.of("pool", withDetails(Map.of("size", new String("10"))))),
+                                "db", composite(Map.of("pool", withDetails(Map.of("size", distinctCopy("10"))))),
                                 "disk", withDetails(Map.of("free", 1L))));
 
         List<HealthCall> calls = history.newestFirst();

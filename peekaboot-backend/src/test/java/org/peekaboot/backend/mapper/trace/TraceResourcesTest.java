@@ -184,7 +184,7 @@ class TraceResourcesTest {
                 .inSpan("root")
                 .at("ERROR")
                 .saying("failed")
-                .withStackTrace(new String(capturedText))
+                .withStackTrace(String.valueOf(capturedText.toCharArray()))
                 .build());
         for (int i = 0; i < 3; i++) {
             store.addSpan(span("failed" + i)
@@ -192,7 +192,7 @@ class TraceResourcesTest {
                     .named("failed" + i)
                     .parent("root")
                     .at(i * 10L, 10)
-                    .exception("java.lang.IllegalStateException", "boom", new String(capturedText))
+                    .exception("java.lang.IllegalStateException", "boom", String.valueOf(capturedText.toCharArray()))
                     .order(i + 1)
                     .build());
         }
