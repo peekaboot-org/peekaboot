@@ -158,18 +158,7 @@ class ApiDocumentRecordsTest {
      */
     private static void assertValuesHold(String at, JsonNode schema, JavaType type, boolean branch) {
         if (type.isEnumType()) {
-            Optional<String> ref = refName(schema);
-            if (ref.isPresent()) {
-                assertThat(ref.get())
-                        .as("the schema %s refers to", at)
-                        .isEqualTo(ClassUtils.getShortName(type.getRawClass()));
-            } else if (branch) {
-                assertThat(allowedValues(schema)).as("the values of %s", at).isSubsetOf(wireValues(type.getRawClass()));
-            } else {
-                assertThat(allowedValues(schema))
-                        .as("the values of %s", at)
-                        .containsExactlyInAnyOrderElementsOf(wireValues(type.getRawClass()));
-            }
+            assertEnumValuesHold(at, schema, type, branch);
         } else if (schema.has("enum") && !at.equals(STAT_NAMES_AT)) {
             assertThat(VALUES_WITHOUT_AN_ENUM)
                     .as("%s lists values, and its type %s is no enum", at, type)
@@ -179,16 +168,32 @@ class ApiDocumentRecordsTest {
             assertValuesHold(at + "/items", schema.path("items"), type.getContentType(), branch);
         }
         if (type.isMapLikeType()) {
-            if (schema.has("propertyNames")) {
-                assertValuesHold(at + "/propertyNames", schema.path("propertyNames"), type.getKeyType(), branch);
-            }
-            if (schema.path("additionalProperties").isObject()) {
-                assertValuesHold(
-                        at + "/additionalProperties",
-                        schema.path("additionalProperties"),
-                        type.getContentType(),
-                        branch);
-            }
+            assertMapValuesHold(at, schema, type, branch);
+        }
+    }
+
+    private static void assertEnumValuesHold(String at, JsonNode schema, JavaType type, boolean branch) {
+        Optional<String> ref = refName(schema);
+        if (ref.isPresent()) {
+            assertThat(ref.get())
+                    .as("the schema %s refers to", at)
+                    .isEqualTo(ClassUtils.getShortName(type.getRawClass()));
+        } else if (branch) {
+            assertThat(allowedValues(schema)).as("the values of %s", at).isSubsetOf(wireValues(type.getRawClass()));
+        } else {
+            assertThat(allowedValues(schema))
+                    .as("the values of %s", at)
+                    .containsExactlyInAnyOrderElementsOf(wireValues(type.getRawClass()));
+        }
+    }
+
+    private static void assertMapValuesHold(String at, JsonNode schema, JavaType type, boolean branch) {
+        if (schema.has("propertyNames")) {
+            assertValuesHold(at + "/propertyNames", schema.path("propertyNames"), type.getKeyType(), branch);
+        }
+        if (schema.path("additionalProperties").isObject()) {
+            assertValuesHold(
+                    at + "/additionalProperties", schema.path("additionalProperties"), type.getContentType(), branch);
         }
     }
 

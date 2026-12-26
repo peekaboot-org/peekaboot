@@ -48,6 +48,10 @@ class CallTypesTest {
     }
 
     static Stream<Arguments> grid() {
+        return Stream.concat(messagingIncomingStoreAndSqlRows(), outgoingBackgroundAndAppCodeRows());
+    }
+
+    private static Stream<Arguments> messagingIncomingStoreAndSqlRows() {
         return Stream.of(
                 row(
                         "consumerWithMessagingTagsIsMessagingNotIncoming",
@@ -166,7 +170,11 @@ class CallTypesTest {
                                 "peer.service",
                                 "sample_app_db"),
                         false,
-                        SQL),
+                        SQL));
+    }
+
+    private static Stream<Arguments> outgoingBackgroundAndAppCodeRows() {
+        return Stream.of(
                 row(
                         "outgoingHttpIsOutgoing",
                         Span.Kind.CLIENT,

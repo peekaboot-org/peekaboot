@@ -273,20 +273,7 @@ class TracePersistenceIT {
             // the test thread runs outside any trace, so these are lines the untraced ring keeps
             log.info("{} one", tag);
             log.info("{} two", tag);
-            CaptureEventPublisher capture = first.getBean(CaptureEventPublisher.class);
-            capture.publishEvent(new SpanDataEvent(TraceShapes.orphanQuery(cutOffTraceId)));
-            capture.publishEvent(new LogCapturedEvent(
-                    listedCutOffTraceId,
-                    null,
-                    Instant.now(),
-                    "INFO",
-                    TracePersistenceIT.class.getName(),
-                    Thread.currentThread().getName(),
-                    "looking up the person",
-                    null));
-            traces.awaitTrace(cutOffTraceId, trace -> "IN_PROGRESS".equals(outcome(trace)));
-            traces.awaitTrace(listedCutOffTraceId, trace -> "IN_PROGRESS".equals(outcome(trace)));
-            assertThat(traces.listedTraceIds("outcome=in_progress")).contains(listedCutOffTraceId);
+            leaveTheCutOffTracesInProgress(first, traces);
             rowCursorBefore = traces.api().getJson(HTTP_ROWS).path("next").asString("");
             logCursorBefore = traces.api()
                     .getJson("/peekaboot/api/logs?q={q}&limit=1", tag)
@@ -321,12 +308,7 @@ class TracePersistenceIT {
             assertThat(failedAfter)
                     .as("the /boom trace, as the first run served it")
                     .isEqualTo(failedBefore);
-            assertThat(matchedBefore.path("earlierRun").asBoolean(true)).isFalse();
-            assertThat(matchedBefore.path("dataSource").asString("")).isNotBlank();
-            assertThat(studioMatchOfFirstQuery(second, okAfter))
-                    .as("SQL Studio still matches the query among the data sources of this run")
-                    .isEqualTo(PeekabootApi.readJson("{\"dataSource\": \""
-                            + matchedBefore.path("dataSource").asString() + "\", \"earlierRun\": true}"));
+            assertStudioMatchesTheEarlierRun(matchedBefore, studioMatchOfFirstQuery(second, okAfter));
             assertThat(cutOff.path("summary").path("complete").asBoolean(true)).isFalse();
             ApiContract.servedBy(api).assertOk("/peekaboot/api/traces/{traceId}", cutOff);
             assertThat(run(cutOff)).isEqualTo(run(okBefore)).isNotBlank();
@@ -334,15 +316,7 @@ class TracePersistenceIT {
             assertThat(traces.listedTraceIds("outcome=in_progress")).doesNotContain(listedCutOffTraceId);
             assertThat(taggedMessages(api)).containsExactly(tag + " two|true", tag + " one|true");
 
-            List<JsonNode> runs = await().until(
-                            () -> {
-                                List<JsonNode> listed = new ArrayList<>();
-                                api.getJson("/peekaboot/api/lifecycle/runs")
-                                        .path("runs")
-                                        .forEach(listed::add);
-                                return listed;
-                            },
-                            listed -> listed.size() >= 2);
+            List<JsonNode> runs = lifecycleRunsOfBothBoots(api);
             assertThat(runs)
                     .filteredOn(row -> row.path("startedAt").asString("").equals(run(okBefore)))
                     .as("the first run among the lifecycle runs")
@@ -352,12 +326,8 @@ class TracePersistenceIT {
 
             JsonNode rowRefusal = problemOf(api, HTTP_ROWS, rowCursorBefore);
             JsonNode logRefusal = problemOf(api, "/peekaboot/api/logs?limit=1", logCursorBefore);
-            assertThat(rowRefusal.path("status").asInt()).isEqualTo(400);
-            assertThat(rowRefusal.path("parameter").asString("")).isEqualTo("cursor");
-            assertThat(rowRefusal.path("detail").asString("")).contains("before the application restarted");
-            assertThat(logRefusal.path("status").asInt()).isEqualTo(400);
-            assertThat(logRefusal.path("parameter").asString("")).isEqualTo("cursor");
-            assertThat(logRefusal.path("detail").asString("")).contains("before the application restarted");
+            assertRefusedAsFromBeforeTheRestart(rowRefusal);
+            assertRefusedAsFromBeforeTheRestart(logRefusal);
 
             String newId = traces.getAndAwaitComplete("/persons");
             log.info("{} three", tag);
@@ -372,6 +342,50 @@ class TracePersistenceIT {
                             .as("the new trace's run")
                             .isEqualTo(row.path("startedAt").asString("")));
         }
+    }
+
+    private void leaveTheCutOffTracesInProgress(ConfigurableApplicationContext app, TraceApiClient traces) {
+        CaptureEventPublisher capture = app.getBean(CaptureEventPublisher.class);
+        capture.publishEvent(new SpanDataEvent(TraceShapes.orphanQuery(cutOffTraceId)));
+        capture.publishEvent(new LogCapturedEvent(
+                listedCutOffTraceId,
+                null,
+                Instant.now(),
+                "INFO",
+                TracePersistenceIT.class.getName(),
+                Thread.currentThread().getName(),
+                "looking up the person",
+                null));
+        traces.awaitTrace(cutOffTraceId, trace -> "IN_PROGRESS".equals(outcome(trace)));
+        traces.awaitTrace(listedCutOffTraceId, trace -> "IN_PROGRESS".equals(outcome(trace)));
+        assertThat(traces.listedTraceIds("outcome=in_progress")).contains(listedCutOffTraceId);
+    }
+
+    private static void assertStudioMatchesTheEarlierRun(JsonNode matchedBefore, JsonNode matchedAfter) {
+        assertThat(matchedBefore.path("earlierRun").asBoolean(true)).isFalse();
+        assertThat(matchedBefore.path("dataSource").asString("")).isNotBlank();
+        assertThat(matchedAfter)
+                .as("SQL Studio still matches the query among the data sources of this run")
+                .isEqualTo(PeekabootApi.readJson("{\"dataSource\": \""
+                        + matchedBefore.path("dataSource").asString() + "\", \"earlierRun\": true}"));
+    }
+
+    private static List<JsonNode> lifecycleRunsOfBothBoots(PeekabootApi api) {
+        return await().until(
+                        () -> {
+                            List<JsonNode> listed = new ArrayList<>();
+                            api.getJson("/peekaboot/api/lifecycle/runs")
+                                    .path("runs")
+                                    .forEach(listed::add);
+                            return listed;
+                        },
+                        listed -> listed.size() >= 2);
+    }
+
+    private static void assertRefusedAsFromBeforeTheRestart(JsonNode refusal) {
+        assertThat(refusal.path("status").asInt()).isEqualTo(400);
+        assertThat(refusal.path("parameter").asString("")).isEqualTo("cursor");
+        assertThat(refusal.path("detail").asString("")).contains("before the application restarted");
     }
 
     /**

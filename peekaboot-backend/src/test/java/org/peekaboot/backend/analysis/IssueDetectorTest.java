@@ -455,6 +455,10 @@ class IssueDetectorTest {
     }
 
     static Stream<Arguments> spansPastOneThreshold() {
+        return Stream.concat(spansPastAThresholdByDuration(), spansPastAThresholdByOwnTimeOrTags());
+    }
+
+    private static Stream<Arguments> spansPastAThresholdByDuration() {
         return Stream.of(
                 Arguments.of(
                         Named.of(
@@ -535,7 +539,11 @@ class IssueDetectorTest {
                                 80,
                                 50,
                                 IssueUnit.MS,
-                                "This query took 80 ms, at or above the 50 ms slow-query threshold.")),
+                                "This query took 80 ms, at or above the 50 ms slow-query threshold.")));
+    }
+
+    private static Stream<Arguments> spansPastAThresholdByOwnTimeOrTags() {
+        return Stream.of(
                 Arguments.of(
                         Named.of(
                                 "a parent with 150ms of its own work in 1080ms",

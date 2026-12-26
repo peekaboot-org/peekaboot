@@ -427,8 +427,11 @@ class OpenApiContractIT extends TestingAppITBase {
      */
     private static boolean isHole(JsonNode schema) {
         String type = schema.path("type").toString();
-        return (type.contains("\"object\"") && !schema.has("properties") && !schema.has("additionalProperties"))
-                || (type.contains("\"array\"") && !schema.has("items"));
+        return isUnnamedObject(schema, type) || (type.contains("\"array\"") && !schema.has("items"));
+    }
+
+    private static boolean isUnnamedObject(JsonNode schema, String type) {
+        return type.contains("\"object\"") && !schema.has("properties") && !schema.has("additionalProperties");
     }
 
     /** {@code schema} and every schema nested in it, by where each sits, so the rules reach inline objects too. */

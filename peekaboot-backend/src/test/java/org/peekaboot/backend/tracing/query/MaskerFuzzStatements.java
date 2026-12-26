@@ -553,10 +553,14 @@ final class MaskerFuzzStatements {
         return secrets;
     }
 
+    private static boolean isControl(int cp) {
+        return cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp < 0xA1);
+    }
+
     static String escape(String text) {
         StringBuilder escaped = new StringBuilder();
         text.codePoints().forEach(cp -> {
-            if (cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp < 0xA1) || Character.getType(cp) == Character.SURROGATE) {
+            if (isControl(cp) || Character.getType(cp) == Character.SURROGATE) {
                 escaped.append(String.format("\\u%04X", cp));
             } else {
                 escaped.appendCodePoint(cp);
