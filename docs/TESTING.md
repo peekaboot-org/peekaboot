@@ -56,6 +56,8 @@
   first read until the root span is stored and releases its late span only after that read
   has rendered. It relies on nothing but the fetch ladder (`toolbar.js`, documented in
   `peekaboot-frontend/README.md`) reading again after its first attempt.
+- Tests pass the same gates as main code: Spotless, Checkstyle, PMD and SpotBugs, minus the few
+  rules that flag test idiom (see [Quality gates](../BUILD.md#quality-gates)).
 
 ## Suites
 

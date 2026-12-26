@@ -18,8 +18,11 @@
          to hand out its shared escape table. No store or service leaks a live internal
          collection - they copy, which is why none of them appears above. The other modules
          reading this filter add 5: 4 of the same kinds in the testing app, and the appender
-         LogCapture hands a test to assert on. A package-scoped match would have to name
-         every package in the module to cover the same ground. -->
+         LogCapture hands a test to assert on. The test classes of the three modules with
+         tests add 23 more, measured on 2026-12-28 (backend 17, autoconfigure 2, testing app
+         4): fixture builders, recording doubles and fixture controllers that hold what the
+         test hands them, so the rule has nothing to say there either. A package-scoped match
+         would have to name every package in the module to cover the same ground. -->
     <Match>
         <Or>
             <Bug pattern="EI_EXPOSE_REP"/>

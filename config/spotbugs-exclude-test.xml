@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter
+    xmlns="https://github.com/spotbugs/filter/3.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+
+    <!-- Read beside spotbugs-exclude.xml, which every class goes through. SpotBugs works on class
+         files, and Maven analyses main and test classes in one run so that test code sees the main
+         classes it calls. A rule excluded for tests therefore has to name the test classes: the
+         JUnit naming (*Test, *Tests, *IT, *TestBase), the testing app's test-only packages (ui,
+         integration) and the fixture controllers in org.peekaboot.fixtures. Main classes keep
+         every rule. A test helper outside those names is judged like main code, which is the
+         stricter side to err on.
+
+         Counts were measured on 2026-12-28 with this file empty, and each rule falls in a
+         category that is test idiom and not a defect:
+         - NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE, 185: the value is dereferenced straight after
+           a Map.get, a Playwright call that returns null for a missing node, or a Path.getFileName,
+           and a null there fails the assertion or the test, which is the intended outcome.
+         - VA_FORMAT_STRING_USES_NEWLINE, 8: the JSON and HTML text blocks the tests format; the
+           expected text is compared to the output of the same text block, so %n would break it.
+         - ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD, 5, and AT_NONATOMIC_64BIT_PRIMITIVE, 3: a
+           @BeforeEach that seeds once per class, behind a static flag the whole class shares.
+         - ODR_OPEN_DATABASE_RESOURCE, 13, and OBL_UNSATISFIED_OBLIGATION, 5: statements the test
+           leaves to the connection its @AfterEach closes, and calls of mocked data sources whose
+           result the test never uses.
+         - CT_CONSTRUCTOR_THROW, 4: JUnit builds a test class once per method, so a failing field
+           initialiser fails that method and leaves nothing half-built behind.
+         - RV_RETURN_VALUE_IGNORED, RV_RETURN_VALUE_IGNORED_BAD_PRACTICE and
+           RV_RETURN_VALUE_IGNORED_INFERRED, 7: calls made for their effect or their exception
+           inside assertThatThrownBy, and the offer and tryAcquire of the fixture controllers
+           that hold a request until the test lets it go.
+         - DMI_HARDCODED_ABSOLUTE_FILENAME, 3: the home and storage directories of the storage
+           tests, which are fixture paths and never opened.
+         - SE_BAD_FIELD and SE_NO_SERIALVERSIONID, 1 each: test doubles that extend Serializable
+           framework types and are never serialised. -->
+    <Match>
+        <Or>
+            <Class name="~.*(Test|Tests|IT|TestBase)(\$.*)?"/>
+            <Class name="~org\.peekaboot\.(testingapp\.(ui|integration)|fixtures)\..*"/>
+        </Or>
+        <Or>
+            <Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/>
+            <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+            <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
+            <Bug pattern="AT_NONATOMIC_64BIT_PRIMITIVE"/>
+            <Bug pattern="ODR_OPEN_DATABASE_RESOURCE"/>
+            <Bug pattern="OBL_UNSATISFIED_OBLIGATION"/>
+            <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+            <Bug pattern="RV_RETURN_VALUE_IGNORED"/>
+            <Bug pattern="RV_RETURN_VALUE_IGNORED_BAD_PRACTICE"/>
+            <Bug pattern="RV_RETURN_VALUE_IGNORED_INFERRED"/>
+            <Bug pattern="DMI_HARDCODED_ABSOLUTE_FILENAME"/>
+            <Bug pattern="SE_BAD_FIELD"/>
+            <Bug pattern="SE_NO_SERIALVERSIONID"/>
+        </Or>
+    </Match>
+
+    <!-- Tests that collect a weak reference have to ask for a collection (2). -->
+    <Match>
+        <Or>
+            <Class name="org.peekaboot.backend.security.PasswordHashTest"/>
+            <Class name="org.peekaboot.backend.tracing.capture.FailedRequestThrowablesTest"/>
+        </Or>
+        <Bug pattern="DM_GC"/>
+    </Match>
+
+    <!-- Each seed builds its own Random, so a failing journal can be rebuilt from its seed alone (1). -->
+    <Match>
+        <Class name="org.peekaboot.backend.tracing.journal.CheckpointBucketsTest"/>
+        <Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/>
+    </Match>
+
+    <!-- The test compares what the app reports as HOME with the process environment (1). -->
+    <Match>
+        <Class name="org.peekaboot.testingapp.integration.HostDetailsHiddenIT"/>
+        <Bug pattern="ENV_USE_PROPERTY_INSTEAD_OF_ENV"/>
+    </Match>
+
+    <!-- The password of the in-memory H2 database the test opens (1). -->
+    <Match>
+        <Class name="org.peekaboot.testingapp.integration.SqlStudioShutdownIT"/>
+        <Bug pattern="DMI_CONSTANT_DB_PASSWORD"/>
+    </Match>
+
+    <!-- Static by design: the flag spans every Spring context of the JVM (1). -->
+    <Match>
+        <Class name="org.peekaboot.testingapp.SharedJvmLogbackLoggingSystem"/>
+        <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
+    </Match>
+
+</FindBugsFilter>

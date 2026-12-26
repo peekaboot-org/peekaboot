@@ -139,9 +139,15 @@ spotbugs {
     excludeFilter = rootProject.file("config/spotbugs-exclude.xml")
 }
 
-// Checkstyle and PMD judge tests too; SpotBugs still gates main sources only.
-tasks.matching { it.name == "spotbugsTest" }
-    .configureEach { enabled = false }
+// The plugin has no second exclude-filter property, so the test filter goes in as an extra -exclude.
+// extraArgs fingerprints only the path, so the file is declared as an input to rerun on an edit.
+tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsTest") {
+    val testExcludeFilter = rootProject.file("config/spotbugs-exclude-test.xml")
+    extraArgs.addAll("-exclude", testExcludeFilter.absolutePath)
+    inputs.file(testExcludeFilter)
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("testExcludeFilter")
+}
 
 spotless {
     java {

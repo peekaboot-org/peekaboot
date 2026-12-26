@@ -464,7 +464,11 @@
                 <artifactId>spotbugs-maven-plugin</artifactId>
                 <version>4.10.5.0</version>
                 <configuration>
-                    <excludeFilterFile>${maven.multiModuleProjectDirectory}/config/spotbugs-exclude.xml</excludeFilterFile>
+                    <excludeFilterFiles>
+                        <excludeFilterFile>${maven.multiModuleProjectDirectory}/config/spotbugs-exclude.xml</excludeFilterFile>
+                        <excludeFilterFile>${maven.multiModuleProjectDirectory}/config/spotbugs-exclude-test.xml</excludeFilterFile>
+                    </excludeFilterFiles>
+                    <includeTests>true</includeTests>
                 </configuration>
                 <executions>
                     <execution>

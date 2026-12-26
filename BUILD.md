@@ -282,7 +282,7 @@ worth having on both sides.
 | --- | --- | --- | --- | --- |
 | Formatting | `verify` | `spotless-maven-plugin` (palantir-java-format) | inline in the POM | Java |
 | Bug patterns, compile-time | `compile` | `error_prone_core` via the compiler plugin | defaults | main + test |
-| Bug patterns, bytecode | `verify` | `spotbugs-maven-plugin` | `config/spotbugs-exclude.xml` | main classes |
+| Bug patterns, bytecode | `verify` | `spotbugs-maven-plugin` | `config/spotbugs-exclude.xml`, `config/spotbugs-exclude-test.xml` | main and test classes |
 | Complexity metrics | `verify` | `maven-checkstyle-plugin` (checkstyle) | `config/checkstyle.xml` | main and test Java |
 | Code smells | `verify` | `maven-pmd-plugin` (PMD) | `config/pmd-ruleset.xml`, `config/pmd-ruleset-main-only.xml` | main and test Java |
 | Frontend gate | `verify` | `frontend-maven-plugin` (ESLint, stylelint, html-validate, `node --test`) | `eslint.config.mjs`, `stylelint.config.mjs`, `.htmlvalidate.json` in `peekaboot-frontend/` | that module's JS, CSS and HTML, `vendor/` excluded, and its Node tests under `src/test/js` |
@@ -335,6 +335,16 @@ Each config file explains its own exclusions; the short version:
   collaborators, 26 are `@ConfigurationProperties` accessors and 3 are framework contracts.
   No store or service leaks a live collection. `DMI_HARDCODED_ABSOLUTE_FILENAME` is scoped
   to `ContainerRuntime$Signals`, the only class that raises it.
+  Test classes are judged too. SpotBugs works on class files, and Maven analyses main and
+  test classes in one run so that tests see the main classes they call (a run on the test
+  classes alone loses every call into main: the Maven plugin builds its aux classpath from
+  dependencies only). The rules that flag test idiom are therefore excluded in
+  `config/spotbugs-exclude-test.xml` by test class name: `*Test`, `*Tests`, `*IT`, `*TestBase`,
+  the testing app's `ui` and `integration` packages and its fixture controllers.
+  Maven reads both filters in that run; Gradle's `spotbugsTest` adds the second one to the
+  first with `-exclude`. A test helper outside those names is judged like main code.
+  The global `EI_EXPOSE_REP` exclusion also hides 23 exposures in test classes (measured on
+  2026-12-28), fixtures and recording doubles that hold what a test hands them.
 - **Generated JMH code is out of every gate.** `peekaboot-benchmarks` skips the
   `jmh_generated` packages in Checkstyle and PMD (module pom), in SpotBugs
   (`config/spotbugs-exclude.xml`) and in Error Prone (`-XepExcludedPaths` on the module's
