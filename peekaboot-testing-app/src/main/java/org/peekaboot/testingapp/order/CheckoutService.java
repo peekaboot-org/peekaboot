@@ -13,8 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Pays for a customer's cart. The payment call sits inside the transaction on purpose, the mistake
- * the checkout scenario shows: both databases' connections stay taken until the payment service answers.
+ * Pays for a customer's cart. The payment call sits inside the transaction, so a failed payment rolls the order
+ * back. The checkout scenario shows what that costs: both databases' connections stay taken until the payment
+ * service answers, the inventory's too, although its work is committed by then.
  */
 @Service
 public class CheckoutService {
