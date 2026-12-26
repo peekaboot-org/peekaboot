@@ -166,7 +166,10 @@ class DataSourceMetadataTest {
     }
 
     private static HealthConnection healthConnectionOf(String url) {
-        return new DataSourceConnections(Map.of("ds", new NeverConnectsDataSource()), dataSource -> Optional.of(url))
+        return new DataSourceConnections(
+                        Map.of("ds", new NeverConnectsDataSource()),
+                        dataSource -> Optional.of(url),
+                        dataSource -> Optional.empty())
                 .connections()
                 .get("ds");
     }

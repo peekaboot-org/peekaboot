@@ -10,6 +10,7 @@ import net.osslabz.jdbc.DatabaseProduct;
 import net.osslabz.jdbc.Host;
 import net.osslabz.jdbc.JdbcUrl;
 import org.jspecify.annotations.Nullable;
+import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.domain.health.DataSourceConnection;
 import org.peekaboot.backend.domain.health.HealthConnection;
 import org.peekaboot.backend.health.HealthConnectionSource;
@@ -24,11 +25,15 @@ public final class DataSourceConnections implements HealthConnectionSource {
 
     private final Map<String, DataSource> dataSources;
     private final Function<DataSource, Optional<String>> configuredUrl;
+    private final Function<DataSource, Optional<String>> poolName;
 
     public DataSourceConnections(
-            Map<String, DataSource> dataSources, Function<DataSource, Optional<String>> configuredUrl) {
+            Map<String, DataSource> dataSources,
+            Function<DataSource, Optional<String>> configuredUrl,
+            Function<DataSource, Optional<String>> poolName) {
         this.dataSources = dataSources;
         this.configuredUrl = configuredUrl;
+        this.poolName = poolName;
     }
 
     @Override
@@ -41,18 +46,26 @@ public final class DataSourceConnections implements HealthConnectionSource {
         Map<String, HealthConnection> connections = new LinkedHashMap<>();
         dataSources.forEach((beanName, dataSource) -> configuredUrl
                 .apply(dataSource)
-                .flatMap(url -> describe(beanName, url))
+                .flatMap(url -> describe(beanName, poolNameOf(dataSource), url))
                 .ifPresent(connection -> connections.put(beanName, connection)));
         return connections;
     }
 
-    private static Optional<DataSourceConnection> describe(String beanName, String configuredUrl) {
-        return CredentialFreeJdbcUrls.parse(configuredUrl).map(jdbcUrl -> describe(beanName, jdbcUrl));
+    private @Nullable String poolNameOf(DataSource dataSource) {
+        return poolName.apply(dataSource)
+                .filter(name -> !DbSpans.isGeneratedPoolName(name))
+                .orElse(null);
     }
 
-    private static DataSourceConnection describe(String beanName, JdbcUrl jdbcUrl) {
+    private static Optional<DataSourceConnection> describe(
+            String beanName, @Nullable String poolName, String configuredUrl) {
+        return CredentialFreeJdbcUrls.parse(configuredUrl).map(jdbcUrl -> describe(beanName, poolName, jdbcUrl));
+    }
+
+    private static DataSourceConnection describe(String beanName, @Nullable String poolName, JdbcUrl jdbcUrl) {
         return new DataSourceConnection(
                 beanName,
+                poolName,
                 jdbcUrl.databaseProduct().name(),
                 jdbcUrl.hosts().stream()
                         .map(host -> new HealthConnection.Host(host.hostname(), host.port()))

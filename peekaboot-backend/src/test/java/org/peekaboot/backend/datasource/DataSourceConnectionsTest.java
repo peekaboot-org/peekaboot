@@ -20,8 +20,42 @@ class DataSourceConnectionsTest {
     }
 
     private static Map<String, HealthConnection> connectionsOf(Optional<String> url) {
-        return new DataSourceConnections(Map.of("dataSource", new NeverConnectsDataSource()), dataSource -> url)
+        return new DataSourceConnections(
+                        Map.of("dataSource", new NeverConnectsDataSource()),
+                        dataSource -> url,
+                        dataSource -> Optional.empty())
                 .connections();
+    }
+
+    private static DataSourceConnection connectionNamed(Optional<String> poolName) {
+        return (DataSourceConnection) new DataSourceConnections(
+                        Map.of("dataSource", new NeverConnectsDataSource()),
+                        dataSource -> Optional.of("jdbc:postgresql://pg.internal:5432/shop"),
+                        dataSource -> poolName)
+                .connections()
+                .get("dataSource");
+    }
+
+    @Test
+    void aNamedPoolNameIsCarried() {
+        assertThat(connectionNamed(Optional.of("orders-db")).poolName()).isEqualTo("orders-db");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"HikariPool-1", "HikariPool-12"})
+    void aGeneratedPoolNameIsNull(String generated) {
+        assertThat(connectionNamed(Optional.of(generated)).poolName()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"HikariPool-1-extra", "my-HikariPool-1"})
+    void aNameThatOnlyContainsAGeneratedOneIsCarried(String named) {
+        assertThat(connectionNamed(Optional.of(named)).poolName()).isEqualTo(named);
+    }
+
+    @Test
+    void noPoolNameWithoutHikari() {
+        assertThat(connectionNamed(Optional.empty()).poolName()).isNull();
     }
 
     @Test
@@ -30,6 +64,7 @@ class DataSourceConnectionsTest {
                         .get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
                         "dataSource",
+                        null,
                         "POSTGRESQL",
                         List.of(new HealthConnection.Host("pg.internal", 5432)),
                         "thunderlytics",
@@ -57,7 +92,12 @@ class DataSourceConnectionsTest {
     void aMySqlUserInfoBeforeTheFirstHostIsLeftOut(String url, String hostname, String database) {
         assertThat(connectionsOf(url).get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", "MYSQL", List.of(new HealthConnection.Host(hostname, 3306)), database, null));
+                        "dataSource",
+                        null,
+                        "MYSQL",
+                        List.of(new HealthConnection.Host(hostname, 3306)),
+                        database,
+                        null));
     }
 
     @ParameterizedTest
@@ -71,6 +111,7 @@ class DataSourceConnectionsTest {
         assertThat(connectionsOf(url).get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
                         "dataSource",
+                        null,
                         "MYSQL",
                         List.of(
                                 new HealthConnection.Host(firstHostname, firstPort),
@@ -83,13 +124,18 @@ class DataSourceConnectionsTest {
     void aUserInfoBeforeNoHostNamesTheDefaultHost() {
         assertThat(connectionsOf("jdbc:mysql://ZUSR:S3Cx@/shop").get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", "MYSQL", List.of(new HealthConnection.Host("localhost", 3306)), "shop", null));
+                        "dataSource",
+                        null,
+                        "MYSQL",
+                        List.of(new HealthConnection.Host("localhost", 3306)),
+                        "shop",
+                        null));
     }
 
     @Test
     void aDoubleSlashInAFilePathStartsNoUserInfo() {
         assertThat(connectionsOf("jdbc:h2:./data//shop;INIT=SET @x=1").get("dataSource"))
-                .isEqualTo(new DataSourceConnection("dataSource", "H2", List.of(), "./data//shop", null));
+                .isEqualTo(new DataSourceConnection("dataSource", null, "H2", List.of(), "./data//shop", null));
     }
 
     @ParameterizedTest
@@ -133,7 +179,7 @@ class DataSourceConnectionsTest {
     void anOracleUserAndPasswordAreLeftOut(String url, String database) {
         assertThat(connectionsOf(url).get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", "ORACLE", List.of(new HealthConnection.Host("db", 1521)), database, null));
+                        "dataSource", null, "ORACLE", List.of(new HealthConnection.Host("db", 1521)), database, null));
     }
 
     @ParameterizedTest
@@ -299,7 +345,7 @@ class DataSourceConnectionsTest {
     void aUrlWithOtherPropertiesIsDescribed(String url, String product, int port) {
         assertThat(connectionsOf(url).get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", product, List.of(new HealthConnection.Host("db", port)), "shop", null));
+                        "dataSource", null, product, List.of(new HealthConnection.Host("db", port)), "shop", null));
     }
 
     @ParameterizedTest
@@ -310,7 +356,7 @@ class DataSourceConnectionsTest {
     void onlyASqlServerUrlNamesAnInstance(String url, String product, String hostname, int port) {
         assertThat(connectionsOf(url).get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", product, List.of(new HealthConnection.Host(hostname, port)), "shop", null));
+                        "dataSource", null, product, List.of(new HealthConnection.Host(hostname, port)), "shop", null));
     }
 
     @ParameterizedTest
@@ -324,7 +370,7 @@ class DataSourceConnectionsTest {
     void describesAnOracleThinUrlByTheHostAfterItsAt(String url, String database) {
         assertThat(connectionsOf(url).get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", "ORACLE", List.of(new HealthConnection.Host("db", 1521)), database, null));
+                        "dataSource", null, "ORACLE", List.of(new HealthConnection.Host("db", 1521)), database, null));
     }
 
     @ParameterizedTest
@@ -405,7 +451,7 @@ class DataSourceConnectionsTest {
     void namesADatabaseTheDriverSpellsInAnotherCase() {
         assertThat(connectionsOf("jdbc:hsqldb:hsql://db/Shop").get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", "HSQLDB", List.of(new HealthConnection.Host("db", 9001)), "shop", null));
+                        "dataSource", null, "HSQLDB", List.of(new HealthConnection.Host("db", 9001)), "shop", null));
     }
 
     @ParameterizedTest
@@ -444,14 +490,19 @@ class DataSourceConnectionsTest {
     void namesTheHomeDirectoryDatabaseOfAnH2Server() {
         assertThat(connectionsOf("jdbc:h2:tcp://localhost:9092/~/shop").get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", "H2", List.of(new HealthConnection.Host("localhost", 9092)), "~/shop", null));
+                        "dataSource",
+                        null,
+                        "H2",
+                        List.of(new HealthConnection.Host("localhost", 9092)),
+                        "~/shop",
+                        null));
     }
 
     @Test
     void aUrlWithoutADatabaseNamesAnEmptyOne() {
         assertThat(connectionsOf("jdbc:postgresql://db/").get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", "POSTGRESQL", List.of(new HealthConnection.Host("db", 5432)), "", null));
+                        "dataSource", null, "POSTGRESQL", List.of(new HealthConnection.Host("db", 5432)), "", null));
     }
 
     @Test
@@ -469,7 +520,12 @@ class DataSourceConnectionsTest {
         assertThat(connectionsOf("jdbc:sqlserver://db\\SQLEXPRESS;databaseName=x")
                         .get("dataSource"))
                 .isEqualTo(new DataSourceConnection(
-                        "dataSource", "SQLSERVER", List.of(new HealthConnection.Host("db", null)), "x", "SQLEXPRESS"));
+                        "dataSource",
+                        null,
+                        "SQLSERVER",
+                        List.of(new HealthConnection.Host("db", null)),
+                        "x",
+                        "SQLEXPRESS"));
     }
 
     @Test
@@ -524,7 +580,8 @@ class DataSourceConnectionsTest {
 
     @Test
     void describesTheDbComponent() {
-        HealthConnectionSource source = new DataSourceConnections(Map.of(), dataSource -> Optional.empty());
+        HealthConnectionSource source =
+                new DataSourceConnections(Map.of(), dataSource -> Optional.empty(), dataSource -> Optional.empty());
 
         assertThat(source.component()).isEqualTo("db");
     }

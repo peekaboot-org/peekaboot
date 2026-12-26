@@ -246,6 +246,11 @@ public final class DbSpans {
         return system == null || RELATIONAL_SYSTEMS.contains(system.toLowerCase(Locale.ROOT));
     }
 
+    /** A pool name Hikari made up ({@code HikariPool-1}), which says nothing about the pool. */
+    public static boolean isGeneratedPoolName(String name) {
+        return GENERATED_POOL_NAME.matcher(name).matches();
+    }
+
     /**
      * The Hikari pool name, else datasource-proxy's datasource name; null when neither is tagged,
      * as without a tag map. A pool name Hikari generated ({@code HikariPool-1}) names nothing, so it
@@ -256,7 +261,7 @@ public final class DbSpans {
             return null;
         }
         String pool = tags.get("jdbc.datasource.pool");
-        if (pool != null && !GENERATED_POOL_NAME.matcher(pool).matches()) {
+        if (pool != null && !isGeneratedPoolName(pool)) {
             return pool;
         }
         return tags.get("jdbc.datasource.name");

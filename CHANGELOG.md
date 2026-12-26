@@ -19,6 +19,10 @@
   its call and pass the starter's beans. One that declares its own `HealthReportService` must pass
   the context's `HealthCallHistory` bean, or the history endpoints and the Health tab stay empty.
   For `sqlStudio`, pass `true` where the application serves SQL Studio.
+- **`DataSourceConnection` takes `poolName`, and `DataSourceConnections` a pool-name function.**
+  `DataSourceConnection` gains `poolName` after `dataSource`, and `DataSourceConnections` takes the
+  function that names a DataSource's pool as its third argument. An application that creates either
+  itself must change its call. A client that rejects unknown keys must accept `poolName`.
 - **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
   component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
   `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
@@ -55,6 +59,8 @@
 
 ### New
 
+- **Each DataSource in `/peekaboot/api/health` names its pool.** Its `connection` has a `poolName`,
+  `null` where the name is unknown or HikariCP generated it (`HikariPool-1`).
 - **A connection held while nothing uses it is flagged as `CONNECTION_HELD`.** The warning sits on a
   JDBC connection span that sat unused for at least `peekaboot.tracing.held-connection-threshold` at
   a stretch while the application held it. The default is `100ms`, a bare number is milliseconds,

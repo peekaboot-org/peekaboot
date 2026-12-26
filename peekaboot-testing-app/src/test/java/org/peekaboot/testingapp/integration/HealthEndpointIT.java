@@ -91,6 +91,15 @@ class HealthEndpointIT extends TestingAppITBase {
     }
 
     @Test
+    void eachDataSourceNamesItsPool() {
+        JsonNode databases = contract.fetch(HEALTH).json().at("/components/db/components");
+
+        assertThat(databases.at("/dataSource/connection/poolName").asString()).isEqualTo("orders-db");
+        assertThat(databases.at("/inventoryDataSource/connection/poolName").asString())
+                .isEqualTo("inventory-db");
+    }
+
+    @Test
     void aFailureMessageIsMaskedAndCountedInsideTheWindow() {
         traces.getAndAwaitComplete(DigestFixtureController.PATH + "?tag=" + SECRET_URL);
 

@@ -2132,9 +2132,10 @@
         "type": "object",
         "description": "The target of a DataSource. A user and password before the first host are left out. Where the driver refuses them there, as PostgreSQL's does, the DataSource has none. A DataSource has none where its JDBC URL has a property whose name contains `user`, `uid`, `pwd`, `pass`, `secret` or `token` or that Peekaboot masks as a secret, or holds a character outside ASCII, an `&` in a SQL Server URL, any other `@` after its `//`, an `@` and a `\\` together in its first host, a `{` or a `%`, text after an Oracle descriptor, a host that is no plain host name or IP literal, or a database or instance with a character other than a letter, digit, `.`, `_`, `$`, `~`, `-` or `/`.",
         "additionalProperties": false,
-        "required": ["dataSource", "product", "hosts", "database", "instance"],
+        "required": ["dataSource", "poolName", "product", "hosts", "database", "instance"],
         "properties": {
           "dataSource": {"type": "string", "description": "The DataSource bean's name."},
+          "poolName": {"type": ["string", "null"], "description": "The connection pool's name. `null` where HikariCP generated it (`HikariPool-1`) and where the DataSource is no HikariCP pool."},
           "product": {"type": "string", "description": "The product the JDBC URL names, as a constant such as `POSTGRESQL`."},
           "hosts": {"type": "array", "items": {"$ref": "#/components/schemas/HealthConnection.Host"}},
           "database": {"type": ["string", "null"]},

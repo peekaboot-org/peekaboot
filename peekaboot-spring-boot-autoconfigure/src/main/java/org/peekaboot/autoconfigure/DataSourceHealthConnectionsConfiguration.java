@@ -22,7 +22,8 @@ class DataSourceHealthConnectionsConfiguration {
     @Bean
     @ConditionalOnMissingBean(name = "peekabootDataSourceHealthConnections")
     public HealthConnectionSource peekabootDataSourceHealthConnections(ConfigurableListableBeanFactory beanFactory) {
+        HikariPoolInfo hikari = new HikariPoolInfo();
         return new DataSourceConnections(
-                ApplicationBeans.ofType(beanFactory, DataSource.class), new HikariPoolInfo()::jdbcUrlOf);
+                ApplicationBeans.ofType(beanFactory, DataSource.class), hikari::jdbcUrlOf, hikari::poolNameOf);
     }
 }

@@ -18,9 +18,9 @@ import org.peekaboot.backend.masking.MaskingEngine;
 class HealthComponentsTest {
 
     private static final DataSourceConnection SHOP =
-            new DataSourceConnection("dataSource", "POSTGRESQL", List.of(), "shop", null);
+            new DataSourceConnection("dataSource", null, "POSTGRESQL", List.of(), "shop", null);
     private static final DataSourceConnection INVENTORY =
-            new DataSourceConnection("inventory", "MYSQL", List.of(), "stock", null);
+            new DataSourceConnection("inventory", null, "MYSQL", List.of(), "stock", null);
     private static final RedisConnection REDIS = new RedisConnection(List.of(), 0);
 
     @Test
