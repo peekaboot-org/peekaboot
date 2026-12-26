@@ -570,7 +570,9 @@ class SpansTabIT extends TraceOverlayTestBase {
     void ganttSurvivesAHostPageWhoseCspForbidsInlineStyles() {
         List<String> cspViolations = new ArrayList<>();
         page.onConsoleMessage(message -> {
-            if (message.text().contains("Content Security Policy")) cspViolations.add(message.text());
+            if (message.text().contains("Content Security Policy")) {
+                cspViolations.add(message.text());
+            }
         });
         openPersonsPage();
         String traceId = toolbar.traceId();

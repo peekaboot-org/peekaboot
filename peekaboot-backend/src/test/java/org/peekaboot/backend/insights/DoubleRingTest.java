@@ -35,7 +35,9 @@ class DoubleRingTest {
     @Test
     void lastReturnsNewestNInChronologicalOrder() {
         DoubleRing ring = new DoubleRing(5);
-        for (int i = 1; i <= 5; i++) ring.add(i);
+        for (int i = 1; i <= 5; i++) {
+            ring.add(i);
+        }
         assertThat(ring.last(3)).containsExactly(3.0, 4.0, 5.0);
     }
 

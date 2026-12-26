@@ -758,7 +758,9 @@ class InsightsTabIT extends PlaywrightTestBase {
     void aStreamThatDiedDuringAFailedInitDoesNotMakeTheRetryResyncOnItsFirstOpen() {
         List<String> initFailures = new ArrayList<>();
         page.onConsoleMessage(message -> {
-            if (message.text().contains("Insights tab failed to initialise")) initFailures.add(message.text());
+            if (message.text().contains("Insights tab failed to initialise")) {
+                initFailures.add(message.text());
+            }
         });
         Runnable releaseStream = interceptUntilReleased("**/api/insights/stream", Route::abort);
         Runnable releaseData = interceptUntilReleased("**/api/insights/data**", Route::abort);
@@ -771,7 +773,9 @@ class InsightsTabIT extends PlaywrightTestBase {
         releaseStream.run();
         List<String> markerLoads = new ArrayList<>();
         page.onRequest(request -> {
-            if (request.url().contains("/api/lifecycle/events")) markerLoads.add(request.url());
+            if (request.url().contains("/api/lifecycle/events")) {
+                markerLoads.add(request.url());
+            }
         });
 
         page.click("#overview-tab-btn");
@@ -844,7 +848,9 @@ class InsightsTabIT extends PlaywrightTestBase {
         recordEventSources();
         List<String> configAnswers = new ArrayList<>();
         page.onRequestFinished(request -> {
-            if (request.url().endsWith("/api/insights/config")) configAnswers.add(request.url());
+            if (request.url().endsWith("/api/insights/config")) {
+                configAnswers.add(request.url());
+            }
         });
         ParkedRequest tabRequest = parkFirst("**/api/insights/config");
         page.navigate(dashboardUrl("#insights"));
