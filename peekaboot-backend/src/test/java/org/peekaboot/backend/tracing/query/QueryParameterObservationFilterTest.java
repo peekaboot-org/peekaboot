@@ -44,6 +44,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.testsupport.RecordingObservations;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
+import org.peekaboot.testsupport.ResultSets;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 
@@ -228,7 +229,7 @@ class QueryParameterObservationFilterTest {
             select.setTime(3, new Time(instant), calendar);
             select.setTimestamp(4, null, calendar);
             try (ResultSet row = select.executeQuery()) {
-                row.next();
+                ResultSets.assertHasRow(row);
                 stored = List.of(
                         "'" + row.getObject(1, LocalDateTime.class) + note,
                         "'" + row.getObject(2, LocalDate.class) + note,

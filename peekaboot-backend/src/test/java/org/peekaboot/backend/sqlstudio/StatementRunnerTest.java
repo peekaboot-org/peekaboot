@@ -48,6 +48,7 @@ import org.peekaboot.backend.sqlstudio.RunResult.Cell;
 import org.peekaboot.backend.sqlstudio.RunResult.Column;
 import org.peekaboot.backend.sqlstudio.RunResult.Outcome;
 import org.peekaboot.testsupport.LogCapture;
+import org.peekaboot.testsupport.ResultSets;
 import org.peekaboot.testsupport.SettledHikariDataSource;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 
@@ -725,7 +726,7 @@ class StatementRunnerTest {
         try (Connection connection = database.getConnection();
                 Statement statement = connection.createStatement();
                 ResultSet result = statement.executeQuery("select count(*) from t")) {
-            result.next();
+            ResultSets.assertHasRow(result);
             return result.getInt(1);
         }
     }

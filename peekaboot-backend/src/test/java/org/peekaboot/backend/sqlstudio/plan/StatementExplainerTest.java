@@ -31,6 +31,7 @@ import org.peekaboot.backend.sqlstudio.StudioBusyException;
 import org.peekaboot.backend.sqlstudio.StudioConnection;
 import org.peekaboot.backend.sqlstudio.StudioConnections;
 import org.peekaboot.testsupport.LogCapture;
+import org.peekaboot.testsupport.ResultSets;
 
 class StatementExplainerTest {
 
@@ -250,7 +251,7 @@ class StatementExplainerTest {
         try (Connection connection = database.getConnection();
                 Statement statement = connection.createStatement();
                 ResultSet result = statement.executeQuery("select count(*) from t")) {
-            result.next();
+            ResultSets.assertHasRow(result);
             return result.getInt(1);
         }
     }

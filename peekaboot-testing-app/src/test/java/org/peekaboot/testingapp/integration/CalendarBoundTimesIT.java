@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.tracing.query.QueryParameterObservationFilter;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
+import org.peekaboot.testsupport.ResultSets;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -120,7 +121,7 @@ class CalendarBoundTimesIT {
                         proxied.prepareStatement("select count(*) from moments where " + column + " = ?")) {
             select.setTimestamp(1, MOMENT, calendar);
             try (ResultSet count = select.executeQuery()) {
-                count.next();
+                ResultSets.assertHasRow(count);
                 assertThat(count.getInt(1)).isOne();
             }
         }
@@ -132,7 +133,7 @@ class CalendarBoundTimesIT {
     private int rowsWhere(String condition) throws SQLException {
         try (Statement statement = connection.createStatement();
                 ResultSet count = statement.executeQuery("select count(*) from moments where " + condition)) {
-            count.next();
+            ResultSets.assertHasRow(count);
             return count.getInt(1);
         }
     }

@@ -66,6 +66,7 @@ import org.peekaboot.backend.sqlstudio.plan.StatementExplainer;
 import org.peekaboot.backend.sqlstudio.plan.StatementPlan;
 import org.peekaboot.backend.sqlstudio.web.StudioDataSources;
 import org.peekaboot.testsupport.LogCapture;
+import org.peekaboot.testsupport.ResultSets;
 import org.peekaboot.testsupport.SettledHikariDataSource;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.testcontainers.containers.JdbcDatabaseContainer;
@@ -737,7 +738,7 @@ class SqlStudioDatabasesIT {
             for (String column : List.of("plain", "zoned")) {
                 try (ResultSet found =
                         statement.executeQuery("select count(*) from moments where " + column + " = '" + clock + "'")) {
-                    found.next();
+                    ResultSets.assertHasRow(found);
                     assertThat(found.getInt(1)).as(column).isOne();
                 }
             }
@@ -1203,7 +1204,7 @@ class SqlStudioDatabasesIT {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement();
                 ResultSet result = statement.executeQuery("select @@session.explain_json_format_version")) {
-            assertThat(result.next()).isTrue();
+            ResultSets.assertHasRow(result);
             return result.getString(1);
         }
     }

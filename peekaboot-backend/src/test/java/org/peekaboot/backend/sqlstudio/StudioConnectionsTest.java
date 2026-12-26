@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
 import org.peekaboot.testsupport.LogCapture;
 import org.peekaboot.testsupport.ReducedClassPath;
+import org.peekaboot.testsupport.ResultSets;
 import org.peekaboot.testsupport.SettledHikariDataSource;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.LazyConnectionDataSourceProxy;
@@ -495,7 +496,7 @@ class StudioConnectionsTest {
     private static @Nullable Integer queryInt(Connection connection, String sql) throws SQLException {
         try (Statement statement = connection.createStatement();
                 ResultSet result = statement.executeQuery(sql)) {
-            result.next();
+            ResultSets.assertHasRow(result);
             return result.getObject(1, Integer.class);
         }
     }

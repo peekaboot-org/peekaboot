@@ -3,7 +3,7 @@
 Shared test helpers for the sibling modules' test suites. It builds with the rest of the
 reactor and is never published, so nothing an application depends on comes from here.
 
-It holds five classes (`org.peekaboot.testsupport`):
+It holds six classes (`org.peekaboot.testsupport`):
 
 - `LogCapture`, the logback `ListAppender` wrapper that `peekaboot-backend`,
   `peekaboot-spring-boot-autoconfigure` and `peekaboot-testing-app` tests use to assert on
@@ -21,6 +21,9 @@ It holds five classes (`org.peekaboot.testsupport`):
   optional library use it.
 - `SettledHikariDataSource`, a Hikari pool for tests that evict a connection and close the pool
   right after. The plain pool can lock itself up for ten seconds there and then prints a WARN.
+- `ResultSets`, whose `assertHasRow` moves to the next row and fails when there is none. Tests use
+  it instead of `assertThat(rs.next()).isTrue()`, which PMD's `CheckResultSet` rejects
+  ([pmd#5209](https://github.com/pmd/pmd/issues/5209)).
 
 Its resources hold `sql-studio/*-plan.json`, SQL Studio's answers to an explain. The dashboard's
 tests in `peekaboot-testing-app` show them, and `DashboardPlansTest` in `peekaboot-backend` reads

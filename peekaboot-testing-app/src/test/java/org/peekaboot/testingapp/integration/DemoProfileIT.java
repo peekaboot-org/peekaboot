@@ -34,6 +34,7 @@ import org.peekaboot.testingapp.TestingApp;
 import org.peekaboot.testingapp.demo.DemoDataReset;
 import org.peekaboot.testingapp.order.NewOrder;
 import org.peekaboot.testsupport.LogCapture;
+import org.peekaboot.testsupport.ResultSets;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -516,7 +517,7 @@ class DemoProfileIT {
                     ResultSet inserted = statement.executeQuery(
                             "INSERT INTO customer_order (reference, customer_id, status, placed_at)"
                                     + " VALUES ('DEMO-IT-IN-FLIGHT', 1, 'PLACED', now()) RETURNING id")) {
-                inserted.next();
+                ResultSets.assertHasRow(inserted);
                 orderId = inserted.getLong(1);
             }
 

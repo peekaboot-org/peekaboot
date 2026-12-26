@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.peekaboot.testingapp.TestingApp;
+import org.peekaboot.testsupport.ResultSets;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -61,7 +62,7 @@ class SqlStudioShutdownIT {
                     .isEqualTo("The statement was cancelled because the application is shutting down.");
             assertThat(problem.path("cancelled").asBoolean()).isTrue();
             try (ResultSet kept = look.executeQuery("select id from kept")) {
-                assertThat(kept.next()).isTrue();
+                ResultSets.assertHasRow(kept);
                 assertThat(kept.getInt(1)).isEqualTo(1);
             }
         }
