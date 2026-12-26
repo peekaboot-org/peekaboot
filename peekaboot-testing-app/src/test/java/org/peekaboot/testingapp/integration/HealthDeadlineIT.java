@@ -126,7 +126,7 @@ class HealthDeadlineIT extends TestingAppITBase {
         assertThat(answer.json().at("/components/observed/status").asString()).isEqualTo("UP");
         assertThat(hungLines(DID_NOT_ANSWER)).hasSize(1);
         assertThat(healthLog.events())
-                .filteredOn(event -> event.getFormattedMessage().equals(DID_NOT_ANSWER))
+                .filteredOn(event -> DID_NOT_ANSWER.equals(event.getFormattedMessage()))
                 .extracting(ILoggingEvent::getLevel)
                 .containsExactly(Level.WARN);
     }

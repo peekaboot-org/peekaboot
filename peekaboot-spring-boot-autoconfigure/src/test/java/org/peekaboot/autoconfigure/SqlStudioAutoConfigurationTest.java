@@ -253,7 +253,7 @@ class SqlStudioAutoConfigurationTest {
                             .isEqualTo(401);
                     assertThat(answer(context, select(path, "same-origin").headers(signIn))
                                     .getStatus())
-                            .isEqualTo(path.equals(RUN) ? 200 : 403);
+                            .isEqualTo(RUN.equals(path) ? 200 : 403);
                     assertThat(answer(context, select(path, "cross-site").headers(signIn))
                                     .getStatus())
                             .isEqualTo(403);

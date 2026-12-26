@@ -493,10 +493,10 @@ class ApplicationReadyListenerTest {
         return Stream.of(report.split("\n", -1))
                 .filter(line -> !line.startsWith(" Process Tree: "))
                 .map(line -> {
-                    if (line.equals(BannerFrame.SEPARATOR)) {
+                    if (BannerFrame.SEPARATOR.equals(line)) {
                         return "=";
                     }
-                    if (line.equals(BannerFrame.LINE)) {
+                    if (BannerFrame.LINE.equals(line)) {
                         return "-";
                     }
                     return line.startsWith(" ::")

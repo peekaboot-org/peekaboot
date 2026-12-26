@@ -29,7 +29,7 @@ class LoggersMapperTest {
         assertThat(result.totalCount()).isEqualTo(3);
 
         LoggerGroup exampleGroup = result.packages().stream()
-                .filter(g -> g.packageName().equals("com.example"))
+                .filter(g -> "com.example".equals(g.packageName()))
                 .findFirst()
                 .orElseThrow();
         assertThat(exampleGroup.loggers())
@@ -52,14 +52,14 @@ class LoggersMapperTest {
         assertThat(result.totalCount()).isEqualTo(2);
 
         LoggerInfo foo = result.packages().get(0).loggers().stream()
-                .filter(l -> l.name().equals("com.example.Foo"))
+                .filter(l -> "com.example.Foo".equals(l.name()))
                 .findFirst()
                 .orElseThrow();
         assertThat(foo.configuredLevel()).isEqualTo("DEBUG");
         assertThat(foo.effectiveLevel()).isEqualTo("INFO");
 
         LoggerInfo bar = result.packages().get(0).loggers().stream()
-                .filter(l -> l.name().equals("com.example.Bar"))
+                .filter(l -> "com.example.Bar".equals(l.name()))
                 .findFirst()
                 .orElseThrow();
         assertThat(bar.configuredLevel()).isNull();

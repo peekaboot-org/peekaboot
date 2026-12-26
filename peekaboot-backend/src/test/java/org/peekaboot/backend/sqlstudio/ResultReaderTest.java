@@ -162,7 +162,7 @@ class ResultReaderTest {
     private static ResultSet refusingBlobs(ResultSet result) {
         return (ResultSet) Proxy.newProxyInstance(
                 ResultSet.class.getClassLoader(), new Class<?>[] {ResultSet.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("getBlob")) {
+                    if ("getBlob".equals(method.getName())) {
                         throw new SQLFeatureNotSupportedException();
                     }
                     try {

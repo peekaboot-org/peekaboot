@@ -286,8 +286,7 @@ class ToolbarIT extends PlaywrightTestBase {
         // waitForConsoleMessage blocks until the warning fires (or times out), giving
         // positive proof the rejection was handled rather than merely not-yet-observed.
         page.waitForConsoleMessage(
-                new Page.WaitForConsoleMessageOptions()
-                        .setPredicate(msg -> msg.type().equals("warning")),
+                new Page.WaitForConsoleMessageOptions().setPredicate(msg -> "warning".equals(msg.type())),
                 () -> toolbar.click(".pk-toolbar"));
 
         assertThat(pageErrors).isEmpty();
@@ -297,8 +296,7 @@ class ToolbarIT extends PlaywrightTestBase {
         // produce its own warning, rather than the listener having wedged or detached
         // itself after the first rejection.
         page.waitForConsoleMessage(
-                new Page.WaitForConsoleMessageOptions()
-                        .setPredicate(msg -> msg.type().equals("warning")),
+                new Page.WaitForConsoleMessageOptions().setPredicate(msg -> "warning".equals(msg.type())),
                 () -> toolbar.click(".pk-toolbar"));
 
         assertThat(pageErrors).isEmpty();

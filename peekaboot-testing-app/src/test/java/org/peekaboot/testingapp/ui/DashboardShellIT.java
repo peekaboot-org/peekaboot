@@ -173,7 +173,7 @@ class DashboardShellIT extends PlaywrightTestBase {
         page.waitForConsoleMessage(
                 new Page.WaitForConsoleMessageOptions()
                         .setPredicate(msg ->
-                                msg.type().equals("warning") && msg.text().contains("resync"))
+                                "warning".equals(msg.type()) && msg.text().contains("resync"))
                         .setTimeout(15_000),
                 () -> page.unroute("**/api/insights/stream"));
 

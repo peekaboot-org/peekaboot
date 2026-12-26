@@ -222,7 +222,7 @@ class OverviewMachineIT extends PlaywrightTestBase {
         // one where a family is absent) and keep the roving tabindex on the selection
         boolean bothFamilies =
                 !family(addresses, false).isEmpty() && !family(addresses, true).isEmpty();
-        String nextFamily = bothFamilies ? (defaultFamily.equals("ipv4") ? "ipv6" : "ipv4") : defaultFamily;
+        String nextFamily = bothFamilies ? ("ipv4".equals(defaultFamily) ? "ipv6" : "ipv4") : defaultFamily;
         page.focus(defaultButton);
         page.keyboard().press("ArrowRight");
         assertThat(page.evaluate("() => document.activeElement.dataset.tab")).isEqualTo(nextFamily);

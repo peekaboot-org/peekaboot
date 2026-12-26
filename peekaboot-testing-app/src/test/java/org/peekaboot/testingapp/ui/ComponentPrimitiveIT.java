@@ -354,7 +354,7 @@ class ComponentPrimitiveIT extends PlaywrightTestBase {
                 // the fade is the fill itself, or the ink of a background bar's stripes
                 String image = backgroundImage(bar);
                 String fadedColour;
-                if (type.equals("background")) {
+                if ("background".equals(type)) {
                     Matcher stripes = Pattern.compile(
                                     "^repeating-linear-gradient\\(135deg, (color\\([^)]*\\)|rgba?\\([^)]*\\))")
                             .matcher(image);

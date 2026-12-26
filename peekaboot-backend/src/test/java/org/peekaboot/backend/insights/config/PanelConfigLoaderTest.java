@@ -89,7 +89,7 @@ class PanelConfigLoaderTest {
     @Test
     void theShippedCpuSeriesReadsCpuTimeAsUtilization() {
         SeriesDef process = panelNamed(PanelConfigLoader.load(shippedDefaults), "cpu").series().stream()
-                .filter(series -> series.id().equals("process"))
+                .filter(series -> "process".equals(series.id()))
                 .findFirst()
                 .orElseThrow();
 

@@ -75,7 +75,7 @@ class RuntimeDependencyAllowListTest {
         List<String> importedBoms = new ArrayList<>();
         Set<String> pinnedByTheRootPom = new LinkedHashSet<>();
         for (Node dependency : nodes(rootPom, "/project/dependencyManagement/dependencies/dependency")) {
-            if (xpathText(dependency, "scope").equals("import")) {
+            if ("import".equals(xpathText(dependency, "scope"))) {
                 importedBoms.add(coordinate(dependency));
             } else {
                 pinnedByTheRootPom.add(coordinate(dependency));
@@ -107,9 +107,8 @@ class RuntimeDependencyAllowListTest {
 
     /** central-publishing-maven-plugin honours skipPublishing, the deploy plugin maven.deploy.skip. */
     private boolean isPublished(Document modulePom) {
-        return !xpathText(modulePom, "/project/properties/skipPublishing").equals("true")
-                && !xpathText(modulePom, "/project/properties/maven.deploy.skip")
-                        .equals("true");
+        return !"true".equals(xpathText(modulePom, "/project/properties/skipPublishing"))
+                && !"true".equals(xpathText(modulePom, "/project/properties/maven.deploy.skip"));
     }
 
     private String coordinate(Node dependency) {

@@ -71,7 +71,7 @@ class StarterOptionalDependencyContractTest {
 
     private static Set<String> optionalDependenciesOf(String module) throws IOException {
         return elements(pom(reactorRoot().resolve(module).resolve("pom.xml")).getElementsByTagName("dependency"))
-                .filter(dependency -> xpathText(dependency, "optional").equals("true"))
+                .filter(dependency -> "true".equals(xpathText(dependency, "optional")))
                 .map(dependency -> xpathText(dependency, "groupId") + ":" + xpathText(dependency, "artifactId"))
                 .collect(Collectors.toCollection(TreeSet::new));
     }

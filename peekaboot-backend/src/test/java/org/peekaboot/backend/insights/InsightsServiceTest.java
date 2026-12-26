@@ -54,7 +54,7 @@ class InsightsServiceTest {
     @Test
     void theHttpLatencyPanelChartsItsSeriesInMillis() {
         InsightsConfigResponse.Panel latency = service.config().panels().stream()
-                .filter(panel -> panel.id().equals("http-latency"))
+                .filter(panel -> "http-latency".equals(panel.id()))
                 .findFirst()
                 .orElseThrow();
 
@@ -68,7 +68,7 @@ class InsightsServiceTest {
     @Test
     void theGcPanelIsChartedAsBarsBehindALine() {
         assertThat(service.config().panels())
-                .filteredOn(panel -> panel.id().equals("gc"))
+                .filteredOn(panel -> "gc".equals(panel.id()))
                 .singleElement()
                 .extracting(InsightsConfigResponse.Panel::chart)
                 .isEqualTo(Chart.BARS_LINE);

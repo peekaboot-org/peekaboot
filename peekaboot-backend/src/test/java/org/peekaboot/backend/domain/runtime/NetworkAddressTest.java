@@ -84,7 +84,7 @@ class NetworkAddressTest {
     void aLookupMissingTheBudgetRendersWithoutAHostname() {
         Signals signals = new Signals(
                 () -> List.of(new Nic(true, List.of(ip("10.1.2.3"), ip("192.168.0.7")))),
-                address -> address.getHostAddress().equals("10.1.2.3") ? "fast-host" : stalled(),
+                address -> "10.1.2.3".equals(address.getHostAddress()) ? "fast-host" : stalled(),
                 Duration.ofMillis(200));
 
         assertThat(NetworkAddress.discover(signals))

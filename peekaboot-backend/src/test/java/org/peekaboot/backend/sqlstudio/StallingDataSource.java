@@ -85,17 +85,17 @@ final class StallingDataSource extends DelegatingDataSource {
         public @Nullable Object invoke(Object proxy, Method method, Object @Nullable [] args) throws Throwable {
             String name = method.getName();
             calls.add(name);
-            if (name.equals("close") && stalling) {
+            if ("close".equals(name) && stalling) {
                 // a driver's close waits for the running statement
                 aborted.await();
             }
-            if (name.equals("abort") || name.equals("close")) {
+            if ("abort".equals(name) || "close".equals(name)) {
                 open.remove(h2);
                 h2.close();
                 aborted.countDown();
                 return null;
             }
-            if (aborted.getCount() == 0 && !name.equals("isClosed") && method.getDeclaringClass() != Object.class) {
+            if (aborted.getCount() == 0 && !"isClosed".equals(name) && method.getDeclaringClass() != Object.class) {
                 throw new SQLException("connection closed", "08003");
             }
             Object answer = StallingDataSource.invoke(h2, method, args);

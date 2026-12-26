@@ -166,7 +166,7 @@ class TraceTreeMapperShapeTest extends TraceTreeMapperTestBase {
         assertThat(result.rootSpan().spanId()).isEqualTo("root");
         assertThat(result.rootSpan().children()).extracting(SpanNode::spanId).contains("orphan");
         SpanNode orphanNode = result.rootSpan().children().stream()
-                .filter(c -> c.spanId().equals("orphan"))
+                .filter(c -> "orphan".equals(c.spanId()))
                 .findFirst()
                 .orElseThrow();
         assertThat(orphanNode.children()).extracting(SpanNode::spanId).containsExactly("orphan-child");

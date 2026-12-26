@@ -159,7 +159,7 @@ class ApiDocumentRecordsTest {
     private static void assertValuesHold(String at, JsonNode schema, JavaType type, boolean branch) {
         if (type.isEnumType()) {
             assertEnumValuesHold(at, schema, type, branch);
-        } else if (schema.has("enum") && !at.equals(STAT_NAMES_AT)) {
+        } else if (schema.has("enum") && !STAT_NAMES_AT.equals(at)) {
             assertThat(VALUES_WITHOUT_AN_ENUM)
                     .as("%s lists values, and its type %s is no enum", at, type)
                     .contains(at);
@@ -212,7 +212,7 @@ class ApiDocumentRecordsTest {
         for (String step : steps.subList(1, steps.size())) {
             schema = schema.path(step);
             if (type != null) {
-                type = step.equals("propertyNames") ? type.getKeyType() : type.getContentType();
+                type = "propertyNames".equals(step) ? type.getKeyType() : type.getContentType();
             }
         }
         return new Location(schema, type);

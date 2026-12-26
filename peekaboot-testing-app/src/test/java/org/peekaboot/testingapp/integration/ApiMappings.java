@@ -61,6 +61,6 @@ final class ApiMappings {
     }
 
     private static boolean isApiPath(String pattern) {
-        return pattern.equals(API) || (pattern.startsWith(API + "/") && !pattern.startsWith(SQL_STUDIO_PREFIX));
+        return API.equals(pattern) || (pattern.startsWith(API + "/") && !pattern.startsWith(SQL_STUDIO_PREFIX));
     }
 }

@@ -250,7 +250,7 @@ class StudioConnectionsTest {
         createTable();
         DataSource dataSource = ProxyDataSourceBuilder.create(primary)
                 .beforeMethod(context -> {
-                    if (context.getMethod().getName().equals("rollback")) {
+                    if ("rollback".equals(context.getMethod().getName())) {
                         throw new IllegalStateException("listener failed");
                     }
                 })

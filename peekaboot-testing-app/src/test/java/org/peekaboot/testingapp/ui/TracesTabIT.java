@@ -981,7 +981,7 @@ class TracesTabIT extends PlaywrightTestBase {
         assertThat(duration.textContent()).isEqualTo("1.50s");
 
         page.selectOption("#locale-select", "de-DE");
-        page.waitForCondition(() -> !duration.textContent().equals("1.50s"));
+        page.waitForCondition(() -> !"1.50s".equals(duration.textContent()));
 
         assertThat(duration.textContent()).isEqualTo("1,50s");
         dashboard.openListedTrace(traceId);

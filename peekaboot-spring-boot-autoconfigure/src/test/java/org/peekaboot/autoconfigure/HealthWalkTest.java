@@ -88,7 +88,7 @@ class HealthWalkTest {
         }));
 
         HealthResponse response =
-                read(TEN_SECONDS, inline, member -> !member.equals("db/inventory"), StatusAggregator.getDefault());
+                read(TEN_SECONDS, inline, member -> !"db/inventory".equals(member), StatusAggregator.getDefault());
 
         assertThat(response.components().get("db").components()).containsOnlyKeys("primary");
         assertThat(inventoryCalls).hasValue(0);
@@ -341,7 +341,7 @@ class HealthWalkTest {
                         }))));
 
         HealthResponse response =
-                read(TEN_SECONDS, inline, member -> !member.equals("outer/inner/other"), StatusAggregator.getDefault());
+                read(TEN_SECONDS, inline, member -> !"outer/inner/other".equals(member), StatusAggregator.getDefault());
 
         ComponentDescriptor outer = response.components().get("outer");
         assertThat(outer.components().get("inner").components()).containsOnlyKeys("leaf");

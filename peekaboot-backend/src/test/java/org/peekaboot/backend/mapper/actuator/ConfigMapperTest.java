@@ -62,9 +62,9 @@ class ConfigMapperTest {
         ConfigInfo result = mapper.map(configprops, false);
 
         assertThat(result.groups().get(0).properties())
-                .anyMatch(p -> p.key().equals("password") && p.value().equals("******"));
+                .anyMatch(p -> "password".equals(p.key()) && "******".equals(p.value()));
         assertThat(result.groups().get(0).properties())
-                .anyMatch(p -> p.key().equals("username") && p.value().equals("admin"));
+                .anyMatch(p -> "username".equals(p.key()) && "admin".equals(p.value()));
     }
 
     // A URL parameter inside a property value is judged as a connection param, so a run-together name masks.

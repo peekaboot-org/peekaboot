@@ -480,7 +480,7 @@ class RunningStatementsTest {
     @Test
     void aDriverWithoutAbortIsReported() throws SQLException {
         Connection old = StallingDataSource.proxy(Connection.class, (_, method, args) -> {
-            if (method.getName().equals("abort")) {
+            if ("abort".equals(method.getName())) {
                 throw new AbstractMethodError();
             }
             return StallingDataSource.invoke(connection, method, args);
@@ -509,7 +509,7 @@ class RunningStatementsTest {
 
     private Statement abortable(CountDownLatch aborted) {
         Connection driver = StallingDataSource.proxy(Connection.class, (_, method, args) -> {
-            if (method.getName().equals("abort")) {
+            if ("abort".equals(method.getName())) {
                 aborted.countDown();
             }
             return StallingDataSource.invoke(connection, method, args);

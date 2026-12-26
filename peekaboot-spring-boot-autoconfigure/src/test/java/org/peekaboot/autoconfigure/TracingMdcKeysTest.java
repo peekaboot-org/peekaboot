@@ -43,7 +43,7 @@ class TracingMdcKeysTest {
 
     @Test
     void keepsTheDefaultsWhereBootHasNoMdcKeySetting() {
-        ClassLoader withoutMdcSettings = new FilteredClassLoader(name -> name.equals(TracingMdcKeys.BOOT_MDC_SETTINGS));
+        ClassLoader withoutMdcSettings = new FilteredClassLoader(name -> TracingMdcKeys.BOOT_MDC_SETTINGS.equals(name));
 
         assertThat(TracingMdcKeys.of(renamedKeys(), withoutMdcSettings)).isEqualTo(MdcKeys.DEFAULTS);
     }

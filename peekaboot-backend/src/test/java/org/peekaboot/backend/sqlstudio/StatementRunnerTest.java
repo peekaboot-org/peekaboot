@@ -94,7 +94,7 @@ class StatementRunnerTest {
     void aWarningHidesThePasswordOfAUrl() throws SQLException {
         SQLWarning warning = new SQLWarning("link to jdbc:postgresql://db/x?password=hush-1 is slow");
         warning.setNextWarning(new SQLWarning("null value eliminated"));
-        DataSource warns = interceptingStatements((name, answer) -> name.equals("getWarnings") ? warning : answer);
+        DataSource warns = interceptingStatements((name, answer) -> "getWarnings".equals(name) ? warning : answer);
 
         assertThat(runner.run("a", "db", warns, "select 1", false).warnings())
                 .containsExactly("link to jdbc:postgresql://db/x?password=****** is slow", "null value eliminated");
@@ -287,7 +287,7 @@ class StatementRunnerTest {
         List<Boolean> accepted = new CopyOnWriteArrayList<>();
         DataSource cancelling = ProxyDataSourceBuilder.create(pool)
                 .beforeMethod(context -> {
-                    if (context.getMethod().getName().equals("commit")) {
+                    if ("commit".equals(context.getMethod().getName())) {
                         accepted.add(running.cancel("a"));
                     }
                 })
@@ -649,7 +649,7 @@ class StatementRunnerTest {
 
     private DataSource failingAfterQuery(String sqlState) {
         return interceptingStatements((name, answer) -> {
-            if (name.equals("execute")) {
+            if ("execute".equals(name)) {
                 throw new SQLException("lost", sqlState);
             }
             return answer;
@@ -663,7 +663,7 @@ class StatementRunnerTest {
                 return intercepting(
                         Connection.class,
                         super.getConnection(),
-                        (method, answer) -> method.equals("createStatement")
+                        (method, answer) -> "createStatement".equals(method)
                                 ? intercepting(Statement.class, (Statement) answer, interceptor)
                                 : answer);
             }
@@ -677,11 +677,11 @@ class StatementRunnerTest {
                 return intercepting(
                         Connection.class,
                         super.getConnection(),
-                        (method, answer) -> method.equals("getMetaData")
+                        (method, answer) -> "getMetaData".equals(method)
                                 ? intercepting(
                                         DatabaseMetaData.class,
                                         (DatabaseMetaData) answer,
-                                        (name, value) -> name.equals("getURL") ? url : value)
+                                        (name, value) -> "getURL".equals(name) ? url : value)
                                 : answer);
             }
         };

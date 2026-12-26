@@ -68,7 +68,7 @@ class InsightsPanelsTest {
                 .contains("storage.heap")
                 .doesNotContain("storage.free", "storage.spare", "storage.used");
         assertThat(panels.panels())
-                .filteredOn(panel -> panel.id().equals("storage"))
+                .filteredOn(panel -> "storage".equals(panel.id()))
                 .flatExtracting(PanelDef::series)
                 .extracting(SeriesDef::id)
                 .containsExactly("heap");
@@ -81,12 +81,12 @@ class InsightsPanelsTest {
         InsightsPanels panels = InsightsPanels.load(new DefaultResourceLoader(), new InsightsProperties());
 
         assertThat(panels.series())
-                .filteredOn(series -> series.id().equals("cpu.process"))
+                .filteredOn(series -> "cpu.process".equals(series.id()))
                 .singleElement()
                 .extracting(SeriesDef::unit)
                 .isEqualTo(Unit.PERCENT);
         assertThat(panels.series())
-                .filteredOn(series -> series.id().equals("gc.max-pause"))
+                .filteredOn(series -> "gc.max-pause".equals(series.id()))
                 .singleElement()
                 .extracting(SeriesDef::unit)
                 .isEqualTo(Unit.MILLIS);

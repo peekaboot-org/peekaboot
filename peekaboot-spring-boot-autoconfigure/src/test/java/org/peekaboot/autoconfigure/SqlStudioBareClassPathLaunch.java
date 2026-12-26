@@ -31,7 +31,7 @@ public final class SqlStudioBareClassPathLaunch {
                     Assert.state(dataSources.contains("\"name\":\"orders\""), "the DataSource is not listed");
                     Assert.state(dataSources.contains("\"formatter\":false"), "a formatter without Hibernate");
                     Assert.state(
-                            answer(context, "/csrf").equals("{\"headerName\":null,\"token\":null}"),
+                            "{\"headerName\":null,\"token\":null}".equals(answer(context, "/csrf")),
                             "a token without Spring Security");
                 },
                 "peekaboot.enabled=true",
