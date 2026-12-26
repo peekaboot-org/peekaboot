@@ -48,7 +48,7 @@ class CpuinfoTest {
         // (physical id, core id) pair separates socket 0's core 0 from socket 1's
         StringBuilder cpuinfo = new StringBuilder();
         for (int processor = 0; processor < 8; processor++) {
-            cpuinfo.append(block(processor, processor / 4, (processor / 2) % 2, 2, 4));
+            cpuinfo.append(block(processor, processor / 4, processor / 2 % 2, 2, 4));
         }
         Path file = Files.writeString(dir.resolve("cpuinfo"), cpuinfo);
 

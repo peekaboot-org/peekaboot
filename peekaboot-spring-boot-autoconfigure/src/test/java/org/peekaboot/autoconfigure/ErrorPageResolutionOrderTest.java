@@ -170,7 +170,7 @@ class ErrorPageResolutionOrderTest {
 
         @Override
         public int getOrder() {
-            return Ordered.HIGHEST_PRECEDENCE + 1;
+            return HIGHEST_PRECEDENCE + 1;
         }
     }
 }

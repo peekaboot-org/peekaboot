@@ -80,8 +80,8 @@ class TraceWritePathBenchmark {
             foldTotalNanos += timeFoldOnInsertion(rawSpans, CAP);
         }
 
-        double baselineAvgMs = (baselineTotalNanos / (double) MEASURED_ITERATIONS) / 1_000_000.0;
-        double foldAvgMs = (foldTotalNanos / (double) MEASURED_ITERATIONS) / 1_000_000.0;
+        double baselineAvgMs = baselineTotalNanos / (double) MEASURED_ITERATIONS / 1_000_000.0;
+        double foldAvgMs = foldTotalNanos / (double) MEASURED_ITERATIONS / 1_000_000.0;
         double baselineNsPerSpan = baselineTotalNanos / (double) (MEASURED_ITERATIONS * rawSpans.size());
         double foldNsPerSpan = foldTotalNanos / (double) (MEASURED_ITERATIONS * rawSpans.size());
 

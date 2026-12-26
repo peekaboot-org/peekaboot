@@ -139,7 +139,7 @@ class DashboardCredentialsResolverTest {
     @Test
     void resolveReportsAnUnpersistedGenerationWhenTheFileCannotBeWritten(@TempDir Path dir) throws Exception {
         var blocker = dir.resolve("blocker");
-        java.nio.file.Files.writeString(blocker, "not a directory");
+        Files.writeString(blocker, "not a directory");
         var file = new CredentialsFile(blocker.resolve("security.properties"));
 
         try (LogCapture capture = LogCapture.attach(CredentialsFile.class)) {

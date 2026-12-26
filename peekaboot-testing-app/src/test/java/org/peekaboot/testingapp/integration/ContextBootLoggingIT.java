@@ -108,7 +108,7 @@ class ContextBootLoggingIT {
 
         @Override
         public int getOrder() {
-            return Ordered.HIGHEST_PRECEDENCE;
+            return HIGHEST_PRECEDENCE;
         }
     }
 }

@@ -472,7 +472,7 @@ class DbSpansTest {
                 .isFalse();
     }
 
-    private static org.peekaboot.backend.tracing.event.SpanData clientSpan(Map<String, String> tags) {
+    private static SpanData clientSpan(Map<String, String> tags) {
         return span("s1").kind(Span.Kind.CLIENT).tags(tags).build();
     }
 }
