@@ -1,5 +1,6 @@
 package org.peekaboot.fixtures;
 
+import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -37,7 +38,9 @@ public class LiteralStatementsFixtureController {
                 statement.addBatch("INSERT INTO literal_scratch VALUES (2, '" + SECRET_BATCH + "')");
                 statement.executeBatch();
             }
-            connection.prepareCall("{call CONCAT('" + SECRET_CALL + "', 42)}").execute();
+            try (CallableStatement call = connection.prepareCall("{call CONCAT('" + SECRET_CALL + "', 42)}")) {
+                call.execute();
+            }
             try (PreparedStatement prepared =
                     connection.prepareStatement("SELECT note FROM literal_scratch WHERE id = ?")) {
                 prepared.setInt(1, 1);

@@ -476,24 +476,30 @@ class JournalWriterTest {
     /** A write that fails unchecked warns once, and the broken journal is closed so its file is released. */
     @Test
     void anUncheckedWriteFailureClosesTheJournal() {
-        FailingWriter out = new FailingWriter(() -> {
+        try (FailingWriter out = new FailingWriter(() -> {
             throw new IllegalStateException("cannot encode");
-        });
-        JournalWriter writer = new JournalWriter(
-                new JournalFiles(dir), () -> new OpenJournal(out), FAST, Long.MAX_VALUE, Clock.systemUTC(), () -> {});
-        writer.offer(new TraceInput.RunStarted(STARTED));
-        writer.stop();
+        })) {
+            JournalWriter writer = new JournalWriter(
+                    new JournalFiles(dir),
+                    () -> new OpenJournal(out),
+                    FAST,
+                    Long.MAX_VALUE,
+                    Clock.systemUTC(),
+                    () -> {});
+            writer.offer(new TraceInput.RunStarted(STARTED));
+            writer.stop();
 
-        try (LogCapture capture = LogCapture.attach(JournalWriter.class)) {
-            writer.run();
+            try (LogCapture capture = LogCapture.attach(JournalWriter.class)) {
+                writer.run();
 
-            assertThat(capture.appender().list)
-                    .singleElement()
-                    .extracting(ILoggingEvent::getFormattedMessage)
-                    .asString()
-                    .contains("java.lang.IllegalStateException: cannot encode");
+                assertThat(capture.appender().list)
+                        .singleElement()
+                        .extracting(ILoggingEvent::getFormattedMessage)
+                        .asString()
+                        .contains("java.lang.IllegalStateException: cannot encode");
+            }
+            assertThat(out.closed).isTrue();
         }
-        assertThat(out.closed).isTrue();
     }
 
     /**
@@ -525,20 +531,26 @@ class JournalWriterTest {
     /** An error while a line is written closes the journal it broke, so its file is released. */
     @Test
     void anErrorWhileWritingClosesTheJournal() {
-        FailingWriter out = new FailingWriter(() -> {
+        try (FailingWriter out = new FailingWriter(() -> {
             throw new StackOverflowError("encode");
-        });
-        JournalWriter writer = new JournalWriter(
-                new JournalFiles(dir), () -> new OpenJournal(out), FAST, Long.MAX_VALUE, Clock.systemUTC(), () -> {});
-        writer.offer(new TraceInput.RunStarted(STARTED));
-        writer.stop();
+        })) {
+            JournalWriter writer = new JournalWriter(
+                    new JournalFiles(dir),
+                    () -> new OpenJournal(out),
+                    FAST,
+                    Long.MAX_VALUE,
+                    Clock.systemUTC(),
+                    () -> {});
+            writer.offer(new TraceInput.RunStarted(STARTED));
+            writer.stop();
 
-        try (LogCapture capture = LogCapture.attach(JournalWriter.class)) {
-            assertThatCode(writer::run).doesNotThrowAnyException();
+            try (LogCapture capture = LogCapture.attach(JournalWriter.class)) {
+                assertThatCode(writer::run).doesNotThrowAnyException();
 
-            assertThat(warnings(capture)).containsExactly(stopped("java.lang.StackOverflowError: encode"));
+                assertThat(warnings(capture)).containsExactly(stopped("java.lang.StackOverflowError: encode"));
+            }
+            assertThat(out.closed).isTrue();
         }
-        assertThat(out.closed).isTrue();
     }
 
     /** A fold past the size limit that dies leaves the journal off, with the lines before it in the file and none after. */
