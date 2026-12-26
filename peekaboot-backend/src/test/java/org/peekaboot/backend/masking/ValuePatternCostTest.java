@@ -73,7 +73,7 @@ class ValuePatternCostTest {
         CountedText counted = new CountedText(text);
         Matcher matcher = pattern.matcher(counted);
         // every match is found, as MaskingEngine finds them
-        var _ = matcher.results().count();
+        matcher.results().forEach(_ -> {});
         return counted.reads;
     }
 

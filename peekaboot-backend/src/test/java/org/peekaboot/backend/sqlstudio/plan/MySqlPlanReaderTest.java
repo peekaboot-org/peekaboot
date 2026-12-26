@@ -627,8 +627,8 @@ class MySqlPlanReaderTest {
         return MySqlPlanReader.read(raw, sql, name.endsWith("analyze"));
     }
 
-    private static double rounded(@Nullable Double value) {
-        return Math.rint(Objects.requireNonNull(value) * 10_000) / 10_000;
+    private static double rounded(Double value) {
+        return Math.rint(value * 10_000) / 10_000;
     }
 
     /** From MySQL 9.7 where the name does not say otherwise. */

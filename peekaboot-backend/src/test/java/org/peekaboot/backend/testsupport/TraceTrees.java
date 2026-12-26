@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanNode;
-import org.peekaboot.backend.domain.trace.SubtreeView;
 import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.domain.trace.TraceTree;
 
@@ -31,7 +30,6 @@ public final class TraceTrees {
         private boolean complete = true;
         private boolean truncated;
         private List<SpanNode> orphans = List.of();
-        private SubtreeView subtree;
         private Long durationMs;
 
         private Builder(SpanNode rootSpan) {
@@ -84,7 +82,7 @@ public final class TraceTrees {
                     orphans,
                     rootSpan == null ? 0 : 1,
                     new TraceSummary.QueryCounts(0, Map.of(), 0L),
-                    subtree);
+                    null);
         }
     }
 }
