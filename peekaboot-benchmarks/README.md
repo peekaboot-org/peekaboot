@@ -73,7 +73,8 @@ default. On rootless podman, cpuset must be delegated to the user; preflight che
 
 1. Copy the whole `overhead/` directory with its layout and the JMH jar to the host. Build the
    images with `overhead/app/build-images.sh` here, then `docker save` them and `podman load`
-   them there.
+   them there. The images compile PetClinic from the `spring-petclinic` submodule, so a fresh
+   checkout or worktree needs `git submodule update --init spring-petclinic` first.
 2. Set the session up in the login shell that starts it:
 
    ```bash

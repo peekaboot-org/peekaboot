@@ -118,6 +118,31 @@
   <build>
     <plugins>
       <plugin>
+        <!-- Without the submodule the build still passes and packages a jar with no PetClinic in it. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <!-- Boot's 3.6.3 reports a path with .. as missing, MENFORCER-390, fixed in 3.7.0. -->
+        <version>3.7.0</version>
+        <executions>
+          <execution>
+            <id>petclinic-checkout</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requireFilesExist>
+                  <files>
+                    <file>${petclinic.dir}/src/main/java/org/springframework/samples/petclinic/PetClinicApplication.java</file>
+                  </files>
+                  <message>No PetClinic sources in ${petclinic.dir}: run git submodule update --init spring-petclinic</message>
+                </requireFilesExist>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>build-helper-maven-plugin</artifactId>
         <version>3.9.0</version>
