@@ -184,6 +184,26 @@ class RepeatedQueriesTest {
                 .containsExactly("select * from a where id = ?", "select * from b where id = ?");
     }
 
+    /** Repeated store commands are an N+1 too, so they count where their span records the command. */
+    @Test
+    void flagsAStoreCommandTheSpanRanAgainAndAgain() {
+        List<SpanNode> commands = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            commands.add(node("r" + i)
+                    .named("get")
+                    .kind(Span.Kind.CLIENT)
+                    .durationMs(1)
+                    .tags(Map.of("db.system", "redis", "db.operation", "GET"))
+                    .statement(new SqlStatement("GET customer:" + i, null, List.of(), 0, false))
+                    .build());
+        }
+
+        assertThat(RepeatedQueries.under(node("handler").children(commands).build(), 3))
+                .singleElement()
+                .extracting(RepeatedQueryIssue::message, RepeatedQueryIssue::spanIds)
+                .containsExactly("This span ran the same statement 3 times, 3 ms in total.", List.of("r1", "r2", "r3"));
+    }
+
     /** A Redis command or a query recorded without SQL has no statement to compare. */
     @Test
     void ignoresQueriesWithoutAStatement() {

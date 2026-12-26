@@ -2,6 +2,7 @@ package org.peekaboot.backend.testsupport;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SubtreeView;
@@ -82,7 +83,7 @@ public final class TraceTrees {
                     rootSpan,
                     orphans,
                     rootSpan == null ? 0 : 1,
-                    new TraceSummary.QueryCounts(0, 0L),
+                    new TraceSummary.QueryCounts(0, Map.of(), 0L),
                     subtree);
         }
     }

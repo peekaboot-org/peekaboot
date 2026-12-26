@@ -1,8 +1,8 @@
 /**
  * The stat line a trace shows wherever it is summarised - the Traces tab's list rows and
- * the dev toolbar's bar: span count, query count with the total query time, log count,
- * then the error and warning log-level badges - the overlay's own Request/Spans/Queries/Logs
- * tab order. One builder so the two surfaces cannot drift in wording, pluralisation, order
+ * the dev toolbar's bar: span count, query count with the total query time, each other
+ * data store's command count, log count, then the error and warning log-level badges - the overlay's own
+ * Request/Spans/Queries/Logs tab order. One builder so the two surfaces cannot drift in wording, pluralisation, order
  * or the thresholds that colour the query time. Returns detached elements; each surface
  * decides how to separate them.
  */
@@ -10,6 +10,27 @@ import {el} from './dom.js';
 import {badge} from './components.js';
 import {formatCount, formatDurationMs} from './format.js';
 import {durationSeverity, logLevelVariant, severityClass} from './severity.js';
+
+const STORE_NAMES = {
+    redis: 'Redis',
+    memcached: 'Memcached',
+    mongodb: 'MongoDB',
+    cassandra: 'Cassandra',
+    elasticsearch: 'Elasticsearch',
+    couchbase: 'Couchbase',
+    dynamodb: 'DynamoDB'
+};
+
+/** One text per store with commands, in the API's order: `1 Redis command`, `3 MongoDB commands`. An unknown system shows as the API names it. */
+export function commandCountTexts(commandCounts, {locale} = {}) {
+    return Object.entries(commandCounts || {})
+        .filter(([, count]) => count > 0)
+        .map(([system, count]) => formatCount(count, `${storeName(system)} command`, {locale}));
+}
+
+function storeName(system) {
+    return Object.hasOwn(STORE_NAMES, system) ? STORE_NAMES[system] : system;
+}
 
 export function traceStatParts(summary, {features, locale} = {}) {
     const counts = summary.counts || {};
@@ -25,6 +46,9 @@ export function traceStatParts(summary, {features, locale} = {}) {
                 queries.totalDurationMs,
                 durationSeverity(queries.totalDurationMs, features),
                 {locale}));
+    }
+    for (const text of commandCountTexts(queries.commandCounts, {locale})) {
+        parts.push(el('span', {className: 'pk-stat', text}));
     }
     if (logs.count > 0) {
         parts.push(el('span', {className: 'pk-stat', text: formatCount(logs.count, 'log', {locale})}));

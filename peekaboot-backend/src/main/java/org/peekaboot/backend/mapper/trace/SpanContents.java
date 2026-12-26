@@ -54,7 +54,7 @@ final class SpanContents {
         if (tags == null) {
             return Map.of();
         }
-        boolean servedAsQuery = DbSpans.isQuery(spanData);
+        boolean servedAsQuery = DbSpans.isDatabaseCall(spanData);
         Map<String, String> kept = new LinkedHashMap<>();
         tags.forEach((key, value) -> {
             if (!servedAsQuery || !DbSpans.isStatementTag(key)) {

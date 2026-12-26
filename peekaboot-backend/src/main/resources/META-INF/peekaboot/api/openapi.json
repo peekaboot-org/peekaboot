@@ -837,11 +837,16 @@
       },
       "TraceSummary.QueryCounts": {
         "type": "object",
-        "description": "The trace's queries.",
+        "description": "The trace's database calls: SQL queries, and the commands of every other data store counted apart.",
         "additionalProperties": false,
-        "required": ["count", "totalDurationMs"],
+        "required": ["count", "commandCounts", "totalDurationMs"],
         "properties": {
-          "count": {"type": "integer", "format": "int32"},
+          "count": {"type": "integer", "format": "int32", "description": "The SQL queries."},
+          "commandCounts": {
+            "type": "object",
+            "description": "The commands of each non-SQL data store, keyed by its lower-case system such as `redis` or `mongodb`, in order of first appearance in the trace. Empty when there are none.",
+            "additionalProperties": {"type": "integer", "format": "int32"}
+          },
           "totalDurationMs": {"type": "integer", "format": "int64"}
         }
       },

@@ -156,6 +156,36 @@ class QueriesTabIT extends TraceOverlayTestBase {
         assertThat(durationLabels).containsExactly("49ms|", "50ms|SLOW", "49ms|", "50ms|");
     }
 
+    /**
+     * The tab's count is the trace's SQL query count, so a trace of Redis commands alone counts none
+     * while the tab still lists them.
+     */
+    @Test
+    void aTraceOfDataStoreCommandsOnlyCountsNoQueriesButListsThem() {
+        String traceId = stored(traceOf -> List.of(
+                TestSpans.span(traceOf, "root")
+                        .named("http get")
+                        .kind(Span.Kind.SERVER)
+                        .at(0, 20)
+                        .build(),
+                command(traceOf, "get", 1)
+                        .tag("db.system", "redis")
+                        .tag("db.operation", "GET")
+                        .build(),
+                command(traceOf, "set", 2)
+                        .tag("db.system", "redis")
+                        .tag("db.operation", "SET")
+                        .build()));
+        awaitTrace(traceId, "trace => trace.data.queries.length === 2");
+
+        openTraceDeepLink(traceId, "/queries");
+        overlay.waitFor(".pk-query-item");
+
+        assertThat(overlay.text(".pk-tab[data-tab='queries']")).isEqualTo("Queries 0");
+        assertThat(overlay.evaluate("root => root.querySelectorAll('.pk-query-item').length"))
+                .isEqualTo(2);
+    }
+
     /** The tab hands the dashboard's locale to the statement it shows. */
     @Test
     void queriesTabCountsOmittedParameterSetsInTheDashboardLocale() {

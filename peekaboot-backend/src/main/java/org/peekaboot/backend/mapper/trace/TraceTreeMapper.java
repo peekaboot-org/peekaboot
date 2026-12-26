@@ -3,6 +3,7 @@ package org.peekaboot.backend.mapper.trace;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -90,14 +91,17 @@ public class TraceTreeMapper {
 
     private static TraceSummary.QueryCounts queryCountsOf(List<SpanData> spans) {
         int count = 0;
+        Map<String, Integer> commandCounts = new LinkedHashMap<>();
         long totalDurationMs = 0L;
         for (SpanData span : spans) {
-            if (DbSpans.isQuery(span)) {
+            if (DbSpans.isSqlQuery(span)) {
                 count++;
                 totalDurationMs += span.durationMs();
+            } else if (DbSpans.isStoreCommand(span)) {
+                commandCounts.merge(DbSpans.storeKey(span.tags()), 1, Integer::sum);
             }
         }
-        return new TraceSummary.QueryCounts(count, totalDurationMs);
+        return new TraceSummary.QueryCounts(count, commandCounts, totalDurationMs);
     }
 
     /**
@@ -144,7 +148,7 @@ public class TraceTreeMapper {
                 subtreeRoot,
                 List.of(),
                 totals.spanCount,
-                new TraceSummary.QueryCounts(totals.queryCount, totals.queryDurationMs),
+                new TraceSummary.QueryCounts(totals.queryCount, totals.commandCounts, totals.queryDurationMs),
                 new SubtreeView(subtreeRootSpanId, enclosed));
     }
 
@@ -157,9 +161,11 @@ public class TraceTreeMapper {
 
     private static void accumulateSubtree(SpanNode node, SubtreeTotals totals) {
         totals.spanCount++;
-        if (DbSpans.isQuery(node)) {
+        if (DbSpans.isSqlQuery(node)) {
             totals.queryCount++;
             totals.queryDurationMs += node.durationMs();
+        } else if (DbSpans.isStoreCommand(node)) {
+            totals.commandCounts.merge(DbSpans.storeKey(node.tags()), 1, Integer::sum);
         }
         for (SpanNode child : node.children()) {
             accumulateSubtree(child, totals);
@@ -170,6 +176,7 @@ public class TraceTreeMapper {
     private static final class SubtreeTotals {
         int spanCount;
         int queryCount;
+        final Map<String, Integer> commandCounts = new LinkedHashMap<>();
         long queryDurationMs;
     }
 

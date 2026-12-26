@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.peekaboot.backend.testsupport.SpanNodes.node;
 
 import io.micrometer.tracing.Span;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,25 @@ class TraceWireFormatTest {
                 IssueType.VALIDATION_FAILED, IssueSeverity.INFO, "s1", 2, 1, IssueUnit.ERRORS, "Invalid."));
 
         assertThat(json).contains("\"severity\":\"info\"").contains("\"unit\":\"errors\"");
+    }
+
+    @Test
+    void queryCountsKeepSqlApartFromEachStoresCommandsInOrderOfFirstAppearance() {
+        Map<String, Integer> commandCounts = new LinkedHashMap<>();
+        commandCounts.put("redis", 2);
+        commandCounts.put("mongodb", 1);
+
+        String json = PeekabootJson.MAPPER.writeValueAsString(new TraceSummary.QueryCounts(12, commandCounts, 31L));
+
+        assertThat(json)
+                .isEqualTo("{\"count\":12,\"commandCounts\":{\"redis\":2,\"mongodb\":1},\"totalDurationMs\":31}");
+    }
+
+    @Test
+    void queryCountsServeNoCommandsAsAnEmptyObject() {
+        String json = PeekabootJson.MAPPER.writeValueAsString(new TraceSummary.QueryCounts(12, Map.of(), 31L));
+
+        assertThat(json).isEqualTo("{\"count\":12,\"commandCounts\":{},\"totalDurationMs\":31}");
     }
 
     @Test

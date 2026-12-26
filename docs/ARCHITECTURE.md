@@ -2401,13 +2401,17 @@ spans, and nothing downstream can tell that apart from an endpoint that runs no 
 the starter carries the instrumentation rather than leaving both cases reading as `0`.
 While `peekaboot.enabled` resolves `false` that instrumentation is switched off, through
 `peekaboot-off-defaults.yml` (see *Default Properties*).
-`DbSpans.isQuery` is the one definition of a query span:
+`DbSpans.isDatabaseCall` is the one definition of a database call span:
 the CLIENT side of a database call carrying a `db.*` or `jdbc.query*` tag. `jdbc.*` alone is
 not enough, since datasource-proxy's connection and result-set spans carry
-`jdbc.datasource.name`/`jdbc.row-count` and are not queries. The predicate is shared by
-`TraceTreeMapper` (`summary.counts.queries.count`), `IssueDetector` (SLOW_QUERY) and
-`QueryExtractor` (the `queries` list), so the three numbers a trace reports about its queries
-are one number; `TraceTreeMapperTest` pins the equality.
+`jdbc.datasource.name`/`jdbc.row-count` and are not calls. `QueryExtractor` lists every such
+call. A call is a SQL query (`DbSpans.isSqlQuery`) when it carries a `jdbc.*` tag or
+Peekaboot's product tag, when its `db.system.name` (else `db.system`) names a relational system of the
+OpenTelemetry registry, or when it names none. `isSqlQuery` is the one definition the count
+`TraceTreeMapper` puts in `summary.counts.queries.count` and `IssueDetector` (SLOW_QUERY) share. Any other
+call is a store command (`DbSpans.isStoreCommand`, such as Redis or MongoDB, `DbSpans.isRedis` for the first),
+counted apart per system, lower case, in `commandCounts`, in order of first appearance.
+`TraceTreeMapperTest` pins that the count equals the SQL entries of the list.
 
 `QueryExtractor` builds each trace's `queries` list from those spans, independently of the span
 tree's own names, one entry per query span. Each entry carries the `statement` its span carries,

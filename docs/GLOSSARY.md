@@ -285,7 +285,7 @@ rows and the overlay header show: `traceId`, `startTime`, `durationMs`, `complet
 `rootActionType`, `rootOperation`, `request(method, route, path, statusCode)`, `outcome`,
 `buckets`, `reasons`, `cause`, `issues` (every span's, in tree order), `hotspots`, `counts` and
 `subtree`.
-`counts` is `spans`, `queries(count, totalDurationMs)`, `logs(count, errorCount, warnCount)`,
+`counts` is `spans`, `queries(count, commandCounts, totalDurationMs)` (`count` the SQL queries, `commandCounts` the commands of each other data store by lower-case system, such as `{"redis": 4}`), `logs(count, errorCount, warnCount)`,
 `droppedSpans` and `droppedLogs`. `route` is the route tag as recorded; null when the request
 recorded none, or only a placeholder such as `NOT_FOUND`. Under Boot's default static-resource
 mapping (`spring.web.resources.add-mappings`), a request no controller matched carries `/**`.

@@ -235,7 +235,7 @@ final class TracePayloads {
                     List.of(),
                     hotspots,
                     new TraceSummary.Counts(
-                            0, new TraceSummary.QueryCounts(0, 0), new TraceSummary.LogCounts(0, 0, 0), 0, 0),
+                            0, new TraceSummary.QueryCounts(0, Map.of(), 0), new TraceSummary.LogCounts(0, 0, 0), 0, 0),
                     null);
         }
 

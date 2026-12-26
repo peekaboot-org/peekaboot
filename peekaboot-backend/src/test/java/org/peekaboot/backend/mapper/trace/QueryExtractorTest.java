@@ -421,6 +421,22 @@ class QueryExtractorTest {
         assertThat(queries.get(0).dbSystem()).isEqualTo("postgresql");
     }
 
+    @Test
+    void redisCommandsAreListedBesideSqlQueries() {
+        var sql = query("q1")
+                .named("SELECT users")
+                .tags(Map.of("db.statement", "SELECT 1", "db.system", "postgresql"))
+                .build();
+        var redis = query("r1")
+                .named("GET")
+                .tags(Map.of("db.system", "redis", "db.operation", "GET"))
+                .build();
+
+        List<QueryInfo> queries = extract(TraceDatas.of("trace1", sql, redis));
+
+        assertThat(queries).extracting(QueryInfo::spanId).containsExactly("q1", "r1");
+    }
+
     private List<QueryInfo> extract(TraceData traceData) {
         return extractor.extract(traceData, new TraceQueries(traceData, sqlStatements));
     }

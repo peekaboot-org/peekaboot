@@ -56,7 +56,7 @@ final class SqlStatements {
     }
 
     private static @Nullable String sqlOf(SpanData span) {
-        return DbSpans.isQuery(span) ? DbSpans.sql(span) : null;
+        return DbSpans.isDatabaseCall(span) ? DbSpans.sql(span) : null;
     }
 
     private @Nullable String formatted(String sql) {

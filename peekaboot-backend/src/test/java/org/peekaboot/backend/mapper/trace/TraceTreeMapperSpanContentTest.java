@@ -4,20 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.peekaboot.backend.testsupport.Spans.jdbcConnection;
 import static org.peekaboot.backend.testsupport.Spans.jdbcQuery;
+import static org.peekaboot.backend.testsupport.Spans.query;
 import static org.peekaboot.backend.testsupport.Spans.resultSet;
 import static org.peekaboot.backend.testsupport.Spans.span;
 import static org.peekaboot.backend.testsupport.Spans.withoutTagMap;
 
 import io.micrometer.tracing.Span;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.domain.trace.SpanExceptionInfo;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SqlStatement;
+import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.stacktrace.StackTraceFolding.Range;
+import org.peekaboot.backend.testsupport.Spans.SpanBuilder;
 import org.peekaboot.backend.testsupport.TraceDatas;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceData;
@@ -355,6 +359,42 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
     }
 
     @Test
+    void queryCountsSeparateSqlQueriesFromEachStoresCommandsInOrderOfFirstAppearance() {
+        var root = span("root")
+                .named("GET /orders")
+                .kind(Span.Kind.SERVER)
+                .at(0, 200)
+                .build();
+        var sqlA =
+                jdbcQuery("q1", "select * from orders").parent("root").at(10, 5).build();
+        var sqlB =
+                jdbcQuery("q2", "select * from items").parent("root").at(20, 5).build();
+        var redisA = redisCommand("r1").parent("root").at(30, 1).build();
+        var redisB = redisCommand("r2").parent("root").at(32, 1).build();
+        var redisC = redisCommand("r3").parent("root").at(34, 1).build();
+        var mongo = span("m1")
+                .named("find")
+                .kind(Span.Kind.CLIENT)
+                .parent("root")
+                .at(40, 7)
+                .tag("db.system.name", "MongoDB")
+                .tag("db.operation.name", "find")
+                .build();
+        TraceData trace = TraceDatas.of("trace1", root, sqlA, sqlB, redisA, redisB, redisC, mongo);
+        // redis appears first in the trace, though a hash order would put mongodb ahead
+        Map<String, Integer> expected = new LinkedHashMap<>();
+        expected.put("redis", 3);
+        expected.put("mongodb", 1);
+
+        assertThat(map(mapper, trace).queries()).isEqualTo(new TraceSummary.QueryCounts(2, expected, 10));
+        assertThat(mapSubtree(mapper, trace, "root").queries())
+                .isEqualTo(new TraceSummary.QueryCounts(2, expected, 10));
+        assertThat(map(mapper, trace).queries().commandCounts().keySet()).containsExactly("redis", "mongodb");
+        assertThat(mapSubtree(mapper, trace, "root").queries().commandCounts().keySet())
+                .containsExactly("redis", "mongodb");
+    }
+
+    @Test
     void aQuerySpanCarriesItsStatementLaidOutByTheMappersFormatter() {
         TraceTreeMapper formattingMapper = mapperWith(new HibernateSqlFormatter());
 
@@ -509,6 +549,10 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
                 .at(0, 100)
                 .exception("java.lang.IllegalStateException", "GET https://api.x/v1?api_key=SECRET failed", stackTrace)
                 .build();
+    }
+
+    private static SpanBuilder redisCommand(String spanId) {
+        return query(spanId).named("GET").tags(Map.of("db.system", "redis", "db.operation", "GET"));
     }
 
     private static String statementText(SpanNode node) {

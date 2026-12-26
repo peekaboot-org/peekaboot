@@ -101,7 +101,7 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
     }
 
     /**
-     * One predicate, {@link DbSpans#isQuery}, decides what a query is for the summary count,
+     * One predicate, {@link DbSpans#isSqlQuery}, decides what a query is for the summary count,
      * for the Queries tab and for the issue detector's per-span children count - so a trace
      * mixing every span shape the JDBC instrumentations emit reports one number, not three.
      */
@@ -170,8 +170,9 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
         int queriesListed = new QueryExtractor()
                 .extract(traceData, mapper.served(traceData, stackTraces).queries())
                 .size();
-        long queryNodes =
-                result.rootSpan().children().stream().filter(DbSpans::isQuery).count();
+        long queryNodes = result.rootSpan().children().stream()
+                .filter(DbSpans::isSqlQuery)
+                .count();
 
         assertThat(result.queries().count()).isEqualTo(3);
         assertThat(queriesListed).isEqualTo(result.queries().count());

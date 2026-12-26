@@ -2,9 +2,11 @@ package org.peekaboot.testingapp.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,8 +30,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * A repeated product lookup is served by Redis. Lettuce's detached upkeep commands are pinned as
- * maintenance, and the tag the Queries tab names a command by is pinned too; the rest of the
- * dashboard's handling of its spans is logged, not pinned.
+ * maintenance, and the tag the Queries tab names a command by is pinned too. A Redis command is
+ * listed there but not counted as a SQL query; the rest of the dashboard's handling of its spans
+ * is logged, not pinned.
  */
 @StartsContainers
 @SpringBootTest(
@@ -93,6 +96,12 @@ class RedisTraceIT {
                         .asInt(),
                 trace.path("data").path("queries"),
                 trace.path("summary").path("rootActionType").asString(""));
+        assertThat(sqlQueryCount(trace))
+                .as("Redis commands are listed but not counted as queries")
+                .isEqualTo(sqlQueries(trace).size());
+        assertThat(redisCommandCount(trace))
+                .as("the Redis commands are counted apart")
+                .isEqualTo(redisQueries(trace).size());
     }
 
     @Test
@@ -108,10 +117,19 @@ class RedisTraceIT {
         assertThat(SpanTree.tagValuesOfSpansNamed(trace, "get", "db.operation"))
                 .as("what the Queries tab shows, as a command has no statement")
                 .containsExactly("GET");
-        assertThat(trace.path("data").path("queries").valueStream())
-                .filteredOn(query -> "redis".equals(query.path("dbSystem").asString("")))
+        assertThat(redisQueries(trace))
+                .as("the Queries tab lists the Redis commands")
                 .isNotEmpty()
                 .allMatch(query -> query.path("statement").isNull());
+        assertThat(sqlQueries(trace)).as("and the SQL beside them").isNotEmpty();
+        assertThat(sqlQueryCount(trace))
+                .as("the summary counts the SQL queries only, not the Redis commands listed beside them")
+                .isPositive()
+                .isEqualTo(sqlQueries(trace).size());
+        assertThat(redisCommandCount(trace))
+                .as("and the Redis commands are counted apart")
+                .isPositive()
+                .isEqualTo(redisQueries(trace).size());
     }
 
     @Test
@@ -186,6 +204,40 @@ class RedisTraceIT {
                 .update();
 
         assertThat(inventory.findProduct("LATE-1")).map(Product::name).contains("Late Arrival");
+    }
+
+    private static boolean isRedisQuery(JsonNode query) {
+        return "redis".equals(query.path("dbSystem").asString(""));
+    }
+
+    /** The calls the Queries tab lists that are not Redis commands. */
+    private static List<JsonNode> sqlQueries(JsonNode trace) {
+        return listedQueries(trace).filter(query -> !isRedisQuery(query)).toList();
+    }
+
+    private static List<JsonNode> redisQueries(JsonNode trace) {
+        return listedQueries(trace).filter(RedisTraceIT::isRedisQuery).toList();
+    }
+
+    private static Stream<JsonNode> listedQueries(JsonNode trace) {
+        return trace.path("data").path("queries").valueStream();
+    }
+
+    private static long sqlQueryCount(JsonNode trace) {
+        return trace.path("summary")
+                .path("counts")
+                .path("queries")
+                .path("count")
+                .asLong();
+    }
+
+    private static long redisCommandCount(JsonNode trace) {
+        return trace.path("summary")
+                .path("counts")
+                .path("queries")
+                .path("commandCounts")
+                .path("redis")
+                .asLong();
     }
 
     private static boolean isRedisRootOf(JsonNode listed, String command) {

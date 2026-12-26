@@ -10,66 +10,208 @@ import io.micrometer.tracing.Span;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SqlStatement;
+import org.peekaboot.backend.tracing.event.SpanData;
+import org.peekaboot.backend.tracing.tags.DatabaseProductTag;
 import org.peekaboot.backend.tracing.tags.QueryParameterTags;
 
 class DbSpansTest {
 
     @Test
     void aClientSpanWithAnOpenTelemetryDbTagIsAQuery() {
-        assertThat(DbSpans.isQuery(clientSpan(Map.of("db.system", "postgresql"))))
+        assertThat(DbSpans.isDatabaseCall(clientSpan(Map.of("db.system", "postgresql"))))
                 .isTrue();
-        assertThat(DbSpans.isQuery(clientSpan(Map.of("db.query.text", "SELECT 1"))))
+        assertThat(DbSpans.isDatabaseCall(clientSpan(Map.of("db.query.text", "SELECT 1"))))
                 .isTrue();
     }
 
     @Test
     void aClientSpanWithADatasourceProxyQueryTagIsAQuery() {
-        assertThat(DbSpans.isQuery(clientSpan(Map.of("jdbc.query[0]", "SELECT 1"))))
+        assertThat(DbSpans.isDatabaseCall(clientSpan(Map.of("jdbc.query[0]", "SELECT 1"))))
                 .isTrue();
     }
 
     @Test
     void datasourceProxyConnectionAndResultSetSpansAreNotQueries() {
-        assertThat(DbSpans.isQuery(clientSpan(Map.of("jdbc.datasource.name", "primary"))))
+        assertThat(DbSpans.isDatabaseCall(clientSpan(Map.of("jdbc.datasource.name", "primary"))))
                 .isFalse();
-        assertThat(DbSpans.isQuery(clientSpan(Map.of("jdbc.row-count", "10")))).isFalse();
+        assertThat(DbSpans.isDatabaseCall(clientSpan(Map.of("jdbc.row-count", "10"))))
+                .isFalse();
     }
 
     @Test
     void onlyTheClientSideOfAQueryCounts() {
-        assertThat(DbSpans.isQuery(span("s1")
+        assertThat(DbSpans.isDatabaseCall(span("s1")
                         .kind(Span.Kind.SERVER)
                         .tags(Map.of("db.statement", "SELECT 1"))
                         .build()))
                 .isFalse();
-        assertThat(DbSpans.isQuery(
+        assertThat(DbSpans.isDatabaseCall(
                         span("s1").tags(Map.of("db.statement", "SELECT 1")).build()))
                 .isFalse();
     }
 
     @Test
     void aSpanWithoutTagsIsNotAQuery() {
-        assertThat(DbSpans.isQuery(clientSpan(Map.of()))).isFalse();
+        assertThat(DbSpans.isDatabaseCall(clientSpan(Map.of()))).isFalse();
     }
 
     @Test
     void theMappedTwinAppliesTheSameRule() {
-        assertThat(DbSpans.isQuery(node("s1")
+        assertThat(DbSpans.isDatabaseCall(node("s1")
                         .kind(Span.Kind.CLIENT)
                         .tags(Map.of("db.system", "postgresql"))
                         .build()))
                 .isTrue();
-        assertThat(DbSpans.isQuery(node("s1")
+        assertThat(DbSpans.isDatabaseCall(node("s1")
                         .kind(Span.Kind.CLIENT)
                         .tags(Map.of("jdbc.row-count", "10"))
                         .build()))
                 .isFalse();
-        assertThat(DbSpans.isQuery(node("s1")
+        assertThat(DbSpans.isDatabaseCall(node("s1")
                         .kind(Span.Kind.SERVER)
                         .tags(Map.of("db.system", "postgresql"))
                         .build()))
                 .isFalse();
+    }
+
+    @Test
+    void redisIsAStoreCommand() {
+        for (Map<String, String> tags : List.of(
+                Map.of("db.system", "redis", "db.operation", "GET"),
+                Map.of("db.system.name", "redis", "db.operation.name", "GET"),
+                Map.of("db.system", "Redis", "db.operation", "GET"))) {
+            assertThat(DbSpans.isDatabaseCall(clientSpan(tags))).isTrue();
+            assertThat(DbSpans.isSqlQuery(clientSpan(tags))).isFalse();
+            assertThat(DbSpans.isStoreCommand(clientSpan(tags))).isTrue();
+            SpanNode node = node("s1").kind(Span.Kind.CLIENT).tags(tags).build();
+            assertThat(DbSpans.isDatabaseCall(node)).isTrue();
+            assertThat(DbSpans.isSqlQuery(node)).isFalse();
+            assertThat(DbSpans.isStoreCommand(node)).isTrue();
+            assertThat(DbSpans.isRedis(tags)).isTrue();
+        }
+    }
+
+    @Test
+    void aMongoDbCallIsAStoreCommandNotSql() {
+        for (Map<String, String> tags : List.of(
+                Map.of("db.system.name", "mongodb", "db.operation.name", "find"),
+                Map.of("db.system", "mongodb", "db.operation", "find"))) {
+            assertThat(DbSpans.isDatabaseCall(clientSpan(tags))).isTrue();
+            assertThat(DbSpans.isSqlQuery(clientSpan(tags))).isFalse();
+            assertThat(DbSpans.isStoreCommand(clientSpan(tags))).isTrue();
+            SpanNode node = node("s1").kind(Span.Kind.CLIENT).tags(tags).build();
+            assertThat(DbSpans.isSqlQuery(node)).isFalse();
+            assertThat(DbSpans.isStoreCommand(node)).isTrue();
+        }
+    }
+
+    @Test
+    void aJdbcSpanIsSqlWhateverItsSystem() {
+        for (Map<String, String> tags : List.of(
+                Map.of("db.system.name", "mongodb", "jdbc.datasource.name", "shop"),
+                Map.of("db.system.name", "unheard.of", "jdbc.query[0]", "SELECT 1"),
+                Map.of("db.system.name", "unheard.of", DatabaseProductTag.KEY, "H2"))) {
+            assertThat(DbSpans.isSqlQuery(clientSpan(tags))).isTrue();
+            assertThat(DbSpans.isStoreCommand(clientSpan(tags))).isFalse();
+        }
+    }
+
+    @Test
+    void aRelationalSystemWithoutJdbcTagsIsSql() {
+        for (Map<String, String> tags : List.of(
+                Map.of("db.system.name", "postgresql"),
+                Map.of("db.system.name", "PostgreSQL"),
+                Map.of("db.system", "postgresql"),
+                Map.of("db.system", "mssql"),
+                Map.of("db.system", "oracle"),
+                Map.of("db.system", "h2"),
+                Map.of("db.system.name", "microsoft.sql_server"))) {
+            assertThat(DbSpans.isSqlQuery(clientSpan(tags))).isTrue();
+            assertThat(DbSpans.isStoreCommand(clientSpan(tags))).isFalse();
+        }
+    }
+
+    @Test
+    void aRelationalSystemBootDoesNotKnowWithoutJdbcTagsIsADataStore() {
+        SpanData cockroach = clientSpan(Map.of("db.system.name", "cockroachdb"));
+
+        assertThat(DbSpans.isSqlQuery(cockroach)).isFalse();
+        assertThat(DbSpans.isStoreCommand(cockroach)).isTrue();
+    }
+
+    @Test
+    void aJdbcSpanOfAnUnlistedSystemIsStillSql() {
+        SpanData cockroach = clientSpan(Map.of("db.system.name", "cockroachdb", "jdbc.datasource.name", "shop"));
+
+        assertThat(DbSpans.isSqlQuery(cockroach)).isTrue();
+        assertThat(DbSpans.isStoreCommand(cockroach)).isFalse();
+    }
+
+    @Test
+    void anUndeclaredDbCallIsSql() {
+        SpanData undeclared = clientSpan(Map.of("db.query.text", "SELECT 1"));
+
+        assertThat(DbSpans.isSqlQuery(undeclared)).isTrue();
+        assertThat(DbSpans.isStoreCommand(undeclared)).isFalse();
+    }
+
+    @Test
+    void theMappedTwinOfASqlCallIsASqlQuery() {
+        for (Map<String, String> tags : List.of(
+                Map.of("jdbc.datasource.name", "shop", "jdbc.datasource.pool", "shop-db"),
+                Map.of("db.system.name", "postgresql"),
+                Map.of("db.system.name", "other_sql", DatabaseProductTag.KEY, "H2"))) {
+            SpanNode node = node("s1")
+                    .kind(Span.Kind.CLIENT)
+                    .tags(tags)
+                    .statement(new SqlStatement("SELECT 1", null, List.of(), 0, false))
+                    .build();
+            assertThat(DbSpans.isSqlQuery(node)).as("%s", tags).isTrue();
+            assertThat(DbSpans.isStoreCommand(node)).as("%s", tags).isFalse();
+        }
+    }
+
+    @Test
+    void aRedisSpanWithAStatementIsStillNotASqlQuery() {
+        SpanNode redis = node("s1")
+                .kind(Span.Kind.CLIENT)
+                .tags(Map.of("db.system", "redis", "db.operation", "GET"))
+                .statement(new SqlStatement("GET orders:1", null, List.of(), 0, false))
+                .build();
+
+        assertThat(DbSpans.isDatabaseCall(redis)).isTrue();
+        assertThat(DbSpans.isSqlQuery(redis)).isFalse();
+    }
+
+    @Test
+    void aSqlCallIsBothADatabaseCallAndASqlQuery() {
+        SpanData sql = clientSpan(Map.of("db.system", "postgresql"));
+
+        assertThat(DbSpans.isDatabaseCall(sql)).isTrue();
+        assertThat(DbSpans.isSqlQuery(sql)).isTrue();
+        assertThat(DbSpans.isStoreCommand(sql)).isFalse();
+        assertThat(DbSpans.isSqlQuery(clientSpan(Map.of("jdbc.row-count", "10"))))
+                .isFalse();
+    }
+
+    @Test
+    void onlyARecordedSystemTagMakesASpanRedis() {
+        assertThat(DbSpans.isRedis(null)).isFalse();
+        assertThat(DbSpans.isRedis(Map.of("db.system", "postgresql"))).isFalse();
+        assertThat(DbSpans.isRedis(Map.of("peer.service", "Redis"))).isFalse();
+        assertThat(DbSpans.isRedis(Map.of("jdbc.datasource.name", "redis"))).isFalse();
+    }
+
+    @Test
+    void theSystemTagPrefersTheCurrentConventionAndIgnoresTheNamesSystemFallsBackTo() {
+        assertThat(DbSpans.systemTag(Map.of("db.system.name", "postgresql", "db.system", "redis")))
+                .isEqualTo("postgresql");
+        assertThat(DbSpans.systemTag(Map.of("db.system", "redis"))).isEqualTo("redis");
+        assertThat(DbSpans.systemTag(Map.of("jdbc.datasource.name", "shop", "peer.service", "shop-db")))
+                .isNull();
+        assertThat(DbSpans.systemTag(null)).isNull();
     }
 
     @Test
@@ -237,7 +379,7 @@ class DbSpansTest {
     /** After mapping, the statement tags are gone: the statement field is what says "query" then. */
     @Test
     void theMappedTwinTrustsTheStatementField() {
-        assertThat(DbSpans.isQuery(node("s1")
+        assertThat(DbSpans.isDatabaseCall(node("s1")
                         .kind(Span.Kind.CLIENT)
                         .tags(Map.of("jdbc.datasource.name", "primary"))
                         .statement(new SqlStatement("SELECT 1", null, List.of(), 0, false))

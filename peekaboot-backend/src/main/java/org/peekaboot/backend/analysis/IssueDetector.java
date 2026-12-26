@@ -52,7 +52,7 @@ public class IssueDetector {
 
         long queryMs = span.durationMs();
         long slowQueryMs = properties.getSlowQueryThreshold().toMillis();
-        if (DbSpans.isQuery(span) && queryMs >= slowQueryMs) {
+        if (DbSpans.isSqlQuery(span) && queryMs >= slowQueryMs) {
             issues.add(new SpanIssue(
                     IssueType.SLOW_QUERY,
                     IssueSeverity.WARNING,

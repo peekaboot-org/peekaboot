@@ -17,10 +17,11 @@ import org.peekaboot.backend.tracing.tags.QueryParameterTags;
 import org.peekaboot.backend.tracing.tags.Tags;
 
 /**
- * The one definition of "database query span", shared by the summary count
- * ({@code TraceTreeMapper}, for a trace and for a subtree), the SLOW_QUERY issue
- * ({@link IssueDetector}) and the Queries tab ({@code QueryExtractor}), so the three numbers a
- * trace reports about its queries agree.
+ * The one definition of "database call span", of "SQL query span" and of "store command span".
+ * The Queries tab ({@code QueryExtractor}) lists the calls; the summary count
+ * ({@code TraceTreeMapper}, for a trace and for a subtree) and the SLOW_QUERY issue
+ * ({@link IssueDetector}) take the SQL queries among them, and the summary counts the other
+ * stores' commands apart, so the numbers a trace reports about its queries agree.
  *
  * <p>A query is the CLIENT side of a database call - the only side Peekaboot ever sees -
  * tagged either by the OpenTelemetry conventions ({@code db.*}) or by datasource-proxy
@@ -36,6 +37,43 @@ public final class DbSpans {
     /** The name Hikari gives a pool nobody named. */
     private static final Pattern GENERATED_POOL_NAME = Pattern.compile("HikariPool-\\d+");
 
+    /**
+     * The relational systems Spring Boot knows, as the OpenTelemetry {@code db.system.name} registry and its
+     * superseded {@code db.system} spell them. Boot's list is its {@code DatabaseDriver} enum (spring-boot-jdbc 4.1.2:
+     * Derby, H2, HSQLDB, SQLite, MySQL, MariaDB, Oracle, PostgreSQL, Redshift, HANA, SQL Server and jTDS, Firebird,
+     * DB2, Teradata, Informix, ClickHouse; Phoenix and the AS/400 driver have no registry value). The registry:
+     * https://github.com/open-telemetry/semantic-conventions/blob/main/model/db/registry.yaml and
+     * {@code model/db/deprecated/registry-deprecated.yaml}.
+     */
+    private static final Set<String> RELATIONAL_SYSTEMS = Set.of(
+            // db.system.name
+            "other_sql",
+            "aws.redshift",
+            "clickhouse",
+            "derby",
+            "firebirdsql",
+            "h2database",
+            "hsqldb",
+            "ibm.db2",
+            "ibm.informix",
+            "mariadb",
+            "microsoft.sql_server",
+            "mysql",
+            "oracle.db",
+            "postgresql",
+            "sap.hana",
+            "sqlite",
+            "teradata",
+            // db.system
+            "db2",
+            "firebird",
+            "h2",
+            "hanadb",
+            "informix",
+            "mssql",
+            "oracle",
+            "redshift");
+
     private static final Set<String> OPEN_TELEMETRY_STATEMENT_TAGS = Set.of("db.query.text", "db.statement");
 
     private static final Set<String> PEEKABOOT_STATEMENT_TAGS = Set.of(
@@ -49,8 +87,19 @@ public final class DbSpans {
 
     private DbSpans() {}
 
-    public static boolean isQuery(SpanData span) {
-        return isQuery(span.kind(), span.tags());
+    /** A database call a trace lists, as the Queries tab does: a SQL query or another store's command. */
+    public static boolean isDatabaseCall(SpanData span) {
+        return isDatabaseCall(span.kind(), span.tags());
+    }
+
+    /** A SQL query: what counts toward a trace's query count and what {@code SLOW_QUERY} judges. Another store's command is neither. */
+    public static boolean isSqlQuery(SpanData span) {
+        return isDatabaseCall(span) && isSql(span.tags());
+    }
+
+    /** A command of a declared non-relational store such as Redis or MongoDB: listed with the queries and counted beside them, never among them. */
+    public static boolean isStoreCommand(SpanData span) {
+        return isDatabaseCall(span) && !isSql(span.tags());
     }
 
     /**
@@ -59,8 +108,18 @@ public final class DbSpans {
      * datasource-proxy query span, whose only qualifying tag was {@code jdbc.query[0]}, is
      * recognised by that field instead.
      */
-    public static boolean isQuery(SpanNode span) {
-        return span.statement() != null || isQuery(span.kind(), span.tags());
+    public static boolean isDatabaseCall(SpanNode span) {
+        return span.statement() != null || isDatabaseCall(span.kind(), span.tags());
+    }
+
+    /** The mapped twin of {@link #isSqlQuery(SpanData)}. */
+    public static boolean isSqlQuery(SpanNode span) {
+        return isDatabaseCall(span) && isSql(span.tags());
+    }
+
+    /** The mapped twin of {@link #isStoreCommand(SpanData)}. */
+    public static boolean isStoreCommand(SpanNode span) {
+        return isDatabaseCall(span) && !isSql(span.tags());
     }
 
     /** The tags {@link #sql} reads the statement from, and the parameter tags; served once as {@code SpanNode.statement}, not again as tags. */
@@ -114,7 +173,7 @@ public final class DbSpans {
         return "connection".equals(name) && tags != null && Tags.anyKeyStartsWith(tags, "jdbc.datasource.");
     }
 
-    private static boolean isQuery(Span.Kind kind, Map<String, String> tags) {
+    private static boolean isDatabaseCall(Span.Kind kind, Map<String, String> tags) {
         return kind == Span.Kind.CLIENT && tags != null && Tags.anyKeyStartsWith(tags, "db.", "jdbc.query");
     }
 
@@ -156,6 +215,35 @@ public final class DbSpans {
         }
         return Tags.first(
                 tags, DatabaseProductTag.KEY, "db.system.name", "db.system", "jdbc.datasource.name", "peer.service");
+    }
+
+    /**
+     * The database system as the instrumentation recorded it: {@code db.system.name} ahead of its
+     * superseded spelling {@code db.system}. Unlike {@link #system} it never falls back to a
+     * datasource or peer name, so it says what the span is, not what it is called.
+     */
+    public static @Nullable String systemTag(@Nullable Map<String, String> tags) {
+        return tags == null ? null : Tags.first(tags, "db.system.name", "db.system");
+    }
+
+    /** A Redis command: tagged {@code redis} by the instrumentation, and not a SQL query whatever else it carries. */
+    public static boolean isRedis(@Nullable Map<String, String> tags) {
+        return "redis".equalsIgnoreCase(systemTag(tags));
+    }
+
+    /** The key a store's commands are counted under: its recorded system, lower-cased. Null for a call that names none, which is SQL. */
+    public static @Nullable String storeKey(@Nullable Map<String, String> tags) {
+        String system = systemTag(tags);
+        return system == null ? null : system.toLowerCase(Locale.ROOT);
+    }
+
+    /** A system that declares itself non-relational is a store; JDBC instrumentation and a system that declares nothing are SQL. */
+    private static boolean isSql(@Nullable Map<String, String> tags) {
+        if (tags == null || Tags.anyKeyStartsWith(tags, "jdbc.") || tags.containsKey(DatabaseProductTag.KEY)) {
+            return true;
+        }
+        String system = systemTag(tags);
+        return system == null || RELATIONAL_SYSTEMS.contains(system.toLowerCase(Locale.ROOT));
     }
 
     /**

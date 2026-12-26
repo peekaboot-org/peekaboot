@@ -29,7 +29,7 @@ final class RowCounts {
         Map<String, Long> rowCounts = new HashMap<>();
         SpanData awaitingResultSet = null;
         for (SpanData span : spans) {
-            if (DbSpans.isQuery(span)) {
+            if (DbSpans.isDatabaseCall(span)) {
                 awaitingResultSet = span;
             } else if (awaitingResultSet != null && DbSpans.isResultSet(span)) {
                 Long rowCount = DbSpans.rowCount(span);

@@ -2,6 +2,13 @@
 
 ### Upgrading from 1.7.0
 
+- **A trace's query count counts SQL only, and `QueryCounts` takes `commandCounts`.**
+  `summary.counts.queries.count` no longer counts the commands to Redis or any other store that is
+  not SQL. Those are in the new `commandCounts` beside it, which a client that rejects unknown keys
+  must accept. `TraceSummary.QueryCounts` gains `commandCounts` after `count`, so an application
+  that creates one itself must change its call. `DbSpans.isQuery` is gone. In its place
+  `isDatabaseCall` covers every call to a database, `isSqlQuery` the SQL ones and `isStoreCommand`
+  the others.
 - **Nine public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
   as its last constructor argument, `HealthController` takes a `HealthHistoryService` as its
   second, and `ToolbarDataProvider` takes `boolean sqlStudio` as its last. `Features` gains
@@ -102,6 +109,17 @@
 
 ### Fixed
 
+- **A trace counts its SQL queries and each other data store's commands apart.** The query count,
+  which the toolbar, the Traces list and the Queries tab's badge show, and the `SLOW_QUERY` issue
+  included every call to Redis, MongoDB or any other store that is not SQL, so a request that read
+  the cache reported queries it never ran. They now count SQL alone, and the toolbar and the Traces
+  list show each store's commands beside it, as in `12 queries 31ms`, `4 Redis commands` and
+  `2 MongoDB commands`. A call is SQL when it is JDBC, names a relational system, or names none. In
+  the API, `summary.counts.queries.count` is the SQL count and the new `commandCounts` beside it
+  maps each other system, lower case, to its commands, in order of first appearance in the trace;
+  it is empty when there are none. The Queries tab still lists each of those commands. A store
+  command whose span records its text still raises `REPEATED_QUERY` when one span runs it again and
+  again, since that is an N+1 as much as a repeated query is.
 - **A parameter or header with a very long name is masked by its whole name.** When a name was
   longer than 4096 characters and its sensitive word, `password` for one, came after the point
   where Peekaboot cuts it, the captured query and form parameters, and the request and response

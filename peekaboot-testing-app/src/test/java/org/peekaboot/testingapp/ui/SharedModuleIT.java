@@ -369,6 +369,23 @@ class SharedModuleIT extends PlaywrightTestBase {
         assertThat(quietParts).containsExactly("1 span");
     }
 
+    /** Each store's commands read beside the queries, apart from their count and time, and only when there are some. */
+    @Test
+    void traceStatPartsCountEachStoresCommandsApartFromSqlQueries() {
+        Object texts = evalModule("trace-stats.js", """
+                [{count: 12, commandCounts: {redis: 4, mongodb: 2}, totalDurationMs: 31},
+                 {count: 0, commandCounts: {redis: 1}, totalDurationMs: 0},
+                 {count: 12, commandCounts: {redis: 0}, totalDurationMs: 31}]
+                    .map(queries => m.traceStatParts({counts: {queries}}).map(part => part.textContent).join(' | '))
+                """);
+
+        assertThat(texts)
+                .isEqualTo(List.of(
+                        "12 queries 31ms | 4 Redis commands | 2 MongoDB commands",
+                        "1 Redis command",
+                        "12 queries 31ms"));
+    }
+
     /** The stat line groups its counts in the locale it is given, like every other count. */
     @Test
     void traceStatPartsGroupCountsInTheGivenLocale() {

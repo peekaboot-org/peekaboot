@@ -17,7 +17,7 @@ public class QueryExtractor {
     /** The queries among {@code spans}, which are some or all of the spans {@code queries} was built from. */
     List<QueryInfo> extract(List<SpanData> spans, TraceQueries queries) {
         return spans.stream()
-                .filter(DbSpans::isQuery)
+                .filter(DbSpans::isDatabaseCall)
                 .map(span -> extractQuery(span, queries))
                 .toList();
     }

@@ -158,7 +158,7 @@ class IssueDetectorTest {
 
     @Test
     void doesNotDetectSlowQueryOnTheServerSideOfADbTaggedExchange() {
-        // DbSpans.isQuery: only the CLIENT side of a database call is a query
+        // DbSpans.isSqlQuery: only the CLIENT side of a database call is a query
         SpanNode span = node("span1")
                 .durationMs(80)
                 .tags(Map.of("db.statement", "SELECT 1"))
@@ -168,6 +168,26 @@ class IssueDetectorTest {
         TraceTree result = detector.detectIssues(trace);
 
         assertThat(result.rootSpan().issues()).isEmpty();
+    }
+
+    @Test
+    void aSlowRedisCommandRaisesNoSlowQueryIssue() {
+        SpanNode span = querySpan("span1", 80, Map.of("db.system", "redis", "db.operation", "GET"));
+        TraceTree trace = tree(span).build();
+
+        TraceTree result = detector.detectIssues(trace);
+
+        assertThat(result.rootSpan().issues()).noneMatch(issue -> issue.type() == IssueType.SLOW_QUERY);
+    }
+
+    @Test
+    void aSlowMongoDbCallRaisesNoSlowQueryIssue() {
+        SpanNode span = querySpan("span1", 80, Map.of("db.system.name", "mongodb", "db.operation.name", "find"));
+        TraceTree trace = tree(span).build();
+
+        TraceTree result = detector.detectIssues(trace);
+
+        assertThat(result.rootSpan().issues()).noneMatch(issue -> issue.type() == IssueType.SLOW_QUERY);
     }
 
     @Test
@@ -425,7 +445,7 @@ class IssueDetectorTest {
         assertThat(result.rootSpan()).isNull();
     }
 
-    /** A CLIENT span, the only kind {@code DbSpans.isQuery} accepts. */
+    /** A CLIENT span, the only kind {@code DbSpans.isSqlQuery} accepts. */
     private SpanNode querySpan(String spanId, long durationMs, Map<String, String> tags) {
         return node(spanId)
                 .kind(Span.Kind.CLIENT)
