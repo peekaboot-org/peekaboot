@@ -1,18 +1,22 @@
 package org.peekaboot.backend.mapper.trace;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.peekaboot.backend.testsupport.Spans.asyncTask;
 import static org.peekaboot.backend.testsupport.Spans.jdbcDuplicate;
 import static org.peekaboot.backend.testsupport.Spans.jdbcQuery;
+import static org.peekaboot.backend.testsupport.Spans.redisCommand;
 import static org.peekaboot.backend.testsupport.Spans.span;
 
 import io.micrometer.tracing.Span;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SpanStatus;
@@ -91,6 +95,49 @@ class TraceTreeMapperShapeTest extends TraceTreeMapperTestBase {
 
         assertThat(result.rootSpan().selfMs()).isEqualTo(30);
         assertThat(result.rootSpan().children().getFirst().selfMs()).isEqualTo(70);
+    }
+
+    @Test
+    void everySpanOfAMappedTraceHasACallType() {
+        var root = span("root")
+                .named("http get /orders")
+                .kind(Span.Kind.SERVER)
+                .at(0, 100)
+                .order(1)
+                .build();
+        var query =
+                jdbcQuery("query", "SELECT 1").parent("root").at(10, 5).order(2).build();
+        var dataStore = redisCommand("dataStore", "GET")
+                .parent("root")
+                .at(20, 2)
+                .order(3)
+                .build();
+        var producer = span("producer")
+                .named("orders.placed send")
+                .kind(Span.Kind.PRODUCER)
+                .tag("messaging.system", "kafka")
+                .parent("root")
+                .at(30, 5)
+                .order(4)
+                .build();
+        var async = asyncTask("async").parent("root").at(40, 50).order(5).build();
+        var underAsync = span("under-async")
+                .named("Mailer.send")
+                .parent("async")
+                .at(41, 10)
+                .order(6)
+                .build();
+
+        TraceTree result = map(mapper, TraceDatas.of("trace1", root, query, dataStore, producer, async, underAsync));
+
+        assertThat(callTypes(result.rootSpan()))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        "root", CallType.INCOMING,
+                        "query", CallType.SQL,
+                        "dataStore", CallType.DATA_STORE,
+                        "producer", CallType.MESSAGING,
+                        "async", CallType.BACKGROUND,
+                        "under-async", CallType.APP_CODE));
     }
 
     @Test
@@ -210,6 +257,7 @@ class TraceTreeMapperShapeTest extends TraceTreeMapperTestBase {
         var rootEvicted = new TraceData(
                 "trace1",
                 null,
+                false,
                 Instant.EPOCH,
                 Duration.ofMillis(100),
                 null,
@@ -274,7 +322,8 @@ class TraceTreeMapperShapeTest extends TraceTreeMapperTestBase {
 
     @Test
     void mapsAnEmptyTraceToARootlessTree() {
-        var traceData = new TraceData("trace1", null, null, null, null, false, false, false, List.of(), Set.of(), 0);
+        var traceData =
+                new TraceData("trace1", null, false, null, null, null, false, false, false, List.of(), Set.of(), 0);
 
         TraceTree result = map(mapper, traceData);
 
@@ -289,7 +338,8 @@ class TraceTreeMapperShapeTest extends TraceTreeMapperTestBase {
     /** The store holds no duration until a span with both ends arrives, as for a trace of log lines alone. */
     @Test
     void aTraceWithoutADurationLastsZeroMilliseconds() {
-        var traceData = new TraceData("trace1", null, null, null, null, false, false, false, List.of(), Set.of(), 0);
+        var traceData =
+                new TraceData("trace1", null, false, null, null, null, false, false, false, List.of(), Set.of(), 0);
 
         assertThat(map(mapper, traceData).durationMs()).isZero();
     }
@@ -298,7 +348,18 @@ class TraceTreeMapperShapeTest extends TraceTreeMapperTestBase {
     @Test
     void anEmptyTraceKeepsTheWindowTheStoreHolds() {
         var traceData = new TraceData(
-                "trace1", null, Instant.EPOCH, Duration.ofMillis(40), null, true, false, false, List.of(), Set.of(), 0);
+                "trace1",
+                null,
+                false,
+                Instant.EPOCH,
+                Duration.ofMillis(40),
+                null,
+                true,
+                false,
+                false,
+                List.of(),
+                Set.of(),
+                0);
 
         TraceTree result = map(mapper, traceData);
 
@@ -328,6 +389,7 @@ class TraceTreeMapperShapeTest extends TraceTreeMapperTestBase {
         var traceData = new TraceData(
                 "trace1",
                 null,
+                false,
                 Instant.EPOCH,
                 Duration.ofMillis(100),
                 detachedRoot,
@@ -415,6 +477,17 @@ class TraceTreeMapperShapeTest extends TraceTreeMapperTestBase {
 
         assertThat(result.rootSpan()).isNull();
         assertThat(result.rootActionType()).isEqualTo(RootActionType.UNKNOWN);
+    }
+
+    private static Map<String, CallType> callTypes(SpanNode root) {
+        Map<String, CallType> callTypes = new HashMap<>();
+        callTypesInto(root, callTypes);
+        return callTypes;
+    }
+
+    private static void callTypesInto(SpanNode node, Map<String, CallType> callTypes) {
+        callTypes.put(node.spanId(), node.callType());
+        node.children().forEach(child -> callTypesInto(child, callTypes));
     }
 
     private static void collectIds(SpanNode node, List<String> ids) {

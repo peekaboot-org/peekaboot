@@ -1,6 +1,8 @@
 package org.peekaboot.autoconfigure;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Optional;
+import javax.sql.DataSource;
 import org.peekaboot.backend.actuator.ActuatorReadings;
 import org.peekaboot.backend.actuator.InsightsSource;
 import org.peekaboot.backend.actuator.parsed.ActuatorResponseParser;
@@ -14,13 +16,17 @@ import org.peekaboot.backend.controller.PeekabootApiController;
 import org.peekaboot.backend.controller.PeekabootController;
 import org.peekaboot.backend.controller.QueryParameterBinding;
 import org.peekaboot.backend.controller.TraceController;
+import org.peekaboot.backend.datasource.DataSourceMatcher;
 import org.peekaboot.backend.datasource.DataSourceMetadataList;
+import org.peekaboot.backend.datasource.HikariPoolInfo;
 import org.peekaboot.backend.domain.api.ApiDocument;
 import org.peekaboot.backend.domain.features.Features;
+import org.peekaboot.backend.health.HealthConnectionSource;
 import org.peekaboot.backend.insights.InsightsService;
 import org.peekaboot.backend.insights.config.InsightsProperties;
 import org.peekaboot.backend.lifecycle.ApplicationGitProperties;
 import org.peekaboot.backend.lifecycle.web.LifecycleController;
+import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.HibernateSqlFormatter;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -37,15 +43,18 @@ import org.peekaboot.backend.tracing.digest.ErrorDigest;
 import org.peekaboot.backend.tracing.store.TraceStore;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.actuate.autoconfigure.info.ConditionalOnEnabledInfoContributor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.util.ClassUtils;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
@@ -66,6 +75,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @EnableConfigurationProperties({PeekabootProperties.class, PeekabootTracingProperties.class, InsightsProperties.class})
 @Import({StackTraceRulesConfiguration.class, MaskingConfiguration.class, ApplicationGitPropertiesConfiguration.class})
 public class PeekabootAutoConfiguration {
+
+    private static final String REDIS_CONNECTION_FACTORY =
+            "org.springframework.data.redis.connection.RedisConnectionFactory";
 
     /**
      * Dashboard resource handlers, redirects, interceptor and JSON converter.
@@ -137,13 +149,76 @@ public class PeekabootAutoConfiguration {
             MaskingEngine maskingEngine,
             ObjectProvider<SqlFormatter> sqlFormatter,
             PeekabootTracingProperties tracingProperties,
-            StackTraceRules stackTraceRules) {
+            StackTraceRules stackTraceRules,
+            CallTargets callTargets) {
         return new TraceInsightsService(
                 traceStore.getIfAvailable(),
                 maskingEngine,
                 sqlFormatter.getIfAvailable(() -> SqlFormatter.NONE),
                 tracingProperties,
-                stackTraceRules);
+                stackTraceRules,
+                callTargets);
+    }
+
+    /**
+     * Reads the health connection sources and the matcher when a trace is served, not when this bean is built: the
+     * sources are absent without the health report, and the data sources are not all created yet.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public CallTargets peekabootCallTargets(
+            ObjectProvider<HealthConnectionSource> sources,
+            ObjectProvider<DataSourceMatcher> matcher,
+            ConfigurableListableBeanFactory beanFactory) {
+        return new CallTargets(
+                () -> sources.orderedStream().toList(),
+                matcher::getIfAvailable,
+                () -> redisConnectionFactories(beanFactory));
+    }
+
+    /** Found as the Redis health source finds them, so a factory it cannot describe still counts. */
+    private static int redisConnectionFactories(ConfigurableListableBeanFactory beanFactory) {
+        ClassLoader classLoader = beanFactory.getBeanClassLoader();
+        return ClassUtils.isPresent(REDIS_CONNECTION_FACTORY, classLoader)
+                ? ApplicationBeans.ofType(
+                                beanFactory, ClassUtils.resolveClassName(REDIS_CONNECTION_FACTORY, classLoader))
+                        .size()
+                : 0;
+    }
+
+    /**
+     * Beside the health report's own sources, not in them: those describe HikariCP pools only, and an application can
+     * exclude the health auto-configuration alone. Without HikariCP no pool has a name, so the one DataSource an
+     * application has is still the match.
+     */
+    @Configuration(proxyBeanMethods = false)
+    // every member is a nested configuration, but Spring instantiates a configuration class whatever it holds
+    @SuppressWarnings("PMD.InstantiableUtilityClass")
+    static class DataSourceMatcherConfiguration {
+
+        @Configuration(proxyBeanMethods = false)
+        @ConditionalOnClass(name = "com.zaxxer.hikari.HikariDataSource")
+        static class WithHikari {
+
+            @Bean
+            @ConditionalOnMissingBean
+            public DataSourceMatcher peekabootDataSourceMatcher(ConfigurableListableBeanFactory beanFactory) {
+                return new DataSourceMatcher(
+                        ApplicationBeans.ofType(beanFactory, DataSource.class), new HikariPoolInfo()::poolNameOf);
+            }
+        }
+
+        @Configuration(proxyBeanMethods = false)
+        @ConditionalOnMissingClass("com.zaxxer.hikari.HikariDataSource")
+        static class WithoutHikari {
+
+            @Bean
+            @ConditionalOnMissingBean
+            public DataSourceMatcher peekabootDataSourceMatcher(ConfigurableListableBeanFactory beanFactory) {
+                return new DataSourceMatcher(
+                        ApplicationBeans.ofType(beanFactory, DataSource.class), dataSource -> Optional.empty());
+            }
+        }
     }
 
     /** The features are read once: every input is settled by the time the context has built this bean. */

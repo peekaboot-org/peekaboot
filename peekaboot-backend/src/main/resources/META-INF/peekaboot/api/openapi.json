@@ -161,6 +161,12 @@
             "schema": {"type": "string"}
           },
           {
+            "name": "callType",
+            "in": "query",
+            "description": "Span call types separated by commas, any case: `INCOMING`, `OUTGOING`, `SQL`, `DATA_STORE`, `MESSAGING`, `BACKGROUND` or `APP_CODE`. A row is listed when one of its spans has any of them: a trace's row reads every span of the trace, an async task's row the spans of the task. Every row where absent.",
+            "schema": {"type": "string"}
+          },
+          {
             "name": "rootOperation",
             "in": "query",
             "description": "Part of the root span's name, any case. A scheduled job also matches on part of its fully qualified target, such as `com.acme.ReportJob.run`, as `scheduledTasks.tasks[].target` names it.",
@@ -983,7 +989,7 @@
         "additionalProperties": false,
         "required": [
           "spanId", "name", "kind", "startTime", "durationMs", "selfMs", "status", "children", "tags",
-          "events", "issues", "exception", "statement", "rowCount", "asyncEntry", "dataSource"
+          "events", "issues", "exception", "statement", "rowCount", "asyncEntry", "callType", "call", "dataSource"
         ],
         "properties": {
           "spanId": {"type": "string"},
@@ -1009,7 +1015,123 @@
           "statement": {"anyOf": [{"$ref": "#/components/schemas/SqlStatement"}, {"type": "null"}]},
           "rowCount": {"type": ["integer", "null"], "format": "int64"},
           "asyncEntry": {"type": "boolean"},
+          "callType": {
+            "type": "string",
+            "enum": ["INCOMING", "OUTGOING", "SQL", "DATA_STORE", "MESSAGING", "BACKGROUND", "APP_CODE"],
+            "description": "What the span does for the application: a request it served, a call it made, an SQL call, a call to another data store such as Redis or MongoDB, messaging, background work, or its own code."
+          },
+          "call": {
+            "description": "What the span called, where it called something and the span or the configuration says what. Its shape follows `callType`: `OUTGOING` is an `HttpTarget`, `SQL` an `SqlTarget`, `DATA_STORE` a `DataStoreTarget`, `MESSAGING` a `MessagingTarget`. `null` on any other span, and where nothing could be read.",
+            "anyOf": [
+              {"$ref": "#/components/schemas/HttpTarget"},
+              {"$ref": "#/components/schemas/SqlTarget"},
+              {"$ref": "#/components/schemas/DataStoreTarget"},
+              {"$ref": "#/components/schemas/MessagingTarget"},
+              {"type": "null"}
+            ]
+          },
           "dataSource": {"type": ["string", "null"], "description": "The data source of a JDBC `connection` span; `null` on any other span."}
+        }
+      },
+      "Attributed.String": {
+        "type": "object",
+        "description": "A call target's value with where it came from.",
+        "additionalProperties": false,
+        "required": ["value", "origin"],
+        "properties": {"value": {"type": "string"}, "origin": {"$ref": "#/components/schemas/Origin"}}
+      },
+      "Attributed.StringList": {
+        "type": "object",
+        "description": "A call target's list of values with where they came from.",
+        "additionalProperties": false,
+        "required": ["value", "origin"],
+        "properties": {
+          "value": {"type": "array", "items": {"type": "string"}},
+          "origin": {"$ref": "#/components/schemas/Origin"}
+        }
+      },
+      "Attributed.Integer": {
+        "type": "object",
+        "description": "A call target's number with where it came from.",
+        "additionalProperties": false,
+        "required": ["value", "origin"],
+        "properties": {"value": {"type": "integer", "format": "int32"}, "origin": {"$ref": "#/components/schemas/Origin"}}
+      },
+      "Attributed.Direction": {
+        "type": "object",
+        "description": "A messaging call's direction with where it came from.",
+        "additionalProperties": false,
+        "required": ["value", "origin"],
+        "properties": {
+          "value": {"type": "string", "enum": ["SEND", "RECEIVE"]},
+          "origin": {"$ref": "#/components/schemas/Origin"}
+        }
+      },
+      "Attributed.HttpParameters": {
+        "type": "object",
+        "description": "A call's query parameters with where they came from.",
+        "additionalProperties": false,
+        "required": ["value", "origin"],
+        "properties": {
+          "value": {"type": "array", "items": {"$ref": "#/components/schemas/HttpTarget.Parameter"}},
+          "origin": {"$ref": "#/components/schemas/Origin"}
+        }
+      },
+      "Origin": {
+        "type": "string",
+        "enum": ["SPAN", "CONFIGURATION"],
+        "description": "`SPAN`: the span recorded the value. `CONFIGURATION`: the application's configuration supplied it, which it does only for a trace of the run in progress."
+      },
+      "HttpTarget": {
+        "type": "object",
+        "description": "What an outgoing HTTP call went to. The URL's userinfo is never included and the query is masked.",
+        "additionalProperties": false,
+        "required": ["method", "baseUrl", "path", "query"],
+        "properties": {
+          "method": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}]},
+          "baseUrl": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}], "description": "Scheme, host and port, such as `http://httpbin:8080`. `null` for a relative URL."},
+          "path": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}]},
+          "query": {"anyOf": [{"$ref": "#/components/schemas/Attributed.HttpParameters"}, {"type": "null"}], "description": "The parameters in the order and with the repeats the call carried."}
+        }
+      },
+      "HttpTarget.Parameter": {
+        "type": "object",
+        "description": "One query parameter, decoded and masked.",
+        "additionalProperties": false,
+        "required": ["name", "value"],
+        "properties": {"name": {"type": "string"}, "value": {"type": "string"}}
+      },
+      "SqlTarget": {
+        "type": "object",
+        "description": "What an SQL call went to.",
+        "additionalProperties": false,
+        "required": ["system", "hosts", "database", "dataSource"],
+        "properties": {
+          "system": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}], "description": "The database, spelled by where it was read: Peekaboot's product name such as `POSTGRESQL`, or the span's `db.system.name` such as `postgresql`. Compare it without regard to case."},
+          "hosts": {"anyOf": [{"$ref": "#/components/schemas/Attributed.StringList"}, {"type": "null"}], "description": "Each entry is `host:port`, an IPv6 host in brackets, without `:port` where none is known."},
+          "database": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}]},
+          "dataSource": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}]}
+        }
+      },
+      "DataStoreTarget": {
+        "type": "object",
+        "description": "What a call to a data store other than a relational database went to.",
+        "additionalProperties": false,
+        "required": ["system", "hosts", "database"],
+        "properties": {
+          "system": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}], "description": "The store as the span recorded it, such as `redis`, `mongodb` or `cassandra`."},
+          "hosts": {"anyOf": [{"$ref": "#/components/schemas/Attributed.StringList"}, {"type": "null"}], "description": "Each entry is `host:port`, an IPv6 host in brackets, without `:port` where none is known."},
+          "database": {"anyOf": [{"$ref": "#/components/schemas/Attributed.Integer"}, {"type": "null"}], "description": "The Redis database index, read from the configuration; `null` for any other store, for a cluster, and where several connection factories fit the span."}
+        }
+      },
+      "MessagingTarget": {
+        "type": "object",
+        "description": "What a messaging call sent to or received from.",
+        "additionalProperties": false,
+        "required": ["destination", "direction"],
+        "properties": {
+          "destination": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}]},
+          "direction": {"anyOf": [{"$ref": "#/components/schemas/Attributed.Direction"}, {"type": "null"}]}
         }
       },
       "SpanEvent": {

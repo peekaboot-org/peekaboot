@@ -284,6 +284,7 @@ class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
     @CsvSource(
             delimiter = '|',
             value = {
+                "callType | incoming",
                 "route | /fixtures/{id}",
                 "path | /fixtures",
                 "statusCode | 200",
@@ -341,6 +342,7 @@ class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
     @CsvSource(
             delimiter = '|',
             value = {
+                "callType | bogus",
                 "route | orders",
                 "statusCode | abc",
                 "statusCode | 99",
@@ -565,6 +567,7 @@ class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
 
     private static TraceListings.Builder listingFilteredBy(String parameter, String value) {
         return switch (parameter) {
+            case "callType" -> listing().callType(value);
             case "route" -> listing().route(value);
             case "path" -> listing().path(value);
             case "statusCode" -> listing().statusCode(value);

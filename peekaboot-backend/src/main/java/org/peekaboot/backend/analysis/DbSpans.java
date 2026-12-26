@@ -31,6 +31,12 @@ import org.peekaboot.backend.tracing.tags.Tags;
  */
 public final class DbSpans {
 
+    /** The OpenTelemetry tag naming a call's database system. */
+    public static final String SYSTEM_NAME_TAG = "db.system.name";
+
+    /** The superseded spelling of {@link #SYSTEM_NAME_TAG}, which Redis spans still carry. */
+    public static final String LEGACY_SYSTEM_TAG = "db.system";
+
     /** datasource-proxy's per-statement tag; a batch carries one per statement. */
     private static final Pattern BATCH_STATEMENT_TAG = Pattern.compile("jdbc\\.query\\[(\\d+)\\]");
 
@@ -137,6 +143,15 @@ public final class DbSpans {
         return BATCH_STATEMENT_TAG.matcher(key).matches();
     }
 
+    /**
+     * Any span datasource-proxy or datasource-micrometer records: query, connection, result-set and generated-keys
+     * all carry {@code jdbc.*} tags. Only {@link #isSqlQuery} decides which of them is a query.
+     */
+    public static boolean isJdbcSpan(SpanData span) {
+        Map<String, String> tags = span.tags();
+        return span.kind() == Span.Kind.CLIENT && tags != null && Tags.anyKeyStartsWith(tags, "jdbc.");
+    }
+
     /** datasource-proxy's result-set span: the one that carries the row count of the query before it. */
     public static boolean isResultSet(SpanData span) {
         Map<String, String> tags = span.tags();
@@ -214,7 +229,12 @@ public final class DbSpans {
             return null;
         }
         return Tags.first(
-                tags, DatabaseProductTag.KEY, "db.system.name", "db.system", "jdbc.datasource.name", "peer.service");
+                tags,
+                DatabaseProductTag.KEY,
+                SYSTEM_NAME_TAG,
+                LEGACY_SYSTEM_TAG,
+                "jdbc.datasource.name",
+                "peer.service");
     }
 
     /**
@@ -223,7 +243,7 @@ public final class DbSpans {
      * datasource or peer name, so it says what the span is, not what it is called.
      */
     public static @Nullable String systemTag(@Nullable Map<String, String> tags) {
-        return tags == null ? null : Tags.first(tags, "db.system.name", "db.system");
+        return tags == null ? null : Tags.first(tags, SYSTEM_NAME_TAG, LEGACY_SYSTEM_TAG);
     }
 
     /** A Redis command: tagged {@code redis} by the instrumentation, and not a SQL query whatever else it carries. */

@@ -19,7 +19,7 @@ abstract class TraceTreeMapperTestBase {
 
     protected static TraceTreeMapper mapperWith(SqlFormatter sqlFormatter) {
         MaskingEngine maskingEngine = new MaskingEngine();
-        return new TraceTreeMapper(maskingEngine, sqlFormatter, new TraceRequests(maskingEngine));
+        return new TraceTreeMapper(maskingEngine, sqlFormatter, new TraceRequests(maskingEngine), CallTargets.NONE);
     }
 
     protected static TraceTree map(TraceTreeMapper treeMapper, TraceData traceData) {

@@ -6,6 +6,7 @@ import io.micrometer.tracing.Span;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -36,7 +37,8 @@ public final class FailedTraces {
                         new MaskingEngine(),
                         SqlFormatter.NONE,
                         new PeekabootTracingProperties(),
-                        new StackTraceRules(List.of(), List.of("org.acme"))));
+                        new StackTraceRules(List.of(), List.of("org.acme")),
+                        CallTargets.NONE));
     }
 
     /** The handler span that threw {@code message} from line {@code line} of {@code Shop.java}, below {@link #root}. */

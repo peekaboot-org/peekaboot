@@ -35,9 +35,16 @@ class ApiDocumentRecordsTest {
 
     private static final String BACKEND_PACKAGE = "org.peekaboot.backend";
 
-    /** Shapes the backend writes from maps, which no type describes. */
-    private static final Set<String> SCHEMAS_WITHOUT_A_TYPE =
-            Set.of("InsightsTick", "InsightsRollup", "RouteStats.IssueCounts");
+    /** Shapes the backend writes from maps, or from the one generic {@code Attributed<T>}, which no type is named after. */
+    private static final Set<String> SCHEMAS_WITHOUT_A_TYPE = Set.of(
+            "InsightsTick",
+            "InsightsRollup",
+            "RouteStats.IssueCounts",
+            "Attributed.String",
+            "Attributed.StringList",
+            "Attributed.Integer",
+            "Attributed.Direction",
+            "Attributed.HttpParameters");
 
     /** Values the backend holds as strings, so no enum states what the document allows. */
     private static final Set<String> VALUES_WITHOUT_AN_ENUM =

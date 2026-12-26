@@ -21,8 +21,28 @@ Two records, one concept. `SpanData` is the store's copy of an exported OpenTele
 `spanId` and `parentId`, `Map<String, String>` tags, a nullable Micrometer `Span.Kind` (OTel's
 `INTERNAL` has no Micrometer constant and maps to null), and a `creationOrder` minted in export
 order. `SpanNode` is the mapped tree node the API serves: the same `Span.Kind` and tag map,
-plus `children`, `issues` and a masked `statement`. Issues hang off the node and `SpanData` carries
-none. A span's logs are the entries of `TraceDetail.logs` naming its `spanId`.
+plus `children`, `issues`, a masked `statement`, a `callType` and a `call`. Issues hang off the node and
+`SpanData` carries none. A span's logs are the entries of `TraceDetail.logs` naming its `spanId`.
+
+### Call Type
+What a span does from the application's point of view, served as `SpanNode.callType` and decided on
+the server by `CallTypes`: `INCOMING`, `OUTGOING`, `SQL`, `DATA_STORE`, `MESSAGING`, `BACKGROUND` or
+`APP_CODE`. The first rule that fits wins, so a Kafka listener's CONSUMER span is `MESSAGING`, never
+`INCOMING`, and a Redis command is `DATA_STORE`, never `SQL`. Every store that is not relational is a data store, and its
+specific system (Redis, MongoDB, ...) is the target's `system`. The span's `kind` no longer colours
+anything in the Spans tab; the call type does.
+
+### Call Target
+What a span called, served as `SpanNode.call` and read by `CallTargets` and `HttpTargets`: an
+`HttpTarget` for `OUTGOING`, an `SqlTarget` for `SQL`, a `DataStoreTarget` for `DATA_STORE` and a
+`MessagingTarget` for `MESSAGING`; null for the other types and for a span that says nothing about
+its target. Every value is an `Attributed` pair of the value and its `Origin`: `SPAN` where the span's
+tags carry it, `CONFIGURATION` where a tag is missing and the application's configuration names it
+unambiguously, such as the host of a connection span, which has no `server.*` tags, and only for a trace
+of the run in progress. The UI shows the whole target under the heading "Peekaboot's reading", values of both
+origins included. A value with neither stays null. Several Redis connection factories name no database index
+unless exactly one is configured with the span's host and port. Factories that share one host and port, a Sentinel
+factory and a cluster never give one. Two data sources with one pool name name no bean.
 
 ### Root Span
 `TraceDataBundle` chooses it, once: the earliest-created stored span without a parent, else the

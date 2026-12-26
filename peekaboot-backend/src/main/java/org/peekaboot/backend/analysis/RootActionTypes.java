@@ -20,9 +20,6 @@ public final class RootActionTypes {
     private static final Set<String> REDIS_UPKEEP_COMMANDS =
             Set.of("HELLO", "AUTH", "PING", "SELECT", "READONLY", "CLIENT", "INFO", "CLUSTER");
 
-    private static final String CODE_NAMESPACE = "code.namespace";
-    private static final String CODE_FUNCTION = "code.function";
-
     private RootActionTypes() {}
 
     public static RootActionType of(SpanData rootSpan) {
@@ -37,7 +34,7 @@ public final class RootActionTypes {
         // producer root span carries the same tags as a consumer. Only CONSUMER kind
         // states the direction outright; PRODUCER states the opposite, so it must not
         // fall into the tag arm below.
-        if (kind == Span.Kind.CONSUMER || (kind != Span.Kind.PRODUCER && Tags.anyKeyStartsWith(tags, "messaging."))) {
+        if (kind == Span.Kind.CONSUMER || (kind != Span.Kind.PRODUCER && SpanTagShapes.hasMessagingTags(tags))) {
             return RootActionType.MESSAGE_CONSUMER;
         }
         if (kind == Span.Kind.SERVER) {
@@ -54,10 +51,10 @@ public final class RootActionTypes {
      */
     public static @Nullable String scheduledTarget(@Nullable SpanData rootSpan) {
         Map<String, String> tags = rootSpan == null ? null : rootSpan.tags();
-        if (tags == null || !hasScheduledTaskTags(tags)) {
+        if (tags == null || !SpanTagShapes.hasScheduledTaskTags(tags)) {
             return null;
         }
-        return tags.get(CODE_NAMESPACE) + "." + tags.get(CODE_FUNCTION);
+        return tags.get(SpanTagShapes.CODE_NAMESPACE) + "." + tags.get(SpanTagShapes.CODE_FUNCTION);
     }
 
     /**
@@ -79,7 +76,7 @@ public final class RootActionTypes {
         // @Scheduled invocation carries no Span.Kind (Micrometer only assigns one for
         // Sender/Receiver-style contexts), so this can't be pre-empted by the CLIENT-kind
         // branch below it, and without it the run would fall through to UNKNOWN.
-        if (hasScheduledTaskTags(tags)) {
+        if (SpanTagShapes.hasScheduledTaskTags(tags)) {
             return RootActionType.SCHEDULED_JOB;
         }
         // Before DATABASE, which every Redis command matches.
@@ -128,15 +125,5 @@ public final class RootActionTypes {
                 && parentId == null
                 && "redis".equals(tags.get("db.system"))
                 && REDIS_UPKEEP_COMMANDS.contains(tags.getOrDefault("db.operation", ""));
-    }
-
-    /**
-     * Spring's DefaultScheduledTaskObservationConvention is the only convention that sets
-     * this exact pair of low-cardinality keys (ScheduledTaskObservationDocumentation.
-     * LowCardinalityKeyNames), so their presence together identifies a @Scheduled task
-     * span reliably, unlike testing the span's name for "schedule"/"cron"/"timer"/"job".
-     */
-    private static boolean hasScheduledTaskTags(Map<String, String> tags) {
-        return tags.containsKey(CODE_FUNCTION) && tags.containsKey(CODE_NAMESPACE);
     }
 }

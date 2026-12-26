@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.peekaboot.backend.config.PeekabootJson;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanEvent;
 import org.peekaboot.backend.domain.trace.SpanExceptionInfo;
@@ -19,6 +20,7 @@ import org.peekaboot.backend.domain.trace.TraceLog;
 import org.peekaboot.backend.domain.trace.TraceOutcome;
 import org.peekaboot.backend.domain.trace.TraceResource;
 import org.peekaboot.backend.domain.trace.TraceSummary;
+import org.peekaboot.backend.domain.trace.call.CallTarget;
 
 /**
  * Trace payloads for a module rendered straight in the page, built from the records the API
@@ -78,6 +80,8 @@ final class TracePayloads {
         private SqlStatement statement;
         private Long rowCount;
         private boolean asyncEntry;
+        private CallType callType = CallType.APP_CODE;
+        private CallTarget call;
 
         private SpanPayload(String spanId) {
             this.spanId = spanId;
@@ -155,6 +159,16 @@ final class TracePayloads {
             return this;
         }
 
+        SpanPayload callType(CallType callType) {
+            this.callType = callType;
+            return this;
+        }
+
+        SpanPayload call(CallTarget call) {
+            this.call = call;
+            return this;
+        }
+
         private SpanNode node() {
             return new SpanNode(
                     spanId,
@@ -171,7 +185,9 @@ final class TracePayloads {
                     exception,
                     statement,
                     rowCount,
-                    asyncEntry);
+                    asyncEntry,
+                    callType,
+                    call);
         }
     }
 

@@ -5,6 +5,7 @@ import io.micrometer.tracing.Tracer;
 import java.util.List;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.config.PeekabootProperties;
+import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -48,7 +49,8 @@ final class TraceCapture {
                         maskingEngine,
                         SqlFormatter.NONE,
                         tracing,
-                        StackTraceRules.resolve(stackTrace.isFold(), stackTrace.getExclude(), null, List.of())));
+                        StackTraceRules.resolve(stackTrace.isFold(), stackTrace.getExclude(), null, List.of()),
+                        CallTargets.NONE));
         publisher = new CaptureEventPublisher(
                 new TraceStoreEventListener(errorDigestRecorder.liveInputs(), store, new GenericApplicationContext()));
     }

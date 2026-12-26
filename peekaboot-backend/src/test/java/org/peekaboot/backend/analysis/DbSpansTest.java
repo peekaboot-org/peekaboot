@@ -443,6 +443,24 @@ class DbSpansTest {
     }
 
     @Test
+    void aJdbcSpanIsAClientSpanWithJdbcTagsButNotNecessarilyAQuery() {
+        SpanData generatedKeys = span("s1")
+                .named("generated-keys")
+                .kind(Span.Kind.CLIENT)
+                .tags(Map.of("jdbc.generated-keys", "[1]", "jdbc.datasource.name", "test"))
+                .build();
+
+        assertThat(DbSpans.isJdbcSpan(generatedKeys)).isTrue();
+        assertThat(DbSpans.isSqlQuery(generatedKeys)).isFalse();
+        assertThat(DbSpans.isJdbcSpan(withoutTagMap(generatedKeys))).isFalse();
+        assertThat(DbSpans.isJdbcSpan(span("s2")
+                        .kind(Span.Kind.CLIENT)
+                        .tags(Map.of("db.system", "redis"))
+                        .build()))
+                .isFalse();
+    }
+
+    @Test
     void anExportedConnectionSpanIsAConnection() {
         assertThat(DbSpans.isConnection(jdbcConnection("c").build())).isTrue();
         assertThat(DbSpans.isConnection(withoutTagMap(jdbcConnection("c").build())))

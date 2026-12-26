@@ -36,6 +36,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Traces survive a restart. One application writes them and closes; a second one on the same storage
@@ -101,6 +102,33 @@ class TracePersistenceIT {
 
     private static String run(JsonNode trace) {
         return trace.path("summary").path("run").asString("");
+    }
+
+    private static List<String> callOrigins(JsonNode trace) {
+        return trace.findValues("call").stream()
+                .flatMap(call -> call.findValuesAsString("origin").stream())
+                .toList();
+    }
+
+    /** {@code trace} as a restored run serves it: a call target keeps only what its span recorded. */
+    private static JsonNode withoutConfigurationParts(JsonNode trace) {
+        JsonNode copy = trace.deepCopy();
+        copy.findParents("call").forEach(span -> dropConfigurationParts((ObjectNode) span));
+        return copy;
+    }
+
+    private static void dropConfigurationParts(ObjectNode span) {
+        if (!(span.get("call") instanceof ObjectNode call)) {
+            return;
+        }
+        for (String name : List.copyOf(call.propertyNames())) {
+            if ("CONFIGURATION".equals(call.path(name).path("origin").asString(""))) {
+                call.putNull(name);
+            }
+        }
+        if (call.valueStream().allMatch(JsonNode::isNull)) {
+            span.putNull("call");
+        }
     }
 
     private List<String> taggedMessages(PeekabootApi api) {
@@ -269,9 +297,16 @@ class TracePersistenceIT {
             JsonNode okAfter = traces.awaitTrace(okId, TraceApiClient.COMPLETE);
             JsonNode failedAfter = traces.awaitTrace(failedId, TraceApiClient.COMPLETE);
 
+            assertThat(callOrigins(okBefore))
+                    .as("the first run fills in what its spans left out from its configuration")
+                    .contains("CONFIGURATION");
+            assertThat(callOrigins(okAfter))
+                    .as("a later run shows only what the spans recorded")
+                    .isNotEmpty()
+                    .doesNotContain("CONFIGURATION");
             assertThat(okAfter)
-                    .as("the /persons trace, as the first run served it")
-                    .isEqualTo(okBefore);
+                    .as("the /persons trace, as the first run served it, less what its configuration supplied")
+                    .isEqualTo(withoutConfigurationParts(okBefore));
             assertThat(failedAfter)
                     .as("the /boom trace, as the first run served it")
                     .isEqualTo(failedBefore);

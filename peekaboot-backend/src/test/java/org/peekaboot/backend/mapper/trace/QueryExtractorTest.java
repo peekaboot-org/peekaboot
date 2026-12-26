@@ -379,7 +379,8 @@ class QueryExtractorTest {
 
     @Test
     void extractHandlesTraceWithEmptySpans() {
-        var traceData = new TraceData("trace1", null, null, null, null, false, false, false, List.of(), Set.of(), 0);
+        var traceData =
+                new TraceData("trace1", null, false, null, null, null, false, false, false, List.of(), Set.of(), 0);
         List<QueryInfo> queries = extract(traceData);
         assertThat(queries).isEmpty();
     }

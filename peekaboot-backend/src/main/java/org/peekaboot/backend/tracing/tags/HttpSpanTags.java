@@ -23,6 +23,7 @@ public final class HttpSpanTags {
     public static final int CLIENT_ERROR_FLOOR = 400;
 
     private static final String[] METHOD_KEYS = {"http.request.method", "http.method", "method"};
+    private static final String[] FULL_URL_KEYS = {"url.full", "http.url"};
     private static final String[] PATH_KEYS = {"url.path", "http.target", "http.url", "uri"};
     private static final String[] STATUS_KEYS = {"http.response.status_code", "http.status_code", "status"};
     private static final String[] ROUTE_KEYS = {"http.route", "uri"};
@@ -42,6 +43,11 @@ public final class HttpSpanTags {
     public static String route(Map<String, String> tags) {
         String value = Tags.first(tags, ROUTE_KEYS);
         return value != null && value.startsWith("/") ? value : null;
+    }
+
+    /** The URL a client span called, query included. On a server span {@code http.url} is only the path. */
+    public static String fullUrl(Map<String, String> tags) {
+        return Tags.first(tags, FULL_URL_KEYS);
     }
 
     /** The request path, without scheme, authority or query string whichever tag supplied it. */

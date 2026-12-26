@@ -8,7 +8,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import org.peekaboot.backend.analysis.CallTypes;
 import org.peekaboot.backend.analysis.RootActionTypes;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.TraceListParameters;
 import org.peekaboot.backend.domain.trace.TraceOutcome;
@@ -32,6 +34,7 @@ import org.peekaboot.backend.tracing.tags.HttpSpanTags;
  *
  * @param actionTypes the root action types listed; a request naming none gets every type but
  *     {@code MAINTENANCE}, and {@code *} every type, the empty set here
+ * @param callTypes the call types a row must hold a span of, any one of them; none lists every row
  * @param rootOperation part of the row's root span name or of a scheduled job's target, in any case
  * @param route the matched route pattern, exactly
  * @param pathPrefix the start of the request path as the row's summary serves it, after masking
@@ -42,6 +45,7 @@ import org.peekaboot.backend.tracing.tags.HttpSpanTags;
  */
 record TraceFilter(
         Set<RootActionType> actionTypes,
+        Set<CallType> callTypes,
         @Nullable String rootOperation,
         @Nullable String route,
         @Nullable String pathPrefix,
@@ -73,6 +77,7 @@ record TraceFilter(
         String outcome = RequestParameters.text(parameters.outcome());
         return new TraceFilter(
                 actionTypesOf(parameters.rootActionType()),
+                callTypesOf(parameters.callType()),
                 RequestParameters.text(parameters.rootOperation()),
                 RequestParameters.routePattern("route", parameters.route()),
                 RequestParameters.text(parameters.path()),
@@ -102,9 +107,22 @@ record TraceFilter(
         return types;
     }
 
+    /** Parses a comma-separated list of {@link CallType} names, refusing a name it does not know. */
+    private static Set<CallType> callTypesOf(@Nullable String callType) {
+        if (callType == null || callType.isBlank()) {
+            return Set.of();
+        }
+        Set<CallType> types = EnumSet.noneOf(CallType.class);
+        for (String token : callType.split(",", -1)) {
+            types.add(RequestParameters.enumValue("callType", CallType.class, token));
+        }
+        return types;
+    }
+
     /** Whether the request narrowed the listing at all. A request naming no type still gets the default view's filter. */
     boolean filtersAnything() {
         return !actionTypes.isEmpty()
+                || !callTypes.isEmpty()
                 || !window.isOpen()
                 || Stream.of(rootOperation, route, pathPrefix, statusCode, outcome, minDurationMs)
                         .anyMatch(Objects::nonNull);
@@ -115,6 +133,10 @@ record TraceFilter(
      * summary only of an async row while {@code outcome} or {@code minDurationMs} is set.
      */
     boolean admits(RowSource row, RowResources resources) {
+        return matchesListingFacts(row, resources) && matchesCallTypes(row);
+    }
+
+    private boolean matchesListingFacts(RowSource row, RowResources resources) {
         return matchesRoot(row.rootSpan())
                 && matchesRequest(row, resources)
                 && window.contains(row.startTime())
@@ -145,6 +167,18 @@ record TraceFilter(
 
     private static boolean holds(@Nullable String text, String lowerCasePart) {
         return text != null && text.toLowerCase(Locale.ROOT).contains(lowerCasePart);
+    }
+
+    /**
+     * Read last, off the bundle's stored spans, which costs a pass over them. The type of each span is
+     * the one mapping would give it, so a row that lists under a type shows a span of it.
+     */
+    private boolean matchesCallTypes(RowSource row) {
+        return callTypes.isEmpty()
+                || row.bundle()
+                        .anySpan(
+                                row.subtreeRootSpanId(),
+                                (span, asyncEntry) -> callTypes.contains(CallTypes.of(span, asyncEntry)));
     }
 
     /** The tags are empty on a row that answered no request, which no request filter admits. */

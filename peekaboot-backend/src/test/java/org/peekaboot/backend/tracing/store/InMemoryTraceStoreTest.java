@@ -931,6 +931,21 @@ class InMemoryTraceStoreTest {
     }
 
     @Test
+    void aTraceKnowsWhenALaterRunHasBegun() {
+        storage.beginRun(EARLIER_RUN);
+        storage.addSpan(spanIn("earlier", "root"));
+        assertThat(storage.getTrace("earlier").orElseThrow().snapshot().runEnded())
+                .isFalse();
+
+        storage.beginRun(null);
+        storage.addSpan(spanIn("live", "root"));
+
+        assertThat(storage.getTrace("earlier").orElseThrow().snapshot().runEnded())
+                .isTrue();
+        assertThat(storage.getTrace("live").orElseThrow().snapshot().runEnded()).isFalse();
+    }
+
+    @Test
     void anIncompleteTraceOfTheRunInProgressIsNotInterrupted() {
         storage.addSpan(span("query")
                 .in("running")

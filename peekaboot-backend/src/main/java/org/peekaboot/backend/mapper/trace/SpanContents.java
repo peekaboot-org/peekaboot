@@ -4,9 +4,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.analysis.DbSpans;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.SpanExceptionInfo;
 import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.domain.trace.TraceSummary;
+import org.peekaboot.backend.domain.trace.call.CallTarget;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.TagMasker;
 import org.peekaboot.backend.tracing.event.SpanData;
@@ -15,20 +17,25 @@ import org.peekaboot.backend.tracing.store.TraceData;
 /** Builds each kind of {@link SpanContent} a mapping can ask for, all from one masking policy. */
 final class SpanContents {
 
+    private final MaskingEngine maskingEngine;
     private final TagMasker tagMasker;
     private final SqlStatements sqlStatements;
     private final SpanExceptions spanExceptions;
+    private final CallTargets callTargets;
 
     /** {@code sqlFormatter} is {@link SqlFormatter#NONE} where none is available. */
-    SpanContents(MaskingEngine maskingEngine, SqlFormatter sqlFormatter) {
+    SpanContents(MaskingEngine maskingEngine, SqlFormatter sqlFormatter, CallTargets callTargets) {
+        this.maskingEngine = maskingEngine;
         this.tagMasker = new TagMasker(maskingEngine);
         this.sqlStatements = new SqlStatements(maskingEngine, sqlFormatter);
         this.spanExceptions = new SpanExceptions(maskingEngine);
+        this.callTargets = callTargets;
     }
 
     /** The content of a trace's {@code data}, for the one snapshot {@code traceData}. */
     ServedSpans served(TraceData traceData, WireStackTraces stackTraces) {
-        return new ServedSpans(new TraceQueries(traceData, sqlStatements), stackTraces);
+        return new ServedSpans(
+                new TraceQueries(traceData, sqlStatements), stackTraces, callTargets.lookupFor(traceData));
     }
 
     /** The content a {@link TraceSummary} is read off. The tree it gives is never served itself. */
@@ -64,15 +71,17 @@ final class SpanContents {
         return tagMasker.mask(kept);
     }
 
-    /** Every part of a span the API serves, masked. */
+    /** Every part of a span the API serves, masked. Reads the configuration once, for the one trace it serves. */
     final class ServedSpans implements SpanContent {
 
         private final TraceQueries queries;
         private final WireStackTraces stackTraces;
+        private final CallTargets.Lookup targets;
 
-        private ServedSpans(TraceQueries queries, WireStackTraces stackTraces) {
+        private ServedSpans(TraceQueries queries, WireStackTraces stackTraces, CallTargets.Lookup targets) {
             this.queries = queries;
             this.stackTraces = stackTraces;
+            this.targets = targets;
         }
 
         /** The statements and row counts of the trace's query spans, to share with {@link QueryExtractor}. */
@@ -98,6 +107,12 @@ final class SpanContents {
         @Override
         public @Nullable Long rowCount(String spanId) {
             return queries.rowCount(spanId);
+        }
+
+        @Override
+        public @Nullable CallTarget callTarget(SpanData span, CallType type) {
+            Map<String, String> tags = span.tags() == null ? Map.of() : span.tags();
+            return targets.of(type, span.kind(), tags, maskingEngine);
         }
     }
 
@@ -132,6 +147,11 @@ final class SpanContents {
         public @Nullable Long rowCount(String spanId) {
             return null;
         }
+
+        @Override
+        public @Nullable CallTarget callTarget(SpanData span, CallType type) {
+            return null;
+        }
     }
 
     /**
@@ -158,6 +178,11 @@ final class SpanContents {
 
         @Override
         public @Nullable Long rowCount(String spanId) {
+            return null;
+        }
+
+        @Override
+        public @Nullable CallTarget callTarget(SpanData span, CallType type) {
             return null;
         }
     }

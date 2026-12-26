@@ -38,6 +38,22 @@ class TraceDataBundleTest {
     private static final String SQL = "SELECT * FROM person";
     private static final int NO_CAP = Integer.MAX_VALUE;
 
+    /** The cap can evict an async entry between listing and mapping, and the row then maps as the whole trace. */
+    @Test
+    void anySpanReadsTheWholeTraceWhereTheSubtreeRootIsNotStored() {
+        TraceDataBundle bundle = bundle("trace1", 100, NO_CAP);
+        bundle.addSpan(span("root").build(), UNFILED);
+        bundle.addSpan(span("other").parent("root").build(), UNFILED);
+
+        assertThat(bundle.anySpan("evicted-entry", (span, entry) -> "other".equals(span.spanId())))
+                .isTrue();
+        assertThat(bundle.anySpan("root", (span, entry) -> "other".equals(span.spanId())))
+                .isTrue();
+        assertThat(bundle.anySpan("other", (span, entry) -> "root".equals(span.spanId())))
+                .as("a stored subtree root reads only its own subtree")
+                .isFalse();
+    }
+
     @Test
     void spansReturnsSortedSnapshot() {
         TraceDataBundle bundle = bundle("trace1", 100, NO_CAP);

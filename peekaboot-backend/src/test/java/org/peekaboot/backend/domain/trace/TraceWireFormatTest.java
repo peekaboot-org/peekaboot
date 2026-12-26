@@ -10,6 +10,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.domain.api.IssueSeverity;
+import org.peekaboot.backend.domain.trace.call.Attributed;
+import org.peekaboot.backend.domain.trace.call.DataStoreTarget;
+import org.peekaboot.backend.domain.trace.call.HttpTarget;
 
 /** The enums and the typed tag map replaced strings the frontend already reads; the JSON must not have moved. */
 class TraceWireFormatTest {
@@ -30,6 +33,48 @@ class TraceWireFormatTest {
                 .build());
 
         assertThat(json).contains("\"kind\":\"CLIENT\"").contains("\"tags\":{\"db.system\":\"postgresql\"}");
+    }
+
+    @Test
+    void callTypeSerialisesAsItsUpperCaseName() {
+        String json = PeekabootJson.MAPPER.writeValueAsString(
+                node("s1").callType(CallType.SQL).build());
+
+        assertThat(json).contains("\"callType\":\"SQL\"");
+    }
+
+    @Test
+    void aCallTargetSerialisesEveryValueWithItsOrigin() {
+        HttpTarget target = new HttpTarget(
+                Attributed.fromSpan("GET"),
+                Attributed.fromSpan("http://httpbin:8080"),
+                Attributed.fromSpan("/anything"),
+                Attributed.fromSpan(List.of(new HttpTarget.Parameter("email", "j@example.com"))));
+
+        String json = PeekabootJson.MAPPER.writeValueAsString(
+                node("s1").callType(CallType.OUTGOING).call(target).build());
+
+        assertThat(json)
+                .contains("\"method\":{\"value\":\"GET\",\"origin\":\"SPAN\"}")
+                .contains("\"baseUrl\":{\"value\":\"http://httpbin:8080\",\"origin\":\"SPAN\"}")
+                .contains("\"query\":{\"value\":[{\"name\":\"email\",\"value\":\"j@example.com\"}],"
+                        + "\"origin\":\"SPAN\"}");
+    }
+
+    @Test
+    void aTargetWithAMissingValueServesItAsNull() {
+        String json = PeekabootJson.MAPPER.writeValueAsString(node("s1")
+                .call(new DataStoreTarget(null, null, Attributed.fromSpan(2)))
+                .build());
+
+        assertThat(json).contains("\"hosts\":null").contains("\"database\":{\"value\":2,\"origin\":\"SPAN\"}");
+    }
+
+    @Test
+    void aSpanWithoutATargetServesNullCall() {
+        String json = PeekabootJson.MAPPER.writeValueAsString(node("s1").build());
+
+        assertThat(json).contains("\"call\":null");
     }
 
     @Test

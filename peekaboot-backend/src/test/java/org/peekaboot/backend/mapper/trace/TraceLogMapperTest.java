@@ -223,8 +223,8 @@ class TraceLogMapperTest {
         store.addLog(log("t1").inSpan(null).saying("nowhere").build());
         TraceDataBundle bundle = bundle();
         MaskingEngine maskingEngine = new MaskingEngine();
-        TraceTreeMapper treeMapper =
-                new TraceTreeMapper(maskingEngine, SqlFormatter.NONE, new TraceRequests(maskingEngine));
+        TraceTreeMapper treeMapper = new TraceTreeMapper(
+                maskingEngine, SqlFormatter.NONE, new TraceRequests(maskingEngine), CallTargets.NONE);
         TraceData snapshot = bundle.snapshot();
         TraceTree subtree = treeMapper.mapSubtree(
                 snapshot, "async", treeMapper.served(snapshot, new WireStackTraces(maskingEngine, NO_RULES)));

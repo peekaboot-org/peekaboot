@@ -27,11 +27,12 @@ public final class TraceResources {
             MaskingEngine maskingEngine,
             SqlFormatter sqlFormatter,
             PeekabootTracingProperties tracingProperties,
-            StackTraceRules stackTraceRules) {
+            StackTraceRules stackTraceRules,
+            CallTargets callTargets) {
         this.traceRequests = new TraceRequests(maskingEngine);
         WireStackTraces stackTraces = new WireStackTraces(maskingEngine, stackTraceRules);
         this.traceRows = new TraceRows(
-                new TraceTreeMapper(maskingEngine, sqlFormatter, traceRequests),
+                new TraceTreeMapper(maskingEngine, sqlFormatter, traceRequests, callTargets),
                 new IssueDetector(tracingProperties),
                 new TraceLogMapper(maskingEngine, stackTraces),
                 new TraceSummaries(tracingProperties),

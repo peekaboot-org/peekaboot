@@ -17,11 +17,17 @@ import org.peekaboot.backend.domain.health.HealthConnection.Host;
 import org.peekaboot.backend.domain.health.HealthHistoryParameters;
 import org.peekaboot.backend.domain.health.MailConnection;
 import org.peekaboot.backend.domain.health.RedisConnection;
+import org.peekaboot.backend.domain.trace.SpanNode;
+import org.peekaboot.backend.domain.trace.call.Attributed;
+import org.peekaboot.backend.domain.trace.call.DataStoreTarget;
+import org.peekaboot.backend.domain.trace.call.Origin;
 import org.peekaboot.backend.health.HealthCallHistory;
 import org.peekaboot.backend.health.HealthReportService;
 import org.peekaboot.backend.health.HealthStatusCodes;
 import org.peekaboot.backend.insights.InsightsDataReader;
 import org.peekaboot.backend.service.HealthHistoryService;
+import org.peekaboot.backend.service.TraceInsightsService;
+import org.peekaboot.backend.tracing.store.TraceStore;
 import org.peekaboot.testsupport.LogCapture;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.health.autoconfigure.actuate.endpoint.HealthEndpointAutoConfiguration;
@@ -35,11 +41,13 @@ import org.springframework.boot.mail.autoconfigure.MailHealthContributorAutoConf
 import org.springframework.boot.mail.autoconfigure.MailSenderAutoConfiguration;
 import org.springframework.boot.mail.health.MailHealthIndicator;
 import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.RedisSocketConfiguration;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -236,6 +244,49 @@ class PeekabootHealthAutoConfigurationTest {
                                     .connection())
                             .isEqualTo(new RedisConnection(List.of(new Host("cache.internal", 6380)), 0));
                 });
+    }
+
+    /**
+     * A served Redis span takes its index from the one factory there is, but not beside a second
+     * factory no reader can describe: the span does not say which of the two ran it.
+     */
+    @Test
+    void aServedRedisSpanTakesItsIndexOnlyFromTheOnlyFactory() {
+        WebApplicationContextRunner withRedis = contextRunner
+                .withConfiguration(AutoConfigurations.of(PeekabootTracingAutoConfiguration.class))
+                .withBean("cacheFactory", RedisConnectionFactory.class, () -> {
+                    RedisStandaloneConfiguration configuration =
+                            new RedisStandaloneConfiguration("cache.internal", 6380);
+                    configuration.setDatabase(2);
+                    return new LettuceConnectionFactory(configuration);
+                })
+                .withBean(
+                        "redisHealthIndicator",
+                        HealthIndicator.class,
+                        () -> () -> Health.up().build());
+
+        withRedis.run(
+                context -> assertThat(servedRedisIndex(context)).isEqualTo(new Attributed<>(2, Origin.CONFIGURATION)));
+        withRedis
+                .withBean(
+                        "socketFactory",
+                        RedisConnectionFactory.class,
+                        () -> new LettuceConnectionFactory(new RedisSocketConfiguration("/tmp/redis.sock")))
+                .run(context -> assertThat(servedRedisIndex(context)).isNull());
+    }
+
+    private static @Nullable Attributed<Integer> servedRedisIndex(AssertableWebApplicationContext context) {
+        TraceStore traceStore = context.getBean(TraceStore.class);
+        TraceFixtures.addRootSpan(traceStore);
+        traceStore.addSpan(TraceFixtures.redisCommand());
+        SpanNode command = context.getBean(TraceInsightsService.class)
+                .getTrace(TraceFixtures.TRACE_ID)
+                .orElseThrow()
+                .data()
+                .rootSpan()
+                .children()
+                .getFirst();
+        return ((DataStoreTarget) command.call()).database();
     }
 
     @Test

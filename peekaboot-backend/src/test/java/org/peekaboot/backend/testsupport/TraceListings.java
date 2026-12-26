@@ -17,6 +17,7 @@ public final class TraceListings {
         private String cursor;
         private String bucket;
         private String rootActionType;
+        private String callType;
         private String rootOperation;
         private String route;
         private String path;
@@ -50,6 +51,11 @@ public final class TraceListings {
 
         public Builder rootActionType(String rootActionType) {
             this.rootActionType = rootActionType;
+            return this;
+        }
+
+        public Builder callType(String callType) {
+            this.callType = callType;
             return this;
         }
 
@@ -104,6 +110,7 @@ public final class TraceListings {
                     cursor,
                     bucket,
                     rootActionType,
+                    callType,
                     rootOperation,
                     route,
                     path,

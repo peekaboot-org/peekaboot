@@ -9,13 +9,14 @@
   that creates one itself must change its call. `DbSpans.isQuery` is gone. In its place
   `isDatabaseCall` covers every call to a database, `isSqlQuery` the SQL ones and `isStoreCommand`
   the others.
-- **Nine public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
+- **Ten public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
   as its last constructor argument, `HealthController` takes a `HealthHistoryService` as its
   second, and `ToolbarDataProvider` takes `boolean sqlStudio` as its last. `Features` gains
   `health` and `sqlStudio` after `lifecycle`, `LogSearchParameters` gains `traced` after
   `traceId`, `SqlStatement` gains `incomplete` as its last component, `TraceTree` gains `truncated`
-  after `interrupted`, and `HealthReport.Component` and `HealthResponse.ComponentDescriptor` each
-  gain `timedOut` after `durationMs`. An application that creates any of these itself must change
+  after `interrupted`, `TraceListParameters` gains `callType` after `rootActionType`, and
+  `HealthReport.Component` and `HealthResponse.ComponentDescriptor` each gain `timedOut` after
+  `durationMs`. An application that creates any of these itself must change
   its call and pass the starter's beans. One that declares its own `HealthReportService` must pass
   the context's `HealthCallHistory` bean, or the history endpoints and the Health tab stay empty.
   For `sqlStudio`, pass `true` where the application serves SQL Studio.
@@ -23,6 +24,14 @@
   `DataSourceConnection` gains `poolName` after `dataSource`, and `DataSourceConnections` takes the
   function that names a DataSource's pool as its third argument. An application that creates either
   itself must change its call. A client that rejects unknown keys must accept `poolName`.
+- **Every span in the trace API has a `callType` and a `call`, and two public types take a
+  `CallTargets`.** `SpanNode` gains `callType` and `call` as its last components.
+  `TraceResources` and `TraceInsightsService` take a `CallTargets` as their last constructor
+  argument, `CallTargets.NONE` where an application has no configuration to offer. An application
+  that creates either itself must change its call, and one that wants a database's host in the
+  trace passes the starter's `CallTargets` bean. `TraceData` gains `runEnded` after `run`, so an
+  application that creates one itself must change its call too. A client that rejects unknown keys
+  must accept both.
 - **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
   component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
   `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
@@ -59,6 +68,29 @@
 
 ### New
 
+- **Every span in `/peekaboot/api/traces/{id}` says what it did and what it called.** `callType` is
+  `INCOMING`, `OUTGOING`, `SQL`, `DATA_STORE`, `MESSAGING`, `BACKGROUND` or `APP_CODE`. Every JDBC
+  span, such as a connection, its result set and its generated keys, is `SQL`, a command to any
+  other store (Redis, MongoDB and so on) is `DATA_STORE`, and a Kafka listener's span is
+  `MESSAGING`. `call` is the target, or `null`. An outgoing HTTP call has `method`, `baseUrl`,
+  `path` and `query`, with a secret value masked and a user and password never shown. An SQL span
+  has `system`, `hosts`, `database` and `dataSource`, a data store span has `system`, `hosts` and
+  `database` (the Redis index, `null` for any other store), and a messaging span has `destination`
+  and `direction` (`SEND` or `RECEIVE`). Each value is `{"value": ..., "origin": "SPAN" |
+  "CONFIGURATION"}`. `CONFIGURATION` marks a value taken from the application's configuration where
+  the span has none: the host and database of a connection span, the product where the span has no
+  `peekaboot.db.product`, `db.system.name` or `db.system`, the name of the data source's bean, and
+  the Redis index. Where the configuration is ambiguous, the value is `null`. With several Redis
+  connection factories, the index is the one of the factory configured with the host and port the
+  span records, when only one is. Factories that share one host and port, such as two database
+  indexes on one server, leave it `null`, and a Sentinel or cluster factory never matches. Host
+  names are compared as written, so `localhost` does not match `127.0.0.1`. A trace an earlier run
+  recorded, as one restored from storage, shows only what its spans recorded and no `CONFIGURATION`
+  value, because the configuration may have changed after it ran.
+- **`GET /peekaboot/api/traces` takes `callType`.** It lists the traces with a span of one of the
+  given call types, separated by commas as `rootActionType`'s are: `callType=SQL,DATA_STORE`. A
+  task's own row matches on the spans of the task. An unknown type is refused, naming the accepted
+  ones.
 - **Each DataSource in `/peekaboot/api/health` names its pool.** Its `connection` has a `poolName`,
   `null` where the name is unknown or HikariCP generated it (`HikariPool-1`).
 - **A connection held while nothing uses it is flagged as `CONNECTION_HELD`.** The warning sits on a

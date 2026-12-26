@@ -11,6 +11,7 @@ public record TraceListParameters(
         @Nullable String cursor,
         @Nullable String bucket,
         @Nullable String rootActionType,
+        @Nullable String callType,
         @Nullable String rootOperation,
         @Nullable String route,
         @Nullable String path,

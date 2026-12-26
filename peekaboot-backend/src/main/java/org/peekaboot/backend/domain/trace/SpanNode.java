@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.analysis.DbSpans;
+import org.peekaboot.backend.domain.trace.call.CallTarget;
 
 /**
  * One mapped span with the children it ran.
@@ -14,6 +15,8 @@ import org.peekaboot.backend.analysis.DbSpans;
  * @param selfMs the part of {@code durationMs} no child covered, each child clipped to this span's window; a
  *     JDBC {@code connection} child covers only its wait for the pool and the time after its commit or
  *     rollback, which is that {@code connection} span's own self time
+ * @param call what the span called; null where it called nothing or nothing could be read, and its shape follows
+ *     {@code callType}
  */
 public record SpanNode(
         String spanId,
@@ -30,7 +33,9 @@ public record SpanNode(
         @Nullable SpanExceptionInfo exception,
         SqlStatement statement,
         Long rowCount,
-        boolean asyncEntry) {
+        boolean asyncEntry,
+        CallType callType,
+        @Nullable CallTarget call) {
 
     /** Absent collections normalise to empty here, so no reader of a mapped span has to guard for null. */
     public SpanNode {
@@ -63,6 +68,8 @@ public record SpanNode(
                 exception,
                 statement,
                 rowCount,
-                asyncEntry);
+                asyncEntry,
+                callType,
+                call);
     }
 }

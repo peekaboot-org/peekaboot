@@ -52,8 +52,8 @@ class TraceResourcesTest {
 
     private static final StackTraceRules NO_FOLDING = new StackTraceRules(List.of(), List.of());
 
-    private final TraceResources resources =
-            new TraceResources(MASKING_ENGINE, SqlFormatter.NONE, new PeekabootTracingProperties(), NO_FOLDING);
+    private final TraceResources resources = new TraceResources(
+            MASKING_ENGINE, SqlFormatter.NONE, new PeekabootTracingProperties(), NO_FOLDING, CallTargets.NONE);
 
     private InMemoryTraceStore store = TraceStores.withDefaults();
 
@@ -79,7 +79,8 @@ class TraceResourcesTest {
                     return sql;
                 },
                 new PeekabootTracingProperties(),
-                NO_FOLDING);
+                NO_FOLDING,
+                CallTargets.NONE);
     }
 
     /**

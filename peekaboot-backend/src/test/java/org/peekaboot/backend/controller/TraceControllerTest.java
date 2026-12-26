@@ -13,6 +13,7 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.problem.ApiProblemHandler;
@@ -35,7 +36,8 @@ class TraceControllerTest {
                     new MaskingEngine(),
                     SqlFormatter.NONE,
                     new PeekabootTracingProperties(),
-                    new StackTraceRules(List.of(), List.of()))))
+                    new StackTraceRules(List.of(), List.of()),
+                    CallTargets.NONE)))
             .addInterceptors(new QueryParameterGuard())
             .setControllerAdvice(new ApiProblemHandler(), new QueryParameterBinding())
             .build();
@@ -75,6 +77,30 @@ class TraceControllerTest {
                 .andExpect(jsonPath("$.bucketCounts.errors").value(3))
                 .andExpect(jsonPath("$.filteredBucketCounts.all").value(3))
                 .andExpect(jsonPath("$.filteredBucketCounts.errors").value(2));
+    }
+
+    /** The types are one comma-separated value, as {@code rootActionType}'s are, and a repeat is refused like any filter's. */
+    @Test
+    void bindsTheCallTypesAsOneCommaSeparatedValue() throws Exception {
+        store.addSpan(span("plain-root").in("plain").kind(Span.Kind.SERVER).build());
+        store.addSpan(span("sql-root").in("sql").kind(Span.Kind.SERVER).build());
+        store.addSpan(span("sql-query")
+                .in("sql")
+                .parent("sql-root")
+                .kind(Span.Kind.CLIENT)
+                .tag("db.system", "postgresql")
+                .tag("db.statement", "SELECT 1")
+                .build());
+
+        mvc.perform(get("/peekaboot/api/traces").param("callType", "sql,data_store"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.traces[*].summary.traceId").value(Matchers.contains("sql")));
+        mvc.perform(get("/peekaboot/api/traces").param("callType", "sql", "data_store"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.parameter").value("callType"));
+        mvc.perform(get("/peekaboot/api/traces").param("callType", "bogus"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.parameter").value("callType"));
     }
 
     /** Spring's record binding falls back to a same-named request header, which would put the listing in a client's or proxy's hands. */
@@ -158,7 +184,7 @@ class TraceControllerTest {
                         jsonPath("$.detail")
                                 .value(
                                         "Unknown parameter 'buckett'. Accepted: limit, cursor, bucket, rootActionType,"
-                                                + " rootOperation, route, path, statusCode, outcome, minDurationMs, since, until, view."));
+                                                + " callType, rootOperation, route, path, statusCode, outcome, minDurationMs, since, until, view."));
     }
 
     @Test

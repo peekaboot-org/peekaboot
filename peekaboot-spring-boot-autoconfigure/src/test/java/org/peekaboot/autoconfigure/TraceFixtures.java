@@ -41,6 +41,46 @@ final class TraceFixtures {
         return span(spanId, ROOT_SPAN_ID, "SELECT", Span.Kind.CLIENT, 10, 10, Map.of("db.query.text", statement));
     }
 
+    /** A pool connection below the root span, tagged as datasource-micrometer tags it. */
+    static SpanData connection(String poolName, String dataSourceName) {
+        return span(
+                "c1",
+                ROOT_SPAN_ID,
+                "connection",
+                Span.Kind.CLIENT,
+                10,
+                10,
+                Map.of("jdbc.datasource.pool", poolName, "jdbc.datasource.name", dataSourceName));
+    }
+
+    /** A connection below the root span of a DataSource without HikariCP, which names no pool. */
+    static SpanData unpooledConnection(String dataSourceName) {
+        return span(
+                "c1",
+                ROOT_SPAN_ID,
+                "connection",
+                Span.Kind.CLIENT,
+                10,
+                10,
+                Map.of("jdbc.datasource.name", dataSourceName));
+    }
+
+    /** A Lettuce GET below the root span, tagged as the testing app's real one is. */
+    static SpanData redisCommand() {
+        return span(
+                "r1",
+                ROOT_SPAN_ID,
+                "get",
+                Span.Kind.CLIENT,
+                10,
+                1,
+                Map.of(
+                        "db.system", "redis",
+                        "db.operation", "GET",
+                        "net.sock.peer.addr", "cache.internal",
+                        "net.sock.peer.port", "6380"));
+    }
+
     /** A root span of no particular kind, lasting {@code durationMs}. */
     static SpanData rootSpanLasting(long durationMs) {
         return span(ROOT_SPAN_ID, null, "op", null, 0, durationMs, Map.of());

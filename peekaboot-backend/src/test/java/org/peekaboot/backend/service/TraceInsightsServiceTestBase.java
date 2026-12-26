@@ -12,6 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.peekaboot.backend.domain.trace.TraceListResponse;
 import org.peekaboot.backend.domain.trace.TraceResource;
+import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
@@ -77,7 +78,8 @@ abstract class TraceInsightsServiceTestBase {
                 new MaskingEngine(),
                 SqlFormatter.NONE,
                 new PeekabootTracingProperties(),
-                new StackTraceRules(exclusions, applicationPackages));
+                new StackTraceRules(exclusions, applicationPackages),
+                CallTargets.NONE);
     }
 
     /** A service on the test's store that records every statement it lays out, in order. */
@@ -91,7 +93,8 @@ abstract class TraceInsightsServiceTestBase {
                 new MaskingEngine(),
                 recording,
                 new PeekabootTracingProperties(),
-                new StackTraceRules(List.of(), List.of()));
+                new StackTraceRules(List.of(), List.of()),
+                CallTargets.NONE);
     }
 
     /** A single SERVER root span of the given duration. */

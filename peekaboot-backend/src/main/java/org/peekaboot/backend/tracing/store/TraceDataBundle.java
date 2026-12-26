@@ -363,6 +363,7 @@ public class TraceDataBundle {
             return new TraceData(
                     traceId,
                     run.startedAt(),
+                    run.ended(),
                     fullWindow.start(),
                     synchronousWindow(),
                     root,
@@ -406,6 +407,46 @@ public class TraceDataBundle {
                     isInterrupted(complete),
                     failed());
         }
+    }
+
+    /**
+     * Whether {@code test} holds for a stored span, read without copying any: of the whole trace, or
+     * for a non-null {@code subtreeRootSpanId} of that span and the spans below it, as an async row
+     * lists them. A subtree root no longer stored reads the whole trace, as its row does when mapped.
+     * {@code test} runs under the span lock, so it must stay cheap and take no other lock.
+     */
+    public boolean anySpan(@Nullable String subtreeRootSpanId, SpanTest test) {
+        synchronized (spansLock) {
+            SpanData subtreeRoot = subtreeRootSpanId == null ? null : spansById.get(subtreeRootSpanId);
+            if (subtreeRoot == null) {
+                return spansById.values().stream().anyMatch(span -> test.holdsFor(span, startsAsyncSubtree(span)));
+            }
+            Deque<SpanData> pending = new ArrayDeque<>(List.of(subtreeRoot));
+            while (!pending.isEmpty()) {
+                SpanData span = pending.remove();
+                if (test.holdsFor(span, startsAsyncSubtree(span))) {
+                    return true;
+                }
+                for (String childId : folds.resolvedChildIdsOf(span.spanId())) {
+                    SpanData child = spansById.get(childId);
+                    if (child != null) {
+                        pending.add(child);
+                    }
+                }
+            }
+            return false;
+        }
+    }
+
+    /** A span's test in {@link #anySpan}, told whether the span starts an async subtree. */
+    @FunctionalInterface
+    public interface SpanTest {
+        boolean holdsFor(SpanData span, boolean startsAsyncSubtree);
+    }
+
+    /** As {@link #asyncEntrySpans()} picks them; must run under {@code spansLock}. */
+    private boolean startsAsyncSubtree(SpanData span) {
+        return asyncMembership.contains(span.spanId()) && !asyncMembership.contains(folds.resolve(span.parentId()));
     }
 
     /** The failure is read first, so a trace that did not fail scans no span. */

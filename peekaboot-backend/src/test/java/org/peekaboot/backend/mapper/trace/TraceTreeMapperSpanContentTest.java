@@ -15,11 +15,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.SpanExceptionInfo;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.domain.trace.TraceTree;
+import org.peekaboot.backend.domain.trace.call.Attributed;
+import org.peekaboot.backend.domain.trace.call.MessagingTarget;
 import org.peekaboot.backend.stacktrace.StackTraceFolding.Range;
 import org.peekaboot.backend.testsupport.Spans.SpanBuilder;
 import org.peekaboot.backend.testsupport.TraceDatas;
@@ -572,5 +575,52 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
                 .tag(QueryParameterTags.PARAMETERS_TAG, "[[\"42\"]]")
                 .build();
         return TraceDatas.of("trace1", root, lookup);
+    }
+
+    @Test
+    void aServedSpanCarriesItsCallTarget() {
+        var producer = span("producer")
+                .named("orders send")
+                .kind(Span.Kind.PRODUCER)
+                .at(0, 10)
+                .tags(Map.of("messaging.system", "kafka", "messaging.destination.name", "orders"))
+                .build();
+
+        SpanNode node = map(mapper, TraceDatas.of("trace1", producer)).rootSpan();
+
+        assertThat(node.callType()).isEqualTo(CallType.MESSAGING);
+        assertThat(node.call())
+                .isEqualTo(new MessagingTarget(
+                        Attributed.fromSpan("orders"), Attributed.fromSpan(MessagingTarget.Direction.SEND)));
+    }
+
+    @Test
+    void aKindlessSpanWithMessagingTagsIsServedWithItsDestination() {
+        var listener = span("listener")
+                .named("orders process")
+                .at(0, 10)
+                .tags(Map.of("messaging.system", "kafka", "messaging.destination.name", "orders"))
+                .build();
+
+        SpanNode node = map(mapper, TraceDatas.of("trace1", listener)).rootSpan();
+
+        assertThat(node.callType()).isEqualTo(CallType.MESSAGING);
+        assertThat(node.call()).isEqualTo(new MessagingTarget(Attributed.fromSpan("orders"), null));
+    }
+
+    @Test
+    void aSummaryTreeCarriesNoTarget() {
+        var producer = span("producer")
+                .named("orders send")
+                .kind(Span.Kind.PRODUCER)
+                .at(0, 10)
+                .tags(Map.of("messaging.system", "kafka", "messaging.destination.name", "orders"))
+                .build();
+
+        SpanNode node = mapper.map(TraceDatas.of("trace1", producer), mapper.forSummary(stackTraces))
+                .rootSpan();
+
+        assertThat(node.callType()).isEqualTo(CallType.MESSAGING);
+        assertThat(node.call()).isNull();
     }
 }

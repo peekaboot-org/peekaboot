@@ -8,6 +8,7 @@ import org.peekaboot.backend.domain.trace.RouteListResponse;
 import org.peekaboot.backend.domain.trace.TraceListParameters;
 import org.peekaboot.backend.domain.trace.TraceListResponse;
 import org.peekaboot.backend.domain.trace.TraceResource;
+import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -33,9 +34,11 @@ public class TraceInsightsService {
             MaskingEngine maskingEngine,
             SqlFormatter sqlFormatter,
             PeekabootTracingProperties tracingProperties,
-            StackTraceRules stackTraceRules) {
+            StackTraceRules stackTraceRules,
+            CallTargets callTargets) {
         this.traceStore = traceStore;
-        this.traceResources = new TraceResources(maskingEngine, sqlFormatter, tracingProperties, stackTraceRules);
+        this.traceResources =
+                new TraceResources(maskingEngine, sqlFormatter, tracingProperties, stackTraceRules, callTargets);
         this.slowTraceThresholdMs = tracingProperties.getSlowTraceThreshold().toMillis();
     }
 

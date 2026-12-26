@@ -4,12 +4,14 @@ import io.micrometer.tracing.Span;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.SpanEvent;
 import org.peekaboot.backend.domain.trace.SpanExceptionInfo;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SpanStatus;
 import org.peekaboot.backend.domain.trace.SqlStatement;
 import org.peekaboot.backend.domain.trace.TraceIssue;
+import org.peekaboot.backend.domain.trace.call.CallTarget;
 
 /**
  * Builds already-mapped {@link SpanNode} fixtures for the stages after
@@ -41,6 +43,8 @@ public final class SpanNodes {
         private SqlStatement statement;
         private Long rowCount;
         private boolean asyncEntry;
+        private CallType callType = CallType.APP_CODE;
+        private CallTarget call;
 
         private Builder(String spanId) {
             this.spanId = spanId;
@@ -116,6 +120,16 @@ public final class SpanNodes {
             return this;
         }
 
+        public Builder callType(CallType callType) {
+            this.callType = callType;
+            return this;
+        }
+
+        public Builder call(CallTarget call) {
+            this.call = call;
+            return this;
+        }
+
         public SpanNode build() {
             return new SpanNode(
                     spanId,
@@ -132,7 +146,9 @@ public final class SpanNodes {
                     exception,
                     statement,
                     rowCount,
-                    asyncEntry);
+                    asyncEntry,
+                    callType,
+                    call);
         }
     }
 }

@@ -2,6 +2,7 @@ package org.peekaboot.autoconfigure;
 
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.config.PeekabootProperties;
+import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -65,7 +66,7 @@ public class PeekabootTracingAutoConfiguration {
         return new ErrorDigestRecorder(
                 traceStore,
                 errorDigest,
-                new TraceResources(maskingEngine, SqlFormatter.NONE, properties, stackTraceRules));
+                new TraceResources(maskingEngine, SqlFormatter.NONE, properties, stackTraceRules, CallTargets.NONE));
     }
 
     /** Hands every input to the trace journal where one runs, else to the store and then the error digest. */

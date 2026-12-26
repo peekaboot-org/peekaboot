@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.peekaboot.backend.analysis.CallTypes;
 import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.analysis.RootActionTypes;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanEvent;
 import org.peekaboot.backend.domain.trace.SpanNode;
@@ -28,8 +30,12 @@ public class TraceTreeMapper {
     private final TraceRequests traceRequests;
 
     /** {@code sqlFormatter} is {@link SqlFormatter#NONE} where none is available. */
-    TraceTreeMapper(MaskingEngine maskingEngine, SqlFormatter sqlFormatter, TraceRequests traceRequests) {
-        this.spanContents = new SpanContents(maskingEngine, sqlFormatter);
+    TraceTreeMapper(
+            MaskingEngine maskingEngine,
+            SqlFormatter sqlFormatter,
+            TraceRequests traceRequests,
+            CallTargets callTargets) {
+        this.spanContents = new SpanContents(maskingEngine, sqlFormatter, callTargets);
         this.traceRequests = traceRequests;
     }
 
@@ -270,6 +276,7 @@ public class TraceTreeMapper {
             Set<String> asyncSpanIds,
             boolean parentIsAsync) {
         boolean isAsync = asyncSpanIds.contains(spanData.spanId());
+        boolean asyncEntry = isAsync && !parentIsAsync;
         List<SpanData> childSpans = childrenByParentId.getOrDefault(spanData.spanId(), List.of());
         List<SpanNode> children = childSpans.stream()
                 .sorted(Comparator.comparing(SpanData::startTime, Comparator.nullsLast(Comparator.naturalOrder())))
@@ -278,6 +285,7 @@ public class TraceTreeMapper {
 
         SpanStatus status = spanData.hasError() ? SpanStatus.ERROR : SpanStatus.OK;
 
+        CallType callType = CallTypes.of(spanData, asyncEntry);
         return new SpanNode(
                 spanData.spanId(),
                 spanData.name(),
@@ -293,7 +301,9 @@ public class TraceTreeMapper {
                 content.exception(spanData),
                 content.statement(spanData),
                 content.rowCount(spanData.spanId()),
-                isAsync && !parentIsAsync);
+                asyncEntry,
+                callType,
+                content.callTarget(spanData, callType));
     }
 
     private static List<SpanEvent> mapEvents(SpanData spanData) {

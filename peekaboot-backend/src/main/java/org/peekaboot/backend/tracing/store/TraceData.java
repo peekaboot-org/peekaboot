@@ -12,6 +12,7 @@ import org.peekaboot.backend.tracing.event.SpanData;
  *
  * @param run           the start of the run the trace was first stored in, as that run reported it
  *                      ready; null before it did, and for a run that never did
+ * @param runEnded      a later run has begun since, as after a restart that restored the trace
  * @param startTime     the earliest span start the bundle ever saw, or null while no timed span
  *                      has arrived
  * @param duration      the window the bundle's non-async spans have covered, or every span's
@@ -38,6 +39,7 @@ import org.peekaboot.backend.tracing.event.SpanData;
 public record TraceData(
         String traceId,
         @Nullable Instant run,
+        boolean runEnded,
         @Nullable Instant startTime,
         @Nullable Duration duration,
         @Nullable SpanData rootSpan,
