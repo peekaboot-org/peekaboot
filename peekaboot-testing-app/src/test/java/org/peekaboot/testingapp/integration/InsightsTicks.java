@@ -147,7 +147,7 @@ final class InsightsTicks implements AutoCloseable {
                     dataOf(event).add(line.substring("data:".length()));
                 }
             }
-        } catch (IOException closed) {
+        } catch (IOException ignored) {
             // close() ends the read by closing the body under it; a stream that broke shows as a missing event
         }
     }

@@ -48,7 +48,7 @@ final class AnswerDroppingProxy implements AutoCloseable {
                 Thread.ofVirtual().start(exchange::forwardRequests);
                 Thread.ofVirtual().start(exchange::forwardAnswers);
             }
-        } catch (IOException e) {
+        } catch (IOException ignored) {
             // close() ends the wait for a connection
         }
     }
@@ -104,7 +104,7 @@ final class AnswerDroppingProxy implements AutoCloseable {
                     out.write(buffer, 0, length);
                     length = in.read(buffer);
                 }
-            } catch (IOException e) {
+            } catch (IOException ignored) {
                 // either side may hang up at any time
             }
         }

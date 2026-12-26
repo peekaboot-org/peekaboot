@@ -72,9 +72,8 @@ class ValuePatternCostTest {
     private static long reads(Pattern pattern, String text) {
         CountedText counted = new CountedText(text);
         Matcher matcher = pattern.matcher(counted);
-        while (matcher.find()) {
-            // every match is found, as MaskingEngine finds them
-        }
+        // every match is found, as MaskingEngine finds them
+        var _ = matcher.results().count();
         return counted.reads;
     }
 
