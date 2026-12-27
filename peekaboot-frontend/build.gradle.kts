@@ -64,9 +64,9 @@ fun NpmTask.logOutputAtInfoUnlessItFails() {
     }
 }
 
-// One task per tool, mirroring the pom's lint-js / lint-css / lint-html / test-js executions
-// and running the same four npm scripts. No declared outputs, so each always runs: a gate an
-// up-to-date marker can skip is not a gate.
+// One task per tool, mirroring the pom's lint-js / lint-css / lint-html / lint-thymeleaf /
+// test-js executions and running the same five npm scripts. No declared outputs, so each
+// always runs: a gate an up-to-date marker can skip is not a gate.
 val lintJs = tasks.register<NpmTask>("lintJs") {
     group = "verification"
     description = "Runs ESLint over the frontend's ES modules."
@@ -93,15 +93,24 @@ val lintHtml = tasks.register<NpmTask>("lintHtml") {
     logOutputAtInfoUnlessItFails()
 }
 
+val lintThymeleaf = tasks.register<NpmTask>("lintThymeleaf") {
+    group = "verification"
+    description = "Runs html-validate over the testing app's Thymeleaf templates."
+    dependsOn(tasks.npmInstall)
+    shouldRunAfter(lintHtml)
+    npmCommand = listOf("run", "lint:thymeleaf")
+    logOutputAtInfoUnlessItFails()
+}
+
 val testJs = tasks.register<NpmTask>("testJs") {
     group = "verification"
     description = "Runs the frontend's unit tests on Node."
     dependsOn(tasks.npmInstall)
-    shouldRunAfter(lintHtml)
+    shouldRunAfter(lintThymeleaf)
     npmCommand = listOf("run", "test:js")
     logOutputAtInfoUnlessItFails()
 }
 
 tasks.check {
-    dependsOn(lintJs, lintCss, lintHtml, testJs)
+    dependsOn(lintJs, lintCss, lintHtml, lintThymeleaf, testJs)
 }

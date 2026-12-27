@@ -7,6 +7,7 @@
     "lint:js": "eslint \"src/main/resources/META-INF/peekaboot/ui/**/*.js\" \"src/test/js/**/*.mjs\"",
     "lint:css": "stylelint \"src/main/resources/META-INF/peekaboot/ui/**/*.css\"",
     "lint:html": "html-validate \"src/main/resources/META-INF/peekaboot/ui/**/*.html\"",
+    "lint:thymeleaf": "html-validate --config .htmlvalidate.json \"../peekaboot-testing-app/src/main/resources/templates/**/*.html\"",
     "test:js": "node --test \"src/test/js/**/*.test.mjs\""
   },
   "devDependencies": {

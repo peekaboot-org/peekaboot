@@ -41,8 +41,10 @@
                 </executions>
             </plugin>
             <!-- The frontend gate: ESLint, stylelint and html-validate over the ES
-                 modules, stylesheets and page under src/main/resources, then the Node tests
-                 under src/test/js. It lives here and not in the root POM because the root
+                 modules, stylesheets and page under src/main/resources, html-validate over
+                 the testing app's Thymeleaf templates (here because this is the module with
+                 the Node toolchain, and it builds before the testing app), then the Node
+                 tests under src/test/js. It lives here and not in the root POM because the root
                  <plugins> block is inherited by every module that parents to
                  peekaboot-parent, and npm ci in a module without a package.json fails
                  outright - a root gate would need a skip in four modules to enable it in
@@ -114,6 +116,16 @@
                         </goals>
                         <configuration>
                             <arguments>run lint:html</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>lint-thymeleaf</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>run lint:thymeleaf</arguments>
                         </configuration>
                     </execution>
                     <execution>

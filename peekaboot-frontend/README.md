@@ -59,10 +59,12 @@ overlap.
 
 `mvn verify` and `gradlew check` run ESLint, stylelint and html-validate over this tree on
 a Node the build downloads and pins, and `node --test` over `src/test/js` on the same Node.
-To run one by hand:
+html-validate also checks the testing app's Thymeleaf templates
+(`../peekaboot-testing-app/src/main/resources/templates`), which have no toolchain of their
+own. Their inline `<script>` and `<style>` blocks are not linted. To run one by hand:
 
 ```bash
-npm ci && npm run lint:js     # or lint:css, lint:html, test:js
+npm ci && npm run lint:js     # or lint:css, lint:html, lint:thymeleaf, test:js
 ```
 
 `src/test/js` holds the tests of the modules that need no DOM (`format.js`, `markup.js`,
