@@ -402,7 +402,7 @@ class DemoProfileIT {
         // paid through the sidecar the profile names, so the reset also meets a checkout's order
         assertThat(api.postJson("/api/checkout", Map.of()).getStatusCode()).isEqualTo(HttpStatus.CREATED);
         orders.sql("UPDATE cart_line SET quantity = 9").update();
-        LinkedMultiValueMap<String, String> returned = new LinkedMultiValueMap<>();
+        MultiValueMap<String, String> returned = new LinkedMultiValueMap<>();
         returned.add("order", "PK-1001");
         assertThat(api.postForm("/returns", returned).getStatusCode()).isEqualTo(HttpStatus.FOUND);
         // awaited, so the refund is not still on its way when the reset takes its rows away
@@ -411,7 +411,7 @@ class DemoProfileIT {
                         .query(String.class)
                         .list()
                         .contains("REFUNDED"));
-        LinkedMultiValueMap<String, String> received = new LinkedMultiValueMap<>();
+        MultiValueMap<String, String> received = new LinkedMultiValueMap<>();
         received.add("sku", "WIDGET-2");
         received.add("quantity", "24");
         assertThat(api.postForm("/goods-receipts", received).getStatusCode()).isEqualTo(HttpStatus.FOUND);
