@@ -23,6 +23,7 @@ import org.peekaboot.backend.sqlstudio.web.SpringSecurityCsrfTokenReader;
 import org.peekaboot.backend.sqlstudio.web.SqlStudioController;
 import org.peekaboot.backend.sqlstudio.web.Studio;
 import org.peekaboot.backend.sqlstudio.web.StudioDataSources;
+import org.peekaboot.backend.sqlstudio.web.StudioFormatter;
 import org.peekaboot.backend.sqlstudio.web.StudioStatements;
 import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.beans.factory.ListableBeanFactory;
@@ -85,7 +86,7 @@ public class SqlStudioAutoConfiguration {
                 new Studio(
                         studioDataSources,
                         studioStatements,
-                        sqlFormatter.getIfAvailable(() -> SqlFormatter.NONE),
+                        new StudioFormatter(sqlFormatter.getIfAvailable(() -> SqlFormatter.NONE), studioDataSources),
                         csrfTokenReader.getIfAvailable(() -> CsrfTokenReader.NONE)));
     }
 

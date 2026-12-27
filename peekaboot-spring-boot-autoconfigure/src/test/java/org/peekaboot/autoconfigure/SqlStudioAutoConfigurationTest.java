@@ -39,6 +39,7 @@ import org.peekaboot.backend.sqlstudio.web.OwnPageOnly;
 import org.peekaboot.backend.sqlstudio.web.SqlStudioController;
 import org.peekaboot.backend.sqlstudio.web.Studio;
 import org.peekaboot.backend.sqlstudio.web.StudioDataSources;
+import org.peekaboot.backend.sqlstudio.web.StudioFormatter;
 import org.peekaboot.backend.sqlstudio.web.StudioStatements;
 import org.peekaboot.testsupport.LogCapture;
 import org.peekaboot.testsupport.ReducedClassPath;
@@ -592,7 +593,13 @@ class SqlStudioAutoConfigurationTest {
     static class ApplicationsStudio extends SqlStudioController {
 
         ApplicationsStudio(PeekabootPaths paths, StudioDataSources dataSources, StudioStatements statements) {
-            super(new OwnPageOnly(paths), new Studio(dataSources, statements, SqlFormatter.NONE, CsrfTokenReader.NONE));
+            super(
+                    new OwnPageOnly(paths),
+                    new Studio(
+                            dataSources,
+                            statements,
+                            new StudioFormatter(SqlFormatter.NONE, dataSources),
+                            CsrfTokenReader.NONE));
         }
     }
 

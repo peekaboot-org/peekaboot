@@ -564,7 +564,11 @@ class SqlStudioControllerTest {
                 running);
         SqlStudioController controller = new SqlStudioController(
                 new OwnPageOnly(PeekabootPaths.defaults()),
-                new Studio(studioDataSources, statements, formatter, CsrfTokenReader.NONE));
+                new Studio(
+                        studioDataSources,
+                        statements,
+                        new StudioFormatter(formatter, studioDataSources),
+                        CsrfTokenReader.NONE));
         HttpMessageConverters.ServerBuilder converters =
                 HttpMessageConverters.forServer().registerDefaults();
         new PeekabootWebConfig().configureMessageConverters(converters);

@@ -1,8 +1,6 @@
 package org.peekaboot.backend.sqlstudio.web;
 
-import net.osslabz.jdbc.DatabaseProduct;
 import org.peekaboot.backend.config.PeekabootPaths;
-import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -28,7 +26,7 @@ public class SqlStudioController extends OwnPageController {
     @GetMapping("/data-sources")
     public DataSourcesResponse dataSources(@ModelAttribute(STUDIO) Studio studio) {
         return new DataSourcesResponse(
-                studio.dataSources().describe(), !studio.formatter().equals(SqlFormatter.NONE));
+                studio.dataSources().describe(), studio.formatter().available());
     }
 
     @GetMapping("/csrf")
@@ -54,17 +52,7 @@ public class SqlStudioController extends OwnPageController {
 
     @PostMapping("/format")
     public FormatResponse format(@ModelAttribute(STUDIO) Studio studio, @RequestBody FormatRequest request) {
-        String sql = StudioStatements.required("sql", request.sql());
-        DatabaseProduct product = studio.dataSources().productOf(request.dataSource());
-        try {
-            String formatted = studio.formatter().format(sql);
-            // Hibernate's formatter breaks lines inside comments and the texts it does not know
-            boolean kept = formatted != null && LayoutCheck.keeps(sql, formatted, product);
-            return FormatResponse.of(kept ? formatted : null);
-        } catch (RuntimeException e) {
-            // Hibernate's formatter chokes on some SQL
-            return FormatResponse.of(null);
-        }
+        return studio.formatter().format(request);
     }
 
     @PostMapping("/cancel")

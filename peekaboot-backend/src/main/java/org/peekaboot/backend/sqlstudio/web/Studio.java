@@ -1,14 +1,8 @@
 package org.peekaboot.backend.sqlstudio.web;
 
-import org.peekaboot.backend.mapper.trace.SqlFormatter;
-
-/**
- * All that SQL Studio's endpoints work with.
- *
- * @param formatter {@link SqlFormatter#NONE} where the application brings none
- */
+/** All that SQL Studio's endpoints work with. */
 public record Studio(
         StudioDataSources dataSources,
         StudioStatements statements,
-        SqlFormatter formatter,
+        StudioFormatter formatter,
         CsrfTokenReader csrfTokens) {}
