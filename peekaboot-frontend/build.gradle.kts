@@ -69,7 +69,7 @@ fun NpmTask.logOutputAtInfoUnlessItFails() {
 // always runs: a gate an up-to-date marker can skip is not a gate.
 val lintJs = tasks.register<NpmTask>("lintJs") {
     group = "verification"
-    description = "Runs ESLint over the frontend's ES modules."
+    description = "Runs ESLint over the frontend's ES modules and the testing app's JS fixtures."
     dependsOn(tasks.npmInstall)
     npmCommand = listOf("run", "lint:js")
     logOutputAtInfoUnlessItFails()
@@ -77,7 +77,7 @@ val lintJs = tasks.register<NpmTask>("lintJs") {
 
 val lintCss = tasks.register<NpmTask>("lintCss") {
     group = "verification"
-    description = "Runs stylelint over the frontend's stylesheets."
+    description = "Runs stylelint over the frontend's stylesheets and the testing app's CSS fixtures."
     dependsOn(tasks.npmInstall)
     shouldRunAfter(lintJs)
     npmCommand = listOf("run", "lint:css")
@@ -86,7 +86,7 @@ val lintCss = tasks.register<NpmTask>("lintCss") {
 
 val lintHtml = tasks.register<NpmTask>("lintHtml") {
     group = "verification"
-    description = "Runs html-validate over the frontend's HTML."
+    description = "Runs html-validate over the frontend's HTML and the HTML fixtures of the test trees."
     dependsOn(tasks.npmInstall)
     shouldRunAfter(lintCss)
     npmCommand = listOf("run", "lint:html")

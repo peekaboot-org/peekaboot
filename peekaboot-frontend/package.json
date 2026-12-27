@@ -4,9 +4,10 @@
   "type": "module",
   "description": "Lint and test toolchain for the embedded web UI. No build step: nothing here produces the jar's contents.",
   "scripts": {
-    "lint:js": "eslint \"src/main/resources/META-INF/peekaboot/ui/**/*.js\" \"src/test/js/**/*.mjs\"",
-    "lint:css": "stylelint \"src/main/resources/META-INF/peekaboot/ui/**/*.css\"",
-    "lint:html": "html-validate \"src/main/resources/META-INF/peekaboot/ui/**/*.html\"",
+    "lint:js": "eslint \"src/main/resources/META-INF/peekaboot/ui/**/*.js\" \"src/test/js/**/*.mjs\" && npm run lint:fixture-js",
+    "lint:fixture-js": "cd ../peekaboot-testing-app && ../peekaboot-frontend/node_modules/.bin/eslint -c ../peekaboot-frontend/eslint.config.mjs \"src/test/resources/static/**/*.js\"",
+    "lint:css": "stylelint \"src/main/resources/META-INF/peekaboot/ui/**/*.css\" \"../peekaboot-testing-app/src/test/resources/static/**/*.css\"",
+    "lint:html": "html-validate --config .htmlvalidate.json \"src/main/resources/META-INF/peekaboot/ui/**/*.html\" \"../peekaboot-testing-app/src/test/resources/**/*.html\" \"../peekaboot-spring-boot-autoconfigure/src/test/resources/**/*.html\"",
     "lint:thymeleaf": "html-validate --config .htmlvalidate.json \"../peekaboot-testing-app/src/main/resources/templates/**/*.html\"",
     "test:js": "node --test \"src/test/js/**/*.test.mjs\""
   },

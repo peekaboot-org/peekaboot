@@ -3,8 +3,9 @@
 Maven is the system of record. One reactor. Static-analysis tools, dependency and output
 checks and a coverage floor run as gates across the build lifecycle (see
 [Quality gates](#quality-gates)). No codegen beyond annotation processing. One module,
-`peekaboot-frontend`, downloads a pinned Node to lint its JS, CSS and HTML and the testing app's Thymeleaf templates, and to run its unit
-tests; nothing else in the build needs it and nothing uses the machine's own Node.
+`peekaboot-frontend`, downloads a pinned Node to lint its JS, CSS and HTML, the testing app's
+Thymeleaf templates and the web fixtures of the test trees, and to run its unit tests; nothing
+else in the build needs it and nothing uses the machine's own Node.
 
 A parallel Gradle build covers the same modules, tests and gates (see
 [the Gradle build](#the-parallel-gradle-build) below). CI runs Maven, and Gradle only on `dev`
@@ -285,7 +286,7 @@ worth having on both sides.
 | Bug patterns, bytecode | `verify` | `spotbugs-maven-plugin` | `config/spotbugs-exclude.xml`, `config/spotbugs-exclude-test.xml` | main and test classes |
 | Complexity metrics | `verify` | `maven-checkstyle-plugin` (checkstyle) | `config/checkstyle.xml` | main and test Java |
 | Code smells | `verify` | `maven-pmd-plugin` (PMD) | `config/pmd-ruleset.xml`, `config/pmd-ruleset-main-only.xml` | main and test Java |
-| Frontend gate | `verify` | `frontend-maven-plugin` (ESLint, stylelint, html-validate, `node --test`) | `eslint.config.mjs`, `stylelint.config.mjs`, `.htmlvalidate.json` in `peekaboot-frontend/` | that module's JS, CSS and HTML, `vendor/` excluded, its Node tests under `src/test/js`, and the testing app's Thymeleaf templates (markup only; their inline `<script>` and `<style>` are not linted) |
+| Frontend gate | `verify` | `frontend-maven-plugin` (ESLint, stylelint, html-validate, `node --test`) | `eslint.config.mjs`, `stylelint.config.mjs`, `.htmlvalidate.json` in `peekaboot-frontend/` | that module's JS, CSS and HTML, `vendor/` excluded, its Node tests under `src/test/js`, the testing app's Thymeleaf templates (markup only; their inline `<script>` and `<style>` are not linted) and the web fixtures under the testing app's and the autoconfigure module's `src/test/resources` |
 | Coverage floor | `verify` | `jacoco-maven-plugin` | inline in `peekaboot-coverage/pom.xml` | all measured classes, reactor-wide |
 | Dependency upper bounds | `validate` | `maven-enforcer-plugin` | inline in the parent POM | every module's resolved closure |
 | Optional-dependency leaks | `validate` | `maven-enforcer-plugin` | inline in `peekaboot-spring-boot-starter/pom.xml` | the starter's transitive closure |
@@ -350,9 +351,15 @@ Each config file explains its own exclusions; the short version:
   (`config/spotbugs-exclude.xml`) and in Error Prone (`-XepExcludedPaths` on the module's
   compiler args). Gradle compiles that code in a task of its own that no gate scans, so it
   needs none.
-- **The frontend gate** runs ESLint, stylelint and html-validate over the UI sources and the
+- **`peekaboot-backend/src/test/resources/storage/HoldLock.java` is out of the Java gates.**
+  `StorageLockTest` and `WritingInstance` launch it as a single source file in a second JVM,
+  so it is data that no build compiles.
+- **The frontend gate** runs ESLint, stylelint and html-validate over the UI sources, the
   testing app's Thymeleaf templates (`npm run lint:thymeleaf`, Gradle `lintThymeleaf`; their
-  inline `<script>` and `<style>` are not linted), then the Node tests under
+  inline `<script>` and `<style>` are not linted) and the HTML, JS and CSS fixtures under
+  the test resources of the testing app and the autoconfigure module (`lint:html`, `lint:js`
+  and `lint:css`; ESLint reaches the testing app's files through `lint:fixture-js`, because
+  it ignores files outside the directory it runs in), then the Node tests under
   `src/test/js` (`npm run test:js`, Gradle `testJs`), from `peekaboot-frontend/package.json`.
   The template check runs with the frontend module, so `./mvnw -pl peekaboot-testing-app verify`
   without `-am` and `./gradlew :peekaboot-testing-app:check` skip it.

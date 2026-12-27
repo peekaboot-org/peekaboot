@@ -61,7 +61,9 @@ overlap.
 a Node the build downloads and pins, and `node --test` over `src/test/js` on the same Node.
 html-validate also checks the testing app's Thymeleaf templates
 (`../peekaboot-testing-app/src/main/resources/templates`), which have no toolchain of their
-own. Their inline `<script>` and `<style>` blocks are not linted. To run one by hand:
+own. Their inline `<script>` and `<style>` blocks are not linted. The HTML, JS and CSS fixtures
+under `src/test/resources` of the testing app and the autoconfigure module go through the same
+three tools. To run one by hand:
 
 ```bash
 npm ci && npm run lint:js     # or lint:css, lint:html, lint:thymeleaf, test:js
