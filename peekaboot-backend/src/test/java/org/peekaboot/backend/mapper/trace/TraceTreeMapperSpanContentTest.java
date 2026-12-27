@@ -151,7 +151,7 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
                 .at(40, 20)
                 .tags(Map.of("db.system", "h2"))
                 .build();
-        var connection = jdbcConnection("conn").parent("root").at(5, 100).build();
+        var connection = jdbcConnection("conn").parent("root").at(150, 10).build();
 
         TraceTree result = map(mapper, TraceDatas.of("trace1", root, query, statementless, connection));
 
@@ -159,9 +159,9 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
         assertThat(result.rootSpan().children())
                 .extracting(SpanNode::spanId, TraceTreeMapperSpanContentTest::statementText)
                 .containsExactly(
-                        tuple("conn", null),
                         tuple("q1", "INSERT INTO hooks VALUES ('https://******@example.com/x')"),
-                        tuple("q2", null));
+                        tuple("q2", null),
+                        tuple("conn", null));
     }
 
     // exception.message goes through the masker like tags do: a realistic exception

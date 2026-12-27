@@ -2170,6 +2170,21 @@ builds the tree and nothing else.
 copies the mapper's output through `TraceTree.withSpans` and `SpanNode.withIssues`, so it names
 only what it adds.
 
+The tree hangs a JDBC span the instrumentation recorded beside its connection under that
+connection (`ConnectionNesting`). datasource-micrometer before 1.5.2 and 2.3.2 parents
+statements, result sets and generated keys to the span that took the connection
+([issue 132](https://github.com/jdbc-observations/datasource-micrometer/issues/132)). A JDBC
+span that is no connection moves when its recorded parent also holds connections and exactly one
+of them shares that parent, holds the span's start in its window, both ends included, and runs on
+the span's pool (`DbSpans.poolOf`) where both name one. Zero or several such connections leave it
+where it was recorded, and so does a span already under a connection or the root. Only the
+mapper's copies move. The stored spans, the Queries tab, the query counts and the duplicate
+redirects keep the recorded parent. It is not a `DuplicateFolds` redirect because the recorded
+parent is still stored and stays every other reader's parent. The analysis that walks the tree
+reads the same on both shapes: `SelfTimes` lifts a connection's children into its parent's
+coverage and gives the connection its edges alone, `RepeatedQueries` reads under a connection
+and lists the queries by start, and `ConnectionHeld` counts what runs under a connection as use.
+
 `TraceLogMapper` masks each log's message and stack trace by value shape, the trace through
 `WireStackTraces`, and resolves each log's `spanId` through the bundle's duplicate redirects. A
 failed span's `exception` goes through the same `WireStackTraces`, so its stack trace is masked

@@ -337,6 +337,11 @@ class DbSpansTest {
     }
 
     @Test
+    void poolIsNullWithoutATagMap() {
+        assertThat(DbSpans.poolOf(null)).isNull();
+    }
+
+    @Test
     void dataSourceNamePrefersTheHikariPool() {
         assertThat(DbSpans.dataSourceName(Map.of("jdbc.datasource.pool", "orders-db", "jdbc.datasource.name", "H2")))
                 .isEqualTo("orders-db");

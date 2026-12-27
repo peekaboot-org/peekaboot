@@ -11,7 +11,7 @@ import tools.jackson.databind.node.MissingNode;
  * {@code data.rootSpan}, so every read here walks {@code children} rather than filtering a flat
  * list by parent id.
  */
-final class SpanTree {
+public final class SpanTree {
 
     private SpanTree() {}
 
@@ -109,6 +109,19 @@ final class SpanTree {
             throw new AssertionError("no span has a child named '" + childName + "'");
         }
         return found.getFirst();
+    }
+
+    /** The span whose direct child has {@code spanId}, or a missing node for the root or a span the tree lacks. */
+    public static JsonNode parentOfSpan(JsonNode trace, String spanId) {
+        List<JsonNode> found = new ArrayList<>();
+        walk(data(trace).path("rootSpan"), span -> {
+            for (JsonNode child : span.path("children")) {
+                if (spanId.equals(spanId(child))) {
+                    found.add(span);
+                }
+            }
+        });
+        return found.isEmpty() ? MissingNode.getInstance() : found.getFirst();
     }
 
     /** Every exception a span of the trace carries, in walk order. */

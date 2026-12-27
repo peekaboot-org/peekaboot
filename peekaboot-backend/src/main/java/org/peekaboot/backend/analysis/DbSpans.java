@@ -290,9 +290,12 @@ public final class DbSpans {
     /**
      * The pool a span ran on, for telling pools apart rather than naming them: the pool tag as recorded, a generated
      * {@code HikariPool-1} included since it is unique per pool, else the datasource name. That name is the database's,
-     * which two pools can share.
+     * which two pools can share. Null when neither is tagged, as without a tag map.
      */
-    static @Nullable String poolOf(Map<String, String> tags) {
+    public static @Nullable String poolOf(@Nullable Map<String, String> tags) {
+        if (tags == null) {
+            return null;
+        }
         String pool = tags.get("jdbc.datasource.pool");
         return pool != null ? pool : tags.get("jdbc.datasource.name");
     }

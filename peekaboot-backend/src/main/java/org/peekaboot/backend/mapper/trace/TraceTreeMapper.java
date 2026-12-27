@@ -55,7 +55,7 @@ public class TraceTreeMapper {
     }
 
     TraceTree map(TraceData traceData, SpanContent content) {
-        List<SpanData> spans = traceData.spans();
+        List<SpanData> spans = treeSpans(traceData);
 
         Map<String, SpanData> spanById = spans.stream().collect(Collectors.toMap(SpanData::spanId, s -> s));
         Map<String, List<SpanData>> childrenByParentId = childrenByParentId(spans);
@@ -118,7 +118,7 @@ public class TraceTreeMapper {
      * A {@link ServedSpans} comes from {@link #served} for the same {@code traceData}.
      */
     TraceTree mapSubtree(TraceData traceData, String subtreeRootSpanId, SpanContent content) {
-        List<SpanData> spans = traceData.spans();
+        List<SpanData> spans = treeSpans(traceData);
         SpanData subtreeRootData = spans.stream()
                 .filter(span -> subtreeRootSpanId.equals(span.spanId()))
                 .findFirst()
@@ -156,6 +156,11 @@ public class TraceTreeMapper {
                 totals.spanCount,
                 new TraceSummary.QueryCounts(totals.queryCount, totals.commandCounts, totals.queryDurationMs),
                 new SubtreeView(subtreeRootSpanId, enclosed));
+    }
+
+    /** The spans with the parents the tree gives them, see {@link ConnectionNesting}. */
+    private static List<SpanData> treeSpans(TraceData traceData) {
+        return ConnectionNesting.regrouped(traceData.spans(), traceData.rootSpan());
     }
 
     /** Mutable lists: the orphan and cycle handling re-parents spans by editing them. */

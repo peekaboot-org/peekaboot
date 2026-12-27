@@ -23,6 +23,11 @@ Two records, one concept. `SpanData` is the store's copy of an exported OpenTele
 order. `SpanNode` is the mapped tree node the API serves: the same `Span.Kind` and tag map,
 plus `children`, `issues`, a masked `statement`, a `callType` and a `call`. Issues hang off the node and
 `SpanData` carries none. A span's logs are the entries of `TraceDetail.logs` naming its `spanId`.
+A `SpanNode` usually sits under its recorded parent. `TraceTreeMapper` moves a few: a span whose
+parent is not stored hangs under the root, a cycle of parents is cut open, and a JDBC span
+recorded beside its `connection` span hangs under that connection (`ConnectionNesting`), as
+datasource-micrometer before 1.5.2 and 2.3.2 records it beside the connection. `SpanData.parentId` keeps the
+recorded parent.
 
 ### Call Type
 What a span does from the application's point of view, served as `SpanNode.callType` and decided on
@@ -159,9 +164,9 @@ the tree it is judged on is mapped without masking tags or formatting SQL (`Span
 SLOW and VERY_SLOW judge `selfMs`, so a slow child
 marks only itself. `selfMs` reads high on a trace whose span cap dropped some children, since
 a dropped child covers nothing. REPEATED_QUERY compares statements after `SqlNormalizer` and
-counts the queries beside or under a JDBC connection span on the span that ran them.
-datasource-micrometer records a connection span beside its query outside a transaction and
-around it inside one, so an N+1 counts either way. CLIENT_ERROR is a
+counts the queries beside or under a JDBC connection span on the span that ran them, listed by
+start. The tree nests a query under its connection where one connection fits (see Span) and
+leaves it beside one where none or several do, so an N+1 counts either way. CLIENT_ERROR is a
 warning on a server root that answered 4xx, with the status as `value`, 400 as `threshold` and
 `unit: status`. The outcome and the Errors bucket ignore it. Firing conditions:
 [issues](https://www.peekaboot.org/docs/traces/#issues). Thresholds and property names:

@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -170,7 +171,9 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
         int queriesListed = new QueryExtractor()
                 .extract(traceData, mapper.served(traceData, stackTraces).queries())
                 .size();
+        // the statements the tree nests under their connection count for its parent, as RepeatedQueries reads them
         long queryNodes = result.rootSpan().children().stream()
+                .flatMap(child -> DbSpans.isConnection(child) ? child.children().stream() : Stream.of(child))
                 .filter(DbSpans::isSqlQuery)
                 .count();
 

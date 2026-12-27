@@ -936,7 +936,11 @@
           "statement": {"type": "string", "description": "The statement with its literals replaced by `?`."},
           "count": {"type": "integer", "format": "int32"},
           "totalMs": {"type": "integer", "format": "int64"},
-          "spanIds": {"type": "array", "items": {"type": "string"}}
+          "spanIds": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The repeated queries, in the order they started."
+          }
         }
       },
       "ConnectionHeldIssue": {

@@ -125,6 +125,14 @@
   calls in the stretch, and connection rows name their pool, as in `connection · orders-db`. Of the
   issues measured in ms, only SLOW, VERY_SLOW and SLOW_QUERY colour a span's duration now. Any other
   type shows as a badge.
+- **JDBC statements show under their connection.** datasource-micrometer before 1.5.2 and 2.3.2
+  records a statement, its result set and its generated keys beside the connection span they ran
+  on. The span tree in `/peekaboot/api/traces/{id}` and the Spans tab now put them under that
+  connection. It is the connection beside them that was open when they started, on their pool. A
+  span that fits no connection, or more than one, stays where it was recorded. Self times and query
+  counts stay as they were. A REPEATED_QUERY lists its queries in the order they started. While a
+  request still runs, a connection heading its trace now raises the REPEATED_QUERY of its
+  statements.
 - **The SQL Studio tab runs SQL on the application's data sources.** It is there on a local run of a
   servlet application with a `DataSource`, and off on a test or a deployment unless
   `peekaboot.sql-studio.enabled` is `true`. It runs one statement at a time per data source on the

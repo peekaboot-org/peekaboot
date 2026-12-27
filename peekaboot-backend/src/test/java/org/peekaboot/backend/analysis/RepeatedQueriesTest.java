@@ -5,6 +5,7 @@ import static org.peekaboot.backend.testsupport.SpanNodes.node;
 
 import io.micrometer.common.KeyValue;
 import io.micrometer.tracing.Span;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -155,6 +156,38 @@ class RepeatedQueriesTest {
             }
         }
         return spans;
+    }
+
+    /**
+     * A transaction opened inside another on the same pool leaves the statements run while both were open beside the
+     * connections, so the issue lists them by start, as they were recorded, not by where the tree hangs them.
+     */
+    @Test
+    void listsTheQueriesInTheOrderTheyStartedWhereverTheTreeHangsThem() {
+        Instant t0 = Instant.parse("2026-12-27T10:00:00Z");
+        List<SpanNode> lines = new ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            lines.add(node("q" + i)
+                    .named("query")
+                    .kind(Span.Kind.CLIENT)
+                    .startTime(t0.plusMillis(i * 10L))
+                    .durationMs(1)
+                    .statement(new SqlStatement(
+                            "select * from order_line where order_id = " + i, null, List.of(), 0, false))
+                    .build());
+        }
+        SpanNode outer = connection("outer")
+                .startTime(t0)
+                .children(List.of(lines.get(0), lines.get(1), lines.get(4), lines.get(5)))
+                .build();
+        SpanNode inner = connection("inner").startTime(t0.plusMillis(25)).build();
+        SpanNode parent = node("handler")
+                .children(List.of(outer, inner, lines.get(2), lines.get(3)))
+                .build();
+
+        assertThat(RepeatedQueries.under(parent, 5))
+                .singleElement()
+                .satisfies(issue -> assertThat(issue.spanIds()).containsExactly("q1", "q2", "q3", "q4", "q5", "q6"));
     }
 
     /** The span that ran the queries carries the issue, so its ancestors do not repeat it. */

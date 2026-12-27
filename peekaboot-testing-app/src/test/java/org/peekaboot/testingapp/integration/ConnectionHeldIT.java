@@ -3,10 +3,15 @@ package org.peekaboot.testingapp.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.peekaboot.testingapp.integration.HeldConnectionTraces.ORDERS_POOL;
 
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.analysis.DbSpans;
+import org.peekaboot.backend.tracing.event.SpanData;
+import org.peekaboot.backend.tracing.store.TraceStore;
 import org.peekaboot.fixtures.HeldConnectionFixtureController;
 import org.peekaboot.testingapp.TestingAppTest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.junit.jupiter.Container;
@@ -28,6 +33,9 @@ class ConnectionHeldIT {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private TraceStore traceStore;
 
     private TraceApiClient traces;
 
@@ -80,19 +88,46 @@ class ConnectionHeldIT {
     }
 
     /**
-     * Both JDBC modes record a statement beside its connection, not under it, so only the pool tag ties the two
-     * together.
+     * Both JDBC modes record a statement, a result set and generated keys beside their connection, not under it,
+     * tagged with its pool. The trace serves them under the connection.
      */
     @Test
-    void statementsBesideTheirConnectionCarryItsPool() {
+    void jdbcSpansRecordedBesideTheirConnectionAreServedUnderIt() {
         JsonNode trace =
                 HeldConnectionTraces.warmedTrace(traces, HeldConnectionFixtureController.CALL_BEFORE_TRANSACTION_PATH);
 
         JsonNode connection = HeldConnectionTraces.connection(trace);
         JsonNode insert = SpanTree.spanWithStatementContaining(trace, "insert into customer_order");
-        assertThat(SpanTree.statementsUnder(connection)).isEmpty();
         assertThat(connection.path("tags").path("jdbc.datasource.pool").asString())
                 .isEqualTo(ORDERS_POOL);
         assertThat(insert.path("tags").path("jdbc.datasource.pool").asString()).isEqualTo(ORDERS_POOL);
+        List<SpanData> stored = traceStore
+                .getTrace(TraceApiClient.traceId(trace))
+                .orElseThrow()
+                .snapshot()
+                .spans();
+        String handlerId = recordedParentOf(stored, SpanTree.spanId(connection));
+        List<String> besideTheConnection = stored.stream()
+                .filter(span ->
+                        handlerId.equals(span.parentId()) && DbSpans.isJdbcSpan(span) && !DbSpans.isConnection(span))
+                .map(SpanData::spanId)
+                .toList();
+        // Breaks on datasource-micrometer 1.5.2/2.3.2, which records the connection as the parent.
+        // https://github.com/jdbc-observations/datasource-micrometer/pull/134
+        assertThat(besideTheConnection).as("recorded beside the connection").contains(SpanTree.spanId(insert));
+        assertThat(besideTheConnection)
+                .as("served under the connection")
+                .allSatisfy(spanId -> assertThat(SpanTree.spanId(SpanTree.parentOfSpan(trace, spanId)))
+                        .isEqualTo(SpanTree.spanId(connection)));
+        assertThat(SpanTree.spanId(SpanTree.parentOfSpan(trace, SpanTree.spanId(connection))))
+                .isEqualTo(handlerId);
+    }
+
+    private static String recordedParentOf(List<SpanData> stored, String spanId) {
+        return stored.stream()
+                .filter(span -> span.spanId().equals(spanId))
+                .map(SpanData::parentId)
+                .findFirst()
+                .orElseThrow();
     }
 }

@@ -1,5 +1,6 @@
 package org.peekaboot.backend.analysis;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,13 +19,14 @@ final class RepeatedQueries {
     private RepeatedQueries() {}
 
     /**
-     * Queries count whether datasource-micrometer records them beside their connection span or under it;
-     * the span that ran them owns the issue.
+     * Queries count whether they sit beside their connection span or under it, and the span that ran them owns the
+     * issue. They are listed by start, so where the tree hangs them does not change the order.
      */
     static List<RepeatedQueryIssue> under(SpanNode parent, int threshold) {
         Map<String, List<SpanNode>> byStatement = parent.children().stream()
                 .flatMap(child -> DbSpans.isConnection(child) ? child.children().stream() : Stream.of(child))
                 .filter(RepeatedQueries::hasAComparableStatement)
+                .sorted(Comparator.comparing(SpanNode::startTime, Comparator.nullsLast(Comparator.naturalOrder())))
                 .collect(Collectors.groupingBy(
                         child -> SqlNormalizer.normalize(child.statement().text()),
                         LinkedHashMap::new,
