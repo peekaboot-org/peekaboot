@@ -19,11 +19,11 @@
         <label for="quantity">Quantity</label>
         <input id="quantity" name="quantity" type="number" min="1" th:max="${maxQuantity}" required th:value="${quantity}">
         <label for="deliveryNote">Delivery note</label>
-        <input id="deliveryNote" name="deliveryNote" th:value="${deliveryNote}">
+        <input id="deliveryNote" type="text" name="deliveryNote" th:value="${deliveryNote}">
         <p><button type="submit">Book receipt</button></p>
     </form>
     <h2>Stock</h2>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Stock">
+    <section class="table-wrap" tabindex="0" aria-label="Stock">
         <table>
             <thead>
                 <tr><th>Product number</th><th>Product</th><th>In stock</th></tr>
@@ -36,9 +36,9 @@
                 </tr>
             </tbody>
         </table>
-    </div>
+    </section>
     <h2>Latest receipts</h2>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Latest receipts">
+    <section class="table-wrap" tabindex="0" aria-label="Latest receipts">
         <table>
             <thead>
                 <tr><th>Received At</th><th>Product number</th><th>Quantity</th><th>Delivery note</th></tr>
@@ -52,7 +52,7 @@
                 </tr>
             </tbody>
         </table>
-    </div>
+    </section>
     <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
 </body>
 </html>

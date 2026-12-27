@@ -1,7 +1,11 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Cart table</title>
+</head>
 <body>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Cart" th:fragment="cartTable(footer)">
+    <section class="table-wrap" tabindex="0" aria-label="Cart" th:fragment="cartTable(footer)">
         <table>
             <thead>
                 <tr><th>Product</th><th>Quantity</th><th>Price</th><th>Line Total</th></tr>
@@ -16,6 +20,6 @@
             </tbody>
             <tfoot th:insert="${footer}"></tfoot>
         </table>
-    </div>
+    </section>
 </body>
 </html>

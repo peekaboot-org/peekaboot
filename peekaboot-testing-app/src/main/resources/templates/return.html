@@ -12,9 +12,9 @@
     <p th:if="${error != null}" role="alert" th:text="${error}"></p>
     <form id="return-form" method="post" th:action="@{/returns}">
         <label for="order">Order number</label>
-        <input id="order" name="order" required th:value="${orderReference}">
+        <input id="order" type="text" name="order" required th:value="${orderReference}">
         <label for="reason">Reason (optional)</label>
-        <input id="reason" name="reason" th:maxlength="${reasonLength}" th:value="${reason}">
+        <input id="reason" type="text" name="reason" th:maxlength="${reasonLength}" th:value="${reason}">
         <p><button type="submit">Request return</button></p>
     </form>
     <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>

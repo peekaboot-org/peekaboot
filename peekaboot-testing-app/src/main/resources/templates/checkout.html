@@ -9,9 +9,11 @@
 <body>
     <aside th:replace="~{fragments/banner :: banner}"></aside>
     <h1>Checkout</h1>
-    <div th:replace="~{fragments/cart-table :: cartTable(~{::.footer-row})}">
-        <tr class="footer-row"><th scope="row" colspan="3">Total</th><td th:text="${total}"></td></tr>
-    </div>
+    <table th:replace="~{fragments/cart-table :: cartTable(~{::.footer-row})}">
+        <tbody>
+            <tr class="footer-row"><th scope="row" colspan="3">Total</th><td th:text="${total}"></td></tr>
+        </tbody>
+    </table>
     <form id="pay-form" method="post" th:action="@{/checkout}">
         <button type="submit">Pay now</button>
     </form>

@@ -9,7 +9,7 @@
 <body>
     <aside th:replace="~{fragments/banner :: banner}"></aside>
     <h1 th:text="|Parcel ${parcelNumber}|">Parcel</h1>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Parcel history">
+    <section class="table-wrap" tabindex="0" aria-label="Parcel history">
         <table>
             <thead>
                 <tr><th>Time</th><th>Status</th><th>Location</th></tr>
@@ -22,7 +22,7 @@
                 </tr>
             </tbody>
         </table>
-    </div>
+    </section>
     <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
 </body>
 </html>

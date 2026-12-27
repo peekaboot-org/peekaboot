@@ -11,9 +11,9 @@
     <h1 th:text="|Edit ${person.firstName} ${person.lastName}|">Edit person</h1>
     <form id="person-edit-form" th:action="@{/persons/{id}(id=${person.id})}" th:method="put">
         <label for="firstName">First Name</label>
-        <input id="firstName" name="firstName" th:value="${person.firstName}" required>
+        <input id="firstName" type="text" name="firstName" th:value="${person.firstName}" required>
         <label for="lastName">Last Name</label>
-        <input id="lastName" name="lastName" th:value="${person.lastName}" required>
+        <input id="lastName" type="text" name="lastName" th:value="${person.lastName}" required>
         <label for="email">Email</label>
         <input id="email" name="email" type="email" th:value="${person.email}">
         <p>

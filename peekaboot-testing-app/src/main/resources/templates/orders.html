@@ -18,7 +18,7 @@
     <form id="restock-form" method="post" th:action="@{/inventory/restock}">
         <button type="submit">Restock all products</button>
     </form>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Orders">
+    <section class="table-wrap" tabindex="0" aria-label="Orders">
         <table>
             <thead>
                 <tr><th>Reference</th><th>Status</th><th>Placed At</th><th>Lines</th><th>Products</th><th>Total</th><th>Customer</th></tr>
@@ -35,7 +35,7 @@
                 </tr>
             </tbody>
         </table>
-    </div>
+    </section>
     <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
 </body>
 </html>

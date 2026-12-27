@@ -10,7 +10,7 @@
     <aside th:replace="~{fragments/banner :: banner}"></aside>
     <h1>Order statistics</h1>
     <p>Counted by one query that waits 80 ms in <code>pg_sleep</code>, so Peekaboot flags it as a slow query.</p>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Order statistics">
+    <section class="table-wrap" tabindex="0" aria-label="Order statistics">
         <table>
             <thead>
                 <tr><th>Status</th><th>Orders</th></tr>
@@ -22,7 +22,7 @@
                 </tr>
             </tbody>
         </table>
-    </div>
+    </section>
     <script th:replace="~{fragments/showcase-script :: showcaseScript}"></script>
 </body>
 </html>
