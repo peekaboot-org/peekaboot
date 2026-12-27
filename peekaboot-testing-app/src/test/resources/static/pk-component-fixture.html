@@ -54,15 +54,15 @@
     <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--messaging"><span class="pk-gantt-bar" id="context-bar-messaging"></span></span>
     <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--background"><span class="pk-gantt-bar" id="context-bar-background"></span></span>
     <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--app-code"><span class="pk-gantt-bar" id="context-bar-app-code"></span></span>
-    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--incoming"><button class="pk-unbutton pk-gantt-name__toggle" id="context-label">context</button></span>
-    <span class="pk-gantt-span pk-gantt-type--incoming"><button class="pk-unbutton pk-gantt-name__toggle" id="match-label">match</button></span>
+    <span class="pk-gantt-span pk-gantt-span--context pk-gantt-type--incoming"><button type="button" class="pk-unbutton pk-gantt-name__toggle" id="context-label">context</button></span>
+    <span class="pk-gantt-span pk-gantt-type--incoming"><button type="button" class="pk-unbutton pk-gantt-name__toggle" id="match-label">match</button></span>
     <span class="pk-query-rows" id="query-rows">3 rows</span>
     <!-- sql-view.js's highlighted statement, on the code block's own ground -->
     <pre class="pk-code-block pk-sql__code"><span class="pk-sql__keyword" id="sql-keyword">select</span> <span class="pk-sql__string" id="sql-string">'x'</span><span class="pk-sql__punctuation" id="sql-punctuation">,</span> <span class="pk-sql__number" id="sql-number">42</span> <span class="pk-sql__operator" id="sql-operator">=</span> <span class="pk-sql__placeholder" id="sql-placeholder">?</span> <span class="pk-sql__comment" id="sql-comment">-- why</span></pre>
-    <button class="pk-tab" id="tab-with-count">Spans<span class="pk-tab__count" id="tab-count">12</span></button>
+    <button type="button" class="pk-tab" id="tab-with-count">Spans<span class="pk-tab__count" id="tab-count">12</span></button>
 
     <div class="pk-group" id="group">
-        <button class="pk-group__header" id="group-header" aria-expanded="false" aria-controls="group-list">
+        <button type="button" class="pk-group__header" id="group-header" aria-expanded="false" aria-controls="group-list">
             <span class="pk-group__name">application.yml</span>
             <span class="pk-group__count">3 properties</span>
         </button>
@@ -79,7 +79,7 @@
     </div>
 
     <div class="pk-group" id="group-expanded">
-        <button class="pk-group__header" id="group-header-expanded" aria-expanded="true" aria-controls="group-list-expanded">
+        <button type="button" class="pk-group__header" id="group-header-expanded" aria-expanded="true" aria-controls="group-list-expanded">
             <span class="pk-group__name">application-dev.yml</span>
             <span class="pk-group__count">1 property</span>
         </button>
@@ -105,15 +105,17 @@
     </div>
 
     <div class="pk-meter" id="meter-base">
+        <!-- [html-validate-disable-next no-inline-style -- the meter fill's width is data, set inline as the dashboard does] -->
         <div class="pk-meter__fill" id="meter-fill-base" style="width:40%"></div>
     </div>
     <div class="pk-meter" id="meter-danger">
+        <!-- [html-validate-disable-next no-inline-style -- the meter fill's width is data, set inline as the dashboard does] -->
         <div class="pk-meter__fill pk-meter__fill--danger" id="meter-fill-danger" style="width:95%"></div>
     </div>
 
-    <div class="pk-tabs" id="tabs">
-        <button class="pk-tab" id="tab-selected" aria-selected="true">Overview</button>
-        <button class="pk-tab" id="tab-unselected" aria-selected="false">Details</button>
+    <div class="pk-tabs" id="tabs" role="tablist">
+        <button type="button" class="pk-tab" role="tab" id="tab-selected" aria-selected="true">Overview</button>
+        <button type="button" class="pk-tab" role="tab" id="tab-unselected" aria-selected="false">Details</button>
     </div>
 
     <!-- the generic pressed (green) toggle state every selection button shares,
