@@ -207,6 +207,10 @@
   instrumentation could not parse the statement, everything from the first such backslash on showed as
   one `?`. The statement now shows to its end, with the backslash as written and every other literal as
   `?`, and it counts toward a REPEATED_QUERY issue.
+- **Async work keeps the trace's time scale unless it runs past it.** The Spans tab drew every
+  background task's rows on the task's own scale, so a 5ms query under a 5ms task read 100%. Rows
+  now use the trace's scale and percentages. Only a task that ends after the trace's chart does is
+  drawn on its own window, and each of its rows then says `scaled to async work`.
 
 ### Performance
 

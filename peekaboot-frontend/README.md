@@ -37,6 +37,7 @@ META-INF/peekaboot/ui/
 │                    statement-view.js: a query's statement on both, plain text for a data store
 │                    call-target-view.js: the rows of a span's call target, apart from the DOM
 │                    call-type-filter.js: what each span row shows under a call-type selection
+│                    span-window.js: span time windows and the scale of an async subtree
 ├── toolbar/         toolbar.css, toolbar.js
 ├── error-page/      error-page.css: the page Peekaboot renders in place of Boot's
 │                    whitelabel page

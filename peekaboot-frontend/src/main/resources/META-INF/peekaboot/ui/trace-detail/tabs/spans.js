@@ -34,6 +34,7 @@ import {formatTypes, parseTypes} from '../../shared/call-type-param.js';
 import {spanTreeLink} from '../span-tree-link.js';
 import {configurationNote, targetRows} from '../call-target-view.js';
 import {systemName} from '../../shared/system-names.js';
+import {asyncScale, startMs, subtreeWindowMs} from '../span-window.js';
 
 const CALL_TYPES_BY_ID = new Map(CALL_TYPES.map(type => [type.id, type]));
 
@@ -84,7 +85,7 @@ export function render(container, trace, context = {}) {
         spanNames: new Map(Array.from(traceSpans(trace), span => [span.spanId, span.name])),
         logsBySpan: logsBySpan(trace.data.logs)
     };
-    tops.forEach(top => renderSpanEntries(entries, top, 0, traceStart, totalDuration, display));
+    tops.forEach(top => renderSpanEntries(entries, top, 0, {start: traceStart, duration: totalDuration, rescaled: false}, display));
 
     // Collapsed by default: the subtree's work is not what the caller waited for, so it
     // starts out of the way. Reuses the subtree toggle rather than a second mechanism.
@@ -249,18 +250,6 @@ export function revealRow(row) {
     }
 }
 
-/** A span's start as epoch milliseconds, 0 for none: the falsy start the fallbacks below test for. */
-function startMs(span) {
-    return instantMs(span.startTime) || 0;
-}
-
-/** A subtree's own wall-clock window: a child can outlive its parent, which is why this exists. */
-function subtreeWindowMs(span) {
-    const end = Array.from(spansOf(span), member => startMs(member) + (member.durationMs || 0))
-        .reduce((latest, memberEnd) => Math.max(latest, memberEnd));
-    return Math.max(end - startMs(span), 0);
-}
-
 function spanKind(span) {
     const kind = (span.kind || 'internal').toLowerCase();
     return Object.hasOwn(KIND_LABELS, kind) ? kind : 'internal';
@@ -290,7 +279,7 @@ function hotspotButton(hotspot, goToSpan, locale) {
     return jump;
 }
 
-function renderSpanEntries(container, span, depth, traceStart, totalDuration, display) {
+function renderSpanEntries(container, span, depth, scale, display) {
     if (!span) return;
     const kind = spanKind(span);
     const callType = CALL_TYPES_BY_ID.get(callTypeOf(span));
@@ -309,9 +298,9 @@ function renderSpanEntries(container, span, depth, traceStart, totalDuration, di
     const row = el('div', {className: 'pk-gantt-row'});
     row.dataset.spanId = span.spanId;
     row.append(
-        nameCell(span, callType, attrsId, queryId, logsId, hasError, display),
-        track(span, traceStart, totalDuration, hasError),
-        durationCell(span, totalDuration, display.locale));
+        nameCell(span, callType, attrsId, queryId, logsId, hasError, scale.rescaled, display),
+        track(span, scale.start, scale.duration, hasError),
+        durationCell(span, scale.duration, display.locale));
     entry.append(row);
     PANEL_BUILDERS.set(entry, {
         [attrsId]: () => attrsPanel(span, kind, callType, attrsId, display),
@@ -320,14 +309,11 @@ function renderSpanEntries(container, span, depth, traceStart, totalDuration, di
     });
     container.appendChild(entry);
 
-    // An async subtree is excluded from the trace's duration, so measuring its children
-    // against that duration would put them off the end of the chart. They get their own
-    // basis - the entry row itself keeps the trace's, or its bar would claim a start time
-    // it does not have and report a share its siblings' column cannot be read against.
-    const childrenStart = span.asyncEntry ? startMs(span) : traceStart;
-    const childrenDuration = span.asyncEntry ? (subtreeWindowMs(span) || 1) : totalDuration;
+    // The entry row keeps its own scale, or its bar would claim a start time it does not have.
+    // Its children share the trace's scale unless the subtree runs past it (see asyncScale).
+    const childScale = span.asyncEntry ? asyncScale(span, scale.start, scale.duration) : scale;
     (span.children || []).forEach(child =>
-        renderSpanEntries(container, child, depth + 1, childrenStart, childrenDuration, display));
+        renderSpanEntries(container, child, depth + 1, {...childScale, rescaled: childScale.rescaled || scale.rescaled}, display));
 }
 
 /** A connection row names its pool, since a trace can hold connections to several. */
@@ -336,7 +322,7 @@ function displayName(span) {
     return span.dataSource ? `${name} · ${span.dataSource}` : name;
 }
 
-function nameCell(span, callType, attrsId, queryId, logsId, hasError, display) {
+function nameCell(span, callType, attrsId, queryId, logsId, hasError, rescaled, display) {
     const hasChildren = span.children && span.children.length > 0;
     const name = displayName(span);
     const system = systemOf(span, callType);
@@ -365,6 +351,14 @@ function nameCell(span, callType, attrsId, queryId, logsId, hasError, display) {
             text: 'background',
             title: 'Background work, excluded from this trace’s duration',
             attrs: {'aria-hidden': 'true'}
+        }));
+    }
+    // Visible text, so the changed scale is not told by position alone.
+    if (rescaled) {
+        cell.append(el('span', {
+            className: 'pk-span-scale-chip',
+            text: 'scaled to async work',
+            title: 'This row’s bar and percentage are relative to the async work it belongs to, not to the trace'
         }));
     }
     cell.append(...issueBadges(span.issues));

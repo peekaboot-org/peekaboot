@@ -114,8 +114,8 @@ descendant of it. `AsyncMembership` holds that membership for each `TraceDataBun
 `listingRoots()` returns the entry points alone, a member whose resolved parent is not a
 member, together with the root under the same lock. An entry point classifies as `RootActionType.ASYNC_TASK`, gets a listing row of
 its own carrying `TraceSummary.subtree` as a `SubtreeView(rootSpanId, enclosedByStoredTrace)`, and
-is flagged on the tree as `SpanNode.asyncEntry`, which is what the Spans tab collapses and
-re-bases by. What a reader sees:
+is flagged on the tree as `SpanNode.asyncEntry`, which is what the Spans tab collapses by. The
+Spans tab re-bases the entry's descendants only when the work runs past the trace's window. What a reader sees:
 [background work](https://www.peekaboot.org/docs/traces/#background-work).
 
 ### Event Listener Span

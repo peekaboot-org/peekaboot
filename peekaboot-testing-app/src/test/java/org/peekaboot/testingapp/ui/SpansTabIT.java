@@ -125,6 +125,25 @@ class SpansTabIT extends TraceOverlayTestBase {
                 .json();
     }
 
+    /**
+     * Like {@link #asyncSubtreeTrace()} but dispatched at 900ms, so the entry's child, running
+     * from 920ms to 1220ms, outlives the trace's 1000ms window. The subtree's own window is
+     * 900ms to 1220ms.
+     */
+    private static String overflowingAsyncSubtreeTrace() {
+        return trace(span("root")
+                        .children(span("a")
+                                .name("async task")
+                                .asyncEntry()
+                                .startTime(Instant.EPOCH.plusMillis(900))
+                                .durationMs(50)
+                                .children(span("g")
+                                        .startTime(Instant.EPOCH.plusMillis(920))
+                                        .durationMs(300))))
+                .durationMs(1000)
+                .json();
+    }
+
     /** Whether `panelSelector` (one of a span's three `.pk-span-panel` ids) is currently the open one. */
     private boolean panelOpen(String panelSelector) {
         return (Boolean) overlay.evaluate(
@@ -1866,20 +1885,15 @@ class SpansTabIT extends TraceOverlayTestBase {
      * An async subtree renders collapsed by default - its own toggle starts
      * {@code aria-expanded="false"} with its descendants hidden - while a sibling
      * synchronous span stays visible, and the entry itself carries a visible "background"
-     * marker. The entry's own bar stays on the trace's basis, so it sits where the task was
-     * dispatched - 100ms into a 1000ms trace, 50ms wide - and its share of the column reads
-     * against the same denominator as its synchronous sibling's. Only its children are
-     * re-based, against the subtree's own 220ms window (100 to 320). The fixture's
-     * grandchild ends well after its async parent's own declared end (100+50=150ms vs
-     * 120+200=320ms): a fixture where the child ends before the parent cannot tell a correct
-     * subtree walk from one that merely reads the entry's own duration, since both would
-     * answer the same number - the trap {@code subtreeWindowMs} exists for, and the one its
-     * Java twin in {@code TraceTreeMapper} was already caught by once. Reading that 50ms
-     * duration as the basis instead would put the grandchild's bar 40% of the way in, against
-     * the 9.1% asserted below.
+     * marker. This one ends at 320ms, inside the trace's 1000ms window, so it stays on the
+     * trace's scale: the entry sits 100ms in and is 50ms wide, its grandchild sits 120ms in
+     * and is 200ms wide, and the grandchild's share reads 20% of the trace, with no marker
+     * saying the scale changed. The grandchild ends well after its async parent's own
+     * declared end (100+50=150ms vs 120+200=320ms), which is what the subtree's window is
+     * measured from.
      */
     @Test
-    void anAsyncSubtreeCollapsesByDefaultAndRebasesAgainstItsOwnWindow() {
+    void anAsyncSubtreeCollapsesByDefaultAndKeepsTheTraceScaleWhenItFits() {
         Object facts = importModule("trace-detail/tabs/spans.js", """
             (() => {
                 const container = document.createElement('div');
@@ -1896,7 +1910,9 @@ class SpansTabIT extends TraceOverlayTestBase {
                     entry('a').querySelector('.pk-span-async-chip')?.getAttribute('aria-hidden'),
                     entry('a').querySelector('.pk-gantt-name__toggle').getAttribute('aria-label'),
                     pct(bar('a').style.left), pct(bar('a').style.width),
-                    pct(bar('g').style.left), pct(bar('g').style.width)
+                    pct(bar('g').style.left), pct(bar('g').style.width),
+                    entry('g').querySelector('.pk-gantt-duration').textContent.split(' · ').slice(0, 2).join(' · '),
+                    container.querySelectorAll('.pk-span-scale-chip').length
                 ];
             })()
             """, asyncSubtreeTrace());
@@ -1913,8 +1929,74 @@ class SpansTabIT extends TraceOverlayTestBase {
                         "async task, App code, background work",
                         "10.0",
                         "5.0",
-                        "9.1",
-                        "90.9");
+                        "12.0",
+                        "20.0",
+                        "200ms · 20%",
+                        0);
+    }
+
+    /**
+     * On {@link #overflowingAsyncSubtreeTrace()} the subtree runs to 1220ms, past the trace's
+     * 1000ms window, so its descendants are drawn on the subtree's own 900ms to 1220ms window
+     * (320ms): the grandchild starts 20ms in (6.3%) and takes 300ms (93.8%), and its share reads
+     * 94% of the async work. The row says so in visible text with a hover text, and the entry's
+     * own bar and the synchronous root stay on the trace's scale and carry no such marker.
+     */
+    @Test
+    void anAsyncSubtreeThatOutlivesTheTraceIsRescaledAndMarked() {
+        Object facts = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg));
+                const entry = id => container.querySelector(`.pk-gantt-row[data-span-id="${id}"]`).closest('.pk-gantt-span');
+                const bar = id => entry(id).querySelector('.pk-gantt-bar');
+                const pct = value => Number(parseFloat(value)).toFixed(1);
+                const chip = id => entry(id).querySelector('.pk-span-scale-chip');
+                return [
+                    pct(bar('a').style.left), pct(bar('a').style.width),
+                    pct(bar('g').style.left), pct(bar('g').style.width),
+                    entry('g').querySelector('.pk-gantt-duration').textContent.split(' · ').slice(0, 2).join(' · '),
+                    chip('g')?.textContent ?? null,
+                    chip('g')?.getAttribute('aria-hidden'),
+                    chip('g')?.title.includes('async work') ?? false,
+                    chip('a') === null,
+                    chip('root') === null
+                ];
+            })()
+            """, overflowingAsyncSubtreeTrace());
+
+        @SuppressWarnings("unchecked")
+        List<Object> subtreeFacts = (List<Object>) facts;
+        assertThat(subtreeFacts)
+                .containsExactly(
+                        "90.0", "5.0", "6.3", "93.8", "300ms · 94%", "scaled to async work", null, true, true, true);
+    }
+
+    /**
+     * A real async task, from {@code /orders/enrich?notify=true}: the request answers at once and
+     * the task runs on past the trace's window, so the rows below the entry are drawn on its own
+     * window and say so. The entry row stays on the trace's scale.
+     */
+    @Test
+    void aRealAsyncTaskThatOutlivesItsRequestMarksTheRowsBelowItsEntry() {
+        String traceId = traceIdOf(page.navigate(baseUrl + contextPath() + "/orders/enrich?notify=true"));
+        awaitTrace(
+                traceId,
+                "trace => { const tasks = span => !span ? 0 : (span.name === 'async task' ? 1 : 0)"
+                        + " + (span.children || []).reduce((n, c) => n + tasks(c), 0);"
+                        + " return " + "(" + ROOT_SPAN_EXPORTED + ")(trace) && tasks(trace.data.rootSpan) >= 2; }");
+
+        openTraceDeepLink(traceId);
+        overlay.waitFor("#pk-gantt-rows");
+
+        assertThat(overlay.evaluate("""
+                        root => [...root.querySelectorAll('#pk-gantt-rows .pk-gantt-span')]
+                            .map(entry => [entry.classList.contains('pk-gantt-span--async'),
+                                entry.querySelector('.pk-gantt-row .pk-span-scale-chip') !== null])
+                        """))
+                .as("only the span below the async entry is marked: request root, handler, entry, child")
+                .isEqualTo(List.of(
+                        List.of(false, false), List.of(false, false), List.of(true, false), List.of(false, true)));
     }
 
     /**
@@ -1949,7 +2031,7 @@ class SpansTabIT extends TraceOverlayTestBase {
     }
 
     /**
-     * On the fixture of {@link #anAsyncSubtreeCollapsesByDefaultAndRebasesAgainstItsOwnWindow}:
+     * On the fixture of {@link #anAsyncSubtreeCollapsesByDefaultAndKeepsTheTraceScaleWhenItFits}:
      * {@code ?root=<spanId>} scopes the tab to one subtree, on that subtree's own basis. Two
      * things this guards: the default-collapse pass must not collapse the very entry the
      * scoped view is rendering - skipped as the tab's own first entry - or the isolated view
