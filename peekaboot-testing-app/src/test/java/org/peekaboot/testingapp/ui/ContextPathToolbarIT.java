@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Request;
 import com.microsoft.playwright.TimeoutError;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -29,11 +31,14 @@ class ContextPathToolbarIT extends ContextPathTestBase {
 
     private static final String NETWORK_CHANGED = "net::ERR_NETWORK_CHANGED";
 
+    private static final String ABORTED = "net::ERR_ABORTED";
+
     @Autowired
     private TraceStore traceStore;
 
-    /** Every Peekaboot resource the page asked for and did not get - a 404 here is the bug this class exists for. */
-    private final List<String> failedPeekabootRequests = new CopyOnWriteArrayList<>();
+    private final List<String> failedPeekabootResponses = new CopyOnWriteArrayList<>();
+
+    private final List<Request> failedRequests = new CopyOnWriteArrayList<>();
 
     private final List<String> pageErrors = new CopyOnWriteArrayList<>();
 
@@ -44,7 +49,7 @@ class ContextPathToolbarIT extends ContextPathTestBase {
         captureBrowserSignals();
         page.onResponse(response -> {
             if (response.status() >= 400 && response.url().contains("/peekaboot/")) {
-                failedPeekabootRequests.add(response.status() + " " + response.url());
+                failedPeekabootResponses.add(response.status() + " " + response.url());
             }
         });
         page.onRequestFailed(request -> {
@@ -52,7 +57,7 @@ class ContextPathToolbarIT extends ContextPathTestBase {
             // because the host's network configuration changed, and says nothing about the
             // context path (see docs/TESTING.md, "Requests the browser loses").
             if (request.url().contains("/peekaboot/") && !NETWORK_CHANGED.equals(request.failure())) {
-                failedPeekabootRequests.add("failed " + request.url() + ": " + request.failure());
+                failedRequests.add(request);
             }
         });
         page.onPageError(pageErrors::add);
@@ -66,7 +71,7 @@ class ContextPathToolbarIT extends ContextPathTestBase {
         String scriptSrc = (String) page.evaluate(
                 "() => document.querySelector('script[src$=\"/ui/toolbar/toolbar.js\"]').getAttribute('src')");
         assertThat(scriptSrc).isEqualTo("/app/peekaboot/ui/toolbar/toolbar.js");
-        assertThat(failedPeekabootRequests).isEmpty();
+        assertThat(failedPeekabootRequests()).isEmpty();
         assertThat(pageErrors).isEmpty();
     }
 
@@ -79,7 +84,7 @@ class ContextPathToolbarIT extends ContextPathTestBase {
         toolbar.openOverlay();
         overlay.waitFor(".pk-tab");
 
-        assertThat(failedPeekabootRequests).isEmpty();
+        assertThat(failedPeekabootRequests()).isEmpty();
         assertThat(pageErrors).isEmpty();
     }
 
@@ -113,7 +118,7 @@ class ContextPathToolbarIT extends ContextPathTestBase {
         openDashboard();
 
         assertThat(page.locator("#peekaboot-toolbar-host").count()).isZero();
-        assertThat(failedPeekabootRequests).isEmpty();
+        assertThat(failedPeekabootRequests()).isEmpty();
         assertThat(pageErrors).isEmpty();
         List<String> capturedPaths = capturedRequestPaths();
         assertThat(capturedPaths).contains(CONTEXT_PATH + "/persons");
@@ -132,7 +137,7 @@ class ContextPathToolbarIT extends ContextPathTestBase {
         openDashboard("#traces/" + traceId, "#traces-list .pk-trace-item");
         overlay.waitFor(".pk-tab");
 
-        assertThat(failedPeekabootRequests).isEmpty();
+        assertThat(failedPeekabootRequests()).isEmpty();
         assertThat(pageErrors).isEmpty();
     }
 
@@ -156,6 +161,26 @@ class ContextPathToolbarIT extends ContextPathTestBase {
         toolbar.awaitTraceTracked(10000);
 
         assertThat(pageErrors).isEmpty();
+    }
+
+    /**
+     * Every Peekaboot resource the page asked for and did not get - a 404 here is the bug this
+     * class exists for. An abort from a document the page has since left is the test's own
+     * navigation cutting off the toolbar's poll for late spans, not a missing resource. That is
+     * only decidable after the navigation, as the frame still reports the old URL when the abort
+     * is raised.
+     */
+    private List<String> failedPeekabootRequests() {
+        String currentDocument = page.url().replaceFirst("#.*", "");
+        List<String> failed = new ArrayList<>(failedPeekabootResponses);
+        for (Request request : failedRequests) {
+            boolean cutOffByNavigation = ABORTED.equals(request.failure())
+                    && !currentDocument.equals(request.headers().get("referer"));
+            if (!cutOffByNavigation) {
+                failed.add("failed " + request.url() + ": " + request.failure());
+            }
+        }
+        return failed;
     }
 
     /** A query count can only come from /app/peekaboot/api/traces/{id}, and only once the trace is stored. */

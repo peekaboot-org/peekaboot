@@ -457,7 +457,9 @@ the dashboard directly as well as `openDashboard()`, and no test retries anythin
 
 `ContextPathToolbarIT` is the one class that has to know: it fails on any Peekaboot request the
 page asked for and did not get, and a dropped request is not the context-path bug it hunts, so
-it excludes that one failure by name.
+it excludes that one failure by name. It also ignores an abort from a document the page has since
+left: the toolbar polls a trace for late spans, and a test that navigates on straight away cuts
+that poll off. A 404 or any other failure still counts.
 
 Pages carrying the toolbar keep the same exposure over a much smaller graph, and are
 deliberately left without an equivalent recovery. The only recovery on offer is a page reload,
