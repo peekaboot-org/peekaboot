@@ -91,7 +91,8 @@ class MessagingIT implements MessagingSidecars {
 
         JsonNode trace = traces.awaitTrace(
                 TraceApiClient.traceIdOf(placed.getHeaders()),
-                awaited -> !SpanTree.spansNamed(awaited, CONFIRMATION_MAIL).isEmpty());
+                // the consumer span ends after the mail span inside it, so a wait for the mail alone races it
+                awaited -> !SpanTree.spansOfKind(awaited, "CONSUMER").isEmpty());
 
         assertThat(SpanTree.spansOfKind(trace, "PRODUCER"))
                 .singleElement()

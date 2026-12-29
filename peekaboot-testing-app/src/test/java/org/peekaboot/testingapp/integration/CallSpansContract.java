@@ -129,13 +129,13 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
 
     /**
      * Places two orders, the second to find the product in Redis: SQL on both data sources, the
-     * Kafka producer and, once the mail is sent, the listener's consumer span in one trace.
+     * Kafka producer and the listener's consumer span in one trace.
      */
     private String orderTraceId() {
         OrderFixtures.placeOrder(api, "GADGET-2", 1);
         ResponseEntity<String> placed = OrderFixtures.placeOrder(api, "GADGET-2", 1);
         String traceId = TraceApiClient.traceIdOf(placed.getHeaders());
-        traces.awaitTrace(traceId, CallSpansContract::hasConfirmationMail);
+        traces.awaitTrace(traceId, CallSpansContract::hasConsumerSpan);
         return traceId;
     }
 
@@ -144,11 +144,12 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
     }
 
     private JsonNode servedOrderTrace() {
-        return traces.awaitTrace(orderTraceId(), CallSpansContract::hasConfirmationMail);
+        return traces.awaitTrace(orderTraceId(), CallSpansContract::hasConsumerSpan);
     }
 
-    private static boolean hasConfirmationMail(JsonNode trace) {
-        return !SpanTree.spansNamed(trace, "order.confirmation.mail").isEmpty();
+    /** The consumer span ends after the mail span inside it, so a wait for the mail alone races it. */
+    private static boolean hasConsumerSpan(JsonNode trace) {
+        return !SpanTree.spansOfKind(trace, "CONSUMER").isEmpty();
     }
 
     private String personPageTraceId(Person person) {
