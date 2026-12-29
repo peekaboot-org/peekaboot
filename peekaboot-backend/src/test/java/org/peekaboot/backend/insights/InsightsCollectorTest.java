@@ -14,6 +14,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.DataOutputStream;
 import java.io.OutputStream;
@@ -165,6 +166,45 @@ class InsightsCollectorTest {
 
         double[] values = ticks(rateCollector).values().get("r");
         assertThat(values[3]).isEqualTo(1.0);
+    }
+
+    /**
+     * A query that lands while a tick is sampling must be counted by the rate and the average in
+     * the same tick. Otherwise one tick shows an average with no rate and the next a rate with no
+     * average.
+     */
+    @Test
+    void aRecordingDuringATickReachesTheRateAndTheAverageInTheSameTick() {
+        Timer timer = registry.timer("test.timer");
+        AtomicBoolean recordWhenRead = new AtomicBoolean();
+        // sampled between the rate and the average, as a query lands mid-tick
+        Gauge.builder("test.trip", () -> {
+                    if (recordWhenRead.getAndSet(false)) {
+                        timer.record(10, TimeUnit.MILLISECONDS);
+                    }
+                    return 0;
+                })
+                .register(registry);
+        InsightsCollector timed = collector(registry)
+                .levels(levels)
+                .series(
+                        new SeriesDef("rate", "Rate", "test.timer", Map.of(), Stat.RATE, null, null, List.of()),
+                        value("trip", "test.trip"),
+                        new SeriesDef("avg", "Avg", "test.timer", Map.of(), Stat.AVG, null, null, List.of()))
+                .build();
+        timed.tick(10_000); // baseline
+        recordWhenRead.set(true);
+        timed.tick(20_000);
+        timed.tick(30_000);
+
+        TickLevelData data = ticks(timed);
+        for (int tick = 0; tick < data.count(); tick++) {
+            boolean hasRate = data.values().get("rate")[tick] > 0;
+            boolean hasAvg = !Double.isNaN(data.values().get("avg")[tick]);
+            assertThat(hasRate)
+                    .as("tick %d: a rate comes with an average", tick)
+                    .isEqualTo(hasAvg);
+        }
     }
 
     /**

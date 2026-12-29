@@ -3,7 +3,6 @@ package org.peekaboot.backend.insights;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.FunctionCounter;
-import io.micrometer.core.instrument.FunctionTimer;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.LongTaskTimer;
 import io.micrometer.core.instrument.Meter;
@@ -111,8 +110,13 @@ final class SeriesSampler {
      * read throws is a NaN as well, reported once per outage, so it costs only this series.
      */
     double sample(long elapsedMillis) {
+        return sample(elapsedMillis, new TickReadings());
+    }
+
+    /** As {@link #sample(long)}, reading a meter's cumulative counts through the tick's shared {@code readings}. */
+    double sample(long elapsedMillis, TickReadings readings) {
         try {
-            double value = read(elapsedMillis);
+            double value = read(elapsedMillis, readings);
             readFailureReported = false;
             return value;
         } catch (RuntimeException e) {
@@ -136,15 +140,15 @@ final class SeriesSampler {
         readFailureReported = true;
     }
 
-    private double read(long elapsedMillis) {
+    private double read(long elapsedMillis, TickReadings readings) {
         MeterAlternative candidate = presentCandidate();
         List<Meter> meters = matching(candidate.meter(), candidate.tags());
         meterOutage.track(meters.isEmpty());
         double value =
                 switch (def.stat()) {
                     case VALUE -> sampleValue(meters, candidate.tags());
-                    case RATE -> sampleRate(meters, elapsedMillis);
-                    case AVG -> sampleAvg(meters);
+                    case RATE -> sampleRate(meters, elapsedMillis, readings);
+                    case AVG -> sampleAvg(meters, readings);
                     case MAX -> sampleMax(meters);
                     case UTILIZATION -> sampleUtilization(meters, elapsedMillis);
                 };
@@ -242,19 +246,8 @@ final class SeriesSampler {
         return sum;
     }
 
-    private double sampleRate(List<Meter> meters, long elapsedMillis) {
-        return counts.advance(meters, SeriesSampler::cumulativeCount) * 1000.0 / elapsedMillis;
-    }
-
-    private static double cumulativeCount(Meter meter) {
-        return switch (meter) {
-            case Counter counter -> counter.count();
-            case FunctionCounter counter -> counter.count();
-            case Timer timer -> timer.count();
-            case FunctionTimer timer -> timer.count();
-            case DistributionSummary summary -> summary.count();
-            default -> Double.NaN;
-        };
+    private double sampleRate(List<Meter> meters, long elapsedMillis, TickReadings readings) {
+        return counts.advance(meters, readings::count) * 1000.0 / elapsedMillis;
     }
 
     private double sampleUtilization(List<Meter> meters, long elapsedMillis) {
@@ -285,20 +278,11 @@ final class SeriesSampler {
         };
     }
 
-    private double sampleAvg(List<Meter> meters) {
-        double addedCount = counts.advance(meters, SeriesSampler::cumulativeCount);
-        double addedTotal = totals.advance(meters, SeriesSampler::totalTime);
+    private double sampleAvg(List<Meter> meters, TickReadings readings) {
+        double addedCount = counts.advance(meters, readings::count);
+        double addedTotal = totals.advance(meters, readings::totalTime);
         // no average without a recording; an unknown count is NaN and fails the comparison too
         return addedCount > 0 ? addedTotal / addedCount : Double.NaN;
-    }
-
-    private static double totalTime(Meter meter) {
-        return switch (meter) {
-            case Timer timer -> timer.totalTime(TimeUnit.MILLISECONDS);
-            case FunctionTimer timer -> timer.totalTime(TimeUnit.MILLISECONDS);
-            case DistributionSummary summary -> summary.totalAmount();
-            default -> Double.NaN;
-        };
     }
 
     private double sampleMax(List<Meter> meters) {

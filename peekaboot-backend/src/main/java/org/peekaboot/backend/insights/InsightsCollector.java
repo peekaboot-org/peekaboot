@@ -178,8 +178,9 @@ public final class InsightsCollector {
     void tick(long epochMs) {
         long elapsedMs = elapsedSince(0, epochMs);
         Map<String, Double> values = new LinkedHashMap<>();
+        TickReadings readings = new TickReadings();
         for (Map.Entry<String, SeriesSampler> entry : samplers.entrySet()) {
-            values.put(entry.getKey(), entry.getValue().sample(elapsedMs));
+            values.put(entry.getKey(), entry.getValue().sample(elapsedMs, readings));
         }
         rings.appendTick(epochMs, values);
 
