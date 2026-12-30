@@ -150,6 +150,23 @@
             <artifactId>spring-boot-mail</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- compile-only: the Kafka and MongoDB connection details the systems readers declare; never
+             brought into an application that has neither -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-kafka</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-mongodb</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-core</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- compile-only: the Hibernate meters the insights panels read, bound from a session
              factory's statistics; never brought into an application that has no Hibernate -->
         <dependency>

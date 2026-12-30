@@ -177,7 +177,7 @@ public class PeekabootAutoConfiguration {
     }
 
     /** Found as the Redis health source finds them, so a factory it cannot describe still counts. */
-    private static int redisConnectionFactories(ConfigurableListableBeanFactory beanFactory) {
+    static int redisConnectionFactories(ConfigurableListableBeanFactory beanFactory) {
         ClassLoader classLoader = beanFactory.getBeanClassLoader();
         return ClassUtils.isPresent(REDIS_CONNECTION_FACTORY, classLoader)
                 ? ApplicationBeans.ofType(

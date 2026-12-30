@@ -69,6 +69,11 @@ public final class HikariPoolInfo {
         return poolOf(dataSource).map(HikariDataSource::getPoolName);
     }
 
+    /** The schema the pool is configured with, through any proxy. Empty for no Hikari pool and for none configured. */
+    public Optional<String> schemaOf(DataSource dataSource) {
+        return poolOf(dataSource).map(HikariDataSource::getSchema).filter(schema -> !schema.isBlank());
+    }
+
     /** The pool's current numbers, through any proxy. A pool that has not started has no connections yet. */
     public Optional<PoolState> stateOf(DataSource dataSource) {
         return poolOf(dataSource).map(HikariPoolInfo::stateOf);

@@ -43,6 +43,9 @@ val bannedFromConsumers = setOf(
     "io.lettuce:lettuce-core",
     "redis.clients:jedis",
     "org.springframework.boot:spring-boot-mail",
+    "org.springframework.boot:spring-boot-kafka",
+    "org.springframework.boot:spring-boot-mongodb",
+    "org.mongodb:mongodb-driver-core",
     "org.springdoc:springdoc-openapi-starter-common",
 )
 

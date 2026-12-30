@@ -260,6 +260,15 @@ public final class DbSpans {
         return system == null || RELATIONAL_SYSTEMS.contains(system.toLowerCase(Locale.ROOT));
     }
 
+    /** The name Boot gives an embedded database nobody named: a random UUID. */
+    private static final Pattern GENERATED_DATABASE_NAME =
+            Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
+    /** A database name Boot made up (a UUID), which says nothing about the database. */
+    public static boolean isGeneratedDatabaseName(String name) {
+        return GENERATED_DATABASE_NAME.matcher(name).matches();
+    }
+
     /** A pool name Hikari made up ({@code HikariPool-1}), which says nothing about the pool. */
     public static boolean isGeneratedPoolName(String name) {
         return GENERATED_POOL_NAME.matcher(name).matches();

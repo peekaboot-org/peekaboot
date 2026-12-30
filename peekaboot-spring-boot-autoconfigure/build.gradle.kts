@@ -44,10 +44,19 @@ dependencies {
     compileOnly("redis.clients:jedis") { exclude(group = "org.json", module = "json") }
     // JavaMailSenderImpl for the mail target in the health report
     compileOnly("org.springframework.boot:spring-boot-mail")
+    // the Kafka and MongoDB connection details the systems readers declare; never brought into an
+    // application that has neither
+    compileOnly("org.springframework.boot:spring-boot-kafka")
+    compileOnly("org.springframework.boot:spring-boot-mongodb")
+    compileOnly("org.mongodb:mongodb-driver-core")
     // the Hibernate meters the insights panels read, bound from a session factory's statistics;
     // never brought into an application that has no Hibernate
     compileOnly("org.hibernate.orm:hibernate-core")
 
+    // SystemsAutoConfigurationTest declares real Kafka and MongoDB connection details
+    testImplementation("org.springframework.boot:spring-boot-kafka")
+    testImplementation("org.springframework.boot:spring-boot-mongodb")
+    testImplementation("org.mongodb:mongodb-driver-core")
     // RedisHealthConnectionsTest builds real Lettuce and Jedis factories without starting them
     testImplementation("org.springframework.data:spring-data-redis")
     testImplementation("io.lettuce:lettuce-core")

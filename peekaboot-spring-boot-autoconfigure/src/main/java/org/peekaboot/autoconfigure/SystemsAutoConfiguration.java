@@ -1,0 +1,138 @@
+package org.peekaboot.autoconfigure;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+import javax.sql.DataSource;
+import org.peekaboot.backend.datasource.DataSourceMatcher;
+import org.peekaboot.backend.datasource.HikariPoolInfo;
+import org.peekaboot.backend.health.HealthConnectionSource;
+import org.peekaboot.backend.lifecycle.ContextEvents;
+import org.peekaboot.backend.masking.MaskingEngine;
+import org.peekaboot.backend.systems.DeclaredSystems;
+import org.peekaboot.backend.systems.DeclaredSystemsReader;
+import org.peekaboot.backend.systems.config.HttpServiceKeys;
+import org.peekaboot.backend.systems.config.MailSystems;
+import org.peekaboot.backend.systems.config.RedisSystems;
+import org.peekaboot.backend.systems.config.SqlSystems;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
+import org.springframework.boot.mongodb.autoconfigure.MongoConnectionDetails;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationListener;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.env.ConfigurableEnvironment;
+
+/**
+ * The systems the app is configured for. Every reader looks at beans when the app is ready, never while the context
+ * refreshes, so a reader for a library the app does not have is simply absent.
+ */
+@AutoConfiguration
+@ConditionalOnPeekabootTracing
+@Import(MaskingConfiguration.class)
+public class SystemsAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public DeclaredSystems peekabootDeclaredSystems(
+            ObjectProvider<DeclaredSystemsReader> readers,
+            ObjectProvider<DataSourceMatcher> matcher,
+            ObjectProvider<RedisSystems> redis,
+            ConfigurableEnvironment environment,
+            MaskingEngine maskingEngine,
+            ConfigurableListableBeanFactory beanFactory) {
+        return new DeclaredSystems(
+                () -> readers.orderedStream().toList(),
+                matcher::getIfAvailable,
+                () -> HttpServiceKeys.read(environment, maskingEngine),
+                () -> redis.stream()
+                        .flatMap(systems -> systems.factories().stream())
+                        .toList(),
+                () -> PeekabootAutoConfiguration.redisConnectionFactories(beanFactory));
+    }
+
+    /** Only the app's own context counts: a child context's ready event reaches this one too. */
+    @Bean
+    @ConditionalOnMissingBean(name = "peekabootDeclaredSystemsReadyListener")
+    public ApplicationListener<ApplicationReadyEvent> peekabootDeclaredSystemsReadyListener(
+            DeclaredSystems declaredSystems, ApplicationContext applicationContext) {
+        return event -> {
+            if (ContextEvents.fromOwnContext(event, applicationContext)) {
+                declaredSystems.markReady();
+            }
+        };
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(name = "peekabootMailSystems")
+    public MailSystems peekabootMailSystems(ObjectProvider<HealthConnectionSource> sources) {
+        return new MailSystems(connectionSources(sources));
+    }
+
+    private static Supplier<List<HealthConnectionSource>> connectionSources(
+            ObjectProvider<HealthConnectionSource> sources) {
+        return () -> sources.orderedStream().toList();
+    }
+
+    /** Without Hikari no source describes a data source, so there is nothing to read. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "com.zaxxer.hikari.HikariDataSource")
+    static class Sql {
+
+        @Bean
+        @ConditionalOnMissingBean(name = "peekabootSqlSystems")
+        public SqlSystems peekabootSqlSystems(
+                ObjectProvider<HealthConnectionSource> sources, ConfigurableListableBeanFactory beanFactory) {
+            HikariPoolInfo hikari = new HikariPoolInfo();
+            return new SqlSystems(
+                    connectionSources(sources),
+                    bean -> Optional.ofNullable(ApplicationBeans.ofType(beanFactory, DataSource.class)
+                                    .get(bean))
+                            .flatMap(hikari::schemaOf));
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.data.redis.connection.RedisConnectionFactory")
+    static class Redis {
+
+        @Bean
+        @ConditionalOnMissingBean(name = "peekabootRedisSystems")
+        public RedisSystems peekabootRedisSystems(ObjectProvider<HealthConnectionSource> sources) {
+            return new RedisSystems(connectionSources(sources));
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails")
+    static class Kafka {
+
+        @Bean
+        @ConditionalOnMissingBean(name = "peekabootKafkaSystems")
+        public DeclaredSystemsReader peekabootKafkaSystems(ObjectProvider<KafkaConnectionDetails> details) {
+            return new KafkaSystemsReader(details);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(
+            name = {
+                "org.springframework.boot.mongodb.autoconfigure.MongoConnectionDetails",
+                "com.mongodb.ConnectionString"
+            })
+    static class Mongo {
+
+        @Bean
+        @ConditionalOnMissingBean(name = "peekabootMongoSystems")
+        public DeclaredSystemsReader peekabootMongoSystems(ObjectProvider<MongoConnectionDetails> details) {
+            return new MongoSystemsReader(details);
+        }
+    }
+}

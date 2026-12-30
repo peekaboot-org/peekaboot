@@ -12,7 +12,6 @@ import org.peekaboot.backend.analysis.SystemNames;
 import org.peekaboot.backend.datasource.DataSourceMatcher;
 import org.peekaboot.backend.domain.health.DataSourceConnection;
 import org.peekaboot.backend.domain.health.HealthConnection;
-import org.peekaboot.backend.domain.health.RedisConnection;
 import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.call.Attributed;
 import org.peekaboot.backend.domain.trace.call.CallTarget;
@@ -23,6 +22,8 @@ import org.peekaboot.backend.domain.trace.call.Origin;
 import org.peekaboot.backend.domain.trace.call.SqlTarget;
 import org.peekaboot.backend.health.HealthConnectionSource;
 import org.peekaboot.backend.masking.MaskingEngine;
+import org.peekaboot.backend.systems.HostPorts;
+import org.peekaboot.backend.systems.RedisFactories;
 import org.peekaboot.backend.tracing.store.TraceData;
 import org.peekaboot.backend.tracing.tags.CallTargetTags;
 import org.peekaboot.backend.tracing.tags.DatabaseProductTag;
@@ -126,42 +127,14 @@ public final class CallTargets {
                     : new DataStoreTarget(system, hosts, database);
         }
 
-        /**
-         * The index of the one Redis connection factory the span can have used, else null. A lone factory is the
-         * one. Of several, it is the only one configured with the span's peer, and only while every factory is
-         * described, since an undescribed one may share that peer. A cluster has no index.
-         */
+        /** The index of the one Redis connection factory the span can have used, else null. A cluster has no index. */
         private @Nullable Integer redisDatabase(Map<String, String> tags) {
             if (redisFactoryCount == null) {
                 redisFactoryCount = redisConnectionFactories.get();
             }
-            Map<String, HealthConnection> redis = connections(REDIS_COMPONENT);
-            if (redis.size() != redisFactoryCount) {
-                return null;
-            }
-            List<RedisConnection> candidates = redis.values().stream()
-                    .filter(RedisConnection.class::isInstance)
-                    .map(RedisConnection.class::cast)
-                    .filter(connection -> redis.size() == 1 || hasPeer(connection, tags))
-                    .toList();
-            return candidates.size() == 1 ? candidates.getFirst().database() : null;
-        }
-
-        /** Compared literally: a factory's host name is not resolved, which would be network I/O while serving. */
-        private boolean hasPeer(RedisConnection connection, Map<String, String> tags) {
-            String address = tags.get(CallTargetTags.REDIS_PEER_ADDRESS);
-            Integer port = positivePort(tags.get(CallTargetTags.REDIS_PEER_PORT));
-            if (address == null) {
-                address = tags.get(CallTargetTags.SERVER_ADDRESS);
-                port = positivePort(tags.get(CallTargetTags.SERVER_PORT));
-            }
-            String peerAddress = address;
-            Integer peerPort = port;
-            return peerAddress != null
-                    && peerPort != null
-                    && connection.hosts().stream()
-                            .anyMatch(host ->
-                                    host.hostname().equalsIgnoreCase(peerAddress) && peerPort.equals(host.port()));
+            return RedisFactories.of(RedisFactories.describedBy(connections(REDIS_COMPONENT)), redisFactoryCount, tags)
+                    .map(RedisFactories.Factory::database)
+                    .orElse(null);
         }
 
         private @Nullable MessagingTarget messaging(Span.@Nullable Kind kind, SpanTags served) {
@@ -238,33 +211,12 @@ public final class CallTargets {
         if (address == null || address.isBlank()) {
             return null;
         }
-        return Attributed.fromSpan(List.of(hostAndPort(address, positivePort(port))));
-    }
-
-    private static @Nullable Integer positivePort(@Nullable String port) {
-        if (port == null) {
-            return null;
-        }
-        try {
-            int number = Integer.parseInt(port);
-            return number > 0 ? number : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return Attributed.fromSpan(List.of(HostPorts.format(address, HostPorts.positivePort(port))));
     }
 
     private static @Nullable Attributed<List<String>> configuredHosts(List<HealthConnection.Host> hosts) {
         return hosts.isEmpty()
                 ? null
-                : new Attributed<>(
-                        hosts.stream()
-                                .map(host -> hostAndPort(host.hostname(), host.port()))
-                                .toList(),
-                        Origin.CONFIGURATION);
-    }
-
-    private static String hostAndPort(String host, @Nullable Integer port) {
-        String named = host.contains(":") && !host.startsWith("[") ? "[" + host + "]" : host;
-        return port == null ? named : named + ":" + port;
+                : new Attributed<>(hosts.stream().map(HostPorts::format).toList(), Origin.CONFIGURATION);
     }
 }

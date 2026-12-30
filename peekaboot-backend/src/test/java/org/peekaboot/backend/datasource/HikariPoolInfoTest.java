@@ -182,6 +182,23 @@ class HikariPoolInfoTest {
     }
 
     @Test
+    void schemaOfReadsTheSchemaAPoolIsConfiguredWith() {
+        try (HikariDataSource hikari = new HikariDataSource()) {
+            hikari.setSchema("sales");
+
+            assertThat(poolInfo.schemaOf(hikari)).contains("sales");
+        }
+    }
+
+    @Test
+    void aPoolWithoutASchemaAndADataSourceThatIsNoPoolHaveNone() {
+        try (HikariDataSource hikari = new HikariDataSource()) {
+            assertThat(poolInfo.schemaOf(hikari)).isEmpty();
+        }
+        assertThat(poolInfo.schemaOf(new NeverConnectsDataSource())).isEmpty();
+    }
+
+    @Test
     void evictTakesAPoolsOwnConnectionOutOfIt() throws SQLException {
         try (HikariDataSource hikari = pool("evicting");
                 Connection connection = hikari.getConnection()) {
