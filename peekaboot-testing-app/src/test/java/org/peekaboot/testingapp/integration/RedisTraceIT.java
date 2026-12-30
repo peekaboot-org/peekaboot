@@ -236,7 +236,7 @@ class RedisTraceIT {
                 .path("counts")
                 .path("queries")
                 .path("commandCounts")
-                .path("redis")
+                .path("Redis")
                 .asLong();
     }
 

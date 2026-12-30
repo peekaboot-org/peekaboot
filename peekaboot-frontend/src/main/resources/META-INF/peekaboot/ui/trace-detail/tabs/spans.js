@@ -33,7 +33,6 @@ import {rowStates} from '../call-type-filter.js';
 import {formatTypes, parseTypes} from '../../shared/call-type-param.js';
 import {spanTreeLink} from '../span-tree-link.js';
 import {configurationNote, targetRows} from '../call-target-view.js';
-import {systemName} from '../../shared/system-names.js';
 import {asyncScale, startMs, subtreeWindowMs} from '../span-window.js';
 
 const CALL_TYPES_BY_ID = new Map(CALL_TYPES.map(type => [type.id, type]));
@@ -257,8 +256,8 @@ function spanKind(span) {
 
 /** The display name of the system an SQL or data store span called, when the server read one. */
 function systemOf(span, callType) {
-    const system = callType.id === 'SQL' || callType.id === 'DATA_STORE' ? span.call?.system?.value : null;
-    return system ? systemName(system) : null;
+    const named = callType.id === 'SQL' || callType.id === 'DATA_STORE';
+    return named ? (span.call?.system?.value ?? null) : null;
 }
 
 /** The spans with the most self time, largest first, as the summary names them; nothing without them. */

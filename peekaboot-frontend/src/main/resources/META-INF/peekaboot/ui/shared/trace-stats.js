@@ -10,13 +10,12 @@ import {el} from './dom.js';
 import {badge} from './components.js';
 import {formatCount, formatDurationMs} from './format.js';
 import {durationSeverity, logLevelVariant, severityClass} from './severity.js';
-import {systemName} from './system-names.js';
 
-/** One text per store with commands, in the API's order: `1 Redis command`, `3 MongoDB commands`. An unknown system shows as the API names it. */
+/** One text per store with commands, in the API's order: `1 Redis command`, `3 MongoDB commands`. The API keys each store by its display name. */
 export function commandCountTexts(commandCounts, {locale} = {}) {
     return Object.entries(commandCounts || {})
         .filter(([, count]) => count > 0)
-        .map(([system, count]) => formatCount(count, `${systemName(system)} command`, {locale}));
+        .map(([system, count]) => formatCount(count, `${system} command`, {locale}));
 }
 
 export function traceStatParts(summary, {features, locale} = {}) {

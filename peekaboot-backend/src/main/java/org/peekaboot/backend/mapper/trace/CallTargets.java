@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.analysis.DbSpans;
+import org.peekaboot.backend.analysis.SystemNames;
 import org.peekaboot.backend.datasource.DataSourceMatcher;
 import org.peekaboot.backend.domain.health.DataSourceConnection;
 import org.peekaboot.backend.domain.health.HealthConnection;
@@ -97,8 +98,9 @@ public final class CallTargets {
                     .map(DataSourceConnection.class::cast)
                     .orElse(null);
             Attributed<String> system = firstOf(
-                    fromSpan(served.first(DatabaseProductTag.KEY, DbSpans.SYSTEM_NAME_TAG, DbSpans.LEGACY_SYSTEM_TAG)),
-                    fromConfiguration(configured == null ? null : configured.product()));
+                    fromSpan(SystemNames.displayNameOrNull(
+                            served.first(DatabaseProductTag.KEY, DbSpans.SYSTEM_NAME_TAG, DbSpans.LEGACY_SYSTEM_TAG))),
+                    fromConfiguration(SystemNames.displayNameOrNull(configured == null ? null : configured.product())));
             Attributed<List<String>> hosts = firstOf(
                     spanHosts(served.first(CallTargetTags.SERVER_ADDRESS), tags.get(CallTargetTags.SERVER_PORT)),
                     configured == null ? null : configuredHosts(configured.hosts()));
@@ -112,7 +114,8 @@ public final class CallTargets {
         }
 
         private @Nullable DataStoreTarget dataStore(Map<String, String> tags, SpanTags served) {
-            Attributed<String> system = fromSpan(served.first(DbSpans.SYSTEM_NAME_TAG, DbSpans.LEGACY_SYSTEM_TAG));
+            Attributed<String> system = fromSpan(
+                    SystemNames.displayNameOrNull(served.first(DbSpans.SYSTEM_NAME_TAG, DbSpans.LEGACY_SYSTEM_TAG)));
             Attributed<List<String>> hosts = firstOf(
                     spanHosts(
                             served.first(CallTargetTags.REDIS_PEER_ADDRESS), tags.get(CallTargetTags.REDIS_PEER_PORT)),

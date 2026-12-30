@@ -850,7 +850,7 @@
           "count": {"type": "integer", "format": "int32", "description": "The SQL queries."},
           "commandCounts": {
             "type": "object",
-            "description": "The commands of each non-SQL data store, keyed by its lower-case system such as `redis` or `mongodb`, in order of first appearance in the trace. Empty when there are none.",
+            "description": "The commands of each non-SQL data store, keyed by its display name such as `Redis` or `MongoDB`, in order of first appearance in the trace. Empty when there are none.",
             "additionalProperties": {"type": "integer", "format": "int32"}
           },
           "totalDurationMs": {"type": "integer", "format": "int64"}
@@ -1111,7 +1111,7 @@
         "additionalProperties": false,
         "required": ["system", "hosts", "database", "dataSource"],
         "properties": {
-          "system": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}], "description": "The database, spelled by where it was read: Peekaboot's product name such as `POSTGRESQL`, or the span's `db.system.name` such as `postgresql`. Compare it without regard to case."},
+          "system": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}], "description": "The database's display name, such as `PostgreSQL` or `SQL Server`, whether it was read from Peekaboot's product name or the span's `db.system.name`. A system without a known display name keeps the name it was recorded under."},
           "hosts": {"anyOf": [{"$ref": "#/components/schemas/Attributed.StringList"}, {"type": "null"}], "description": "Each entry is `host:port`, an IPv6 host in brackets, without `:port` where none is known."},
           "database": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}]},
           "dataSource": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}]}
@@ -1123,7 +1123,7 @@
         "additionalProperties": false,
         "required": ["system", "hosts", "database"],
         "properties": {
-          "system": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}], "description": "The store as the span recorded it, such as `redis`, `mongodb` or `cassandra`."},
+          "system": {"anyOf": [{"$ref": "#/components/schemas/Attributed.String"}, {"type": "null"}], "description": "The store's display name, such as `Redis`, `MongoDB` or `Cassandra`. A store without a known display name keeps the name it was recorded under."},
           "hosts": {"anyOf": [{"$ref": "#/components/schemas/Attributed.StringList"}, {"type": "null"}], "description": "Each entry is `host:port`, an IPv6 host in brackets, without `:port` where none is known."},
           "database": {"anyOf": [{"$ref": "#/components/schemas/Attributed.Integer"}, {"type": "null"}], "description": "The Redis database index, read from the configuration; `null` for any other store, for a cluster, and where several connection factories fit the span."}
         }

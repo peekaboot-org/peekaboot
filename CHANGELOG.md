@@ -185,8 +185,9 @@
   list show each store's commands beside it, as in `12 queries 31ms`, `4 Redis commands` and
   `2 MongoDB commands`. A call is SQL when it is JDBC, names a relational system, or names none. In
   the API, `summary.counts.queries.count` is the SQL count and the new `commandCounts` beside it
-  maps each other system, lower case, to its commands, in order of first appearance in the trace;
-  it is empty when there are none. The Queries tab still lists each of those commands, and no
+  maps each other system's display name, such as `Redis`, to its commands, in order of first
+  appearance in the trace; it is empty when there are none. A call's `system` value, on SQL and
+  data store calls, carries the same display name. The Queries tab still lists each of those commands, and no
   longer marks one SLOW. A trace with no SQL queries shows no badge on its Queries tab. A store
   command whose span records its text still raises `REPEATED_QUERY` when one span runs it again and
   again, since that is an N+1 as much as a repeated query is.

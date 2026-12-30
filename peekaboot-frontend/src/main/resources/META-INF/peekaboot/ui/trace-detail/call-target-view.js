@@ -4,8 +4,6 @@
  * from the application's configuration instead of from the span.
  */
 
-import {systemName} from '../shared/system-names.js';
-
 const SENDS_OR_RECEIVES = {SEND: 'Sends', RECEIVE: 'Receives'};
 
 const NOTES = {
@@ -21,13 +19,13 @@ const ROW_SHAPES = {
         ['query', 'Query', parameters => parameters.map(({name, value}) => `${name} = ${value}`)]
     ],
     SQL: [
-        ['system', 'System', systemName],
+        ['system', 'System', String],
         ['hosts', 'Host', hosts => hosts.join(', ')],
         ['database', 'Database', String],
         ['dataSource', 'Data source', String]
     ],
     DATA_STORE: [
-        ['system', 'System', systemName],
+        ['system', 'System', String],
         ['hosts', 'Host', hosts => hosts.join(', ')],
         ['database', 'Database index', String]
     ],

@@ -114,7 +114,7 @@ class CallTargetsTest {
 
         SqlTarget target = sql(lookup().of(CallType.SQL, Span.Kind.CLIENT, mysqlStatement(), MASKING));
 
-        assertThat(target.system()).isEqualTo(span("mysql"));
+        assertThat(target.system()).isEqualTo(span("MySQL"));
         assertThat(target.hosts()).isEqualTo(span(List.of("localhost:49321")));
         assertThat(target.database()).isEqualTo(span("test"));
         assertThat(target.dataSource()).isEqualTo(configured("inventory"));
@@ -127,7 +127,7 @@ class CallTargetsTest {
         SqlTarget target = sql(
                 lookup().of(CallType.SQL, Span.Kind.CLIENT, connectionSpan("inventory-db", "inventory_db"), MASKING));
 
-        assertThat(target.system()).isEqualTo(configured("MYSQL"));
+        assertThat(target.system()).isEqualTo(configured("MySQL"));
         assertThat(target.hosts()).isEqualTo(configured(List.of("db.internal:3306")));
         assertThat(target.database()).isEqualTo(configured("inventory_db"));
         assertThat(target.dataSource()).isEqualTo(configured("inventory"));
@@ -145,7 +145,7 @@ class CallTargetsTest {
 
         SqlTarget target = sql(lookup().of(CallType.SQL, Span.Kind.CLIENT, plain, MASKING));
 
-        assertThat(target.system()).isEqualTo(span("MYSQL"));
+        assertThat(target.system()).isEqualTo(span("MySQL"));
         assertThat(target.hosts()).isEqualTo(configured(List.of("db.internal:3306")));
         assertThat(target.database()).isEqualTo(configured("inventory_db"));
     }
@@ -230,7 +230,7 @@ class CallTargetsTest {
         SqlTarget target = sql(CallTargets.NONE.lookup().of(CallType.SQL, Span.Kind.CLIENT, mysqlStatement(), MASKING));
 
         assertThat(target)
-                .isEqualTo(new SqlTarget(span("mysql"), span(List.of("localhost:49321")), span("test"), null));
+                .isEqualTo(new SqlTarget(span("MySQL"), span(List.of("localhost:49321")), span("test"), null));
         assertThat(CallTargets.NONE
                         .lookup()
                         .of(CallType.SQL, Span.Kind.CLIENT, connectionSpan("orders-db", "x"), MASKING))
@@ -390,7 +390,7 @@ class CallTargetsTest {
         DataStoreTarget target =
                 (DataStoreTarget) lookup().of(CallType.DATA_STORE, Span.Kind.CLIENT, redisTags(), MASKING);
 
-        assertThat(target.system()).isEqualTo(span("redis"));
+        assertThat(target.system()).isEqualTo(span("Redis"));
     }
 
     @Test
@@ -401,7 +401,7 @@ class CallTargetsTest {
 
         DataStoreTarget target = (DataStoreTarget) lookup().of(CallType.DATA_STORE, Span.Kind.CLIENT, tags, MASKING);
 
-        assertThat(target.system()).isEqualTo(span("mongodb"));
+        assertThat(target.system()).isEqualTo(span("MongoDB"));
         assertThat(target.hosts()).isEqualTo(span(List.of("mongo:27017")));
         assertThat(target.database()).isNull();
     }
@@ -580,11 +580,11 @@ class CallTargetsTest {
         CallTargets.Lookup lookup = targets().lookupFor(trace(true));
 
         assertThat(lookup.of(CallType.SQL, Span.Kind.CLIENT, mysqlStatement(), MASKING))
-                .isEqualTo(new SqlTarget(span("mysql"), span(List.of("localhost:49321")), span("test"), null));
+                .isEqualTo(new SqlTarget(span("MySQL"), span(List.of("localhost:49321")), span("test"), null));
         assertThat(lookup.of(CallType.SQL, Span.Kind.CLIENT, connectionSpan("inventory-db", "inventory_db"), MASKING))
                 .isNull();
         assertThat(lookup.of(CallType.DATA_STORE, Span.Kind.CLIENT, redisTags(), MASKING))
-                .isEqualTo(new DataStoreTarget(span("redis"), span(List.of("localhost:55001")), null));
+                .isEqualTo(new DataStoreTarget(span("Redis"), span(List.of("localhost:55001")), null));
         assertThat(db.reads.get()).isZero();
         assertThat(redis.reads.get()).isZero();
         assertThat(redisFactoryReads.get()).isZero();

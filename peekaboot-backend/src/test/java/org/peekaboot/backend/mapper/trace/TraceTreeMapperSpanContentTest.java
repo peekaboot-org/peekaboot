@@ -386,15 +386,15 @@ class TraceTreeMapperSpanContentTest extends TraceTreeMapperTestBase {
         TraceData trace = TraceDatas.of("trace1", root, sqlA, sqlB, redisA, redisB, redisC, mongo);
         // redis appears first in the trace, though a hash order would put mongodb ahead
         Map<String, Integer> expected = new LinkedHashMap<>();
-        expected.put("redis", 3);
-        expected.put("mongodb", 1);
+        expected.put("Redis", 3);
+        expected.put("MongoDB", 1);
 
         assertThat(map(mapper, trace).queries()).isEqualTo(new TraceSummary.QueryCounts(2, expected, 10));
         assertThat(mapSubtree(mapper, trace, "root").queries())
                 .isEqualTo(new TraceSummary.QueryCounts(2, expected, 10));
-        assertThat(map(mapper, trace).queries().commandCounts().keySet()).containsExactly("redis", "mongodb");
+        assertThat(map(mapper, trace).queries().commandCounts().keySet()).containsExactly("Redis", "MongoDB");
         assertThat(mapSubtree(mapper, trace, "root").queries().commandCounts().keySet())
-                .containsExactly("redis", "mongodb");
+                .containsExactly("Redis", "MongoDB");
     }
 
     @Test

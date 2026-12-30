@@ -373,9 +373,9 @@ class SharedModuleIT extends PlaywrightTestBase {
     @Test
     void traceStatPartsCountEachStoresCommandsApartFromSqlQueries() {
         Object texts = evalModule("trace-stats.js", """
-                [{count: 12, commandCounts: {redis: 4, mongodb: 2}, totalDurationMs: 31},
-                 {count: 0, commandCounts: {redis: 1}, totalDurationMs: 0},
-                 {count: 12, commandCounts: {redis: 0}, totalDurationMs: 31}]
+                [{count: 12, commandCounts: {Redis: 4, MongoDB: 2}, totalDurationMs: 31},
+                 {count: 0, commandCounts: {Redis: 1}, totalDurationMs: 0},
+                 {count: 12, commandCounts: {Redis: 0}, totalDurationMs: 31}]
                     .map(queries => m.traceStatParts({counts: {queries}}).map(part => part.textContent).join(' | '))
                 """);
 

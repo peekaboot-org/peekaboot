@@ -97,13 +97,13 @@ class TraceWireFormatTest {
     @Test
     void queryCountsKeepSqlApartFromEachStoresCommandsInOrderOfFirstAppearance() {
         Map<String, Integer> commandCounts = new LinkedHashMap<>();
-        commandCounts.put("redis", 2);
-        commandCounts.put("mongodb", 1);
+        commandCounts.put("Redis", 2);
+        commandCounts.put("MongoDB", 1);
 
         String json = PeekabootJson.MAPPER.writeValueAsString(new TraceSummary.QueryCounts(12, commandCounts, 31L));
 
         assertThat(json)
-                .isEqualTo("{\"count\":12,\"commandCounts\":{\"redis\":2,\"mongodb\":1},\"totalDurationMs\":31}");
+                .isEqualTo("{\"count\":12,\"commandCounts\":{\"Redis\":2,\"MongoDB\":1},\"totalDurationMs\":31}");
     }
 
     @Test

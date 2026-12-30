@@ -24,7 +24,7 @@ test('http rows list the base url, the path and each query parameter in order', 
 
 test('SQL rows skip null values', () => {
     const rows = targetRows('SQL', {
-        system: fromSpan('mysql'),
+        system: fromSpan('MySQL'),
         hosts: null,
         database: {value: null, origin: 'SPAN'},
         dataSource: fromConfiguration('inventoryDataSource')
@@ -43,7 +43,7 @@ test('an SQL row lists its hosts as one value', () => {
 
 test('a configuration part carries its origin', () => {
     const rows = targetRows('SQL', {
-        system: fromSpan('mysql'),
+        system: fromSpan('MySQL'),
         hosts: fromSpan(['localhost:3306']),
         database: fromSpan('test'),
         dataSource: fromConfiguration('inventoryDataSource')
@@ -57,7 +57,7 @@ test('a configuration part carries its origin', () => {
 
 test('a data store row names the system, the host and the database index', () => {
     const rows = targetRows('DATA_STORE', {
-        system: fromSpan('redis'), hosts: fromSpan(['localhost:6379']), database: fromConfiguration(2)
+        system: fromSpan('Redis'), hosts: fromSpan(['localhost:6379']), database: fromConfiguration(2)
     });
 
     assert.deepEqual(rows.map(row => row.label), ['System', 'Host', 'Database index']);

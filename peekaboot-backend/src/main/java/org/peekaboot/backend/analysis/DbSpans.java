@@ -251,12 +251,6 @@ public final class DbSpans {
         return "redis".equalsIgnoreCase(systemTag(tags));
     }
 
-    /** The key a store's commands are counted under: its recorded system, lower-cased. Null for a call that names none, which is SQL. */
-    public static @Nullable String storeKey(@Nullable Map<String, String> tags) {
-        String system = systemTag(tags);
-        return system == null ? null : system.toLowerCase(Locale.ROOT);
-    }
-
     /** A system that declares itself non-relational is a store; JDBC instrumentation and a system that declares nothing are SQL. */
     private static boolean isSql(@Nullable Map<String, String> tags) {
         if (tags == null || Tags.anyKeyStartsWith(tags, "jdbc.") || tags.containsKey(DatabaseProductTag.KEY)) {

@@ -1221,11 +1221,11 @@ class SpansTabIT extends TraceOverlayTestBase {
                                 span("b")
                                         .name("redis get")
                                         .callType(CallType.DATA_STORE)
-                                        .call(new DataStoreTarget(Attributed.fromSpan("redis"), null, null)),
+                                        .call(new DataStoreTarget(Attributed.fromSpan("Redis"), null, null)),
                                 span("c")
                                         .name("SELECT person")
                                         .callType(CallType.SQL)
-                                        .call(new SqlTarget(Attributed.fromSpan("mysql"), null, null, null)),
+                                        .call(new SqlTarget(Attributed.fromSpan("MySQL"), null, null, null)),
                                 span("d").name("unknown store").callType(CallType.DATA_STORE)))
                 .json();
 

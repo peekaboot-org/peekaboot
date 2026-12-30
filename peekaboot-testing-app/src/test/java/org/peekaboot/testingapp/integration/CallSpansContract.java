@@ -385,7 +385,7 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
         JsonNode call = statementCallOn(servedOrderTrace(), MYSQL_POOL);
 
         String host = MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306);
-        assertFromSpan(call.path("system"), "MYSQL");
+        assertFromSpan(call.path("system"), "MySQL");
         if (PLAIN) {
             assertFromConfiguration(call.path("hosts"), List.of(host));
             assertFromConfiguration(call.path("database"), "test");
@@ -423,7 +423,7 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
     void redisTargetHasHostFromTheSpanAndIndexFromConfiguration() {
         JsonNode call = spansOfDbSystem(servedOrderTrace(), "redis").getFirst().path("call");
 
-        assertFromSpan(call.path("system"), "redis");
+        assertFromSpan(call.path("system"), "Redis");
         assertFromSpan(call.path("hosts"), List.of(REDIS.getHost() + ":" + REDIS.getMappedPort(6379)));
         assertThat(call.at("/database/origin").asString()).isEqualTo("CONFIGURATION");
         assertThat(call.at("/database/value").asInt(-1)).isZero();

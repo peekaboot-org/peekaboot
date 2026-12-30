@@ -102,7 +102,7 @@ public record TraceSummary(
      * The trace's database calls, by kind.
      *
      * @param count the SQL queries
-     * @param commandCounts the commands of each non-SQL store, keyed by its lower-case system such as {@code redis},
+     * @param commandCounts the commands of each non-SQL store, keyed by its display name such as {@code Redis},
      *     in order of first appearance in the trace; listed beside the queries but not counted in them
      * @param totalDurationMs the SQL queries' time; another store's command adds none
      */

@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.peekaboot.backend.analysis.CallTypes;
 import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.analysis.RootActionTypes;
+import org.peekaboot.backend.analysis.SystemNames;
 import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanEvent;
@@ -104,7 +105,7 @@ public class TraceTreeMapper {
                 count++;
                 totalDurationMs += span.durationMs();
             } else if (DbSpans.isStoreCommand(span)) {
-                commandCounts.merge(DbSpans.storeKey(span.tags()), 1, Integer::sum);
+                commandCounts.merge(SystemNames.displayNameOrNull(DbSpans.systemTag(span.tags())), 1, Integer::sum);
             }
         }
         return new TraceSummary.QueryCounts(count, commandCounts, totalDurationMs);
@@ -176,7 +177,7 @@ public class TraceTreeMapper {
             totals.queryCount++;
             totals.queryDurationMs += node.durationMs();
         } else if (DbSpans.isStoreCommand(node)) {
-            totals.commandCounts.merge(DbSpans.storeKey(node.tags()), 1, Integer::sum);
+            totals.commandCounts.merge(SystemNames.displayNameOrNull(DbSpans.systemTag(node.tags())), 1, Integer::sum);
         }
         for (SpanNode child : node.children()) {
             accumulateSubtree(child, totals);
