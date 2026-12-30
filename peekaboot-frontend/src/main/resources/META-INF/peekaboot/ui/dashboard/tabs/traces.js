@@ -420,13 +420,13 @@ function filterFromUrl(urlParams) {
 function renderTraceItem(trace, context) {
     const actionType = trace.rootActionType || 'UNKNOWN';
     const hasErrors = trace.outcome === 'ERROR';
-    const rootOperation = trace.rootOperation || '';
+    const rootLabel = trace.rootLabel ?? trace.rootOperation ?? '';
 
     // A real <button> over the main line alone. The scheduler link and the stats line are
     // its siblings, not its children: the stats carry the traceId's copy control, and a
     // button cannot contain interactive content (see ToolbarShell for the same shape).
     const openBtn = button({className: 'pk-unbutton pk-trace-item__open'},
-        renderMainLine(trace, actionType, hasErrors, rootOperation, context.locale));
+        renderMainLine(trace, actionType, hasErrors, rootLabel, context.locale));
 
     const header = el('div', {className: 'pk-trace-item__header'},
         el('div', {className: 'pk-trace-item__body'}, openBtn, renderStats(trace, context)),
@@ -462,10 +462,10 @@ function forwardRowClicks(row, openBtn) {
     });
 }
 
-function renderMainLine(trace, actionType, hasErrors, rootOperation, locale) {
+function renderMainLine(trace, actionType, hasErrors, rootLabel, locale) {
     const actionLabel = rootActionLabel(actionType);
-    const path = rootOperation
-        ? el('span', {className: 'pk-trace-item__path', text: rootOperation, title: rootOperation})
+    const path = rootLabel
+        ? el('span', {className: 'pk-trace-item__path', text: rootLabel, title: rootLabel})
         : el('span', {className: 'pk-trace-item__path', title: actionLabel},
             el('span', {className: 'pk-trace-item__action-label', text: actionLabel}));
 
@@ -476,7 +476,7 @@ function renderMainLine(trace, actionType, hasErrors, rootOperation, locale) {
 
     return el('div', {className: 'pk-trace-item__main-line'},
         // role="img" + aria-label, not title: title on a roleless <span> is not reliably
-        // exposed, and when rootOperation is present the action type is shown nowhere else.
+        // exposed, and when rootLabel is present the action type is shown nowhere else.
         el('span', {
             className: 'pk-trace-item__icon',
             text: rootActionIcon(actionType),

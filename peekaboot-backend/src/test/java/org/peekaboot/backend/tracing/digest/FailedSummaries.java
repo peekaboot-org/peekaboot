@@ -90,6 +90,7 @@ final class FailedSummaries {
                     run,
                     RootActionType.HTTP_REQUEST,
                     "GET " + route,
+                    "http GET " + route,
                     new TraceSummary.Request("GET", route, "/orders/1", 500),
                     TraceOutcome.ERROR,
                     List.of(),

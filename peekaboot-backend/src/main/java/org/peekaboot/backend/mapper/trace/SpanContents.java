@@ -22,6 +22,7 @@ final class SpanContents {
     private final SqlStatements sqlStatements;
     private final SpanExceptions spanExceptions;
     private final CallTargets callTargets;
+    private final SpanLabels spanLabels;
 
     /** {@code sqlFormatter} is {@link SqlFormatter#NONE} where none is available. */
     SpanContents(MaskingEngine maskingEngine, SqlFormatter sqlFormatter, CallTargets callTargets) {
@@ -30,6 +31,12 @@ final class SpanContents {
         this.sqlStatements = new SqlStatements(maskingEngine, sqlFormatter);
         this.spanExceptions = new SpanExceptions(maskingEngine);
         this.callTargets = callTargets;
+        this.spanLabels = new SpanLabels(maskingEngine);
+    }
+
+    /** What a span row reads, the same in every kind of content, so a summary and a full view agree. */
+    String label(SpanData span, CallType type) {
+        return spanLabels.of(span, type);
     }
 
     /** The content of a trace's {@code data}, for the one snapshot {@code traceData}. */

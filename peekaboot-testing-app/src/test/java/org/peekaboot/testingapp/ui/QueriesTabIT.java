@@ -77,7 +77,7 @@ class QueriesTabIT extends TraceOverlayTestBase {
         Object spanName = importModule("trace-detail/tabs/logs.js", """
             (() => {
                 const container = document.createElement('div');
-                m.render(container, {data: {rootSpan: null, orphans: [{spanId: 's1', name: 'PersonService.find'}],
+                m.render(container, {data: {rootSpan: null, orphans: [{spanId: 's1', label: 'PersonService.find'}],
                     logs: [{spanId: 's1', level: 'INFO', message: 'x', timestamp: '2026-01-01T00:00:00Z'}]}}, {goToSpan: () => {}});
                 return container.querySelector('.pk-log__span')?.textContent ?? null;
             })()

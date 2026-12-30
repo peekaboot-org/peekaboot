@@ -17,6 +17,8 @@ import org.peekaboot.backend.domain.trace.call.CallTarget;
  *     rollback, which is that {@code connection} span's own self time
  * @param call what the span called; null where it called nothing or nothing could be read, and its shape follows
  *     {@code callType}
+ * @param label what a span row reads: the name, with an HTTP request's method in upper case and its route, and a
+ *     data store command with its store
  */
 public record SpanNode(
         String spanId,
@@ -35,7 +37,8 @@ public record SpanNode(
         Long rowCount,
         boolean asyncEntry,
         CallType callType,
-        @Nullable CallTarget call) {
+        @Nullable CallTarget call,
+        String label) {
 
     /** Absent collections normalise to empty here, so no reader of a mapped span has to guard for null. */
     public SpanNode {
@@ -70,6 +73,7 @@ public record SpanNode(
                 rowCount,
                 asyncEntry,
                 callType,
-                call);
+                call,
+                label);
     }
 }

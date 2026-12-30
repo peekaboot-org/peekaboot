@@ -12,6 +12,7 @@ import org.peekaboot.backend.tracing.store.TraceBucket;
  * @param startTime null while no timed span has arrived
  * @param run the start of the run that produced the trace, as {@code /api/lifecycle/runs} names it; null while that run has not
  *     reported ready
+ * @param rootLabel the root span's label, as {@link SpanNode#label()} reads it; null where the root has not arrived
  * @param request the root's HTTP request; null where the root is no HTTP request or has not arrived
  * @param buckets the Errors and Slow buckets listing the trace, in that order. All lists every trace and is never named
  * @param reasons why the trace failed or ran slow; see {@link TraceReason}
@@ -29,6 +30,7 @@ public record TraceSummary(
         @Nullable Instant run,
         RootActionType rootActionType,
         @Nullable String rootOperation,
+        @Nullable String rootLabel,
         @Nullable Request request,
         TraceOutcome outcome,
         List<TraceBucket> buckets,
@@ -49,6 +51,7 @@ public record TraceSummary(
                 run,
                 rootActionType,
                 rootOperation,
+                rootLabel,
                 request,
                 outcome,
                 newBuckets,
@@ -87,7 +90,7 @@ public record TraceSummary(
             @Nullable String applicationFrame,
             @Nullable String spanId) {}
 
-    public record Hotspot(String spanId, String name, long selfMs) {}
+    public record Hotspot(String spanId, String name, String label, long selfMs) {}
 
     /**
      * What the trace holds and what its caps dropped.

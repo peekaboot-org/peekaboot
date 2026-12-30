@@ -81,7 +81,7 @@ export function render(container, trace, context = {}) {
         timeZone: context.timeZone,
         sqlStudioLink: context.sqlStudioLink,
         goToSpan: context.goToSpan,
-        spanNames: new Map(Array.from(traceSpans(trace), span => [span.spanId, span.name])),
+        spanNames: new Map(Array.from(traceSpans(trace), span => [span.spanId, span.label])),
         logsBySpan: logsBySpan(trace.data.logs)
     };
     tops.forEach(top => renderSpanEntries(entries, top, 0, {start: traceStart, duration: totalDuration, rescaled: false}, display));
@@ -270,8 +270,8 @@ function hotspotList(hotspots, goToSpan, locale) {
 }
 
 function hotspotButton(hotspot, goToSpan, locale) {
-    const jump = button({className: 'pk-unbutton pk-gantt-hotspot', title: hotspot.name, attrs: {'data-span-id': hotspot.spanId}},
-        el('span', {className: 'pk-gantt-hotspot__name', text: hotspot.name}),
+    const jump = button({className: 'pk-unbutton pk-gantt-hotspot', title: hotspot.label, attrs: {'data-span-id': hotspot.spanId}},
+        el('span', {className: 'pk-gantt-hotspot__name', text: hotspot.label}),
         el('span', {className: 'pk-gantt-hotspot__self', text: formatDurationMs(hotspot.selfMs, {locale})}));
     // fresh elements on every render, so per-element listeners cannot pile up
     jump.addEventListener('click', () => goToSpan(hotspot.spanId));
@@ -317,7 +317,7 @@ function renderSpanEntries(container, span, depth, scale, display) {
 
 /** A connection row names its pool, since a trace can hold connections to several. */
 function displayName(span) {
-    const name = span.name || 'unknown';
+    const name = span.label || 'unknown';
     return span.dataSource ? `${name} · ${span.dataSource}` : name;
 }
 

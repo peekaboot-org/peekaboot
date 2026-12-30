@@ -93,7 +93,7 @@ class TraceFindingsIT extends TraceOverlayTestBase {
             for (int i = 0; i < hotspots.size(); i++) {
                 JsonNode hotspot = hotspots.get(i);
                 expected.add(List.of(
-                        hotspot.path("spanId").asString(), hotspot.path("name").asString(), formatted.get(i)));
+                        hotspot.path("spanId").asString(), hotspot.path("label").asString(), formatted.get(i)));
             }
             String first = hotspots.get(0).path("spanId").asString();
 

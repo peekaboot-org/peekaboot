@@ -2108,8 +2108,9 @@ class SpansTabIT extends TraceOverlayTestBase {
     /** Only what the summary names is listed, nothing at all without hotspots, and a click jumps through the overlay. */
     @Test
     void theHotspotListShowsWhatTheSummaryNamesAndJumpsThroughTheOverlay() {
-        String withAHotspot =
-                trace(span("a")).hotspots(new TraceSummary.Hotspot("a", "a", 7)).json();
+        String withAHotspot = trace(span("a"))
+                .hotspots(new TraceSummary.Hotspot("a", "a", "a", 7))
+                .json();
         String withoutHotspots = trace(span("a")).json();
 
         Object facts = importModule("trace-detail/tabs/spans.js", """
@@ -2133,6 +2134,31 @@ class SpansTabIT extends TraceOverlayTestBase {
         assertThat(facts).isEqualTo(Map.of("empty", true, "text", "a7ms", "jumps", List.of("a")));
     }
 
+    /** The row reads the server's label, so a call recorded as {@code http post} reads {@code http POST}, and its hotspot and tooltip do too. */
+    @Test
+    void anOutgoingCallRowReadsHttpPostUpperCase() {
+        String payload = trace(span("a")
+                        .name("http post")
+                        .label("http POST")
+                        .kind(Span.Kind.CLIENT)
+                        .callType(CallType.OUTGOING)
+                        .selfMs(40))
+                .hotspots(new TraceSummary.Hotspot("a", "http post", "http POST", 40))
+                .json();
+
+        Object texts = importModule("trace-detail/tabs/spans.js", """
+            (() => {
+                const container = document.createElement('div');
+                m.render(container, JSON.parse(arg), {goToSpan: () => {}});
+                const text = selector => container.querySelector(selector).textContent;
+                return [text('.pk-gantt-name__text'), text('.pk-gantt-hotspot__name'),
+                    container.querySelector('.pk-gantt-name__toggle').title];
+            })()
+            """, payload);
+
+        assertThat(texts).isEqualTo(List.of("http POST", "http POST", "http POST"));
+    }
+
     /** SLOW and VERY_SLOW judge a span's self time, so a span whose children covered part of its time shows it. */
     @Test
     void theDurationNamesTheSelfTimeOfASpanItsChildrenCovered() {
@@ -2152,7 +2178,7 @@ class SpansTabIT extends TraceOverlayTestBase {
                         .selfMs(1250)
                         .children(span("b").durationMs(250).selfMs(250)))
                 .durationMs(1500)
-                .hotspots(new TraceSummary.Hotspot("a", "a", 1250))
+                .hotspots(new TraceSummary.Hotspot("a", "a", "a", 1250))
                 .json();
 
         Object texts = importModule("trace-detail/tabs/spans.js", """

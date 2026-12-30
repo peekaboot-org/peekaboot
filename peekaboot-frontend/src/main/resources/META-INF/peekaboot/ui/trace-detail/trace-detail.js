@@ -274,7 +274,7 @@ function header(trace, goToSpan, locale) {
     // falls back to the root-action label.
     const summaryRequest = summary.request || {};
     const method = req.method || summaryRequest.method || null;
-    const path = req.path || summaryRequest.path || rootSpan.name || '-';
+    const path = req.path || summaryRequest.path || rootSpan.label || '-';
     const status = res.status || summaryRequest.statusCode;
 
     const title = el('h2', {className: 'pk-overlay__title', attrs: {id: 'pk-overlay-title'}},

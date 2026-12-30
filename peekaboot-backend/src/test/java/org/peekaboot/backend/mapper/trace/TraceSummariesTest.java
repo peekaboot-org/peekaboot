@@ -50,6 +50,23 @@ class TraceSummariesTest {
     }
 
     @Test
+    void theRootLabelIsTheRootSpansLabel() {
+        SpanNode root =
+                node("root").named("http get").label("http GET /persons").build();
+
+        TraceSummary summary = summaries.of(tree(root).build(), facts(List.of(), 0, 0));
+
+        assertThat(summary.rootLabel()).isEqualTo("http GET /persons");
+    }
+
+    @Test
+    void aTraceWithoutARootHasNoRootLabel() {
+        TraceSummary summary = summaries.of(tree(null).complete(false).build(), facts(List.of(), 0, 0));
+
+        assertThat(summary.rootLabel()).isNull();
+    }
+
+    @Test
     void countsLogsByLevelAndCarriesTheDroppedCounts() {
         List<LogCapturedEvent> logs = List.of(
                 log("t").at("ERROR").saying("a").build(),

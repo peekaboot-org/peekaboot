@@ -34,9 +34,24 @@ class HotspotsTest {
 
         assertThat(Hotspots.of(visits(tree(root).build())))
                 .containsExactly(
-                        new TraceSummary.Hotspot("b", "b.op", 300),
-                        new TraceSummary.Hotspot("c", "c.op", 120),
-                        new TraceSummary.Hotspot("d", "d.op", 80));
+                        new TraceSummary.Hotspot("b", "b.op", "b.op", 300),
+                        new TraceSummary.Hotspot("c", "c.op", "c.op", 120),
+                        new TraceSummary.Hotspot("d", "d.op", "d.op", 80));
+    }
+
+    @Test
+    void aHotspotCarriesItsSpansLabelBesideItsName() {
+        SpanNode root = node("root")
+                .selfMs(0)
+                .children(List.of(node("a")
+                        .named("get")
+                        .label("get · Redis")
+                        .durationMs(9)
+                        .build()))
+                .build();
+
+        assertThat(Hotspots.of(visits(tree(root).build())))
+                .containsExactly(new TraceSummary.Hotspot("a", "get", "get · Redis", 9));
     }
 
     /** A span that only waited on its children has nothing to show here. */

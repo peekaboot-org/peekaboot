@@ -748,7 +748,7 @@
         "additionalProperties": false,
         "required": [
           "traceId", "startTime", "durationMs", "complete", "run", "rootActionType", "rootOperation",
-          "request", "outcome", "buckets", "reasons", "cause", "issues", "hotspots", "counts", "subtree"
+          "rootLabel", "request", "outcome", "buckets", "reasons", "cause", "issues", "hotspots", "counts", "subtree"
         ],
         "properties": {
           "traceId": {"type": "string"},
@@ -766,6 +766,10 @@
           },
           "rootActionType": {"$ref": "#/components/schemas/RootActionType"},
           "rootOperation": {"type": ["string", "null"]},
+          "rootLabel": {
+            "type": ["string", "null"],
+            "description": "The root span's `label`: what a trace row reads. `null` while the root has not arrived."
+          },
           "request": {
             "anyOf": [{"$ref": "#/components/schemas/TraceSummary.Request"}, {"type": "null"}],
             "description": "`null` when the root is no HTTP request."
@@ -821,10 +825,11 @@
         "type": "object",
         "description": "A span by its self time.",
         "additionalProperties": false,
-        "required": ["spanId", "name", "selfMs"],
+        "required": ["spanId", "name", "label", "selfMs"],
         "properties": {
           "spanId": {"type": "string"},
           "name": {"type": "string"},
+          "label": {"type": "string", "description": "The span's `label`."},
           "selfMs": {"type": "integer", "format": "int64"}
         }
       },
@@ -993,7 +998,7 @@
         "additionalProperties": false,
         "required": [
           "spanId", "name", "kind", "startTime", "durationMs", "selfMs", "status", "children", "tags",
-          "events", "issues", "exception", "statement", "rowCount", "asyncEntry", "callType", "call", "dataSource"
+          "events", "issues", "exception", "statement", "rowCount", "asyncEntry", "callType", "call", "label", "dataSource"
         ],
         "properties": {
           "spanId": {"type": "string"},
@@ -1033,6 +1038,10 @@
               {"$ref": "#/components/schemas/MessagingTarget"},
               {"type": "null"}
             ]
+          },
+          "label": {
+            "type": "string",
+            "description": "What a span row reads: the `name`, with an HTTP request's method in upper case and, on a request served, its route, and a data store command with its store, such as `get · Redis`."
           },
           "dataSource": {"type": ["string", "null"], "description": "The data source of a JDBC `connection` span; `null` on any other span."}
         }

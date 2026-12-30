@@ -32,6 +32,10 @@
   trace passes the starter's `CallTargets` bean. `TraceData` gains `runEnded` after `run`, so an
   application that creates one itself must change its call too. A client that rejects unknown keys
   must accept both.
+- **Spans, hotspots and trace summaries carry a `label`.** `SpanNode` gains `label` after `call`,
+  `TraceSummary` gains `rootLabel` after `rootOperation`, and `TraceSummary.Hotspot` gains `label`
+  after `name`. An application that creates any of these itself must change its call. A client that
+  rejects unknown keys must accept them. `name` and `rootOperation` are unchanged.
 - **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
   component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
   `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
@@ -71,6 +75,9 @@
 
 ### New
 
+- **HTTP methods read in upper case in span rows, hotspots and the Traces list, and a data store
+  command names its store.** A served request reads `http GET /persons/{id}`, a call it made
+  `http POST`, and a Redis command `get · Redis`.
 - **Every span in `/peekaboot/api/traces/{id}` says what it did and what it called.** `callType` is
   `INCOMING`, `OUTGOING`, `SQL`, `DATA_STORE`, `MESSAGING`, `BACKGROUND` or `APP_CODE`. Every JDBC
   span, such as a connection, its result set and its generated keys, is `SQL`, a command to any

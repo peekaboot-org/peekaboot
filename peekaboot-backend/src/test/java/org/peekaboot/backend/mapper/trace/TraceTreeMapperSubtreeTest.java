@@ -15,6 +15,7 @@ import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SubtreeView;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.testsupport.TraceDatas;
+import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.tags.AsyncTaskMarker;
 
 /**
@@ -39,6 +40,26 @@ class TraceTreeMapperSubtreeTest extends TraceTreeMapperTestBase {
         assertThat(result.rootOperation()).isEqualTo(AsyncTaskMarker.CONTEXTUAL_NAME);
         assertThat(result.startTime()).isEqualTo(Instant.EPOCH.plusMillis(40));
         assertThat(result.durationMs()).isEqualTo(240_000);
+    }
+
+    @Test
+    void anAsyncSubtreeRowNamesTheSubtreeRootsLabel() {
+        var root = span("root")
+                .kind(Span.Kind.SERVER)
+                .at(0, 50)
+                .tag("http.request.method", "GET")
+                .tag("http.route", "/orders")
+                .build();
+        var async = asyncTask("async").parent("root").at(40, 240_000).build();
+        var traceData = TraceDatas.of("trace1", root, async);
+
+        TraceTree result = mapSubtree(mapper, traceData, "async");
+
+        assertThat(new TraceSummaries(new PeekabootTracingProperties())
+                        .of(result, new TraceFacts(false, List.of(), List.of(), 0, 0))
+                        .rootLabel())
+                .isEqualTo(result.rootSpan().label())
+                .isEqualTo(AsyncTaskMarker.CONTEXTUAL_NAME);
     }
 
     /**

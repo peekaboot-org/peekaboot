@@ -13,9 +13,9 @@ import {logEntry} from '../../shared/log-entry.js';
 import {spanTreeLink} from '../span-tree-link.js';
 import {traceSpans} from '../../shared/trace-spans.js';
 
-/** A spanId -> name lookup over every span of the trace, to name the span each log row belongs to. */
+/** A spanId -> label lookup over every span of the trace, to name the span each log row belongs to. */
 function buildSpanNames(trace) {
-    return new Map(Array.from(traceSpans(trace), span => [span.spanId, span.name]));
+    return new Map(Array.from(traceSpans(trace), span => [span.spanId, span.label]));
 }
 
 function logRow(log, spanNames, dateOptions, view, onFilterToSpan) {

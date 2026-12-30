@@ -309,7 +309,8 @@ public class TraceTreeMapper {
                 content.rowCount(spanData.spanId()),
                 asyncEntry,
                 callType,
-                content.callTarget(spanData, callType));
+                content.callTarget(spanData, callType),
+                spanContents.label(spanData, callType));
     }
 
     private static List<SpanEvent> mapEvents(SpanData spanData) {

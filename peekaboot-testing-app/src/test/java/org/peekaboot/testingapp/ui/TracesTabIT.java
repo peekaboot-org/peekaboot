@@ -941,6 +941,25 @@ class TracesTabIT extends PlaywrightTestBase {
         assertThat(measured.get("rowOverflow").doubleValue()).isLessThanOrEqualTo(1);
     }
 
+    /** The row reads the root's label, with the method in upper case, and the raw name stays what the op filter sends. */
+    @Test
+    void aTraceRowShowsTheRootLabel() {
+        CustomerOrder order = seedAnOrder();
+        try {
+            String traceId = traceIdOf(page.navigate(baseUrl + "/api/orders/" + order.getId() + "/report"));
+            awaitTrace(traceId, ROOT_SPAN_EXPORTED);
+
+            openDashboard();
+            dashboard.openTracesTab();
+            dashboard.awaitListedTrace(traceId);
+
+            assertThat(page.textContent(Dashboard.traceItem(traceId) + " .pk-trace-item__path"))
+                    .isEqualTo("http GET /api/orders/{id}/report");
+        } finally {
+            deleteOrder(order);
+        }
+    }
+
     @Test
     void aRoutedRowShowsNoSecondPath() {
         String traceId = TestSpans.newTraceId();

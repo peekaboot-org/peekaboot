@@ -1,11 +1,13 @@
 package org.peekaboot.backend.mapper.trace;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.analysis.Hotspots;
 import org.peekaboot.backend.analysis.SpanWalk;
 import org.peekaboot.backend.analysis.SpanWalk.Visit;
 import org.peekaboot.backend.analysis.TraceCauses;
 import org.peekaboot.backend.analysis.TraceReasons;
+import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.TraceIssue;
 import org.peekaboot.backend.domain.trace.TraceOutcome;
 import org.peekaboot.backend.domain.trace.TraceReason;
@@ -36,6 +38,7 @@ final class TraceSummaries {
                 tree.run(),
                 tree.rootActionType(),
                 tree.rootOperation(),
+                rootLabelOf(tree),
                 tree.request(),
                 TraceOutcome.of(tree.complete(), tree.interrupted(), failed),
                 // read after the mapping, see TraceReads
@@ -46,6 +49,11 @@ final class TraceSummaries {
                 Hotspots.of(visits),
                 countsOf(tree, facts),
                 tree.subtree());
+    }
+
+    private static @Nullable String rootLabelOf(TraceTree tree) {
+        SpanNode root = tree.rootSpan();
+        return root == null ? null : root.label();
     }
 
     /** Every issue of the judged tree, each span's before its children's. */

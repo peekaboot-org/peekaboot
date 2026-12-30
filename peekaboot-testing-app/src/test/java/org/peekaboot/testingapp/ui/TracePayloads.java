@@ -82,6 +82,7 @@ final class TracePayloads {
         private boolean asyncEntry;
         private CallType callType = CallType.APP_CODE;
         private CallTarget call;
+        private String label;
 
         private SpanPayload(String spanId) {
             this.spanId = spanId;
@@ -164,6 +165,12 @@ final class TracePayloads {
             return this;
         }
 
+        /** What the row reads where it differs from the name, as {@code SpanLabels} writes it. */
+        SpanPayload label(String label) {
+            this.label = label;
+            return this;
+        }
+
         SpanPayload call(CallTarget call) {
             this.call = call;
             return this;
@@ -187,7 +194,8 @@ final class TracePayloads {
                     rowCount,
                     asyncEntry,
                     callType,
-                    call);
+                    call,
+                    label == null ? name : label);
         }
     }
 
@@ -242,6 +250,7 @@ final class TracePayloads {
                     root != null,
                     null,
                     RootActionType.UNKNOWN,
+                    null,
                     null,
                     null,
                     root != null ? TraceOutcome.OK : TraceOutcome.IN_PROGRESS,
