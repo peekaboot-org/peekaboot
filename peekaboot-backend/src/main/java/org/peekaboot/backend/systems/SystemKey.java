@@ -6,6 +6,8 @@ package org.peekaboot.backend.systems;
  */
 public record SystemKey(SystemKind kind, String id) {
 
+    private static final int MONGODB_DEFAULT_PORT = 27017;
+
     public static SystemKey sqlPool(String pool) {
         return new SystemKey(SystemKind.SQL, "pool:" + pool);
     }
@@ -22,8 +24,23 @@ public record SystemKey(SystemKind kind, String id) {
         return new SystemKey(SystemKind.SQL, "product:" + product);
     }
 
+    /**
+     * A store by its first host. A MongoDB connection string may leave the port out and a span never does, so the
+     * default port is written in: both sides then name the same key.
+     */
     public static SystemKey store(String product, String hostPort) {
-        return new SystemKey(SystemKind.DATA_STORE, "hosts:" + product + "/" + hostPort);
+        String host =
+                "mongodb".equals(product) && !hasPort(hostPort) ? hostPort + ":" + MONGODB_DEFAULT_PORT : hostPort;
+        return new SystemKey(SystemKind.DATA_STORE, "hosts:" + product + "/" + host);
+    }
+
+    /** Whether this is {@link #store} of {@code product}, whatever its host. */
+    public boolean isStoreOf(String product) {
+        return kind == SystemKind.DATA_STORE && id.startsWith("hosts:" + product + "/");
+    }
+
+    private static boolean hasPort(String hostPort) {
+        return hostPort.startsWith("[") ? hostPort.contains("]:") : hostPort.contains(":");
     }
 
     public static SystemKey storeFactory(String product, String bean) {

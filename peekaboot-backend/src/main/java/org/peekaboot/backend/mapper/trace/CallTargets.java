@@ -21,6 +21,7 @@ import org.peekaboot.backend.domain.trace.call.MessagingTarget.Direction;
 import org.peekaboot.backend.domain.trace.call.Origin;
 import org.peekaboot.backend.domain.trace.call.SqlTarget;
 import org.peekaboot.backend.health.HealthConnectionSource;
+import org.peekaboot.backend.masking.MaskedSpanTags;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.systems.HostPorts;
 import org.peekaboot.backend.systems.RedisFactories;
@@ -81,7 +82,7 @@ public final class CallTargets {
         /** Null where nothing about the call is known. */
         @Nullable
         CallTarget of(CallType type, Span.@Nullable Kind kind, Map<String, String> tags, MaskingEngine masking) {
-            SpanTags served = new SpanTags(tags, masking);
+            MaskedSpanTags served = new MaskedSpanTags(tags, masking);
             return switch (type) {
                 case SQL -> sql(tags, served);
                 case DATA_STORE -> dataStore(tags, served);
@@ -91,7 +92,7 @@ public final class CallTargets {
             };
         }
 
-        private @Nullable SqlTarget sql(Map<String, String> tags, SpanTags served) {
+        private @Nullable SqlTarget sql(Map<String, String> tags, MaskedSpanTags served) {
             Optional<String> bean = dataSources().flatMap(found -> found.beanFor(DbSpans.dataSourceName(tags)));
             DataSourceConnection configured = bean.map(
                             name -> connections(SQL_COMPONENT).get(name))
@@ -114,7 +115,7 @@ public final class CallTargets {
                     : new SqlTarget(system, hosts, database, dataSource);
         }
 
-        private @Nullable DataStoreTarget dataStore(Map<String, String> tags, SpanTags served) {
+        private @Nullable DataStoreTarget dataStore(Map<String, String> tags, MaskedSpanTags served) {
             Attributed<String> system = fromSpan(
                     SystemNames.displayNameOrNull(served.first(DbSpans.SYSTEM_NAME_TAG, DbSpans.LEGACY_SYSTEM_TAG)));
             Attributed<List<String>> hosts = firstOf(
@@ -137,7 +138,7 @@ public final class CallTargets {
                     .orElse(null);
         }
 
-        private @Nullable MessagingTarget messaging(Span.@Nullable Kind kind, SpanTags served) {
+        private @Nullable MessagingTarget messaging(Span.@Nullable Kind kind, MaskedSpanTags served) {
             Attributed<String> destination =
                     fromSpan(served.first(CallTargetTags.MESSAGING_DESTINATION, CallTargetTags.MESSAGING_SOURCE));
             Attributed<Direction> direction = fromSpan(
@@ -166,25 +167,6 @@ public final class CallTargets {
                 dataSourcesRead = true;
             }
             return Optional.ofNullable(dataSources);
-        }
-    }
-
-    /**
-     * A span's tag values masked as its served {@code tags} are, so a value hidden there is not shown here. A port is
-     * read raw: it is served only once it parses as a number.
-     */
-    private record SpanTags(Map<String, String> tags, MaskingEngine masking) {
-
-        /** The masked value of the first of {@code keys} that carries one. */
-        @Nullable
-        String first(String... keys) {
-            for (String key : keys) {
-                String value = tags.get(key);
-                if (value != null) {
-                    return masking.mask(key, value);
-                }
-            }
-            return null;
         }
     }
 

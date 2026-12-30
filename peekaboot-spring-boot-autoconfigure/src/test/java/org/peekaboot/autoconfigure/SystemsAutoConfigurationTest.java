@@ -94,6 +94,16 @@ class SystemsAutoConfigurationTest {
     }
 
     @Test
+    void aMongoHostWithoutAPortIsKeyedWithTheDefaultPortAsASpanNamesIt() {
+        contextRunner
+                .withBean(MongoConnectionDetails.class, () -> () -> new ConnectionString("mongodb://db1/shop"))
+                .run(context -> assertThat(declared(context.getBean(DeclaredSystems.class)))
+                        .singleElement()
+                        .satisfies(
+                                system -> assertThat(system.key()).isEqualTo(SystemKey.store("mongodb", "db1:27017"))));
+    }
+
+    @Test
     void dataSourcesAreDeclaredWithTheirPoolAndSchema() {
         contextRunner
                 .withBean("orders", DataSource.class, () -> pool("orders-db", "sales"))
