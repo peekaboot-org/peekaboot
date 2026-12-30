@@ -315,15 +315,21 @@ function renderSpanEntries(container, span, depth, scale, display) {
         renderSpanEntries(container, child, depth + 1, {...childScale, rescaled: childScale.rescaled || scale.rescaled}, display));
 }
 
-/** A connection row names its pool, since a trace can hold connections to several. */
-function displayName(span) {
-    const name = span.label || 'unknown';
-    return span.dataSource ? `${name} · ${span.dataSource}` : name;
+/**
+ * The target is its own element so the stylesheet can drop it whole when the row has no room for it.
+ * The space keeps the visible text "label target", which the button's accessible name must contain.
+ */
+function nameText(label, target) {
+    return el('span', {className: 'pk-gantt-name__text'},
+        el('span', {className: 'pk-gantt-name__label', text: label}),
+        target ? ' ' : null,
+        target ? el('span', {className: 'pk-gantt-name__target', text: target}) : null);
 }
 
 function nameCell(span, callType, attrsId, queryId, logsId, hasError, rescaled, display) {
     const hasChildren = span.children && span.children.length > 0;
-    const name = displayName(span);
+    const label = span.label || 'unknown';
+    const named = span.target ? `${label}, ${span.target}` : label;
     const system = systemOf(span, callType);
 
     const cell = el('div', {className: 'pk-gantt-name'});
@@ -332,13 +338,13 @@ function nameCell(span, callType, attrsId, queryId, logsId, hasError, rescaled, 
         : el('span', {className: 'pk-gantt-toggle-spacer'}));
     cell.append(button({
         className: 'pk-unbutton pk-gantt-name__toggle' + (hasError ? ' pk-gantt-name__toggle--error' : ''),
-        title: name,
+        title: named,
         attrs: {
             'aria-expanded': 'false',
             'aria-controls': attrsId,
-            'aria-label': `${name}, ${callType.label}${system ? `, ${system}` : ''}${hasError ? ', error' : ''}${span.asyncEntry ? ', background work' : ''}`
+            'aria-label': `${named}, ${callType.label}${system ? `, ${system}` : ''}${hasError ? ', error' : ''}${span.asyncEntry ? ', background work' : ''}`
         }
-    }, callTypeIcon(callType, system), el('span', {className: 'pk-gantt-name__text', text: name})));
+    }, callTypeIcon(callType, system), nameText(label, span.target)));
     // aria-hidden: the name button's accessible name above already ends in ", error".
     if (hasError) {
         cell.append(el('span', {className: 'pk-span-error-chip', text: 'error', attrs: {'aria-hidden': 'true'}}));

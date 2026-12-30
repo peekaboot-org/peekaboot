@@ -86,6 +86,10 @@
   never a path. A JDBC `connection` span names its data source. `target` is `null` on a span that
   called no system, and in a trace summary, whose hotspots carry it only where the trace is listed
   with `view=full`.
+- **A span row shows its target, whole or not at all.** The target reads muted beside the row's
+  label. A row too narrow for it drops the target and keeps the label, never a clipped half. A
+  connection row's pool moved into its target, so it reads `connection` beside `orders-db`, not
+  `connection · orders-db`.
 - **HTTP methods read in upper case in span rows, hotspots and the Traces list, and a data store
   command names its store.** A served request reads `http GET /persons/{id}`, a call it made
   `http POST`, and a Redis command `get · Redis`.
@@ -140,7 +144,8 @@
   work in a transaction, and `spring.jpa.open-in-view=true`, Boot's default, which keeps the
   connection of a repository read until the request ends. With `false` it goes back after the read.
   The connection row shows a CONNECTION HELD badge, the issue in the span's details links to the
-  calls in the stretch, and connection rows name their pool, as in `connection · orders-db`. Of the
+  calls in the stretch, and connection rows show their pool as their target, as in `connection`
+  beside `orders-db`. Of the
   issues measured in ms, only SLOW, VERY_SLOW and SLOW_QUERY colour a span's duration now. Any other
   type shows as a badge.
 - **JDBC statements show under their connection.** datasource-micrometer before 1.5.2 and 2.3.2

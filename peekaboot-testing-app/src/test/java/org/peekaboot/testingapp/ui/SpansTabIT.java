@@ -9,6 +9,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.BoundingBox;
+import com.microsoft.playwright.options.ColorScheme;
 import io.micrometer.tracing.Span;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -39,8 +40,11 @@ import org.peekaboot.backend.domain.trace.call.SqlTarget;
 import org.peekaboot.backend.stacktrace.StackTraceFolding.Range;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
 import org.peekaboot.backend.tracing.event.SpanData;
+import org.peekaboot.backend.tracing.event.SpanDataEvent;
+import org.peekaboot.backend.tracing.store.CaptureEventPublisher;
 import org.peekaboot.testingapp.integration.TestSpans;
 import org.peekaboot.testingapp.integration.TraceShapes;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -48,6 +52,9 @@ import tools.jackson.databind.JsonNode;
  * captured traces, on traces written straight to the store, and on spans.js rendered directly.
  */
 class SpansTabIT extends TraceOverlayTestBase {
+
+    @Autowired
+    private CaptureEventPublisher capture;
 
     /**
      * Stores the shape /orders produces - a query span five levels down, under a nested HTTP
@@ -671,7 +678,7 @@ class SpansTabIT extends TraceOverlayTestBase {
 
         openTraceDeepLinkToMeasure(traceId, ".pk-span-logs-toggle");
 
-        assertThat(overlay.evaluate("root => [...root.querySelectorAll('.pk-gantt-name__text')]"
+        assertThat(overlay.evaluate("root => [...root.querySelectorAll('.pk-gantt-name__label')]"
                         + ".filter(name => name.scrollWidth > name.clientWidth).map(name => name.textContent)"))
                 .as("span names cut short by an ellipsis")
                 .isEqualTo(List.of());
@@ -721,7 +728,7 @@ class SpansTabIT extends TraceOverlayTestBase {
                 .at(0, 10)
                 .build());
 
-        openTraceDeepLinkToMeasure(traceId, ".pk-gantt-name__text");
+        openTraceDeepLinkToMeasure(traceId, ".pk-gantt-name__label");
 
         BoundingBox nameCellBox =
                 page.locator(TraceOverlay.HOST + " .pk-gantt-name").first().boundingBox();
@@ -731,7 +738,7 @@ class SpansTabIT extends TraceOverlayTestBase {
                 .as("name column width stays within 40% of the gantt's own content width")
                 .isLessThanOrEqualTo(ganttBox.width * 0.4 + 1);
         assertThat((Boolean) overlay.evaluate("root => {"
-                        + "const name = root.querySelector('.pk-gantt-name__text');"
+                        + "const name = root.querySelector('.pk-gantt-name__label');"
                         + "return name.scrollWidth > name.clientWidth; }"))
                 .as("the 200-character name is the one that ellipses")
                 .isTrue();
@@ -2299,31 +2306,138 @@ class SpansTabIT extends TraceOverlayTestBase {
                         "pk-gantt-duration"));
     }
 
-    /** Two pools make two connection rows alike, so the row names its pool; any other row keeps its plain name. */
+    /** The pool the connection row used to append to its name now arrives as the span's target. */
     @Test
-    void aConnectionRowNamesItsPool() {
+    void theConnectionRowNoLongerAppendsItsPool() {
         String pooled = trace(span("root")
-                        .children(heldConnection("a", List.of()), span("b").name("handler")))
+                        .children(
+                                heldConnection("a", List.of()).target("orders-db"),
+                                span("b").name("handler")))
                 .json();
 
         Object facts = importModule("trace-detail/tabs/spans.js", """
             (() => {
                 const container = document.createElement('div');
                 m.render(container, JSON.parse(arg));
-                const name = id => container.querySelector(`.pk-gantt-row[data-span-id="${id}"] .pk-gantt-name__toggle`);
+                const toggle = id => container.querySelector(`.pk-gantt-row[data-span-id="${id}"] .pk-gantt-name__toggle`);
+                const part = (id, kind) => toggle(id).querySelector(`.pk-gantt-name__${kind}`)?.textContent ?? null;
                 return {
-                    connection: name('a').textContent,
-                    connectionLabel: name('a').getAttribute('aria-label'),
-                    other: name('b').textContent + '|' + name('b').getAttribute('aria-label')
+                    connection: part('a', 'label') + '|' + part('a', 'target'),
+                    connectionLabel: toggle('a').getAttribute('aria-label'),
+                    connectionTitle: toggle('a').title,
+                    other: part('b', 'label') + '|' + part('b', 'target') + '|' + toggle('b').getAttribute('aria-label')
                 };
             })()
             """, pooled);
 
         assertThat(facts)
                 .isEqualTo(Map.of(
-                        "connection", "connection · orders-db",
-                        "connectionLabel", "connection · orders-db, App code",
-                        "other", "handler|handler, App code"));
+                        "connection", "connection|orders-db",
+                        "connectionLabel", "connection, orders-db, App code",
+                        "connectionTitle", "connection, orders-db",
+                        "other", "handler|null|handler, App code"));
+    }
+
+    private static List<SpanData> connectionTo(String traceId, String pool) {
+        return List.of(
+                TraceShapes.httpRoot(traceId, "/orders").at(0, 100).build(),
+                TestSpans.span(traceId, "connection")
+                        .parent("root")
+                        .named("connection")
+                        .kind(Span.Kind.CLIENT)
+                        .tag("jdbc.datasource.name", pool)
+                        .tag("jdbc.datasource.pool", pool)
+                        .at(5, 50)
+                        .build());
+    }
+
+    /** A stored trace whose connection row calls {@code pool}: the server names it as the row's target. */
+    private String storeConnectionTo(String pool) {
+        return stored(id -> connectionTo(id, pool));
+    }
+
+    /**
+     * As {@link #storeConnectionTo}, through the capture path the application's own spans take. The run's
+     * counters then see the pool, so the server names it, whatever its length, and the app declares no such pool.
+     */
+    private String captureConnectionTo(String pool) {
+        String traceId = TestSpans.newTraceId();
+        connectionTo(traceId, pool).forEach(span -> capture.publishEvent(new SpanDataEvent(span)));
+        return traceId;
+    }
+
+    /** What the connection row's target paints: its colour and whether it sits whole inside the name text. */
+    private Map<?, ?> targetFacts(String traceId) {
+        openTraceDeepLinkToMeasure(traceId, ".pk-gantt-row[data-span-id='connection'] .pk-gantt-name__label");
+        return (Map<?, ?>) overlay.evaluate("""
+                root => {
+                    const row = root.querySelector(".pk-gantt-row[data-span-id='connection']");
+                    const text = row.querySelector('.pk-gantt-name__text').getBoundingClientRect();
+                    const target = row.querySelector('.pk-gantt-name__target');
+                    const box = target.getBoundingClientRect();
+                    const probe = document.createElement('span');
+                    probe.style.color = 'var(--pk-text-muted)';
+                    root.append(probe);
+                    const muted = getComputedStyle(probe).color;
+                    probe.remove();
+                    return {
+                        color: getComputedStyle(target).color,
+                        muted,
+                        whole: box.top >= text.top - 0.5 && box.bottom <= text.bottom + 0.5
+                            && box.left >= text.left - 0.5 && box.right <= text.right + 0.5,
+                        offLine: box.top >= text.bottom - 0.5
+                    };
+                }
+                """);
+    }
+
+    private void assertTargetFitsAndIsMuted() {
+        page.setViewportSize(1280, 800);
+        Map<?, ?> facts = targetFacts(storeConnectionTo("orders-db"));
+
+        assertThat(facts.get("whole"))
+                .as("the target sits inside the name text")
+                .isEqualTo(true);
+        assertThat(facts.get("color")).as("the target's colour").isEqualTo(facts.get("muted"));
+    }
+
+    private void assertTargetWrapsOutOfSight() {
+        page.setViewportSize(375, 667);
+        String traceId = captureConnectionTo("orders-db-" + "replica-".repeat(10) + "eu");
+        Map<?, ?> facts = targetFacts(traceId);
+
+        assertThat(facts.get("offLine"))
+                .as("the target wraps wholly below the one visible line, never clipped mid-text")
+                .isEqualTo(true);
+        assertThat(facts.get("whole")).isEqualTo(false);
+        assertThat((Boolean) overlay.evaluate("""
+                        root => {
+                            const label = root.querySelector(".pk-gantt-row[data-span-id='connection'] .pk-gantt-name__label");
+                            return label.textContent === 'connection' && label.scrollWidth <= label.clientWidth;
+                        }
+                        """))
+                .as("the label still paints whole beside the hidden target")
+                .isTrue();
+    }
+
+    @Test
+    void aTargetThatFitsShowsMutedBesideTheLabel() {
+        assertTargetFitsAndIsMuted();
+    }
+
+    @Test
+    void aTargetThatDoesNotFitIsHiddenWhole() {
+        assertTargetWrapsOutOfSight();
+    }
+
+    /** The muted target and the hidden one are both read against the active theme's tokens. */
+    @Test
+    void theTargetRuleHoldsInLightAndDark() {
+        for (ColorScheme scheme : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            emulateOsColorScheme(scheme);
+            assertTargetFitsAndIsMuted();
+            assertTargetWrapsOutOfSight();
+        }
     }
 
     /** The details of a held connection link the calls that ran while it sat unused, each to its own row. */

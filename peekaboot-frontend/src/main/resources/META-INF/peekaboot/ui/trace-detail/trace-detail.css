@@ -146,7 +146,11 @@
    above room to clear the call-type icon. */
 .pk-gantt-name__toggle { flex: 1; min-width: 6em; min-height: 24px; display: flex; align-items: center; gap: var(--pk-space-sm); padding-left: var(--pk-space-xs); padding-right: var(--pk-space-xs); font-size: var(--pk-text-sm); color: var(--pk-text); text-align: left; border-radius: var(--pk-radius-sm); }
 .pk-gantt-name__toggle--error { color: var(--pk-danger); }
-.pk-gantt-name__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* One line tall: a target that does not fit wraps to a second line this clips away, so it is
+   shown whole or not at all, and only the label ever takes an ellipsis. */
+.pk-gantt-name__text { display: flex; flex-wrap: wrap; column-gap: var(--pk-space-sm); overflow: hidden; height: 1lh; }
+.pk-gantt-name__label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-gantt-name__target { flex: none; white-space: nowrap; color: var(--pk-text-muted); }
 /* Also the pointer's switch for the span's details (see spans.js). */
 .pk-gantt-track { align-self: stretch; margin: 3px var(--pk-space-sm); position: relative; background: var(--pk-bg-alt); border-radius: 3px; cursor: pointer; }
 .pk-gantt-row:hover .pk-gantt-track, .pk-gantt-span--open > .pk-gantt-row .pk-gantt-track { background: var(--pk-bg-hover); }
