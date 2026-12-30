@@ -28,6 +28,8 @@ import org.peekaboot.testingapp.integration.ServerTiming;
  */
 class VisitorMarkupIT extends SeededPersonTestBase {
 
+    private static final boolean PLAIN = "plain".equals(System.getProperty("peekaboot.it.jdbc-mode"));
+
     private static final String PAYLOAD = "<img src=x onerror=\"window.__pkInjected=1\">";
 
     /** {@link #PAYLOAD} as a browser writes it into a path: the URL standard's path percent-encode set. */
@@ -123,7 +125,10 @@ class VisitorMarkupIT extends SeededPersonTestBase {
         assertShownAsText(page.locator("tr[data-person-id='" + person.getId() + "']"), PAYLOAD);
     }
 
-    /** The payload is in the statement as a quoted literal and in its bind parameters. */
+    /**
+     * The payload is in its bind parameters, and in the statement as a quoted literal. Plain JDBC mode masks
+     * the literal to {@code ?} before the span is recorded, so there the statement carries no payload to render.
+     */
     @Test
     void aSqlBindRendersAsText() {
         String traceId = sendNote(VisitorMarkupController.SQL_PATH);
@@ -132,7 +137,7 @@ class VisitorMarkupIT extends SeededPersonTestBase {
         openTraceDeepLink(traceId, "/queries");
 
         assertShownAsText(page.locator(OVERLAY_TAB_CONTENT + " .pk-sql__param-list"), PAYLOAD);
-        assertShownAsText(page.locator(OVERLAY_TAB_CONTENT + " .pk-sql__code"), PAYLOAD);
+        assertShownAsText(page.locator(OVERLAY_TAB_CONTENT + " .pk-sql__code"), PLAIN ? "first_name = ?" : PAYLOAD);
     }
 
     /** The line names the payload in its message and in the exception it carries. */
