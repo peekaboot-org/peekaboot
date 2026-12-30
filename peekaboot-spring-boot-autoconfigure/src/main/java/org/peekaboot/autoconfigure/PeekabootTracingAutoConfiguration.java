@@ -20,6 +20,7 @@ import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
 import org.peekaboot.backend.tracing.store.RestorableTraceStore;
 import org.peekaboot.backend.tracing.store.TraceStore;
 import org.peekaboot.backend.tracing.store.TraceStoreEventListener;
+import org.peekaboot.backend.tracing.store.TrafficFeed;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -76,17 +77,24 @@ public class PeekabootTracingAutoConfiguration {
                         SystemCatalogues.NONE));
     }
 
-    /** Hands every input to the trace journal where one runs, else to the store and then the error digest. */
+    /**
+     * Hands every input to the trace journal where one runs, else to the store and then the error digest, and
+     * every finished span to the live traffic counters.
+     */
     @Bean
     @ConditionalOnMissingBean
     public TraceStoreEventListener peekabootTraceStoreEventListener(
             ErrorDigestRecorder errorDigestRecorder,
             ObjectProvider<TraceJournal> traceJournal,
             TraceStore traceStore,
-            ApplicationContext applicationContext) {
+            ApplicationContext applicationContext,
+            ObjectProvider<TrafficFeed> trafficFeed) {
         TraceJournal journal = traceJournal.getIfAvailable();
         return new TraceStoreEventListener(
-                journal != null ? journal : errorDigestRecorder.liveInputs(), traceStore, applicationContext);
+                journal != null ? journal : errorDigestRecorder.liveInputs(),
+                traceStore,
+                applicationContext,
+                trafficFeed.getIfAvailable(() -> TrafficFeed.NONE));
     }
 
     /** What capture publishes through, so that no listener of the application hears a span, a line or a request. */

@@ -79,38 +79,23 @@ final class RowSources {
     }
 
     /**
-     * A bundle's rows: the trace itself, plus one per async entry point it holds, so background
-     * work stays findable without knowing which request triggered it. Costs nothing for a
-     * bundle with no async spans, which is almost every bundle - and reads the entry spans off
-     * the bundle rather than a snapshot, because snapshotting every bundle in a bucket is the
-     * cost this pass exists to avoid.
-     *
-     * <p>The trace's own row is left out while the bundle is a fragment
-     * ({@link ListingRoots#fragment()}): listing pieces of a request still running, or of an
-     * excluded request whose root is never coming, puts a phantom entry in front of the user
-     * that disappears again on its own. An async entry inside a fragment is real work, so it is
-     * still listed as a row of its own.
+     * A bundle's rows, as {@link ListingRoots#rows()} lists them. Reads the entry spans off the bundle
+     * rather than a snapshot, because snapshotting every bundle in a bucket is the cost this pass exists
+     * to avoid.
      *
      * <p>An async row is listed from its entry span's export, or from when the trace entered
      * the bucket if that came later: a row cannot have appeared in a bucket before its trace did.
+     * TraceInsightsService maps an async row through TraceTreeMapper.mapSubtree.
      */
     private static List<RowSource> rowsOf(ListedTrace listed) {
         TraceDataBundle bundle = listed.bundle();
         ListingRoots roots = bundle.listingRoots();
-        SpanData root = roots.root();
         List<RowSource> rows = new ArrayList<>();
-        if (!roots.fragment()) {
-            rows.add(new RowSource(bundle, root, false, RowPosition.ofTrace(listed), roots));
-        }
-        for (SpanData entry : roots.asyncEntries()) {
-            // a purely async bundle's entry span is its trace's own row, added above as a whole
-            // trace with no SubtreeView; any other entry, and every entry of a bundle with no
-            // root, is a subtree row, which TraceInsightsService maps through
-            // TraceTreeMapper.mapSubtree
-            if (root != null && entry.spanId().equals(root.spanId())) {
-                continue;
-            }
-            rows.add(new RowSource(bundle, entry, true, RowPosition.ofAsyncEntry(listed, entry), roots));
+        for (ListingRoots.Row row : roots.rows()) {
+            SpanData entry = row.asyncEntry();
+            RowPosition position =
+                    entry != null ? RowPosition.ofAsyncEntry(listed, entry) : RowPosition.ofTrace(listed);
+            rows.add(new RowSource(bundle, row.rootSpan(), row.subtree(), position, roots));
         }
         return rows;
     }

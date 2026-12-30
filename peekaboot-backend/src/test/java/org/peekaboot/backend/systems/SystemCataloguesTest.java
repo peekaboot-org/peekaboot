@@ -164,4 +164,41 @@ class SystemCataloguesTest {
                 .isEmpty();
         assertThat(SystemCatalogues.NONE.current().entries()).isEmpty();
     }
+
+    /**
+     * A span names its cluster by id, and nothing tells which declared cluster has that id. So with several
+     * declared, the seen id lists as a system of its own beside them.
+     */
+    @Test
+    void aClusterIdSeenBesideSeveralDeclaredClustersListsOnItsOwn() {
+        SystemKey first = SystemKey.kafkaBootstrap("kafka-a:9092");
+        SystemKey second = SystemKey.kafkaBootstrap("kafka-b:9092");
+        SystemKey seen = SystemKey.kafkaCluster("abc");
+        DeclaredSystems declared = new DeclaredSystems(
+                () -> List.of(() -> List.of(
+                        new DeclaredSystem(
+                                first,
+                                SystemDetails.empty()
+                                        .withProduct("Kafka")
+                                        .withBootstrapServers(List.of("kafka-a:9092"))),
+                        new DeclaredSystem(
+                                second,
+                                SystemDetails.empty()
+                                        .withProduct("Kafka")
+                                        .withBootstrapServers(List.of("kafka-b:9092"))))),
+                () -> null,
+                List::of,
+                List::of,
+                () -> 0);
+        declared.markReady();
+        SystemCatalogues catalogues = new SystemCatalogues(
+                declared,
+                new SpanSystems(new MaskingEngine()),
+                () -> Map.of(seen, SystemDetails.empty().withProduct("Kafka").withClusterId("abc")),
+                () -> store);
+
+        assertThat(catalogues.current().entries())
+                .extracting(CatalogueEntry::key)
+                .containsExactlyInAnyOrder(first, second, seen);
+    }
 }

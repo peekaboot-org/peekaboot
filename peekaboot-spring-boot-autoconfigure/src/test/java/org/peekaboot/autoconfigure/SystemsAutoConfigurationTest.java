@@ -15,6 +15,9 @@ import org.peekaboot.backend.systems.DeclaredSystemsReader;
 import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.systems.SystemKey;
 import org.peekaboot.backend.systems.config.RedisSystems;
+import org.peekaboot.backend.systems.traffic.LiveTraffic;
+import org.peekaboot.backend.systems.traffic.TrafficKey;
+import org.peekaboot.backend.systems.traffic.TrafficWindow;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -191,6 +194,37 @@ class SystemsAutoConfigurationTest {
                     context.getSourceApplicationContext(ConfigurableWebApplicationContext.class);
             context.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0], own, Duration.ZERO));
             assertThat(systems.isReady()).isTrue();
+        });
+    }
+
+    @Test
+    void theCatalogueNamesWhatTheLiveTrafficSaw() {
+        contextRunner.run(context -> {
+            LiveTraffic traffic = context.getBean(LiveTraffic.class);
+            traffic.markReady();
+
+            traffic.spanFinished(TraceFixtures.connection("orders-db", "orders"));
+
+            assertThat(context.getBean(SystemCatalogues.class).current().entries())
+                    .extracting(CatalogueEntry::name)
+                    .containsExactly("orders-db");
+        });
+    }
+
+    /** The span finished while the context refreshed; the app's own ready event counts it. */
+    @Test
+    void aSpanBeforeTheReadyEventIsCountedOnceItArrives() {
+        contextRunner.run(context -> {
+            LiveTraffic traffic = context.getBean(LiveTraffic.class);
+            traffic.spanFinished(TraceFixtures.query("select 1"));
+            assertThat(traffic.numbers(TrafficWindow.RUN)).isEmpty();
+
+            ConfigurableWebApplicationContext own =
+                    context.getSourceApplicationContext(ConfigurableWebApplicationContext.class);
+            context.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0], own, Duration.ZERO));
+
+            assertThat(traffic.numbers(TrafficWindow.RUN))
+                    .containsOnlyKeys(new TrafficKey.Outgoing(SystemKey.sqlProduct("sql")));
         });
     }
 }

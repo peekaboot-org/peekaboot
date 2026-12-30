@@ -15,22 +15,31 @@ import org.springframework.context.event.EventListener;
  * {@link CaptureEventPublisher} calls, and an {@code @EventListener} for the run's ready event, each
  * handed on as a {@link TraceInput} to the trace journal where one runs, else straight into the
  * store. A discard is handed on only for a trace that holds the excluded request and nothing else.
+ * Finished spans and completed requests also reach the {@link TrafficFeed}, which the journal's
+ * replay never passes through.
  */
 public class TraceStoreEventListener {
 
     private final TraceInputs inputs;
     private final TraceStore store;
     private final ApplicationContext ownContext;
+    private final TrafficFeed traffic;
 
-    /** @param store the store {@code inputs} end up in, read to judge a discard */
-    public TraceStoreEventListener(TraceInputs inputs, TraceStore store, ApplicationContext ownContext) {
+    /**
+     * @param store the store {@code inputs} end up in, read to judge a discard
+     * @param traffic what counts the live traffic, {@link TrafficFeed#NONE} for nothing
+     */
+    public TraceStoreEventListener(
+            TraceInputs inputs, TraceStore store, ApplicationContext ownContext, TrafficFeed traffic) {
         this.inputs = inputs;
         this.store = store;
         this.ownContext = ownContext;
+        this.traffic = traffic;
     }
 
     public void onSpanData(SpanDataEvent event) {
         inputs.accept(new TraceInput.SpanArrived(event.spanData()));
+        traffic.spanFinished(event.spanData());
     }
 
     public void onLogCaptured(LogCapturedEvent event) {
@@ -39,6 +48,7 @@ public class TraceStoreEventListener {
 
     public void onRequestCompleted(RequestCompletedEvent event) {
         inputs.accept(new TraceInput.RequestCompleted(event));
+        traffic.requestCompleted(event);
     }
 
     public void onTraceDiscarded(TraceDiscardedEvent event) {

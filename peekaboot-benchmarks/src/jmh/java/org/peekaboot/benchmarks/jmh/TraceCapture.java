@@ -2,6 +2,7 @@ package org.peekaboot.benchmarks.jmh;
 
 import ch.qos.logback.classic.LoggerContext;
 import io.micrometer.tracing.Tracer;
+import java.time.Clock;
 import java.util.List;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.config.PeekabootProperties;
@@ -10,7 +11,10 @@ import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.DeclaredSystems;
+import org.peekaboot.backend.systems.SpanSystems;
 import org.peekaboot.backend.systems.SystemCatalogues;
+import org.peekaboot.backend.systems.traffic.LiveTraffic;
 import org.peekaboot.backend.tracing.bridge.otel.OtelSpanExporter;
 import org.peekaboot.backend.tracing.capture.FailedRequestThrowables;
 import org.peekaboot.backend.tracing.capture.MdcKeys;
@@ -38,7 +42,10 @@ final class TraceCapture {
     private final ErrorDigest errorDigest = new ErrorDigest();
     private final CaptureEventPublisher publisher;
 
-    /** As {@code PeekabootTracingAutoConfiguration} builds the store and the publisher. */
+    /**
+     * As {@code PeekabootTracingAutoConfiguration} builds the store and the publisher, after the app is ready, with
+     * the live traffic counters an app without declared systems has.
+     */
     TraceCapture() {
         PeekabootTracingProperties tracing = new PeekabootTracingProperties();
         PeekabootProperties.StackTrace stackTrace = properties.getStackTrace();
@@ -53,8 +60,13 @@ final class TraceCapture {
                         StackTraceRules.resolve(stackTrace.isFold(), stackTrace.getExclude(), null, List.of()),
                         CallTargets.NONE,
                         SystemCatalogues.NONE));
-        publisher = new CaptureEventPublisher(
-                new TraceStoreEventListener(errorDigestRecorder.liveInputs(), store, new GenericApplicationContext()));
+        LiveTraffic liveTraffic = new LiveTraffic(
+                Clock.systemUTC(),
+                new SpanSystems(maskingEngine),
+                new DeclaredSystems(List::of, () -> null, List::of, List::of, () -> 0));
+        liveTraffic.markReady();
+        publisher = new CaptureEventPublisher(new TraceStoreEventListener(
+                errorDigestRecorder.liveInputs(), store, new GenericApplicationContext(), liveTraffic));
     }
 
     InMemoryTraceStore store() {

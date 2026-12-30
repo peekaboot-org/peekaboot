@@ -26,6 +26,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.config.PeekabootPaths;
 import org.peekaboot.backend.storage.StorageDirectory;
+import org.peekaboot.backend.systems.SystemKey;
+import org.peekaboot.backend.systems.traffic.LiveTraffic;
+import org.peekaboot.backend.systems.traffic.TrafficKey;
+import org.peekaboot.backend.systems.traffic.TrafficWindow;
 import org.peekaboot.backend.tracing.RecordedTraces;
 import org.peekaboot.backend.tracing.bridge.otel.OtelSpanExporter;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
@@ -141,6 +145,23 @@ class PeekabootTracingAutoConfigurationTest {
                         assertThat(entry.route()).isEqualTo("/x");
                     });
         });
+    }
+
+    /** Every captured span reaches the live traffic beside the store. */
+    @Test
+    void aCapturedSpanReachesTheLiveTraffic() {
+        contextRunner
+                .withConfiguration(AutoConfigurations.of(SystemsAutoConfiguration.class))
+                .run(context -> {
+                    LiveTraffic traffic = context.getBean(LiveTraffic.class);
+                    traffic.markReady();
+
+                    context.getBean(CaptureEventPublisher.class)
+                            .publishEvent(new SpanDataEvent(TraceFixtures.query("select 1")));
+
+                    assertThat(traffic.numbers(TrafficWindow.RUN))
+                            .containsOnlyKeys(new TrafficKey.Outgoing(SystemKey.sqlProduct("sql")));
+                });
     }
 
     /** With the journal, a live failure passes its restore gate to the digest as well as to the store. */

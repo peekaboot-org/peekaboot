@@ -20,8 +20,8 @@ import org.springframework.context.support.StaticApplicationContext;
 class CaptureEventPublisherTest {
 
     private final List<TraceInput> handedOn = new ArrayList<>();
-    private final CaptureEventPublisher publisher = new CaptureEventPublisher(
-            new TraceStoreEventListener(handedOn::add, TraceStores.withDefaults(), new StaticApplicationContext()));
+    private final CaptureEventPublisher publisher = new CaptureEventPublisher(new TraceStoreEventListener(
+            handedOn::add, TraceStores.withDefaults(), new StaticApplicationContext(), TrafficFeed.NONE));
 
     @Test
     void handsEachCaptureEventToTheStoresListener() {

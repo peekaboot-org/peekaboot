@@ -42,6 +42,10 @@
   application has no systems to name. An application that creates any of these itself must change
   its call and pass the starter's `SystemCatalogues` bean. A client that rejects unknown keys must
   accept `target`.
+- **`TraceStoreEventListener` takes a `TrafficFeed`.** It is the last constructor argument,
+  `TrafficFeed.NONE` where an application wants no traffic counted. An application that creates
+  the listener itself must change its call and pass the starter's `LiveTraffic` bean, or the
+  connected systems show no live numbers.
 - **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
   component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
   `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A

@@ -1,7 +1,7 @@
 package org.peekaboot.autoconfigure;
 
+import java.time.Clock;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
@@ -18,6 +18,7 @@ import org.peekaboot.backend.systems.config.HttpServiceKeys;
 import org.peekaboot.backend.systems.config.MailSystems;
 import org.peekaboot.backend.systems.config.RedisSystems;
 import org.peekaboot.backend.systems.config.SqlSystems;
+import org.peekaboot.backend.systems.traffic.LiveTraffic;
 import org.peekaboot.backend.tracing.store.TraceStore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -68,22 +69,34 @@ public class SystemsAutoConfiguration {
         return new SpanSystems(maskingEngine);
     }
 
-    /** The seen systems stay empty until the live counters feed them. */
+    /** The trace store's listener feeds it every span the app finishes, from the first one on. */
+    @Bean
+    @ConditionalOnMissingBean
+    public LiveTraffic peekabootLiveTraffic(SpanSystems spanSystems, DeclaredSystems declaredSystems) {
+        return new LiveTraffic(Clock.systemUTC(), spanSystems, declaredSystems);
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public SystemCatalogues peekabootSystemCatalogues(
-            DeclaredSystems declaredSystems, SpanSystems spanSystems, ObjectProvider<TraceStore> traceStore) {
-        return new SystemCatalogues(declaredSystems, spanSystems, Map::of, traceStore::getIfAvailable);
+            DeclaredSystems declaredSystems,
+            SpanSystems spanSystems,
+            LiveTraffic liveTraffic,
+            ObjectProvider<TraceStore> traceStore) {
+        return new SystemCatalogues(declaredSystems, spanSystems, liveTraffic::seen, traceStore::getIfAvailable);
     }
 
-    /** Only the app's own context counts: a child context's ready event reaches this one too. */
+    /**
+     * Only the app's own context counts: a child context's ready event reaches this one too. The live traffic
+     * marks the declared systems ready before it counts the spans it held until now.
+     */
     @Bean
     @ConditionalOnMissingBean(name = "peekabootDeclaredSystemsReadyListener")
     public ApplicationListener<ApplicationReadyEvent> peekabootDeclaredSystemsReadyListener(
-            DeclaredSystems declaredSystems, ApplicationContext applicationContext) {
+            LiveTraffic liveTraffic, ApplicationContext applicationContext) {
         return event -> {
             if (ContextEvents.fromOwnContext(event, applicationContext)) {
-                declaredSystems.markReady();
+                liveTraffic.markReady();
             }
         };
     }
