@@ -11,6 +11,7 @@ import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.digest.ErrorDigest;
 import org.peekaboot.backend.tracing.digest.ErrorDigestRecorder;
@@ -38,7 +39,8 @@ public final class FailedTraces {
                         SqlFormatter.NONE,
                         new PeekabootTracingProperties(),
                         new StackTraceRules(List.of(), List.of("org.acme")),
-                        CallTargets.NONE));
+                        CallTargets.NONE,
+                        SystemCatalogues.NONE));
     }
 
     /** The handler span that threw {@code message} from line {@code line} of {@code Shop.java}, below {@link #root}. */

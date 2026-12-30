@@ -20,7 +20,8 @@ public final class Hotspots {
                 .filter(span -> span.selfMs() > 0)
                 .sorted(Comparator.comparingLong(SpanNode::selfMs).reversed())
                 .limit(LIMIT)
-                .map(span -> new TraceSummary.Hotspot(span.spanId(), span.name(), span.label(), span.selfMs()))
+                .map(span -> new TraceSummary.Hotspot(
+                        span.spanId(), span.name(), span.label(), span.target(), span.selfMs()))
                 .toList();
     }
 }

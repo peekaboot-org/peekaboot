@@ -23,6 +23,7 @@ import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.TraceIssue;
 import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.domain.trace.TraceTree;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.testsupport.TraceDatas;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.event.SpanData;
@@ -169,7 +170,10 @@ class TraceTreeMapperTest extends TraceTreeMapperTestBase {
 
         TraceTree result = map(mapper, traceData);
         int queriesListed = new QueryExtractor()
-                .extract(traceData, mapper.served(traceData, stackTraces).queries())
+                .extract(
+                        traceData,
+                        mapper.served(traceData, stackTraces, SystemCatalogues.NONE.perRequest())
+                                .queries())
                 .size();
         // the statements the tree nests under their connection count for its parent, as RepeatedQueries reads them
         long queryNodes = result.rootSpan().children().stream()

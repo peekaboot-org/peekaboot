@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.domain.api.TraceView;
 import org.peekaboot.backend.domain.trace.TraceResource;
 import org.peekaboot.backend.mapper.trace.TraceResources;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.store.TraceDataBundle;
 import org.peekaboot.backend.tracing.store.TraceStore;
 
@@ -31,7 +32,10 @@ final class TraceReads {
             TraceResources resources,
             TraceDataBundle bundle,
             @Nullable String subtreeRootSpanId,
-            TraceView view) {
-        return resources.row(bundle, subtreeRootSpanId, view).withBuckets(store.bucketsOf(bundle.traceId()));
+            TraceView view,
+            SystemCatalogues catalogues) {
+        return resources
+                .row(bundle, subtreeRootSpanId, view, catalogues)
+                .withBuckets(store.bucketsOf(bundle.traceId()));
     }
 }

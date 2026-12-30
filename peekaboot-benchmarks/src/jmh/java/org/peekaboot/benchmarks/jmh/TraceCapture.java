@@ -10,6 +10,7 @@ import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.bridge.otel.OtelSpanExporter;
 import org.peekaboot.backend.tracing.capture.FailedRequestThrowables;
 import org.peekaboot.backend.tracing.capture.MdcKeys;
@@ -50,7 +51,8 @@ final class TraceCapture {
                         SqlFormatter.NONE,
                         tracing,
                         StackTraceRules.resolve(stackTrace.isFold(), stackTrace.getExclude(), null, List.of()),
-                        CallTargets.NONE));
+                        CallTargets.NONE,
+                        SystemCatalogues.NONE));
         publisher = new CaptureEventPublisher(
                 new TraceStoreEventListener(errorDigestRecorder.liveInputs(), store, new GenericApplicationContext()));
     }

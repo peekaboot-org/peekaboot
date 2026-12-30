@@ -14,6 +14,7 @@ import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.service.RowSources.RowSource;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.store.TraceBucket;
 import org.peekaboot.backend.tracing.store.TraceStore;
@@ -27,6 +28,7 @@ public class TraceInsightsService {
     private final TraceStore traceStore;
 
     private final TraceResources traceResources;
+    private final SystemCatalogues systemCatalogues;
     private final long slowTraceThresholdMs;
 
     public TraceInsightsService(
@@ -35,10 +37,12 @@ public class TraceInsightsService {
             SqlFormatter sqlFormatter,
             PeekabootTracingProperties tracingProperties,
             StackTraceRules stackTraceRules,
-            CallTargets callTargets) {
+            CallTargets callTargets,
+            SystemCatalogues systemCatalogues) {
         this.traceStore = traceStore;
-        this.traceResources =
-                new TraceResources(maskingEngine, sqlFormatter, tracingProperties, stackTraceRules, callTargets);
+        this.systemCatalogues = systemCatalogues;
+        this.traceResources = new TraceResources(
+                maskingEngine, sqlFormatter, tracingProperties, stackTraceRules, callTargets, systemCatalogues);
         this.slowTraceThresholdMs = tracingProperties.getSlowTraceThreshold().toMillis();
     }
 
@@ -68,7 +72,7 @@ public class TraceInsightsService {
             return EMPTY_RESPONSE;
         }
 
-        RowResources resources = new RowResources(traceStore, traceResources, query.view());
+        RowResources resources = new RowResources(traceStore, traceResources, query.view(), systemCatalogues);
         TraceFilter filter = query.filter();
         // filtered on each row's listing facts; only the returned page is mapped (and masked), plus
         // the path a path filter reads and the async rows a verdict filter has to read

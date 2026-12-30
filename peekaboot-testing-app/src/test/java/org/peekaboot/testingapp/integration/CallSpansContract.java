@@ -61,7 +61,8 @@ import tools.jackson.databind.JsonNode;
  *   "get")                      net.transport, peer.service=Redis. Both. No server.address, no db.namespace, no
  *                               database index.
  * Kafka producer (PRODUCER)     messaging.system, messaging.operation=publish, messaging.destination.name,
- *                               messaging.destination.kind, peer.service, spring.kafka.template.name. Both.
+ *                               messaging.destination.kind, peer.service ("Apache Kafka: " and the cluster id,
+ *                               such as 4L6g3nShT-eMCtK--X86sw), spring.kafka.template.name. Both.
  * Kafka consumer (CONSUMER)     messaging.system, messaging.operation=process, messaging.source.name,
  *                               messaging.source.kind, messaging.kafka.*, messaging.consumer.id, peer.service,
  *                               spring.kafka.listener.id. Both.
@@ -108,6 +109,13 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
         registry.add("app.datasource.inventory.url", MYSQL::getJdbcUrl);
         registry.add("app.datasource.inventory.username", MYSQL::getUsername);
         registry.add("app.datasource.inventory.password", MYSQL::getPassword);
+    }
+
+    /** Beside the profile service's key, so an order's charge and the cart's shipping rate call real keyed services. */
+    @DynamicPropertySource
+    static void paymentAndShippingOnHttpbin(DynamicPropertyRegistry registry) {
+        registry.add("app.payment-service.url", () -> ProfileServiceSidecar.httpbinUrl() + "/delay/0.8");
+        registry.add("app.shipping-service.url", () -> ProfileServiceSidecar.httpbinUrl() + "/status/503");
     }
 
     @Autowired
@@ -292,6 +300,8 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
                 .containsEntry("messaging.operation", "publish")
                 .containsEntry("messaging.destination.name", "orders.placed")
                 .containsEntry("messaging.destination.kind", "topic")
+                .hasEntrySatisfying(
+                        "peer.service", service -> assertThat(service).startsWith("Apache Kafka: "))
                 .doesNotContainKeys("messaging.source.name", "server.address");
         assertThat(tagsOf(spans, "CONSUMER", span -> true))
                 .containsEntry("messaging.system", "kafka")
@@ -440,6 +450,55 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
         assertFromSpan(producer.path("direction"), "SEND");
         assertFromSpan(consumer.path("destination"), "orders.placed");
         assertFromSpan(consumer.path("direction"), "RECEIVE");
+    }
+
+    @Test
+    void everyCallSpanTargetsItsSystem() {
+        JsonNode trace = servedOrderTrace();
+
+        assertThat(targetsOf(statementsOn(trace, H2_POOL))).isNotEmpty().containsOnly(H2_POOL);
+        assertThat(targetsOf(statementsOn(trace, MYSQL_POOL))).isNotEmpty().containsOnly(MYSQL_POOL);
+        assertThat(targetsOf(connectionsOn(trace, H2_POOL))).isNotEmpty().containsOnly(H2_POOL);
+        assertThat(targetsOf(connectionsOn(trace, MYSQL_POOL))).isNotEmpty().containsOnly(MYSQL_POOL);
+        assertThat(targetsOf(spansOfDbSystem(trace, "redis"))).isNotEmpty().containsOnly("Redis");
+        assertThat(targetsOf(SpanTree.spansOfKind(trace, "PRODUCER")))
+                .isNotEmpty()
+                .containsOnly("Kafka");
+    }
+
+    @Test
+    void anOutgoingCallTargetsItsServiceByTheNameOfItsKey() {
+        JsonNode profile = traces.awaitTrace(personPageTraceId(savePerson()), TraceApiClient.ROOT_SPAN_EXPORTED);
+        ResponseEntity<String> paid = api.postJson("/api/checkout", Map.of());
+        JsonNode checkout =
+                traces.awaitTrace(TraceApiClient.traceIdOf(paid.getHeaders()), TraceApiClient.ROOT_SPAN_EXPORTED);
+
+        assertThat(targetsOf(SpanTree.spansNamed(profile, "http get")))
+                .isNotEmpty()
+                .containsOnly("profile-service");
+        assertThat(targetsOf(SpanTree.spansNamed(checkout, "http post")))
+                .isNotEmpty()
+                .containsOnly("payment-service");
+    }
+
+    private static List<String> targetsOf(List<JsonNode> spans) {
+        return spans.stream()
+                .map(span -> span.path("target").asString("<null>"))
+                .toList();
+    }
+
+    private static List<JsonNode> statementsOn(JsonNode trace, String pool) {
+        return spansWithStatement(trace).stream()
+                .filter(span ->
+                        pool.equals(span.at("/tags/jdbc.datasource.pool").asString()))
+                .toList();
+    }
+
+    private static List<JsonNode> connectionsOn(JsonNode trace, String pool) {
+        return SpanTree.spansNamed(trace, "connection").stream()
+                .filter(span ->
+                        pool.equals(span.at("/tags/jdbc.datasource.pool").asString()))
+                .toList();
     }
 
     private static JsonNode statementCallOn(JsonNode trace, String pool) {

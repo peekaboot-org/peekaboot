@@ -90,7 +90,12 @@ public record TraceSummary(
             @Nullable String applicationFrame,
             @Nullable String spanId) {}
 
-    public record Hotspot(String spanId, String name, String label, long selfMs) {}
+    public record Hotspot(
+            String spanId,
+            String name,
+            String label,
+            @Nullable String target,
+            long selfMs) {}
 
     /**
      * What the trace holds and what its caps dropped.

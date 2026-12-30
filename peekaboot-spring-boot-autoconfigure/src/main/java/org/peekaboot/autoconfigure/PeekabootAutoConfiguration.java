@@ -37,6 +37,7 @@ import org.peekaboot.backend.service.LogSearchService;
 import org.peekaboot.backend.service.MetricsService;
 import org.peekaboot.backend.service.TraceInsightsService;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.bridge.otel.OtelSpanExporter;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.digest.ErrorDigest;
@@ -150,14 +151,16 @@ public class PeekabootAutoConfiguration {
             ObjectProvider<SqlFormatter> sqlFormatter,
             PeekabootTracingProperties tracingProperties,
             StackTraceRules stackTraceRules,
-            CallTargets callTargets) {
+            CallTargets callTargets,
+            ObjectProvider<SystemCatalogues> systemCatalogues) {
         return new TraceInsightsService(
                 traceStore.getIfAvailable(),
                 maskingEngine,
                 sqlFormatter.getIfAvailable(() -> SqlFormatter.NONE),
                 tracingProperties,
                 stackTraceRules,
-                callTargets);
+                callTargets,
+                systemCatalogues.getIfAvailable(() -> SystemCatalogues.NONE));
     }
 
     /**

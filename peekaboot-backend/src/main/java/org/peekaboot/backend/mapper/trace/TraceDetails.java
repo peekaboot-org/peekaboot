@@ -11,6 +11,7 @@ import org.peekaboot.backend.domain.trace.TraceDetail;
 import org.peekaboot.backend.domain.trace.TraceLog;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.mapper.trace.SpanContents.ServedSpans;
+import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.tracing.event.RequestCompletedEvent;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceData;
@@ -22,8 +23,8 @@ final class TraceDetails {
     private final QueryExtractor queryExtractor = new QueryExtractor();
     private final HttpExchangeMapper httpExchangeMapper;
 
-    TraceDetails(HttpExchangeMapper httpExchangeMapper) {
-        this.httpExchangeMapper = httpExchangeMapper;
+    TraceDetails(MaskingEngine maskingEngine) {
+        this.httpExchangeMapper = new HttpExchangeMapper(maskingEngine);
     }
 
     /**

@@ -2109,7 +2109,7 @@ class SpansTabIT extends TraceOverlayTestBase {
     @Test
     void theHotspotListShowsWhatTheSummaryNamesAndJumpsThroughTheOverlay() {
         String withAHotspot = trace(span("a"))
-                .hotspots(new TraceSummary.Hotspot("a", "a", "a", 7))
+                .hotspots(new TraceSummary.Hotspot("a", "a", "a", null, 7))
                 .json();
         String withoutHotspots = trace(span("a")).json();
 
@@ -2143,7 +2143,7 @@ class SpansTabIT extends TraceOverlayTestBase {
                         .kind(Span.Kind.CLIENT)
                         .callType(CallType.OUTGOING)
                         .selfMs(40))
-                .hotspots(new TraceSummary.Hotspot("a", "http post", "http POST", 40))
+                .hotspots(new TraceSummary.Hotspot("a", "http post", "http POST", null, 40))
                 .json();
 
         Object texts = importModule("trace-detail/tabs/spans.js", """
@@ -2178,7 +2178,7 @@ class SpansTabIT extends TraceOverlayTestBase {
                         .selfMs(1250)
                         .children(span("b").durationMs(250).selfMs(250)))
                 .durationMs(1500)
-                .hotspots(new TraceSummary.Hotspot("a", "a", "a", 1250))
+                .hotspots(new TraceSummary.Hotspot("a", "a", "a", null, 1250))
                 .json();
 
         Object texts = importModule("trace-detail/tabs/spans.js", """

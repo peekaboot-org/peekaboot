@@ -8,6 +8,7 @@ import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
 import org.peekaboot.backend.storage.StorageDirectory;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.RecordedTraces;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.digest.ErrorDigest;
@@ -66,7 +67,13 @@ public class PeekabootTracingAutoConfiguration {
         return new ErrorDigestRecorder(
                 traceStore,
                 errorDigest,
-                new TraceResources(maskingEngine, SqlFormatter.NONE, properties, stackTraceRules, CallTargets.NONE));
+                new TraceResources(
+                        maskingEngine,
+                        SqlFormatter.NONE,
+                        properties,
+                        stackTraceRules,
+                        CallTargets.NONE,
+                        SystemCatalogues.NONE));
     }
 
     /** Hands every input to the trace journal where one runs, else to the store and then the error digest. */

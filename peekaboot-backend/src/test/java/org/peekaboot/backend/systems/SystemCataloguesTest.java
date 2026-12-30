@@ -134,10 +134,18 @@ class SystemCataloguesTest {
     @Test
     void oneRequestBuildsEachRunsCatalogueOnce() {
         storeTraceOfAnEndedRun("t1", "http://billing.internal:8080/invoices");
-        SystemCatalogues.PerRequest request = catalogues(Map.of()).perRequest();
+        SystemCatalogues request = catalogues(Map.of()).perRequest();
 
         assertThat(request.forRun(EARLIER_RUN, true)).isSameAs(request.forRun(EARLIER_RUN, true));
         assertThat(request.forRun(null, false)).isSameAs(request.forRun(THIS_RUN, false));
+    }
+
+    @Test
+    void theRunsCatalogueIsNotKeptBeyondARequest() {
+        storeTraceOfAnEndedRun("t1", "http://billing.internal:8080/invoices");
+        SystemCatalogues catalogues = catalogues(Map.of());
+
+        assertThat(catalogues.forRun(EARLIER_RUN, true)).isNotSameAs(catalogues.forRun(EARLIER_RUN, true));
     }
 
     @Test

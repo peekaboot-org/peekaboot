@@ -36,6 +36,12 @@
   `TraceSummary` gains `rootLabel` after `rootOperation`, and `TraceSummary.Hotspot` gains `label`
   after `name`. An application that creates any of these itself must change its call. A client that
   rejects unknown keys must accept them. `name` and `rootOperation` are unchanged.
+- **Spans and hotspots carry a `target`.** `SpanNode` gains `target` after `label`, and
+  `TraceSummary.Hotspot` gains `target` after `label`. `TraceResources` and `TraceInsightsService`
+  take a `SystemCatalogues` as their last constructor argument, `SystemCatalogues.NONE` where an
+  application has no systems to name. An application that creates any of these itself must change
+  its call and pass the starter's `SystemCatalogues` bean. A client that rejects unknown keys must
+  accept `target`.
 - **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
   component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
   `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
@@ -75,6 +81,11 @@
 
 ### New
 
+- **A span names the system it called.** `target` on a span in `/peekaboot/api/traces/{id}` is the
+  name the Systems tab gives the system, such as `orders-db`, `Redis` or `profile-service`, and
+  never a path. A JDBC `connection` span names its data source. `target` is `null` on a span that
+  called no system, and in a trace summary, whose hotspots carry it only where the trace is listed
+  with `view=full`.
 - **HTTP methods read in upper case in span rows, hotspots and the Traces list, and a data store
   command names its store.** A served request reads `http GET /persons/{id}`, a call it made
   `http POST`, and a Redis command `get · Redis`.

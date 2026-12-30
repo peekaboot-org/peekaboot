@@ -11,6 +11,10 @@ import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.domain.trace.call.CallTarget;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.TagMasker;
+import org.peekaboot.backend.systems.SystemCall;
+import org.peekaboot.backend.systems.SystemCatalogue;
+import org.peekaboot.backend.systems.SystemCatalogues;
+import org.peekaboot.backend.systems.SystemConfiguration;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceData;
 
@@ -23,15 +27,21 @@ final class SpanContents {
     private final SpanExceptions spanExceptions;
     private final CallTargets callTargets;
     private final SpanLabels spanLabels;
+    private final SystemCatalogues systemCatalogues;
 
     /** {@code sqlFormatter} is {@link SqlFormatter#NONE} where none is available. */
-    SpanContents(MaskingEngine maskingEngine, SqlFormatter sqlFormatter, CallTargets callTargets) {
+    SpanContents(
+            MaskingEngine maskingEngine,
+            SqlFormatter sqlFormatter,
+            CallTargets callTargets,
+            SystemCatalogues systemCatalogues) {
         this.maskingEngine = maskingEngine;
         this.tagMasker = new TagMasker(maskingEngine);
         this.sqlStatements = new SqlStatements(maskingEngine, sqlFormatter);
         this.spanExceptions = new SpanExceptions(maskingEngine);
         this.callTargets = callTargets;
         this.spanLabels = new SpanLabels(maskingEngine);
+        this.systemCatalogues = systemCatalogues;
     }
 
     /** What a span row reads, the same in every kind of content, so a summary and a full view agree. */
@@ -39,10 +49,18 @@ final class SpanContents {
         return spanLabels.of(span, type);
     }
 
-    /** The content of a trace's {@code data}, for the one snapshot {@code traceData}. */
-    ServedSpans served(TraceData traceData, WireStackTraces stackTraces) {
+    /**
+     * The content of a trace's {@code data}, for the one snapshot {@code traceData}. {@code catalogues} is the
+     * request's, so the rows of one listing build each ended run's catalogue once.
+     */
+    ServedSpans served(TraceData traceData, WireStackTraces stackTraces, SystemCatalogues catalogues) {
+        SystemCatalogue catalogue = catalogues.forRun(traceData.run(), traceData.runEnded());
         return new ServedSpans(
-                new TraceQueries(traceData, sqlStatements), stackTraces, callTargets.lookupFor(traceData));
+                new TraceQueries(traceData, sqlStatements),
+                stackTraces,
+                callTargets.lookupFor(traceData),
+                catalogue,
+                systemCatalogues.configurationFor(traceData.runEnded()));
     }
 
     /** The content a {@link TraceSummary} is read off. The tree it gives is never served itself. */
@@ -84,11 +102,20 @@ final class SpanContents {
         private final TraceQueries queries;
         private final WireStackTraces stackTraces;
         private final CallTargets.Lookup targets;
+        private final SystemCatalogue catalogue;
+        private final SystemConfiguration configuration;
 
-        private ServedSpans(TraceQueries queries, WireStackTraces stackTraces, CallTargets.Lookup targets) {
+        private ServedSpans(
+                TraceQueries queries,
+                WireStackTraces stackTraces,
+                CallTargets.Lookup targets,
+                SystemCatalogue catalogue,
+                SystemConfiguration configuration) {
             this.queries = queries;
             this.stackTraces = stackTraces;
             this.targets = targets;
+            this.catalogue = catalogue;
+            this.configuration = configuration;
         }
 
         /** The statements and row counts of the trace's query spans, to share with {@link QueryExtractor}. */
@@ -120,6 +147,13 @@ final class SpanContents {
         public @Nullable CallTarget callTarget(SpanData span, CallType type) {
             Map<String, String> tags = span.tags() == null ? Map.of() : span.tags();
             return targets.of(type, span.kind(), tags, maskingEngine);
+        }
+
+        /** Whether the span is counted as a call plays no part: a connection row names its data source too. */
+        @Override
+        public @Nullable String target(SpanData span, CallType type) {
+            SystemCall call = systemCatalogues.systemCalledBy(span, type, configuration);
+            return call == null ? null : catalogue.nameOf(call.key());
         }
     }
 
@@ -159,6 +193,11 @@ final class SpanContents {
         public @Nullable CallTarget callTarget(SpanData span, CallType type) {
             return null;
         }
+
+        @Override
+        public @Nullable String target(SpanData span, CallType type) {
+            return null;
+        }
     }
 
     /**
@@ -190,6 +229,11 @@ final class SpanContents {
 
         @Override
         public @Nullable CallTarget callTarget(SpanData span, CallType type) {
+            return null;
+        }
+
+        @Override
+        public @Nullable String target(SpanData span, CallType type) {
             return null;
         }
     }

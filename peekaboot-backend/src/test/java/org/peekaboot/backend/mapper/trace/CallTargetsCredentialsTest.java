@@ -18,6 +18,7 @@ import org.peekaboot.backend.domain.api.TraceView;
 import org.peekaboot.backend.domain.trace.TraceResource;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
@@ -45,7 +46,8 @@ class CallTargetsCredentialsTest {
                     SqlFormatter.NONE,
                     new PeekabootTracingProperties(),
                     new StackTraceRules(List.of(), List.of()),
-                    targets);
+                    targets,
+                    SystemCatalogues.NONE);
             store.addSpan(span("root")
                     .in("t1")
                     .named("GET /stock")

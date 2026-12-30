@@ -15,6 +15,7 @@ import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceFolding;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
@@ -224,10 +225,17 @@ class TraceLogMapperTest {
         TraceDataBundle bundle = bundle();
         MaskingEngine maskingEngine = new MaskingEngine();
         TraceTreeMapper treeMapper = new TraceTreeMapper(
-                maskingEngine, SqlFormatter.NONE, new TraceRequests(maskingEngine), CallTargets.NONE);
+                maskingEngine,
+                SqlFormatter.NONE,
+                new TraceRequests(maskingEngine),
+                CallTargets.NONE,
+                SystemCatalogues.NONE);
         TraceData snapshot = bundle.snapshot();
         TraceTree subtree = treeMapper.mapSubtree(
-                snapshot, "async", treeMapper.served(snapshot, new WireStackTraces(maskingEngine, NO_RULES)));
+                snapshot,
+                "async",
+                treeMapper.served(
+                        snapshot, new WireStackTraces(maskingEngine, NO_RULES), SystemCatalogues.NONE.perRequest()));
 
         assertThat(TraceLogMapper.logsWithin(
                         subtree.rootSpan(),

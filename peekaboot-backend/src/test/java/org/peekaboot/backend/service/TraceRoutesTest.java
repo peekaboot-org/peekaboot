@@ -27,6 +27,7 @@ import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.testsupport.Spans;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
@@ -49,7 +50,8 @@ class TraceRoutesTest {
                 SqlFormatter.NONE,
                 new PeekabootTracingProperties(),
                 new StackTraceRules(List.of(), List.of()),
-                CallTargets.NONE);
+                CallTargets.NONE,
+                SystemCatalogues.NONE);
     }
 
     /** A complete HTTP request, a server root carrying the OpenTelemetry request tags. */

@@ -19,6 +19,8 @@ import org.peekaboot.backend.domain.trace.call.CallTarget;
  *     {@code callType}
  * @param label what a span row reads: the name, with an HTTP request's method in upper case and its route, and a
  *     data store command with its store
+ * @param target the name of the system the span called, as the Systems tab names it; null where it called none, and
+ *     in a trace summary
  */
 public record SpanNode(
         String spanId,
@@ -38,7 +40,8 @@ public record SpanNode(
         boolean asyncEntry,
         CallType callType,
         @Nullable CallTarget call,
-        String label) {
+        String label,
+        @Nullable String target) {
 
     /** Absent collections normalise to empty here, so no reader of a mapped span has to guard for null. */
     public SpanNode {
@@ -74,6 +77,7 @@ public record SpanNode(
                 asyncEntry,
                 callType,
                 call,
-                label);
+                label,
+                target);
     }
 }

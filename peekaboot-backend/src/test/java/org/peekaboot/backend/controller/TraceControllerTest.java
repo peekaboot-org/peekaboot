@@ -19,6 +19,7 @@ import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.problem.ApiProblemHandler;
 import org.peekaboot.backend.service.TraceInsightsService;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
@@ -37,7 +38,8 @@ class TraceControllerTest {
                     SqlFormatter.NONE,
                     new PeekabootTracingProperties(),
                     new StackTraceRules(List.of(), List.of()),
-                    CallTargets.NONE)))
+                    CallTargets.NONE,
+                    SystemCatalogues.NONE)))
             .addInterceptors(new QueryParameterGuard())
             .setControllerAdvice(new ApiProblemHandler(), new QueryParameterBinding())
             .build();

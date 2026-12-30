@@ -83,6 +83,7 @@ final class TracePayloads {
         private CallType callType = CallType.APP_CODE;
         private CallTarget call;
         private String label;
+        private String target;
 
         private SpanPayload(String spanId) {
             this.spanId = spanId;
@@ -171,6 +172,12 @@ final class TracePayloads {
             return this;
         }
 
+        /** The system the row names beside it, as the server serves it. */
+        SpanPayload target(String target) {
+            this.target = target;
+            return this;
+        }
+
         SpanPayload call(CallTarget call) {
             this.call = call;
             return this;
@@ -195,7 +202,8 @@ final class TracePayloads {
                     asyncEntry,
                     callType,
                     call,
-                    label == null ? name : label);
+                    label == null ? name : label,
+                    target);
         }
     }
 

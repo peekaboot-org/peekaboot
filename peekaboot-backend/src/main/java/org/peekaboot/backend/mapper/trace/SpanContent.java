@@ -26,4 +26,8 @@ interface SpanContent {
     /** Null for a span that called nothing a target describes, and in a content whose tree is never served. */
     @Nullable
     CallTarget callTarget(SpanData span, CallType type);
+
+    /** The name of the system the span called; null where it called none, and in a content that serves no target. */
+    @Nullable
+    String target(SpanData span, CallType type);
 }

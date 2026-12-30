@@ -13,6 +13,7 @@ import org.peekaboot.backend.domain.trace.TraceLog;
 import org.peekaboot.backend.domain.trace.TraceResource;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.mapper.trace.SpanContents.ServedSpans;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
 import org.peekaboot.backend.tracing.store.CapturedLogs;
 import org.peekaboot.backend.tracing.store.TraceData;
@@ -44,13 +45,14 @@ final class TraceRows {
     }
 
     /** See {@link TraceResources#row}. */
-    TraceResource of(TraceDataBundle bundle, @Nullable String subtreeRootSpanId, TraceView view) {
+    TraceResource of(
+            TraceDataBundle bundle, @Nullable String subtreeRootSpanId, TraceView view, SystemCatalogues catalogues) {
         TraceData traceData = bundle.snapshot();
         boolean full = view == TraceView.FULL;
         // spans and logs repeat one stack trace, so a row folds each distinct text once
         WireStackTraces rowStackTraces = stackTraces.forOneRow();
         // a summary serves no span, so its tree pays for no tag masked and no statement laid out
-        @Nullable ServedSpans served = full ? traceTreeMapper.served(traceData, rowStackTraces) : null;
+        @Nullable ServedSpans served = full ? traceTreeMapper.served(traceData, rowStackTraces, catalogues) : null;
         SpanContent content = served != null ? served : traceTreeMapper.forSummary(rowStackTraces);
         TraceTree tree = issueDetector.detectIssues(
                 subtreeRootSpanId == null

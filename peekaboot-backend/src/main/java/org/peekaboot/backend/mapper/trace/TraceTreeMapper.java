@@ -3,25 +3,22 @@ package org.peekaboot.backend.mapper.trace;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.peekaboot.backend.analysis.CallTypes;
-import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.analysis.RootActionTypes;
-import org.peekaboot.backend.analysis.SystemNames;
 import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.SpanEvent;
 import org.peekaboot.backend.domain.trace.SpanNode;
 import org.peekaboot.backend.domain.trace.SpanStatus;
 import org.peekaboot.backend.domain.trace.SubtreeView;
-import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.domain.trace.TraceTree;
 import org.peekaboot.backend.mapper.trace.SpanContents.ServedSpans;
 import org.peekaboot.backend.masking.MaskingEngine;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceData;
 
@@ -35,14 +32,15 @@ public class TraceTreeMapper {
             MaskingEngine maskingEngine,
             SqlFormatter sqlFormatter,
             TraceRequests traceRequests,
-            CallTargets callTargets) {
-        this.spanContents = new SpanContents(maskingEngine, sqlFormatter, callTargets);
+            CallTargets callTargets,
+            SystemCatalogues systemCatalogues) {
+        this.spanContents = new SpanContents(maskingEngine, sqlFormatter, callTargets, systemCatalogues);
         this.traceRequests = traceRequests;
     }
 
     /** See {@link SpanContents#served}. */
-    ServedSpans served(TraceData traceData, WireStackTraces stackTraces) {
-        return spanContents.served(traceData, stackTraces);
+    ServedSpans served(TraceData traceData, WireStackTraces stackTraces, SystemCatalogues catalogues) {
+        return spanContents.served(traceData, stackTraces, catalogues);
     }
 
     /** See {@link SpanContents#forSummary}. */
@@ -92,23 +90,8 @@ public class TraceTreeMapper {
                 rootSpan,
                 orphans,
                 spans.size(),
-                queryCountsOf(spans),
+                QueryCounting.of(spans),
                 null);
-    }
-
-    private static TraceSummary.QueryCounts queryCountsOf(List<SpanData> spans) {
-        int count = 0;
-        Map<String, Integer> commandCounts = new LinkedHashMap<>();
-        long totalDurationMs = 0L;
-        for (SpanData span : spans) {
-            if (DbSpans.isSqlQuery(span)) {
-                count++;
-                totalDurationMs += span.durationMs();
-            } else if (DbSpans.isStoreCommand(span)) {
-                commandCounts.merge(SystemNames.displayNameOrNull(DbSpans.systemTag(span.tags())), 1, Integer::sum);
-            }
-        }
-        return new TraceSummary.QueryCounts(count, commandCounts, totalDurationMs);
     }
 
     /**
@@ -138,8 +121,6 @@ public class TraceTreeMapper {
         Set<String> asyncSpanIds = traceData.asyncSpanIds();
         boolean parentIsAsync = parentId != null && asyncSpanIds.contains(parentId);
         SpanNode subtreeRoot = buildSpanTree(subtreeRootData, childrenByParentId, content, asyncSpanIds, parentIsAsync);
-        SubtreeTotals totals = new SubtreeTotals();
-        accumulateSubtree(subtreeRoot, totals);
         return new TraceTree(
                 traceData.traceId(),
                 traceData.run(),
@@ -154,8 +135,8 @@ public class TraceTreeMapper {
                 null,
                 subtreeRoot,
                 List.of(),
-                totals.spanCount,
-                new TraceSummary.QueryCounts(totals.queryCount, totals.commandCounts, totals.queryDurationMs),
+                spanCount(subtreeRoot),
+                QueryCounting.ofSubtree(subtreeRoot),
                 new SubtreeView(subtreeRootSpanId, enclosed));
     }
 
@@ -171,25 +152,8 @@ public class TraceTreeMapper {
                 .collect(Collectors.groupingBy(SpanData::parentId, Collectors.toCollection(ArrayList::new)));
     }
 
-    private static void accumulateSubtree(SpanNode node, SubtreeTotals totals) {
-        totals.spanCount++;
-        if (DbSpans.isSqlQuery(node)) {
-            totals.queryCount++;
-            totals.queryDurationMs += node.durationMs();
-        } else if (DbSpans.isStoreCommand(node)) {
-            totals.commandCounts.merge(SystemNames.displayNameOrNull(DbSpans.systemTag(node.tags())), 1, Integer::sum);
-        }
-        for (SpanNode child : node.children()) {
-            accumulateSubtree(child, totals);
-        }
-    }
-
-    /** Mutable running totals for {@link #accumulateSubtree}, folded into the subtree's counts once complete. */
-    private static final class SubtreeTotals {
-        int spanCount;
-        int queryCount;
-        final Map<String, Integer> commandCounts = new LinkedHashMap<>();
-        long queryDurationMs;
+    private static int spanCount(SpanNode node) {
+        return 1 + node.children().stream().mapToInt(TraceTreeMapper::spanCount).sum();
     }
 
     /**
@@ -310,7 +274,8 @@ public class TraceTreeMapper {
                 asyncEntry,
                 callType,
                 content.callTarget(spanData, callType),
-                spanContents.label(spanData, callType));
+                spanContents.label(spanData, callType),
+                content.target(spanData, callType));
     }
 
     private static List<SpanEvent> mapEvents(SpanData spanData) {

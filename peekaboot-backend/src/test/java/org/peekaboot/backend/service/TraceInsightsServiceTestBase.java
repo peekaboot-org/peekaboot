@@ -16,6 +16,7 @@ import org.peekaboot.backend.mapper.trace.CallTargets;
 import org.peekaboot.backend.mapper.trace.SqlFormatter;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.testsupport.Spans;
 import org.peekaboot.backend.testsupport.TraceListings;
 import org.peekaboot.backend.testsupport.TraceStores;
@@ -73,13 +74,26 @@ abstract class TraceInsightsServiceTestBase {
 
     protected TraceInsightsService newService(
             TraceStore store, List<String> exclusions, List<String> applicationPackages) {
+        return newService(store, exclusions, applicationPackages, SystemCatalogues.NONE);
+    }
+
+    protected TraceInsightsService newService(TraceStore store, SystemCatalogues systemCatalogues) {
+        return newService(store, List.of(), List.of(), systemCatalogues);
+    }
+
+    private TraceInsightsService newService(
+            TraceStore store,
+            List<String> exclusions,
+            List<String> applicationPackages,
+            SystemCatalogues systemCatalogues) {
         return new TraceInsightsService(
                 store,
                 new MaskingEngine(),
                 SqlFormatter.NONE,
                 new PeekabootTracingProperties(),
                 new StackTraceRules(exclusions, applicationPackages),
-                CallTargets.NONE);
+                CallTargets.NONE,
+                systemCatalogues);
     }
 
     /** A service on the test's store that records every statement it lays out, in order. */
@@ -94,7 +108,8 @@ abstract class TraceInsightsServiceTestBase {
                 recording,
                 new PeekabootTracingProperties(),
                 new StackTraceRules(List.of(), List.of()),
-                CallTargets.NONE);
+                CallTargets.NONE,
+                SystemCatalogues.NONE);
     }
 
     /** A single SERVER root span of the given duration. */

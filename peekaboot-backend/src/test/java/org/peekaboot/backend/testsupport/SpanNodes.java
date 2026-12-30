@@ -46,6 +46,7 @@ public final class SpanNodes {
         private CallType callType = CallType.APP_CODE;
         private CallTarget call;
         private String label;
+        private String target;
 
         private Builder(String spanId) {
             this.spanId = spanId;
@@ -136,6 +137,11 @@ public final class SpanNodes {
             return this;
         }
 
+        public Builder target(String target) {
+            this.target = target;
+            return this;
+        }
+
         public SpanNode build() {
             return new SpanNode(
                     spanId,
@@ -155,7 +161,8 @@ public final class SpanNodes {
                     asyncEntry,
                     callType,
                     call,
-                    label != null ? label : name);
+                    label != null ? label : name,
+                    target);
         }
     }
 }

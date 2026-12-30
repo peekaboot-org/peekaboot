@@ -8,6 +8,7 @@ import org.peekaboot.backend.domain.trace.TraceResource;
 import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.service.RowSources.RowSource;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.store.TraceStore;
 
 /**
@@ -21,12 +22,15 @@ final class RowResources {
     private final TraceStore traceStore;
     private final TraceResources traceResources;
     private final TraceView view;
+    private final SystemCatalogues catalogues;
     private final Map<RowKey, TraceResource> summaries = new HashMap<>();
 
-    RowResources(TraceStore traceStore, TraceResources traceResources, TraceView view) {
+    RowResources(
+            TraceStore traceStore, TraceResources traceResources, TraceView view, SystemCatalogues systemCatalogues) {
         this.traceStore = traceStore;
         this.traceResources = traceResources;
         this.view = view;
+        this.catalogues = systemCatalogues.perRequest();
     }
 
     /**
@@ -47,7 +51,7 @@ final class RowResources {
     }
 
     private TraceResource map(RowSource row, TraceView rowView) {
-        return TraceReads.row(traceStore, traceResources, row.bundle(), row.subtreeRootSpanId(), rowView);
+        return TraceReads.row(traceStore, traceResources, row.bundle(), row.subtreeRootSpanId(), rowView, catalogues);
     }
 
     /**

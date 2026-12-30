@@ -825,11 +825,12 @@
         "type": "object",
         "description": "A span by its self time.",
         "additionalProperties": false,
-        "required": ["spanId", "name", "label", "selfMs"],
+        "required": ["spanId", "name", "label", "target", "selfMs"],
         "properties": {
           "spanId": {"type": "string"},
           "name": {"type": "string"},
           "label": {"type": "string", "description": "The span's `label`."},
+          "target": {"type": ["string", "null"], "description": "The span's `target`; `null` in a trace summary listed without `view=full`."},
           "selfMs": {"type": "integer", "format": "int64"}
         }
       },
@@ -998,7 +999,7 @@
         "additionalProperties": false,
         "required": [
           "spanId", "name", "kind", "startTime", "durationMs", "selfMs", "status", "children", "tags",
-          "events", "issues", "exception", "statement", "rowCount", "asyncEntry", "callType", "call", "label", "dataSource"
+          "events", "issues", "exception", "statement", "rowCount", "asyncEntry", "callType", "call", "label", "target", "dataSource"
         ],
         "properties": {
           "spanId": {"type": "string"},
@@ -1042,6 +1043,10 @@
           "label": {
             "type": "string",
             "description": "What a span row reads: the `name`, with an HTTP request's method in upper case and, on a request served, its route, and a data store command with its store, such as `get · Redis`."
+          },
+          "target": {
+            "type": ["string", "null"],
+            "description": "The name of the system the span called, as the Systems tab names it, such as `orders-db`, `Redis` or `profile-service`, and never a path; `null` where the span called no system, and in every span of a trace listed without `view=full`. A JDBC `connection` span names its data source too."
           },
           "dataSource": {"type": ["string", "null"], "description": "The data source of a JDBC `connection` span; `null` on any other span."}
         }

@@ -33,6 +33,7 @@ import org.peekaboot.backend.domain.trace.TraceResource;
 import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.event.SpanData;
@@ -53,7 +54,12 @@ class TraceResourcesTest {
     private static final StackTraceRules NO_FOLDING = new StackTraceRules(List.of(), List.of());
 
     private final TraceResources resources = new TraceResources(
-            MASKING_ENGINE, SqlFormatter.NONE, new PeekabootTracingProperties(), NO_FOLDING, CallTargets.NONE);
+            MASKING_ENGINE,
+            SqlFormatter.NONE,
+            new PeekabootTracingProperties(),
+            NO_FOLDING,
+            CallTargets.NONE,
+            SystemCatalogues.NONE);
 
     private InMemoryTraceStore store = TraceStores.withDefaults();
 
@@ -80,7 +86,8 @@ class TraceResourcesTest {
                 },
                 new PeekabootTracingProperties(),
                 NO_FOLDING,
-                CallTargets.NONE);
+                CallTargets.NONE,
+                SystemCatalogues.NONE);
     }
 
     /**

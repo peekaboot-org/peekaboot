@@ -9,6 +9,7 @@ import org.peekaboot.backend.domain.trace.TraceResource;
 import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.stacktrace.StackTraceRules;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.tracing.config.PeekabootTracingProperties;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceDataBundle;
@@ -22,21 +23,24 @@ public final class TraceResources {
 
     private final TraceRequests traceRequests;
     private final TraceRows traceRows;
+    private final SystemCatalogues systemCatalogues;
 
     public TraceResources(
             MaskingEngine maskingEngine,
             SqlFormatter sqlFormatter,
             PeekabootTracingProperties tracingProperties,
             StackTraceRules stackTraceRules,
-            CallTargets callTargets) {
+            CallTargets callTargets,
+            SystemCatalogues systemCatalogues) {
+        this.systemCatalogues = systemCatalogues;
         this.traceRequests = new TraceRequests(maskingEngine);
         WireStackTraces stackTraces = new WireStackTraces(maskingEngine, stackTraceRules);
         this.traceRows = new TraceRows(
-                new TraceTreeMapper(maskingEngine, sqlFormatter, traceRequests, callTargets),
+                new TraceTreeMapper(maskingEngine, sqlFormatter, traceRequests, callTargets, systemCatalogues),
                 new IssueDetector(tracingProperties),
                 new TraceLogMapper(maskingEngine, stackTraces),
                 new TraceSummaries(tracingProperties),
-                new TraceDetails(new HttpExchangeMapper(maskingEngine)),
+                new TraceDetails(maskingEngine),
                 stackTraces);
     }
 
@@ -64,6 +68,12 @@ public final class TraceResources {
      * whose entry span was evicted since the listing maps as the whole trace.
      */
     public TraceResource row(TraceDataBundle bundle, @Nullable String subtreeRootSpanId, TraceView view) {
-        return traceRows.of(bundle, subtreeRootSpanId, view);
+        return row(bundle, subtreeRootSpanId, view, systemCatalogues.perRequest());
+    }
+
+    /** As {@link #row(TraceDataBundle, String, TraceView)}, for a listing whose rows share {@code catalogues}. */
+    public TraceResource row(
+            TraceDataBundle bundle, @Nullable String subtreeRootSpanId, TraceView view, SystemCatalogues catalogues) {
+        return traceRows.of(bundle, subtreeRootSpanId, view, catalogues);
     }
 }

@@ -6,10 +6,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.analysis.CallTypes;
+import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TraceData;
@@ -33,6 +33,7 @@ public final class SystemCatalogues {
     private final SpanSystems spans;
     private final Supplier<Map<SystemKey, SystemDetails>> seenThisRun;
     private final Supplier<@Nullable TraceStore> store;
+    private final @Nullable Map<RunKey, SystemCatalogue> rememberedForRequest;
 
     /**
      * @param seenThisRun the systems this run's spans have named so far
@@ -43,10 +44,20 @@ public final class SystemCatalogues {
             SpanSystems spans,
             Supplier<Map<SystemKey, SystemDetails>> seenThisRun,
             Supplier<@Nullable TraceStore> store) {
+        this(declared, spans, seenThisRun, store, null);
+    }
+
+    private SystemCatalogues(
+            DeclaredSystems declared,
+            SpanSystems spans,
+            Supplier<Map<SystemKey, SystemDetails>> seenThisRun,
+            Supplier<@Nullable TraceStore> store,
+            @Nullable Map<RunKey, SystemCatalogue> rememberedForRequest) {
         this.declared = declared;
         this.spans = spans;
         this.seenThisRun = seenThisRun;
         this.store = store;
+        this.rememberedForRequest = rememberedForRequest;
     }
 
     public SystemCatalogue current() {
@@ -74,44 +85,44 @@ public final class SystemCatalogues {
         return runEnded ? SystemConfiguration.NONE : declared.current();
     }
 
-    /** A view for one request, which builds each run's catalogue once. Not thread-safe. */
-    public PerRequest perRequest() {
-        return new PerRequest();
+    /** The system {@code span} called, classified as the live counters and the stored counts classify it. */
+    public @Nullable SystemCall systemCalledBy(SpanData span, CallType type, SystemConfiguration configuration) {
+        return spans.of(span, type, configuration);
     }
+
+    /** A view for one request, which builds each run's catalogue once. Not thread-safe. */
+    public SystemCatalogues perRequest() {
+        return new SystemCatalogues(declared, spans, seenThisRun, store, new HashMap<>());
+    }
+
+    /**
+     * The running app's catalogue unless {@code ended}, else the one of the ended run that began at {@code run}.
+     * Built afresh by each call, except in a {@link #perRequest} view, which builds each one once.
+     */
+    public SystemCatalogue forRun(@Nullable Instant run, boolean ended) {
+        if (rememberedForRequest == null) {
+            return ended ? endedRun(run) : current();
+        }
+        return rememberedForRequest.computeIfAbsent(
+                new RunKey(ended, ended ? run : null), key -> ended ? endedRun(run) : current());
+    }
+
+    private SystemCatalogue endedRun(@Nullable Instant run) {
+        TraceStore traces = store.get();
+        if (traces == null) {
+            return SystemCatalogue.of(List.of(), Map.of());
+        }
+        return ofEndedRun(traces.storedTraces().stream()
+                .filter(TraceDataBundle::runEnded)
+                .filter(bundle -> Objects.equals(bundle.runStart(), run))
+                .map(TraceDataBundle::snapshot)
+                .toList());
+    }
+
+    private record RunKey(boolean ended, @Nullable Instant run) {}
 
     private static boolean startsAsyncSubtree(SpanData span, TraceData trace) {
         return trace.asyncSpanIds().contains(span.spanId())
                 && !trace.asyncSpanIds().contains(span.parentId());
-    }
-
-    public final class PerRequest {
-
-        private @Nullable SystemCatalogue current;
-        private final Map<Optional<Instant>, SystemCatalogue> ended = new HashMap<>();
-
-        private PerRequest() {}
-
-        /** The running app's catalogue unless {@code ended}, else the one of the ended run that began at {@code run}. */
-        public SystemCatalogue forRun(@Nullable Instant run, boolean ended) {
-            if (!ended) {
-                if (current == null) {
-                    current = current();
-                }
-                return current;
-            }
-            return this.ended.computeIfAbsent(Optional.ofNullable(run), key -> endedRun(run));
-        }
-
-        private SystemCatalogue endedRun(@Nullable Instant run) {
-            TraceStore traces = store.get();
-            if (traces == null) {
-                return SystemCatalogue.of(List.of(), Map.of());
-            }
-            return ofEndedRun(traces.storedTraces().stream()
-                    .filter(TraceDataBundle::runEnded)
-                    .filter(bundle -> Objects.equals(bundle.runStart(), run))
-                    .map(TraceDataBundle::snapshot)
-                    .toList());
-        }
     }
 }
