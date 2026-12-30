@@ -8,9 +8,11 @@ import java.time.Duration;
 import java.util.List;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.systems.CatalogueEntry;
 import org.peekaboot.backend.systems.DeclaredSystem;
 import org.peekaboot.backend.systems.DeclaredSystems;
 import org.peekaboot.backend.systems.DeclaredSystemsReader;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.systems.SystemKey;
 import org.peekaboot.backend.systems.config.RedisSystems;
 import org.springframework.boot.SpringApplication;
@@ -62,6 +64,19 @@ class SystemsAutoConfigurationTest {
         public ConnectionString getConnectionString() {
             return new ConnectionString("mongodb://app:s3cret@db1:27017,db2:27018/shop");
         }
+    }
+
+    @Test
+    void theCatalogueListsWhatTheAppDeclares() {
+        contextRunner
+                .withBean("orders", DataSource.class, () -> pool("orders-db", "sales"))
+                .run(context -> {
+                    context.getBean(DeclaredSystems.class).markReady();
+
+                    assertThat(context.getBean(SystemCatalogues.class).current().entries())
+                            .extracting(CatalogueEntry::name)
+                            .containsExactly("orders-db");
+                });
     }
 
     @Test

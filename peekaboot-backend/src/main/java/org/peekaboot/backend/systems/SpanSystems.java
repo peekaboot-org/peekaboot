@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.analysis.DbSpans;
 import org.peekaboot.backend.analysis.RootActionTypes;
@@ -28,9 +27,6 @@ import org.peekaboot.backend.tracing.tags.HttpSpanTags;
  * target a served span shows, so the three agree. Every value is read from the span's tags masked as they are served.
  */
 public final class SpanSystems {
-
-    private static final Pattern UUID_SHAPE =
-            Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
     private static final String MESSAGING_SYSTEM = "messaging.system";
     private static final String PEER_SERVICE = "peer.service";
@@ -104,11 +100,11 @@ public final class SpanSystems {
     /** The database's name; Boot's generated H2 name is a UUID and says nothing. */
     private static @Nullable String databaseOf(MaskedSpanTags masked) {
         String namespace = masked.first(CallTargetTags.DATABASE_NAMESPACE);
-        if (namespace != null) {
+        if (namespace != null && !DbSpans.isGeneratedDatabaseName(namespace)) {
             return namespace;
         }
         String named = masked.first(DATA_SOURCE_NAME_TAG);
-        return named == null || UUID_SHAPE.matcher(named).matches() ? null : named;
+        return named == null || DbSpans.isGeneratedDatabaseName(named) ? null : named;
     }
 
     private static SystemCall dataStore(

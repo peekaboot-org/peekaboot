@@ -25,6 +25,25 @@ public record SystemDetails(
         return new SystemDetails(null, null, null, List.of(), null, null, null, null, null, List.of());
     }
 
+    /** Each field of this, and where this has none, the field of {@code other}. */
+    public SystemDetails orElse(SystemDetails other) {
+        return new SystemDetails(
+                present(product, other.product),
+                present(database, other.database),
+                present(schema, other.schema),
+                hosts.isEmpty() ? other.hosts : hosts,
+                present(baseUrl, other.baseUrl),
+                present(configKey, other.configKey),
+                present(bean, other.bean),
+                present(pool, other.pool),
+                present(clusterId, other.clusterId),
+                bootstrapServers.isEmpty() ? other.bootstrapServers : bootstrapServers);
+    }
+
+    private static @Nullable String present(@Nullable String mine, @Nullable String other) {
+        return mine != null ? mine : other;
+    }
+
     public SystemDetails withProduct(@Nullable String product) {
         return new SystemDetails(
                 product, database, schema, hosts, baseUrl, configKey, bean, pool, clusterId, bootstrapServers);

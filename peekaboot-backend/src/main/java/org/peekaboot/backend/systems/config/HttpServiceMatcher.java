@@ -54,6 +54,15 @@ public final class HttpServiceMatcher {
                 .orElse(null);
     }
 
+    /** {@code host}, or {@code host:port} where the port is not the scheme's default; null where the URL names no host. */
+    public static @Nullable String hostLabel(String maskedUrl) {
+        return HttpUrl.parse(maskedUrl)
+                .map(url -> url.port() == ("https".equals(url.scheme()) ? 443 : 80)
+                        ? url.host().toLowerCase(Locale.ROOT)
+                        : url.host().toLowerCase(Locale.ROOT) + ":" + url.port())
+                .orElse(null);
+    }
+
     /**
      * The last segment of the key that is left after dropping trailing {@code url}-like segments and a leading
      * {@code app}, kebab-cased. The whole key where nothing is left.

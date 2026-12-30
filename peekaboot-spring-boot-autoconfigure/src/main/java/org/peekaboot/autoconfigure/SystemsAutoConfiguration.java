@@ -1,6 +1,7 @@
 package org.peekaboot.autoconfigure;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
@@ -11,10 +12,13 @@ import org.peekaboot.backend.lifecycle.ContextEvents;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.systems.DeclaredSystems;
 import org.peekaboot.backend.systems.DeclaredSystemsReader;
+import org.peekaboot.backend.systems.SpanSystems;
+import org.peekaboot.backend.systems.SystemCatalogues;
 import org.peekaboot.backend.systems.config.HttpServiceKeys;
 import org.peekaboot.backend.systems.config.MailSystems;
 import org.peekaboot.backend.systems.config.RedisSystems;
 import org.peekaboot.backend.systems.config.SqlSystems;
+import org.peekaboot.backend.tracing.store.TraceStore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -56,6 +60,20 @@ public class SystemsAutoConfiguration {
                         .flatMap(systems -> systems.factories().stream())
                         .toList(),
                 () -> PeekabootAutoConfiguration.redisConnectionFactories(beanFactory));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public SpanSystems peekabootSpanSystems(MaskingEngine maskingEngine) {
+        return new SpanSystems(maskingEngine);
+    }
+
+    /** The seen systems stay empty until the live counters feed them. */
+    @Bean
+    @ConditionalOnMissingBean
+    public SystemCatalogues peekabootSystemCatalogues(
+            DeclaredSystems declaredSystems, SpanSystems spanSystems, ObjectProvider<TraceStore> traceStore) {
+        return new SystemCatalogues(declaredSystems, spanSystems, Map::of, traceStore::getIfAvailable);
     }
 
     /** Only the app's own context counts: a child context's ready event reaches this one too. */

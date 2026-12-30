@@ -18,6 +18,15 @@ public final class HostPorts {
         return format(host.hostname(), host.port());
     }
 
+    /** The host of a {@code host:port} as {@link #format} writes it, without the port. */
+    public static String hostOf(String hostPort) {
+        if (hostPort.startsWith("[")) {
+            return hostPort.substring(0, hostPort.indexOf(']') + 1);
+        }
+        int colon = hostPort.indexOf(':');
+        return colon < 0 ? hostPort : hostPort.substring(0, colon);
+    }
+
     /** A port that is no positive number (H2 says {@code -1}) is none. */
     public static @Nullable Integer positivePort(@Nullable String port) {
         if (port == null) {

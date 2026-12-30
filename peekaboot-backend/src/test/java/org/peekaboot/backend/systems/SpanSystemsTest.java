@@ -103,6 +103,19 @@ class SpanSystemsTest {
     }
 
     @Test
+    void aGeneratedDatabaseNamespaceNamesNoDatabase() {
+        SystemCall call = call(
+                span(
+                        "select",
+                        Span.Kind.CLIENT,
+                        statement(Map.of("db.namespace", "2f0d6a3c-8b1e-4c57-9a4e-6d1b0c7e5f21"))),
+                SystemConfiguration.NONE);
+
+        assertThat(call.key()).isEqualTo(SystemKey.sqlProduct("mysql"));
+        assertThat(call.seen().database()).isNull();
+    }
+
+    @Test
     void aStatementOnANamedPoolBelongsToThatPool() {
         SystemCall call = call(
                 span("select", Span.Kind.CLIENT, statement(Map.of("jdbc.datasource.pool", "orders-db"))),

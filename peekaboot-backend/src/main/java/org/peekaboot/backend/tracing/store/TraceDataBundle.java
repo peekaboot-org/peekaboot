@@ -1,6 +1,7 @@
 package org.peekaboot.backend.tracing.store;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -341,6 +342,16 @@ public class TraceDataBundle {
             asyncMembership.restoreEvicted(new Window(remnant.evictedSyncStart(), remnant.evictedSyncEnd()));
             asyncMembership.restoreMembers(remnant.asyncSpanIds());
         }
+    }
+
+    /** The start of the run the trace belongs to, null while that run has not reported ready. */
+    public @Nullable Instant runStart() {
+        return run.startedAt();
+    }
+
+    /** A later run has begun since this trace was first stored. */
+    public boolean runEnded() {
+        return run.ended();
     }
 
     public void setRequest(RequestCompletedEvent request) {
