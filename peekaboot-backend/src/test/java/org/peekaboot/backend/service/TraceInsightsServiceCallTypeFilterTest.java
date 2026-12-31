@@ -17,6 +17,7 @@ import org.peekaboot.backend.domain.trace.BucketCounts;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.TraceListResponse;
 import org.peekaboot.backend.problem.ApiProblemException;
+import org.peekaboot.backend.testsupport.ConnectedSystems;
 import org.peekaboot.backend.testsupport.TraceListings;
 
 /** The {@code callType} filter of {@link TraceInsightsService#listTraces}: a row matches when a span of it has one of the types. */
@@ -51,6 +52,20 @@ class TraceInsightsServiceCallTypeFilterTest extends TraceInsightsServiceTestBas
         assertThat(service.listTraces(listing().rootActionType("*").callType("").build())
                         .filteredBucketCounts())
                 .isNull();
+    }
+
+    @Test
+    void systemCombinesWithCallTypeByAnd() {
+        service = newService(store, ConnectedSystems.declaring(store));
+        addRequestWithQuery("sql-orders", "SELECT 1", "orders-db");
+        addRequestWithQuery("sql-other", "SELECT 1", "other-db");
+        addRequestWithRedisCommand("redis");
+
+        assertThat(listedIds(listing().system("orders-db").callType("sql"))).containsExactly("sql-orders");
+        assertThat(listedIds(listing().system("orders-db").callType("data_store")))
+                .isEmpty();
+        assertThat(listedIds(listing().system("orders-db").callType("sql,data_store")))
+                .containsExactly("sql-orders");
     }
 
     @Test
@@ -138,6 +153,10 @@ class TraceInsightsServiceCallTypeFilterTest extends TraceInsightsServiceTestBas
     }
 
     private void addRequestWithQuery(String traceId, String sql) {
+        addRequestWithQuery(traceId, sql, "orders-db");
+    }
+
+    private void addRequestWithQuery(String traceId, String sql, String pool) {
         addRequest(traceId, 200);
         store.addSpan(span("db-" + traceId)
                 .in(traceId)
@@ -146,6 +165,7 @@ class TraceInsightsServiceCallTypeFilterTest extends TraceInsightsServiceTestBas
                 .kind(Span.Kind.CLIENT)
                 .at(1, 2)
                 .tags(Map.of("db.system", "postgresql", "db.statement", sql))
+                .tag("jdbc.datasource.pool", pool)
                 .build());
     }
 

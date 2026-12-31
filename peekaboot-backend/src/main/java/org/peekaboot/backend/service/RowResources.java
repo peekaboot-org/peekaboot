@@ -2,6 +2,7 @@ package org.peekaboot.backend.service;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.domain.api.TraceView;
 import org.peekaboot.backend.domain.trace.TraceResource;
@@ -9,6 +10,9 @@ import org.peekaboot.backend.domain.trace.TraceSummary;
 import org.peekaboot.backend.mapper.trace.TraceResources;
 import org.peekaboot.backend.service.RowSources.RowSource;
 import org.peekaboot.backend.systems.SystemCatalogues;
+import org.peekaboot.backend.systems.SystemKey;
+import org.peekaboot.backend.systems.traffic.RowCalls;
+import org.peekaboot.backend.tracing.store.TraceDataBundle;
 import org.peekaboot.backend.tracing.store.TraceStore;
 
 /**
@@ -24,6 +28,7 @@ final class RowResources {
     private final TraceView view;
     private final SystemCatalogues catalogues;
     private final Map<RowKey, TraceResource> summaries = new HashMap<>();
+    private final Map<RowKey, RowCalls> calls = new HashMap<>();
 
     RowResources(
             TraceStore traceStore, TraceResources traceResources, TraceView view, SystemCatalogues systemCatalogues) {
@@ -65,6 +70,27 @@ final class RowResources {
         }
         TraceSummary.Request request = traceResources.requestOf(row.rootSpan());
         return request == null ? null : request.path();
+    }
+
+    /**
+     * Whether the row holds a counted call to the system the row's own run names {@code name}, a failed one where
+     * {@code failedOnly}. A name the run does not know is held by no row.
+     */
+    boolean callsSystem(RowSource row, String name, boolean failedOnly) {
+        TraceDataBundle bundle = row.bundle();
+        Optional<SystemKey> system =
+                catalogues.forRun(bundle.runStart(), bundle.runEnded()).keyNamed(name);
+        return system.isPresent() && callsWithin(row).calls(system.get(), failedOnly);
+    }
+
+    private RowCalls callsWithin(RowSource row) {
+        return calls.computeIfAbsent(
+                new RowKey(row.bundle().traceId(), row.subtreeRootSpanId()),
+                key -> RowCalls.within(
+                        row.bundle(),
+                        row.subtreeRootSpanId(),
+                        catalogues.configurationFor(row.bundle().runEnded()),
+                        catalogues.spanSystems()));
     }
 
     private record RowKey(String traceId, @Nullable String subtreeRootSpanId) {}

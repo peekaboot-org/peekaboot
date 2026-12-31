@@ -3,6 +3,7 @@ package org.peekaboot.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.peekaboot.backend.testsupport.Logs.log;
+import static org.peekaboot.backend.testsupport.Spans.asyncTask;
 import static org.peekaboot.backend.testsupport.Spans.jdbcConnection;
 import static org.peekaboot.backend.testsupport.Spans.span;
 import static org.peekaboot.backend.testsupport.TraceListings.listing;
@@ -18,10 +19,21 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.peekaboot.backend.domain.trace.BucketCounts;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.domain.trace.TraceListResponse;
+import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.problem.ApiProblemException;
+import org.peekaboot.backend.systems.SpanSystems;
+import org.peekaboot.backend.systems.SystemCatalogues;
+import org.peekaboot.backend.systems.SystemDetails;
+import org.peekaboot.backend.systems.SystemKey;
+import org.peekaboot.backend.systems.traffic.StoredTraffic;
+import org.peekaboot.backend.systems.traffic.StoredTraffic.StoredNumbers;
+import org.peekaboot.backend.systems.traffic.TrafficKey;
+import org.peekaboot.backend.testsupport.ConnectedSystems;
+import org.peekaboot.backend.testsupport.Spans;
 import org.peekaboot.backend.testsupport.TraceListings;
 import org.peekaboot.backend.testsupport.TraceStores;
 import org.peekaboot.backend.tracing.store.InMemoryTraceStore;
+import org.peekaboot.backend.tracing.tags.AsyncTaskMarker;
 
 /** The filters of {@link TraceInsightsService#listTraces} and the counts they narrow. */
 class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
@@ -577,6 +589,216 @@ class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
             case "until" -> listing().until(value);
             default -> throw new IllegalArgumentException("No listing filter named " + parameter);
         };
+    }
+
+    @Test
+    void systemListsTracesHoldingACallToIt() {
+        useDeclaredSystems();
+        addRequestCalling("calls", "orders-db", false);
+        addRequest("quiet", 200);
+
+        assertThat(listedIds(listing().system("orders-db"))).containsExactly("calls");
+        assertThat(listedIds(listing().system("ORDERS-DB"))).containsExactly("calls");
+    }
+
+    /** A connection is only a reference to the pool (R4), so a trace that acquired one and ran no statement is not listed. */
+    @Test
+    void systemIgnoresAConnectionWithoutStatement() {
+        useDeclaredSystems();
+        addRequest("connected", 200);
+        store.addSpan(jdbcConnection("conn")
+                .in("connected")
+                .parent("span-connected")
+                .tag("jdbc.datasource.pool", "orders-db")
+                .build());
+
+        assertThat(listedIds(listing().system("orders-db"))).isEmpty();
+    }
+
+    @Test
+    void failedSystemListsOnlyTracesWithAFailedCall() {
+        useDeclaredSystems();
+        addRequestCalling("ok", "orders-db", false);
+        addRequestCalling("failed", "orders-db", true);
+
+        assertThat(listedIds(listing().failedSystem("orders-db"))).containsExactly("failed");
+        assertThat(listedIds(listing().system("orders-db"))).containsExactly("failed", "ok");
+    }
+
+    @Test
+    void systemAndFailedSystemBothHold() {
+        useDeclaredSystems();
+        addRequestCalling("ok", "orders-db", false);
+        addRequestCalling("failed", "orders-db", true);
+
+        assertThat(listedIds(listing().system("orders-db").failedSystem("profile-service")))
+                .isEmpty();
+        assertThat(listedIds(listing().system("orders-db").failedSystem("orders-db")))
+                .containsExactly("failed");
+    }
+
+    /** A name can leave the catalogue between the link and the click, so it lists nothing instead of failing. */
+    @Test
+    void anUnknownSystemListsNothing() {
+        useDeclaredSystems();
+        addRequestCalling("calls", "orders-db", false);
+
+        assertThat(listedIds(listing().system("gone"))).isEmpty();
+        assertThat(listedIds(listing().failedSystem("gone"))).isEmpty();
+    }
+
+    @Test
+    void withoutACatalogueNoSystemIsKnown() {
+        addRequestCalling("calls", "orders-db", false);
+
+        assertThat(listedIds(listing().system("orders-db"))).isEmpty();
+    }
+
+    @Test
+    void runListsOnlyThatRunsTraces() {
+        Instant earlier = Instant.parse("2026-12-30T08:00:00Z");
+        Instant later = Instant.parse("2026-12-30T09:00:00Z");
+        store.beginRun(earlier);
+        addRequest("early", 200);
+        store.beginRun(later);
+        addRequest("late", 200);
+
+        assertThat(listedIds(listing().run("2026-12-30T08:00:00Z"))).containsExactly("early");
+        assertThat(listedIds(listing().run("2026-12-30T09:00:00Z"))).containsExactly("late");
+        assertThat(listedIds(listing().run("2026-12-30T07:00:00Z"))).isEmpty();
+    }
+
+    @Test
+    void aMalformedRunIsRefused() {
+        assertThatThrownBy(() -> service.listTraces(listing().run("yesterday").build()))
+                .isInstanceOfSatisfying(ApiProblemException.class, e -> {
+                    assertThat(e.problem().parameter()).isEqualTo("run");
+                    assertThat(e.problem().detail()).contains("ISO-8601 instant", "'yesterday'");
+                });
+    }
+
+    /** The ended run's configuration is gone, so its origin keeps the address while the same call now has a name. */
+    @Test
+    void anEndedRunsRowsAreJudgedByThatRunsNames() {
+        useDeclaredSystems();
+        store.beginRun(Instant.parse("2026-12-30T08:00:00Z"));
+        addRequestCallingProfileService("restored");
+        store.beginRun(Instant.parse("2026-12-30T09:00:00Z"));
+        addRequestCallingProfileService("current");
+
+        assertThat(listedIds(listing().system("127.0.0.1:18093"))).containsExactly("restored");
+        assertThat(listedIds(listing().system("profile-service"))).containsExactly("current");
+    }
+
+    /**
+     * The Systems tab counts a link's rows with the same pass, so every kind of row it counts is listed:
+     * a call inside an async task lists as the request and as the task, and a sent message and a consumed one
+     * are each listed under the broker.
+     */
+    @Test
+    void storedCountsEqualTheRowsTheirLinksList() {
+        SystemKey cluster = SystemKey.kafkaCluster("abc");
+        SystemCatalogues catalogues = ConnectedSystems.declaring(store, Map.of(cluster, SystemDetails.empty()));
+        service = newService(store, catalogues);
+        String broker = catalogues.current().nameOf(cluster);
+        addRequestCalling("plain", "orders-db", false);
+        addRequestCalling("failed", "orders-db", true);
+        addRequest("tasked", 200);
+        store.addSpan(asyncTask("task")
+                .in("tasked")
+                .parent("span-tasked")
+                .tag(AsyncTaskMarker.THREAD_TAG_KEY, "task")
+                .at(5, 100)
+                .build());
+        store.addSpan(
+                statement("async-statement", "orders-db", "task").in("tasked").build());
+        addRequestCalling("mixed", "orders-db", false);
+        store.addSpan(asyncTask("quiet-task")
+                .in("mixed")
+                .parent("span-mixed")
+                .tag(AsyncTaskMarker.THREAD_TAG_KEY, "quiet-task")
+                .at(5, 100)
+                .build());
+        addRequest("sent", 200);
+        store.addSpan(
+                kafka("send", Span.Kind.PRODUCER).in("sent").parent("span-sent").build());
+        store.addSpan(kafka("receive", Span.Kind.CONSUMER).in("received").build());
+
+        StoredTraffic counted = StoredTraffic.of(
+                store.storedTraces(), catalogues.configurationFor(false), new SpanSystems(new MaskingEngine()));
+
+        StoredNumbers orders = counted.numbers().get(new TrafficKey.Outgoing(ConnectedSystems.ORDERS));
+        assertThat(orders.traces()).isEqualTo(5).isEqualTo(rowsListed(listing().system("orders-db")));
+        assertThat(rowsListed(listing().failedSystem("orders-db"))).isEqualTo(1);
+        StoredNumbers sent = counted.numbers().get(new TrafficKey.Outgoing(cluster));
+        assertThat(sent.traces()).isEqualTo(2).isEqualTo(rowsListed(listing().system(broker)));
+        StoredNumbers consumed = counted.numbers().get(new TrafficKey.Consumed(cluster));
+        assertThat(consumed.traces())
+                .isEqualTo(1)
+                .isEqualTo(rowsListed(listing().system(broker).rootActionType("message_consumer")));
+    }
+
+    /** The task's row holds the task's spans alone, so a call the request made itself is not the task's. */
+    @Test
+    void anAsyncRowIsListedOnlyForTheCallsOfItsOwnSubtree() {
+        useDeclaredSystems();
+        addRequestCalling("tasked", "orders-db", false);
+        store.addSpan(asyncTask("task")
+                .in("tasked")
+                .parent("span-tasked")
+                .tag(AsyncTaskMarker.THREAD_TAG_KEY, "task")
+                .at(5, 100)
+                .build());
+
+        assertThat(rowsListed(listing().system("orders-db").rootActionType("async_task")))
+                .isZero();
+        assertThat(rowsListed(listing().system("orders-db").rootActionType("http_request")))
+                .isEqualTo(1);
+    }
+
+    private int rowsListed(TraceListings.Builder listing) {
+        return service.listTraces(listing.limit(100).build()).traces().size();
+    }
+
+    private static Spans.SpanBuilder kafka(String spanId, Span.Kind kind) {
+        return span(spanId)
+                .kind(kind)
+                .at(1, 4)
+                .tag("messaging.system", "kafka")
+                .tag("peer.service", "Apache Kafka: abc");
+    }
+
+    private void useDeclaredSystems() {
+        service = newService(store, ConnectedSystems.declaring(store));
+    }
+
+    private void addRequestCalling(String traceId, String pool, boolean failed) {
+        addRequest(traceId, 200);
+        Spans.SpanBuilder statement =
+                statement("db-" + traceId, pool, "span-" + traceId).in(traceId);
+        if (failed) {
+            statement.exception("java.sql.SQLException", "deadlock");
+        }
+        store.addSpan(statement.build());
+    }
+
+    private static Spans.SpanBuilder statement(String spanId, String pool, String parentId) {
+        return span(spanId)
+                .parent(parentId)
+                .kind(Span.Kind.CLIENT)
+                .at(1, 10)
+                .tag("db.query.text", "select 1")
+                .tag("jdbc.datasource.pool", pool);
+    }
+
+    private void addRequestCallingProfileService(String traceId) {
+        addRequest(traceId, 200);
+        store.addSpan(span("call-" + traceId)
+                .in(traceId)
+                .parent("span-" + traceId)
+                .kind(Span.Kind.CLIENT)
+                .tag("http.url", "http://127.0.0.1:18093/profiles/7")
+                .build());
     }
 
     private void addScheduledJobTrace(String traceId, long durationMs) {

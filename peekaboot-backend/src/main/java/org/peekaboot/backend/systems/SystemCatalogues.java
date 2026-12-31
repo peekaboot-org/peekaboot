@@ -85,6 +85,11 @@ public final class SystemCatalogues {
         return runEnded ? SystemConfiguration.NONE : declared.current();
     }
 
+    /** The classification behind every count, for a count that judges spans itself. */
+    public SpanSystems spanSystems() {
+        return spans;
+    }
+
     /** The system {@code span} called, classified as the live counters and the stored counts classify it. */
     public @Nullable SystemCall systemCalledBy(SpanData span, CallType type, SystemConfiguration configuration) {
         return spans.of(span, type, configuration);

@@ -14,11 +14,12 @@
   second, and `ToolbarDataProvider` takes `boolean sqlStudio` as its last. `Features` gains
   `health` and `sqlStudio` after `lifecycle`, `LogSearchParameters` gains `traced` after
   `traceId`, `SqlStatement` gains `incomplete` as its last component, `TraceTree` gains `truncated`
-  after `interrupted`, `TraceListParameters` gains `callType` after `rootActionType`, and
-  `HealthReport.Component` and `HealthResponse.ComponentDescriptor` each gain `timedOut` after
-  `durationMs`. An application that creates any of these itself must change
-  its call and pass the starter's beans. One that declares its own `HealthReportService` must pass
-  the context's `HealthCallHistory` bean, or the history endpoints and the Health tab stay empty.
+  after `interrupted`, `TraceListParameters` gains `callType` after `rootActionType`, then
+  `system`, `failedSystem` and `run`, and `HealthReport.Component` and
+  `HealthResponse.ComponentDescriptor` each gain `timedOut` after `durationMs`. An application
+  that creates any of these itself must change its call and pass the starter's beans. One that
+  declares its own `HealthReportService` must pass the context's `HealthCallHistory` bean, or the
+  history endpoints and the Health tab stay empty.
   For `sqlStudio`, pass `true` where the application serves SQL Studio.
 - **`DataSourceConnection` takes `poolName`, and `DataSourceConnections` a pool-name function.**
   `DataSourceConnection` gains `poolName` after `dataSource`, and `DataSourceConnections` takes the
@@ -106,6 +107,12 @@
   no IP address is dropped. A trace's `request` carries them as `peerAddress` and `forwardedFor`.
   A change to the masking list never reveals an address recorded under the old one. A caller whose
   address is not recorded counts as an external client.
+- **The trace list filters by system and run.** `GET /peekaboot/api/traces` takes `system`, the name
+  of a system as the Systems tab gives it, and lists the traces holding a call to it, a sent or
+  received message included. `failedSystem` lists the traces holding a failed call to it. `run` lists
+  the traces of one run, as `TraceSummary.run` names it. The name is read in the catalogue of the
+  trace's own run, a name no run knows lists nothing, and each filter combines with every other by
+  AND. A malformed `run` is refused with a 400.
 - **A span names the system it called.** `target` on a span in `/peekaboot/api/traces/{id}` is the
   name the Systems tab gives the system, such as `orders-db`, `Redis` or `profile-service`, and
   never a path. A JDBC `connection` span names its data source. `target` is `null` on a span that

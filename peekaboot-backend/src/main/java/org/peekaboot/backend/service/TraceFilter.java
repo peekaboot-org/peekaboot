@@ -1,5 +1,6 @@
 package org.peekaboot.backend.service;
 
+import java.time.Instant;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Locale;
@@ -35,6 +36,9 @@ import org.peekaboot.backend.tracing.tags.HttpSpanTags;
  * @param actionTypes the root action types listed; a request naming none gets every type but
  *     {@code MAINTENANCE}, and {@code *} every type, the empty set here
  * @param callTypes the call types a row must hold a span of, any one of them; none lists every row
+ * @param system the name of a system the row holds a counted call to, in either direction
+ * @param failedSystem the name of a system the row holds a failed counted call to
+ * @param run the start of the run the row's trace belongs to
  * @param rootOperation part of the row's root span name or of a scheduled job's target, in any case
  * @param route the matched route pattern, exactly
  * @param pathPrefix the start of the request path as the row's summary serves it, after masking
@@ -46,6 +50,9 @@ import org.peekaboot.backend.tracing.tags.HttpSpanTags;
 record TraceFilter(
         Set<RootActionType> actionTypes,
         Set<CallType> callTypes,
+        @Nullable String system,
+        @Nullable String failedSystem,
+        @Nullable Instant run,
         @Nullable String rootOperation,
         @Nullable String route,
         @Nullable String pathPrefix,
@@ -78,6 +85,9 @@ record TraceFilter(
         return new TraceFilter(
                 actionTypesOf(parameters.rootActionType()),
                 callTypesOf(parameters.callType()),
+                RequestParameters.text(parameters.system()),
+                RequestParameters.text(parameters.failedSystem()),
+                RequestParameters.instant("run", parameters.run()),
                 RequestParameters.text(parameters.rootOperation()),
                 RequestParameters.routePattern("route", parameters.route()),
                 RequestParameters.text(parameters.path()),
@@ -124,23 +134,38 @@ record TraceFilter(
         return !actionTypes.isEmpty()
                 || !callTypes.isEmpty()
                 || !window.isOpen()
-                || Stream.of(rootOperation, route, pathPrefix, statusCode, outcome, minDurationMs)
+                || Stream.of(
+                                system,
+                                failedSystem,
+                                run,
+                                rootOperation,
+                                route,
+                                pathPrefix,
+                                statusCode,
+                                outcome,
+                                minDurationMs)
                         .anyMatch(Objects::nonNull);
     }
 
     /**
-     * {@code resources} is asked for a row's path only while {@code pathPrefix} is set, and for a
-     * summary only of an async row while {@code outcome} or {@code minDurationMs} is set.
+     * {@code resources} is asked for a row's path only while {@code pathPrefix} is set, for the row's calls
+     * only while a system or a consumed-from broker is named, and for a summary only of an async row while
+     * {@code outcome} or {@code minDurationMs} is set.
      */
     boolean admits(RowSource row, RowResources resources) {
-        return matchesListingFacts(row, resources) && matchesCallTypes(row);
+        return matchesListingFacts(row, resources) && matchesCallTypes(row) && matchesSystems(row, resources);
     }
 
     private boolean matchesListingFacts(RowSource row, RowResources resources) {
         return matchesRoot(row.rootSpan())
                 && matchesRequest(row, resources)
-                && window.contains(row.startTime())
+                && matchesTime(row)
                 && matchesVerdict(row, resources);
+    }
+
+    private boolean matchesTime(RowSource row) {
+        return window.contains(row.startTime())
+                && (run == null || run.equals(row.bundle().runStart()));
     }
 
     /**
@@ -179,6 +204,12 @@ record TraceFilter(
                         .anySpan(
                                 row.subtreeRootSpanId(),
                                 (span, asyncEntry) -> callTypes.contains(CallTypes.of(span, asyncEntry)));
+    }
+
+    /** Read after the call types, as it takes the same pass over the row's spans. */
+    private boolean matchesSystems(RowSource row, RowResources resources) {
+        return (system == null || resources.callsSystem(row, system, false))
+                && (failedSystem == null || resources.callsSystem(row, failedSystem, true));
     }
 
     /** The tags are empty on a row that answered no request, which no request filter admits. */

@@ -167,6 +167,24 @@
             "schema": {"type": "string"}
           },
           {
+            "name": "system",
+            "in": "query",
+            "description": "A system's name as `GET /peekaboot/api/systems` gives it, in any case. A row is listed when it holds a counted call to that system, a sent or received message included: a trace's row reads every span of the trace, an async task's row the spans of the task. The name is read in the catalogue of the row's own run, so a name from another run or one that has left the catalogue lists nothing. Every row where absent.",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "failedSystem",
+            "in": "query",
+            "description": "As `system`, for a row holding a failed call to the system.",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "run",
+            "in": "query",
+            "description": "The start of a run as `TraceSummary.run` names it, an ISO-8601 instant such as `2026-12-30T08:00:00Z`. Only rows of traces that run stored are listed. Every run where absent.",
+            "schema": {"type": "string", "format": "date-time"}
+          },
+          {
             "name": "rootOperation",
             "in": "query",
             "description": "Part of the root span's name, any case. A scheduled job also matches on part of its fully qualified target, such as `com.acme.ReportJob.run`, as `scheduledTasks.tasks[].target` names it.",

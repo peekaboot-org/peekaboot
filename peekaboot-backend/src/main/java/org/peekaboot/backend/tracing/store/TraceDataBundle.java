@@ -449,6 +449,27 @@ public class TraceDataBundle {
         }
     }
 
+    /**
+     * Every span {@link #anySpan} would read, handed to {@code visit} once the span lock is released, so the visit
+     * may do work a live export into this trace must not wait for.
+     */
+    public void forEachSpan(@Nullable String subtreeRootSpanId, SpanVisit visit) {
+        List<VisitedSpan> read = new ArrayList<>();
+        anySpan(subtreeRootSpanId, (span, startsAsyncSubtree) -> {
+            read.add(new VisitedSpan(span, startsAsyncSubtree));
+            return false;
+        });
+        read.forEach(visited -> visit.visit(visited.span(), visited.startsAsyncSubtree()));
+    }
+
+    private record VisitedSpan(SpanData span, boolean startsAsyncSubtree) {}
+
+    /** A span's visit in {@link #forEachSpan}, told whether the span starts an async subtree. */
+    @FunctionalInterface
+    public interface SpanVisit {
+        void visit(SpanData span, boolean startsAsyncSubtree);
+    }
+
     /** A span's test in {@link #anySpan}, told whether the span starts an async subtree. */
     @FunctionalInterface
     public interface SpanTest {

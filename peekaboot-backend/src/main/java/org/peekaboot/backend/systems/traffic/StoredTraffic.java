@@ -6,8 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
-import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.analysis.RootActionTypes;
 import org.peekaboot.backend.domain.trace.RootActionType;
 import org.peekaboot.backend.systems.SpanSystems;
@@ -62,7 +60,7 @@ public record StoredTraffic(Map<TrafficKey, StoredNumbers> numbers, Map<SystemKe
 
         private void count(TraceDataBundle bundle) {
             RowCalls wholeTrace = new RowCalls();
-            forEachSpan(bundle, null, (span, asyncEntry) -> {
+            bundle.forEachSpan(null, (span, asyncEntry) -> {
                 for (TrafficEntries.Classified entry : TrafficEntries.of(span, asyncEntry, config, spans)) {
                     calls.computeIfAbsent(entry.key(), key -> SlotRing.of(TrafficWindow.RUN))
                             .add(0, entry.failed(), entry.durationMs());
@@ -76,26 +74,17 @@ public record StoredTraffic(Map<TrafficKey, StoredNumbers> numbers, Map<SystemKe
                 }
             });
             for (ListingRoots.Row row : bundle.listingRoots().rows()) {
-                RowCalls rowCalls = row.subtree() ? callsWithin(bundle, row.subtreeRootSpanId()) : wholeTrace;
-                rowCalls.systems.forEach((system, failed) -> tick(rowsCalling, system, failed));
+                RowCalls rowCalls =
+                        row.subtree() ? RowCalls.within(bundle, row.subtreeRootSpanId(), config, spans) : wholeTrace;
+                rowCalls.forEachSystem((system, failed) -> tick(rowsCalling, system, failed));
                 SpanData rowRoot = row.rootSpan();
                 if (RootActionTypes.of(rowRoot) == RootActionType.MESSAGE_CONSUMER) {
-                    rowCalls.systems.forEach((system, failed) -> tick(consumerRowsCalling, system, failed));
+                    rowCalls.forEachSystem((system, failed) -> tick(consumerRowsCalling, system, failed));
                 }
                 if (rowRoot != null) {
                     countRoot(rowRoot);
                 }
             }
-        }
-
-        private RowCalls callsWithin(TraceDataBundle bundle, @Nullable String subtreeRootSpanId) {
-            RowCalls rowCalls = new RowCalls();
-            forEachSpan(
-                    bundle,
-                    subtreeRootSpanId,
-                    (span, asyncEntry) ->
-                            TrafficEntries.of(span, asyncEntry, config, spans).forEach(rowCalls::add));
-            return rowCalls;
         }
 
         /** Incoming entries come only from a span that is no call, so the root's async status changes nothing. */
@@ -132,28 +121,6 @@ public record StoredTraffic(Map<TrafficKey, StoredNumbers> numbers, Map<SystemKe
             Map<SystemKey, Set<Topic>> namedTopics = new HashMap<>();
             topics.forEach((broker, named) -> namedTopics.put(broker, Set.copyOf(named)));
             return new StoredTraffic(numbers, namedTopics);
-        }
-
-        /** {@link TraceDataBundle#anySpan} visits every span of the row when the test never holds. */
-        private static void forEachSpan(
-                TraceDataBundle bundle, @Nullable String subtreeRootSpanId, BiConsumer<SpanData, Boolean> visit) {
-            bundle.anySpan(subtreeRootSpanId, (span, asyncEntry) -> {
-                visit.accept(span, asyncEntry);
-                return false;
-            });
-        }
-    }
-
-    /** The systems one row calls either way, each with whether a call to it failed. */
-    private static final class RowCalls {
-
-        private final Map<SystemKey, Boolean> systems = new HashMap<>();
-
-        private void add(TrafficEntries.Classified entry) {
-            SystemCall call = entry.call();
-            if (call != null) {
-                systems.merge(call.key(), entry.failed(), Boolean::logicalOr);
-            }
         }
     }
 }

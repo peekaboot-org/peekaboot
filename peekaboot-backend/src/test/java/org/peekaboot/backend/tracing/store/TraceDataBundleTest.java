@@ -54,6 +54,37 @@ class TraceDataBundleTest {
                 .isFalse();
     }
 
+    /** A visit that classifies a span would otherwise hold up every export into this trace. */
+    @Test
+    void forEachSpanVisitsEverySpanWithTheSpanLockReleased() {
+        TraceDataBundle bundle = bundle("trace1", 100, NO_CAP);
+        bundle.addSpan(span("root").build(), UNFILED);
+        bundle.addSpan(span("other").parent("root").build(), UNFILED);
+        List<String> visited = new ArrayList<>();
+        List<List<String>> monitorsHeld = new ArrayList<>();
+
+        bundle.forEachSpan(null, (span, entry) -> {
+            visited.add(span.spanId());
+            monitorsHeld.add(Monitors.heldBy(Thread.currentThread()));
+        });
+
+        assertThat(visited).containsExactlyInAnyOrder("root", "other");
+        assertThat(monitorsHeld).hasSize(2).allSatisfy(held -> assertThat(held).isEmpty());
+    }
+
+    @Test
+    void forEachSpanReadsASubtreeAsAnySpanDoes() {
+        TraceDataBundle bundle = bundle("trace1", 100, NO_CAP);
+        bundle.addSpan(span("root").build(), UNFILED);
+        bundle.addSpan(span("child").parent("root").build(), UNFILED);
+        bundle.addSpan(span("sibling").parent("root").build(), UNFILED);
+        List<String> visited = new ArrayList<>();
+
+        bundle.forEachSpan("child", (span, entry) -> visited.add(span.spanId()));
+
+        assertThat(visited).containsExactly("child");
+    }
+
     @Test
     void spansReturnsSortedSnapshot() {
         TraceDataBundle bundle = bundle("trace1", 100, NO_CAP);

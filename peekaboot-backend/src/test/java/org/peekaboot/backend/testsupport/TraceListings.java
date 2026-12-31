@@ -18,6 +18,9 @@ public final class TraceListings {
         private String bucket;
         private String rootActionType;
         private String callType;
+        private String system;
+        private String failedSystem;
+        private String run;
         private String rootOperation;
         private String route;
         private String path;
@@ -56,6 +59,21 @@ public final class TraceListings {
 
         public Builder callType(String callType) {
             this.callType = callType;
+            return this;
+        }
+
+        public Builder system(String system) {
+            this.system = system;
+            return this;
+        }
+
+        public Builder failedSystem(String failedSystem) {
+            this.failedSystem = failedSystem;
+            return this;
+        }
+
+        public Builder run(String run) {
+            this.run = run;
             return this;
         }
 
@@ -111,6 +129,9 @@ public final class TraceListings {
                     bucket,
                     rootActionType,
                     callType,
+                    system,
+                    failedSystem,
+                    run,
                     rootOperation,
                     route,
                     path,

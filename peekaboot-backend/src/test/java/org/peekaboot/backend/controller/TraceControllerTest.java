@@ -186,7 +186,7 @@ class TraceControllerTest {
                         jsonPath("$.detail")
                                 .value(
                                         "Unknown parameter 'buckett'. Accepted: limit, cursor, bucket, rootActionType,"
-                                                + " callType, rootOperation, route, path, statusCode, outcome, minDurationMs, since, until, view."));
+                                                + " callType, system, failedSystem, run, rootOperation, route, path, statusCode, outcome, minDurationMs, since, until, view."));
     }
 
     @Test
