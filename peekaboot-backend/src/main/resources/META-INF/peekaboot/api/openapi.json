@@ -4,7 +4,7 @@
   "info": {
     "title": "Peekaboot API",
     "version": "1",
-    "summary": "The health, traces, logs, failures, routes and metrics Peekaboot holds for this application.",
+    "summary": "The health, traces, logs, failures, routes, connected systems and metrics Peekaboot holds for this application.",
     "description": "Every endpoint answers `GET` only. An optional field is always present, `null` where it has no value. A point in time Peekaboot records is an ISO-8601 string in UTC. `server.currentTime` keeps the JVM's own offset. Epoch milliseconds appear only in the insights endpoints: `epochMs`, `endEpochMs`, `timestamps` and a `datetime` tile's `value`. Any other field ending in `Ms` is a duration in milliseconds.\n\nAn endpoint refuses a query parameter it does not take, and any parameter sent more than once, with a `400` problem naming it. Spring Security's `continue` is accepted everywhere.\n\nA value Peekaboot masked reads `******`, the literal `/peekaboot/api/features` names in `maskLiteral`. The real value exists but is not shown.\n\nWhere Peekaboot's guard is armed, every endpoint needs HTTP Basic credentials: `peekaboot.security.username`, else the build's artifact id or the application name plus `-admin`, else `peekaboot-admin`, and `peekaboot.security.password`, else the password Peekaboot generated and printed on the start that created it. On a deployment only `peekaboot.security.password` applies. On a local run without the guard, every endpoint answers only the machine the application runs on and any other request with a `403` problem. A `405`, a `406` or an unexpected `500` is the application's own error response. `/peekaboot/api/health` is the one endpoint whose status code follows its content: `503` where the application's health is down, with the report as its body.",
     "license": {"name": "Apache-2.0", "identifier": "Apache-2.0"}
   },
@@ -179,6 +179,18 @@
             "schema": {"type": "string"}
           },
           {
+            "name": "consumedFrom",
+            "in": "query",
+            "description": "A broker's name as `GET /peekaboot/api/systems` gives it, in any case. A row is listed when it holds a consumer span of that broker, whatever the row's root: a message received inside a request's trace counts. Names are read as for `system`. Every row where absent.",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "failedConsumedFrom",
+            "in": "query",
+            "description": "As `consumedFrom`, for a row holding a failed consumer span of the broker.",
+            "schema": {"type": "string"}
+          },
+          {
             "name": "run",
             "in": "query",
             "description": "The start of a run as `TraceSummary.run` names it, an ISO-8601 instant such as `2026-12-30T08:00:00Z`. Only rows of traces that run stored are listed. Every run where absent.",
@@ -350,6 +362,40 @@
           "400": {"$ref": "#/components/responses/BadRequest"},
           "401": {"$ref": "#/components/responses/Unauthorized"},
           "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/peekaboot/api/systems": {
+      "get": {
+        "operationId": "getSystems",
+        "summary": "Lists what the application talks to in one run: the traffic that came in and every system it called, with their numbers.",
+        "description": "The running application's numbers are its counters over the window and count every call. An ended run has no counters, so its numbers, names and callers come from its stored traces alone, and `complete` is `false`. Each row's `traffic.traces` is the `/peekaboot/api/traces` query that lists the `storedTraces` rows behind it. With tracing off this endpoint is absent.",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "description": "The start of the run to show, one of `runs`. The running application's where absent.",
+            "schema": {"type": "string", "format": "date-time"}
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "description": "The time the running application's counters cover. An ended run ignores it.",
+            "schema": {"type": "string", "enum": ["15m", "24h", "run"], "default": "15m"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run's traffic.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SystemsResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {
+            "description": "`run` is neither the running application's start nor one the stored traces belong to.",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/ApiProblem"}}}
+          }
         }
       }
     },
@@ -1382,6 +1428,152 @@
           "CONNECTION_HELD": {"type": "integer", "format": "int32"},
           "CLIENT_ERROR": {"type": "integer", "format": "int32"},
           "VALIDATION_FAILED": {"type": "integer", "format": "int32"}
+        }
+      },
+      "SystemsResponse": {
+        "type": "object",
+        "description": "What the application talks to in one run.",
+        "additionalProperties": false,
+        "required": ["run", "running", "runs", "window", "windows", "complete", "namesPending", "incoming", "outgoing"],
+        "properties": {
+          "run": {"type": ["string", "null"], "format": "date-time", "description": "The start of the run shown, null for the running application before it reported ready."},
+          "running": {"type": "boolean", "description": "Whether the run shown is the running application's."},
+          "runs": {"type": "array", "items": {"type": "string", "format": "date-time"}, "description": "The running application's start where known, then each ended run the stored traces belong to, newest first."},
+          "window": {"type": ["string", "null"], "enum": ["15m", "24h", "run", null], "description": "The time the counters cover, null for an ended run."},
+          "windows": {"type": "array", "items": {"type": "string"}, "description": "Every window the counters keep."},
+          "complete": {"type": "boolean", "description": "Whether the numbers count every call rather than only those the stored traces hold."},
+          "namesPending": {"type": "boolean", "description": "Whether a listed caller's names are still being looked up."},
+          "incoming": {"$ref": "#/components/schemas/Incoming"},
+          "outgoing": {"type": "array", "items": {"$ref": "#/components/schemas/OutgoingSystem"}, "description": "By kind, then name."}
+        }
+      },
+      "Traffic": {
+        "type": "object",
+        "description": "The numbers of one row, with the `/peekaboot/api/traces` queries that list the stored traces behind them.",
+        "additionalProperties": false,
+        "required": ["calls", "errors", "p95Ms", "storedTraces", "traces", "failedTraces"],
+        "properties": {
+          "calls": {"type": "integer", "format": "int64", "description": "The calls in the window, or in the stored traces of an ended run."},
+          "errors": {"type": "integer", "format": "int64"},
+          "p95Ms": {"type": ["integer", "null"], "format": "int64", "description": "Null without calls."},
+          "storedTraces": {"type": "integer", "format": "int32", "description": "The rows `traces` lists, whatever the window."},
+          "traces": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The query parameters that list those rows."},
+          "failedTraces": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The query parameters that list the rows holding a failed call."}
+        }
+      },
+      "Incoming": {
+        "type": "object",
+        "description": "The ways traffic came into the application.",
+        "additionalProperties": false,
+        "required": ["http", "brokers", "scheduled"],
+        "properties": {
+          "http": {"anyOf": [{"$ref": "#/components/schemas/HttpApiEntry"}, {"type": "null"}], "description": "Null where no request is counted or stored."},
+          "brokers": {"type": "array", "items": {"$ref": "#/components/schemas/BrokerEntry"}, "description": "By name."},
+          "scheduled": {"anyOf": [{"$ref": "#/components/schemas/ScheduledEntry"}, {"type": "null"}], "description": "Null where no run of a scheduled task is counted or stored."}
+        }
+      },
+      "HttpApiEntry": {
+        "type": "object",
+        "description": "The requests the application answered.",
+        "additionalProperties": false,
+        "required": ["traffic", "routeCount", "topRoutes", "callers"],
+        "properties": {
+          "traffic": {"$ref": "#/components/schemas/Traffic"},
+          "routeCount": {"type": "integer", "format": "int32", "description": "How many methods and routes answered."},
+          "topRoutes": {"type": "array", "items": {"$ref": "#/components/schemas/RouteEntry"}, "description": "The five busiest, busiest first."},
+          "callers": {"$ref": "#/components/schemas/Callers"}
+        }
+      },
+      "RouteEntry": {
+        "type": "object",
+        "description": "One method and route. Its `storedTraces` counts every method, as the route filter lists them.",
+        "additionalProperties": false,
+        "required": ["method", "route", "traffic"],
+        "properties": {
+          "method": {"type": "string"},
+          "route": {"type": "string"},
+          "traffic": {"$ref": "#/components/schemas/Traffic"}
+        }
+      },
+      "Callers": {
+        "type": "object",
+        "description": "Who sent the requests, in the window or in the stored traces of an ended run.",
+        "additionalProperties": false,
+        "required": ["distinct", "listed", "externalCalls", "more", "moreCalls"],
+        "properties": {
+          "distinct": {"type": "integer", "format": "int32", "description": "The callers with an address."},
+          "listed": {"type": "array", "items": {"$ref": "#/components/schemas/CallerRow"}, "description": "The busiest."},
+          "externalCalls": {"type": "integer", "format": "int64", "description": "The calls that name no address."},
+          "more": {"type": "integer", "format": "int32", "description": "The callers left out of `listed`."},
+          "moreCalls": {"type": "integer", "format": "int64", "description": "Their calls, with any past the callers kept."}
+        }
+      },
+      "CallerRow": {
+        "type": "object",
+        "description": "One caller address. `names` is empty where the address is shared, its names are pending, or it has none.",
+        "additionalProperties": false,
+        "required": ["address", "via", "names", "shared", "namesPending", "calls"],
+        "properties": {
+          "address": {"type": "string"},
+          "via": {"type": ["string", "null"], "description": "The peer a forwarded chain came through."},
+          "names": {"type": "array", "items": {"type": "string"}},
+          "shared": {"type": "boolean"},
+          "namesPending": {"type": "boolean"},
+          "calls": {"type": "integer", "format": "int64"}
+        }
+      },
+      "BrokerEntry": {
+        "type": "object",
+        "description": "The messages the application consumed from one broker.",
+        "additionalProperties": false,
+        "required": ["system", "topics", "traffic"],
+        "properties": {
+          "system": {"type": "string", "description": "The broker's name, as `outgoing` names it."},
+          "topics": {"type": "array", "items": {"type": "string"}},
+          "traffic": {"$ref": "#/components/schemas/Traffic"}
+        }
+      },
+      "ScheduledEntry": {
+        "type": "object",
+        "description": "The runs of the application's scheduled tasks.",
+        "additionalProperties": false,
+        "required": ["traffic"],
+        "properties": {
+          "traffic": {"$ref": "#/components/schemas/Traffic"}
+        }
+      },
+      "OutgoingSystem": {
+        "type": "object",
+        "description": "A system the application is configured for or called.",
+        "additionalProperties": false,
+        "required": ["name", "kind", "namedFrom", "details", "idle", "callsTraced", "topics", "traffic"],
+        "properties": {
+          "name": {"type": "string", "description": "Unique in the run. The `system` filter of `/peekaboot/api/traces` takes it."},
+          "kind": {"type": "string", "enum": ["SQL", "DATA_STORE", "MESSAGING", "HTTP", "MAIL"]},
+          "namedFrom": {"type": "string", "enum": ["POOL", "BEAN", "DATABASE", "PRODUCT", "CONFIG_KEY", "HOST", "CLUSTER", "BOOTSTRAP_SERVER"]},
+          "details": {"$ref": "#/components/schemas/SystemDetails"},
+          "idle": {"type": "boolean", "description": "The running application is configured for it and has not called it this run. Never for an ended run, nor where `callsTraced` is `false`."},
+          "callsTraced": {"type": "boolean", "description": "Whether its calls are traced at all. `false` for mail, so an unused mail server reads as one whose calls are not traced."},
+          "topics": {"type": "array", "items": {"type": "string"}, "description": "The topics the application sent messages to, by name."},
+          "traffic": {"$ref": "#/components/schemas/Traffic"}
+        }
+      },
+      "SystemDetails": {
+        "type": "object",
+        "description": "What is known about a system beyond its name. Masked.",
+        "additionalProperties": false,
+        "required": ["product", "database", "schema", "hosts", "baseUrl", "configKey", "bean", "pool", "clusterId", "bootstrapServers"],
+        "properties": {
+          "product": {"type": ["string", "null"]},
+          "database": {"type": ["string", "null"]},
+          "schema": {"type": ["string", "null"]},
+          "hosts": {"type": "array", "items": {"type": "string"}},
+          "baseUrl": {"type": ["string", "null"], "description": "Scheme, host and port of an HTTP system, such as `http://127.0.0.1:18093`, without a path."},
+          "configKey": {"type": ["string", "null"], "description": "The property an HTTP system's URL was read from."},
+          "bean": {"type": ["string", "null"]},
+          "pool": {"type": ["string", "null"]},
+          "clusterId": {"type": ["string", "null"]},
+          "bootstrapServers": {"type": "array", "items": {"type": "string"}}
         }
       },
       "LogSearchResponse": {

@@ -9,9 +9,11 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.config.PeekabootJson;
 import org.peekaboot.backend.domain.api.ApiDocument;
 import org.peekaboot.backend.domain.api.TraceView;
 import org.peekaboot.backend.domain.trace.TraceOutcome;
+import org.peekaboot.backend.systems.traffic.TrafficWindow;
 import org.peekaboot.backend.tracing.store.TraceBucket;
 import tools.jackson.databind.JsonNode;
 
@@ -27,7 +29,8 @@ class ApiDocumentParametersTest {
             "/peekaboot/api/traces outcome", TraceOutcome.class,
             "/peekaboot/api/traces view", TraceView.class,
             "/peekaboot/api/logs level", LogLevel.class,
-            "/peekaboot/api/insights/data view", TraceView.class);
+            "/peekaboot/api/insights/data view", TraceView.class,
+            "/peekaboot/api/systems window", TrafficWindow.class);
 
     private static final JsonNode DOCUMENT = ApiDocument.bundled().forServer("").content();
 
@@ -50,10 +53,11 @@ class ApiDocumentParametersTest {
         assertThat(documented).containsOnlyKeys(PARAMETER_ENUMS.keySet());
         documented.forEach((parameter, values) -> assertThat(values)
                 .as(parameter)
-                .containsExactlyInAnyOrderElementsOf(
-                        Arrays.stream(PARAMETER_ENUMS.get(parameter).getEnumConstants())
-                                .map(Enum::name)
-                                .toList()));
+                .containsExactlyInAnyOrderElementsOf(Arrays.stream(
+                                PARAMETER_ENUMS.get(parameter).getEnumConstants())
+                        .map(constant ->
+                                PeekabootJson.MAPPER.valueToTree(constant).asString())
+                        .toList()));
     }
 
     @Test

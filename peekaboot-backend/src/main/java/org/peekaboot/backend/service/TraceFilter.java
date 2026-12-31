@@ -38,6 +38,8 @@ import org.peekaboot.backend.tracing.tags.HttpSpanTags;
  * @param callTypes the call types a row must hold a span of, any one of them; none lists every row
  * @param system the name of a system the row holds a counted call to, in either direction
  * @param failedSystem the name of a system the row holds a failed counted call to
+ * @param consumedFrom the name of a broker the row holds a consumer span of
+ * @param failedConsumedFrom the name of a broker the row holds a failed consumer span of
  * @param run the start of the run the row's trace belongs to
  * @param rootOperation part of the row's root span name or of a scheduled job's target, in any case
  * @param route the matched route pattern, exactly
@@ -52,6 +54,8 @@ record TraceFilter(
         Set<CallType> callTypes,
         @Nullable String system,
         @Nullable String failedSystem,
+        @Nullable String consumedFrom,
+        @Nullable String failedConsumedFrom,
         @Nullable Instant run,
         @Nullable String rootOperation,
         @Nullable String route,
@@ -87,6 +91,8 @@ record TraceFilter(
                 callTypesOf(parameters.callType()),
                 RequestParameters.text(parameters.system()),
                 RequestParameters.text(parameters.failedSystem()),
+                RequestParameters.text(parameters.consumedFrom()),
+                RequestParameters.text(parameters.failedConsumedFrom()),
                 RequestParameters.instant("run", parameters.run()),
                 RequestParameters.text(parameters.rootOperation()),
                 RequestParameters.routePattern("route", parameters.route()),
@@ -137,6 +143,8 @@ record TraceFilter(
                 || Stream.of(
                                 system,
                                 failedSystem,
+                                consumedFrom,
+                                failedConsumedFrom,
                                 run,
                                 rootOperation,
                                 route,
@@ -208,8 +216,17 @@ record TraceFilter(
 
     /** Read after the call types, as it takes the same pass over the row's spans. */
     private boolean matchesSystems(RowSource row, RowResources resources) {
+        return matchesCalledSystems(row, resources) && matchesConsumedBrokers(row, resources);
+    }
+
+    private boolean matchesCalledSystems(RowSource row, RowResources resources) {
         return (system == null || resources.callsSystem(row, system, false))
                 && (failedSystem == null || resources.callsSystem(row, failedSystem, true));
+    }
+
+    private boolean matchesConsumedBrokers(RowSource row, RowResources resources) {
+        return (consumedFrom == null || resources.consumesFrom(row, consumedFrom, false))
+                && (failedConsumedFrom == null || resources.consumesFrom(row, failedConsumedFrom, true));
     }
 
     /** The tags are empty on a row that answered no request, which no request filter admits. */

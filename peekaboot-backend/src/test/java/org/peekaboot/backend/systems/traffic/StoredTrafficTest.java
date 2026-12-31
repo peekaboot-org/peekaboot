@@ -84,19 +84,7 @@ class StoredTrafficTest {
         storeRequestWithStatements("t2", 1);
 
         assertThat(counted().numbers().get(new TrafficKey.Outgoing(ORDERS)))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(3, 0, 10L), 2, 0));
-    }
-
-    @Test
-    void failedTracesCountTheRowsHoldingAFailedCall() {
-        store.addSpan(statement("t1", "failed", "request-t1")
-                .exception("java.sql.SQLException", "deadlock")
-                .build());
-        store.addSpan(request("t1", "/orders").build());
-        storeRequestWithStatements("t2", 1);
-
-        assertThat(counted().numbers().get(new TrafficKey.Outgoing(ORDERS)))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(2, 1, 10L), 2, 1));
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(3, 0, 10L), 2));
     }
 
     /** The trace's row and its async row both hold the call, and the listing shows both. */
@@ -107,7 +95,7 @@ class StoredTrafficTest {
         store.addSpan(request("t1", "/orders").build());
 
         assertThat(counted().numbers().get(new TrafficKey.Outgoing(ORDERS)))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 10L), 2, 0));
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 10L), 2));
     }
 
     /** The async task's row holds only the task's spans, and the call was the request's own. */
@@ -127,7 +115,7 @@ class StoredTrafficTest {
         store.addSpan(statement("t1", "s1", "request-t1").build());
 
         assertThat(counted().numbers().get(new TrafficKey.Outgoing(ORDERS)))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 10L), 0, 0));
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 10L), 0));
     }
 
     @Test
@@ -145,16 +133,52 @@ class StoredTrafficTest {
         storeSendAndReceive();
 
         assertThat(counted().numbers().get(new TrafficKey.Outgoing(CLUSTER)))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 4L), 2, 0));
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 4L), 2));
     }
 
-    /** The consumed link adds {@code rootActionType=MESSAGE_CONSUMER}, so a row that only sent is not its. */
+    /** A row that only sent is not the broker's consumed row, whatever its root is. */
     @Test
-    void consumedCountsOnlyRowsAMessageStarted() {
+    void consumedCountsOnlyRowsHoldingAConsumerSpan() {
         storeSendAndReceive();
 
         assertThat(counted().numbers().get(new TrafficKey.Consumed(CLUSTER)))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 4L), 1, 0));
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 4L), 1));
+    }
+
+    /** The consumer span joins the producer's trace, whose root is the request, so the row is not consumer-rooted. */
+    @Test
+    void aRequestThatSendsAndReceivesCountsOnceEachWay() {
+        store.addSpan(request("t1", "/orders").build());
+        store.addSpan(
+                kafka("t1", "send", Span.Kind.PRODUCER).parent("request-t1").build());
+        store.addSpan(
+                kafka("t1", "receive", Span.Kind.CONSUMER).parent("request-t1").build());
+
+        assertThat(counted().numbers().get(new TrafficKey.Outgoing(CLUSTER)))
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 4L), 1));
+        assertThat(counted().numbers().get(new TrafficKey.Consumed(CLUSTER)))
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 4L), 1));
+    }
+
+    @Test
+    void aProducerOnlyRequestIsNotConsumed() {
+        store.addSpan(request("t1", "/orders").build());
+        store.addSpan(
+                kafka("t1", "send", Span.Kind.PRODUCER).parent("request-t1").build());
+
+        assertThat(counted().numbers()).doesNotContainKey(new TrafficKey.Consumed(CLUSTER));
+    }
+
+    @Test
+    void aFailedConsumerInARequestsTraceCountsAsFailed() {
+        store.addSpan(request("t1", "/orders").build());
+        store.addSpan(kafka("t1", "receive", Span.Kind.CONSUMER)
+                .parent("request-t1")
+                .exception("org.apache.kafka.common.KafkaException", "poison")
+                .build());
+
+        assertThat(counted().numbers().get(new TrafficKey.Consumed(CLUSTER)))
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 1, 4L), 1));
     }
 
     @Test
@@ -165,7 +189,7 @@ class StoredTrafficTest {
                 .build());
 
         assertThat(counted().numbers().get(new TrafficKey.Consumed(CLUSTER)))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(2, 1, 4L), 2, 1));
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(2, 1, 4L), 2));
     }
 
     private void storeSendAndReceive() {
@@ -201,10 +225,10 @@ class StoredTrafficTest {
         Map<TrafficKey, StoredNumbers> numbers = counted().numbers();
 
         assertThat(numbers.get(new TrafficKey.HttpApi()))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(2, 0, 40L), 1, 0));
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(2, 0, 40L), 1));
         assertThat(numbers.get(new TrafficKey.Route("GET", "/orders")).traces()).isEqualTo(1);
         assertThat(numbers.get(new TrafficKey.Route("GET", "/internal")))
-                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 5L), 0, 0));
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 5L), 0));
     }
 
     @Test
@@ -218,7 +242,7 @@ class StoredTrafficTest {
 
         assertThat(counted().numbers())
                 .containsExactly(
-                        Map.entry(new TrafficKey.Scheduled(), new StoredNumbers(new TrafficNumbers(1, 0, 50L), 1, 0)));
+                        Map.entry(new TrafficKey.Scheduled(), new StoredNumbers(new TrafficNumbers(1, 0, 50L), 1)));
     }
 
     @Test
@@ -226,6 +250,20 @@ class StoredTrafficTest {
         store.addSpan(Spans.jdbcConnection("pool-upkeep").in("t1").build());
 
         assertThat(counted().numbers()).isEmpty();
+    }
+
+    /**
+     * The listing hides upkeep rows unless asked for every root type, and no link asks, so such a row is no stored
+     * trace. Its call still counts, as the live counters count it.
+     */
+    @Test
+    void anUpkeepRowIsNoStoredTraceOfTheSystemItCalls() {
+        store.addSpan(statement("t1", "s1", "pool-upkeep").build());
+        store.addSpan(Spans.jdbcConnection("pool-upkeep").in("t1").build());
+        storeRequestWithStatements("t2", 1);
+
+        assertThat(counted().numbers().get(new TrafficKey.Outgoing(ORDERS)))
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(2, 0, 10L), 1));
     }
 
     @Test
@@ -238,5 +276,30 @@ class StoredTrafficTest {
 
         assertThat(counted().topics())
                 .containsExactly(Map.entry(CLUSTER, Set.of(new Topic("orders.placed", Direction.SEND))));
+    }
+
+    /** The system filter lists a row that only received from the broker, so the broker's outgoing count holds it. */
+    @Test
+    void aBrokerOnlyConsumedFromCountsItsConsumersOnItsOutgoingRow() {
+        store.addSpan(kafka("t1", "consume", Span.Kind.CONSUMER).build());
+
+        assertThat(counted().numbers().get(new TrafficKey.Outgoing(CLUSTER)))
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(0, 0, null), 1));
+    }
+
+    /** The route filter reads no method, so a route's rows are those of every method. */
+    @Test
+    void aRoutesRowsAreThoseOfEveryMethod() {
+        store.addSpan(request("t1", "/orders").build());
+        store.addSpan(
+                request("t2", "/orders").tag("http.request.method", "POST").build());
+
+        assertThat(counted().numbers().get(new TrafficKey.Route("GET", "/orders")))
+                .isEqualTo(new StoredNumbers(new TrafficNumbers(1, 0, 40L), 2));
+        assertThat(counted()
+                        .numbers()
+                        .get(new TrafficKey.Route("POST", "/orders"))
+                        .traces())
+                .isEqualTo(2);
     }
 }

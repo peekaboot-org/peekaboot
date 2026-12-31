@@ -637,6 +637,44 @@ class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
                 .containsExactly("failed");
     }
 
+    /** The consumer span joins the sender's trace, so the listing reads the span's direction and not the row's root. */
+    @Test
+    void consumedFromListsARowHoldingAConsumerSpanWhateverItsRoot() {
+        SystemKey cluster = SystemKey.kafkaCluster("abc");
+        SystemCatalogues catalogues = ConnectedSystems.declaring(store, Map.of(cluster, SystemDetails.empty()));
+        service = newService(store, catalogues);
+        String broker = catalogues.current().nameOf(cluster);
+        addRequest("both", 200);
+        store.addSpan(kafka("both-send", Span.Kind.PRODUCER)
+                .in("both")
+                .parent("span-both")
+                .build());
+        store.addSpan(kafka("both-receive", Span.Kind.CONSUMER)
+                .in("both")
+                .parent("span-both")
+                .build());
+        addRequest("sent", 200);
+        store.addSpan(kafka("only-send", Span.Kind.PRODUCER)
+                .in("sent")
+                .parent("span-sent")
+                .build());
+        addRequest("failed", 200);
+        store.addSpan(kafka("failed-receive", Span.Kind.CONSUMER)
+                .in("failed")
+                .parent("span-failed")
+                .exception("org.apache.kafka.common.KafkaException", "poison")
+                .build());
+
+        assertThat(listedIds(listing().consumedFrom(broker))).containsExactly("failed", "both");
+        assertThat(listedIds(listing().failedConsumedFrom(broker))).containsExactly("failed");
+        assertThat(listedIds(listing().system(broker))).containsExactly("failed", "sent", "both");
+        assertThat(listedIds(listing().consumedFrom(broker).failedConsumedFrom(broker)))
+                .containsExactly("failed");
+        assertThat(listedIds(listing().consumedFrom(broker).rootActionType("message_consumer")))
+                .isEmpty();
+        assertThat(listedIds(listing().consumedFrom("gone"))).isEmpty();
+    }
+
     /** A name can leave the catalogue between the link and the click, so it lists nothing instead of failing. */
     @Test
     void anUnknownSystemListsNothing() {
@@ -723,6 +761,10 @@ class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
         store.addSpan(
                 kafka("send", Span.Kind.PRODUCER).in("sent").parent("span-sent").build());
         store.addSpan(kafka("receive", Span.Kind.CONSUMER).in("received").build());
+        store.addSpan(kafka("answer", Span.Kind.CONSUMER)
+                .in("sent")
+                .parent("span-sent")
+                .build());
 
         StoredTraffic counted = StoredTraffic.of(
                 store.storedTraces(), catalogues.configurationFor(false), new SpanSystems(new MaskingEngine()));
@@ -734,8 +776,8 @@ class TraceInsightsServiceFilterTest extends TraceInsightsServiceTestBase {
         assertThat(sent.traces()).isEqualTo(2).isEqualTo(rowsListed(listing().system(broker)));
         StoredNumbers consumed = counted.numbers().get(new TrafficKey.Consumed(cluster));
         assertThat(consumed.traces())
-                .isEqualTo(1)
-                .isEqualTo(rowsListed(listing().system(broker).rootActionType("message_consumer")));
+                .isEqualTo(2)
+                .isEqualTo(rowsListed(listing().consumedFrom(broker)));
     }
 
     /** The task's row holds the task's spans alone, so a call the request made itself is not the task's. */

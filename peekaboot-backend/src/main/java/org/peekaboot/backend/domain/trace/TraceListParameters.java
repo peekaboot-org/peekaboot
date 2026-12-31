@@ -14,6 +14,8 @@ public record TraceListParameters(
         @Nullable String callType,
         @Nullable String system,
         @Nullable String failedSystem,
+        @Nullable String consumedFrom,
+        @Nullable String failedConsumedFrom,
         @Nullable String run,
         @Nullable String rootOperation,
         @Nullable String route,

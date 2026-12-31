@@ -2,7 +2,7 @@ package org.peekaboot.backend.systems.traffic;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.systems.SpanSystems;
 import org.peekaboot.backend.systems.SystemCall;
@@ -11,12 +11,14 @@ import org.peekaboot.backend.systems.SystemKey;
 import org.peekaboot.backend.tracing.store.TraceDataBundle;
 
 /**
- * The systems one listing row calls, either way, each with whether a call to it failed. The one test behind a
- * stored count of rows and the listing's system filter, so a number equals the rows its link lists.
+ * The systems one listing row calls, either way, and the brokers it consumes from, each with whether a call to it
+ * failed. The one test behind a stored count of rows and the listing's system and consumed filters, so a number
+ * equals the rows its link lists.
  */
 public final class RowCalls {
 
     private final Map<SystemKey, Boolean> systems = new HashMap<>();
+    private final Map<SystemKey, Boolean> consumed = new HashMap<>();
 
     /**
      * The calls within the row rooted at {@code subtreeRootSpanId}, or within the whole trace where that is null,
@@ -40,6 +42,9 @@ public final class RowCalls {
         SystemCall call = entry.call();
         if (call != null) {
             systems.merge(call.key(), entry.failed(), Boolean::logicalOr);
+            if (entry.key() instanceof TrafficKey.Consumed(SystemKey broker)) {
+                consumed.merge(broker, entry.failed(), Boolean::logicalOr);
+            }
         }
     }
 
@@ -49,7 +54,20 @@ public final class RowCalls {
         return failed != null && (!failedOnly || failed);
     }
 
-    void forEachSystem(BiConsumer<SystemKey, Boolean> visit) {
-        systems.forEach(visit);
+    /**
+     * Whether the row holds a consumer span of {@code broker}, a failed one where {@code failedOnly}. Read off the
+     * span's direction and not the row's root, as a consumer span joins the trace of the request that sent to it.
+     */
+    public boolean consumes(SystemKey broker, boolean failedOnly) {
+        Boolean failed = consumed.get(broker);
+        return failed != null && (!failedOnly || failed);
+    }
+
+    void forEachConsumedBroker(Consumer<SystemKey> visit) {
+        consumed.keySet().forEach(visit);
+    }
+
+    void forEachSystem(Consumer<SystemKey> visit) {
+        systems.keySet().forEach(visit);
     }
 }

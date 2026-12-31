@@ -33,12 +33,24 @@ class CallerAddressesIT extends TestingAppITBase {
                 .path("request");
     }
 
+    private static JsonNode callersOfTheSystemsView(TestingAppITBase caller) {
+        return caller.api
+                .getJson("/peekaboot/api/systems")
+                .path("incoming")
+                .path("http")
+                .path("callers")
+                .path("listed");
+    }
+
     @Test
     void withTheDefaultMaskingNoForwardedAddressIsRecorded() {
         JsonNode request = requestOfACallWithForwardedFor(this);
 
         assertThat(request.path("forwardedFor")).isEmpty();
         assertThat(request.path("peerAddress").asString()).isIn((Object[]) LOOPBACK);
+        assertThat(callersOfTheSystemsView(this))
+                .anySatisfy(row -> assertThat(row.path("address").asString()).isIn((Object[]) LOOPBACK))
+                .noneSatisfy(row -> assertThat(row.path("address").asString()).isEqualTo(CLIENT));
     }
 
     @Nested
@@ -56,6 +68,18 @@ class CallerAddressesIT extends TestingAppITBase {
                     .singleElement()
                     .satisfies(entry -> assertThat(entry.asString()).isEqualTo(CLIENT));
             assertThat(request.path("peerAddress").asString()).isIn((Object[]) LOOPBACK);
+        }
+
+        /** The first answer already lists the client: its names are looked up in the background, never waited for. */
+        @Test
+        void theSystemsViewListsTheForwardedClientViaItsPeer() {
+            requestOfACallWithForwardedFor(this);
+
+            assertThat(callersOfTheSystemsView(this)).anySatisfy(row -> {
+                assertThat(row.path("address").asString()).isEqualTo(CLIENT);
+                assertThat(row.path("via").asString()).isIn((Object[]) LOOPBACK);
+                assertThat(row.path("names")).isEmpty();
+            });
         }
     }
 }

@@ -77,10 +77,22 @@ final class RowResources {
      * {@code failedOnly}. A name the run does not know is held by no row.
      */
     boolean callsSystem(RowSource row, String name, boolean failedOnly) {
+        return keyNamed(row, name)
+                .filter(system -> callsWithin(row).calls(system, failedOnly))
+                .isPresent();
+    }
+
+    /** As {@link #callsSystem}, for a consumer span of the broker named {@code name}. */
+    boolean consumesFrom(RowSource row, String name, boolean failedOnly) {
+        return keyNamed(row, name)
+                .filter(broker -> callsWithin(row).consumes(broker, failedOnly))
+                .isPresent();
+    }
+
+    /** The system {@code name} names in the catalogue of the row's own run. */
+    private Optional<SystemKey> keyNamed(RowSource row, String name) {
         TraceDataBundle bundle = row.bundle();
-        Optional<SystemKey> system =
-                catalogues.forRun(bundle.runStart(), bundle.runEnded()).keyNamed(name);
-        return system.isPresent() && callsWithin(row).calls(system.get(), failedOnly);
+        return catalogues.forRun(bundle.runStart(), bundle.runEnded()).keyNamed(name);
     }
 
     private RowCalls callsWithin(RowSource row) {

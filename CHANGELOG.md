@@ -47,6 +47,9 @@
   `TrafficFeed.NONE` where an application wants no traffic counted. An application that creates
   the listener itself must change its call and pass the starter's `LiveTraffic` bean, or the
   connected systems show no live numbers.
+- **`TraceStore` gains `currentRunStart()`.** It returns the start of the run in progress, as
+  `markRunStarted` gave it, or `null` before that. An application that implements `TraceStore`
+  itself must add it.
 - **`RequestCompletedEvent` and `HttpRequest` gain `peerAddress` and `forwardedFor`.** Both are the
   last components, so an application that creates either itself must change its call. A client that
   rejects unknown keys must accept both on `request` in `/peekaboot/api/traces/{id}`. A journal
@@ -100,6 +103,21 @@
 
 ### New
 
+- **`GET /peekaboot/api/systems` lists what the application talks to in one run.** It shows the
+  requests the application answered, with its five busiest routes and its callers, the brokers it
+  consumed from, its scheduled tasks, and every system it is configured for or called. Each row has
+  its calls, errors and p95, the stored traces that hold such a call, and the
+  `/peekaboot/api/traces` query that lists them. `window` picks `15m`, `24h` or `run` for the
+  running application. `run` picks an ended run, whose numbers come from its stored traces alone. A
+  configured system the running application has not called is `idle`. A mail server never is, since
+  Spring Boot traces no mail it sends, and reads `callsTraced: false`.
+  Spans that finish before the application is ready are held and counted once it is. A
+  `CommandLineRunner` or `ApplicationRunner` runs before that, so what it calls shows only after it
+  returns, and a runner that finishes more than 10,000 spans loses the rest.
+  A health probe's own calls count too: the statement or command a health check runs against a
+  database or store is a call of the application, though the probe's trace is not stored. A row
+  can therefore show calls with no stored trace behind them, and a system such a call reaches does
+  not read idle.
 - **Callers can appear when `X-Forwarded-For` is unmasked.** A request records the address of its
   connection only where that is loopback or private, and a public address is never recorded, so
   behind a forward-headers strategy an end user's address stays out. The `X-Forwarded-For` chain is

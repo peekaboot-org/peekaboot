@@ -142,6 +142,11 @@ public class InMemoryTraceStore implements RestorableTraceStore {
     }
 
     @Override
+    public @Nullable Instant currentRunStart() {
+        return run.startedAt();
+    }
+
+    @Override
     public void restoreRemnant(String traceId, TraceRemnant remnant) {
         resolveBundle(traceId).restore(remnant);
     }

@@ -6,5 +6,10 @@ public enum SystemKind {
     DATA_STORE,
     MESSAGING,
     HTTP,
-    MAIL
+    MAIL;
+
+    /** Whether spans name calls to a system of this kind. Boot traces no mail it sends. */
+    public boolean callsTraced() {
+        return this != MAIL;
+    }
 }

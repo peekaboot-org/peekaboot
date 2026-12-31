@@ -1,5 +1,6 @@
 package org.peekaboot.backend.systems.traffic;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 import org.peekaboot.backend.problem.ApiProblemException;
@@ -26,6 +27,7 @@ public enum TrafficWindow {
         this.slots = slots;
     }
 
+    @JsonValue
     public String wireName() {
         return wireName;
     }

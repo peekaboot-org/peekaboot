@@ -20,6 +20,8 @@ public final class TraceListings {
         private String callType;
         private String system;
         private String failedSystem;
+        private String consumedFrom;
+        private String failedConsumedFrom;
         private String run;
         private String rootOperation;
         private String route;
@@ -69,6 +71,16 @@ public final class TraceListings {
 
         public Builder failedSystem(String failedSystem) {
             this.failedSystem = failedSystem;
+            return this;
+        }
+
+        public Builder consumedFrom(String consumedFrom) {
+            this.consumedFrom = consumedFrom;
+            return this;
+        }
+
+        public Builder failedConsumedFrom(String failedConsumedFrom) {
+            this.failedConsumedFrom = failedConsumedFrom;
             return this;
         }
 
@@ -131,6 +143,8 @@ public final class TraceListings {
                     callType,
                     system,
                     failedSystem,
+                    consumedFrom,
+                    failedConsumedFrom,
                     run,
                     rootOperation,
                     route,

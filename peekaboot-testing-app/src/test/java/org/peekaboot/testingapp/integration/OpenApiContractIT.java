@@ -250,6 +250,8 @@ class OpenApiContractIT extends TestingAppITBase {
                 "/peekaboot/api/traces | /peekaboot/api/traces?view=full&rootActionType=*&limit=100",
                 "/peekaboot/api/logs | /peekaboot/api/logs?limit=10000",
                 "/peekaboot/api/routes | /peekaboot/api/routes",
+                "/peekaboot/api/systems | /peekaboot/api/systems",
+                "/peekaboot/api/systems | /peekaboot/api/systems?window=run",
                 "/peekaboot/api/errors | /peekaboot/api/errors",
                 "/peekaboot/api/insights/config | /peekaboot/api/insights/config",
                 "/peekaboot/api/insights/data | /peekaboot/api/insights/data?level=0",
@@ -310,6 +312,14 @@ class OpenApiContractIT extends TestingAppITBase {
 
         assertThat(answer.status()).isEqualTo(404);
         contract.assertMatches("/peekaboot/api/health/history/{id}", answer);
+    }
+
+    @Test
+    void anUnknownRunOfTheSystemsIsAProblemTheDocumentDescribes() {
+        ApiContract.Exchange answer = contract.fetch("/peekaboot/api/systems?run=2000-01-01T00:00:00Z");
+
+        assertThat(answer.status()).isEqualTo(404);
+        contract.assertMatches("/peekaboot/api/systems", answer);
     }
 
     /** An endpoint added later fails here until a row above, or a test of its own, validates its answer. */

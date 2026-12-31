@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.tracing.event.LogCapturedEvent;
 import org.peekaboot.backend.tracing.event.RequestCompletedEvent;
 import org.peekaboot.backend.tracing.event.SpanData;
@@ -28,6 +29,14 @@ public interface TraceStore {
 
     /** The run in progress reported ready at {@code startedAt}; a run that knows its start keeps it. */
     void markRunStarted(Instant startedAt);
+
+    /**
+     * The start of the run in progress, as {@link #markRunStarted} gave it; null while it has not reported ready. A
+     * store that does not say serves the systems view without run links and without its own run in the run list.
+     */
+    default @Nullable Instant currentRunStart() {
+        return null;
+    }
 
     /**
      * Names this store's numbering of listing rows and log lines. A store created again, as a restart

@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.peekaboot.backend.datasource.DataSourceMatcher;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.health.HealthConnectionSource;
 import org.peekaboot.backend.lifecycle.ContextEvents;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -14,15 +15,18 @@ import org.peekaboot.backend.systems.DeclaredSystems;
 import org.peekaboot.backend.systems.DeclaredSystemsReader;
 import org.peekaboot.backend.systems.SpanSystems;
 import org.peekaboot.backend.systems.SystemCatalogues;
+import org.peekaboot.backend.systems.SystemsService;
 import org.peekaboot.backend.systems.config.HttpServiceKeys;
 import org.peekaboot.backend.systems.config.MailSystems;
 import org.peekaboot.backend.systems.config.RedisSystems;
 import org.peekaboot.backend.systems.config.SqlSystems;
 import org.peekaboot.backend.systems.traffic.LiveTraffic;
+import org.peekaboot.backend.systems.web.SystemsController;
 import org.peekaboot.backend.tracing.store.TraceStore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -39,7 +43,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
  * The systems the app is configured for. Every reader looks at beans when the app is ready, never while the context
  * refreshes, so a reader for a library the app does not have is simply absent.
  */
-@AutoConfiguration
+@AutoConfiguration(after = PeekabootAutoConfiguration.class)
 @ConditionalOnPeekabootTracing
 @Import(MaskingConfiguration.class)
 public class SystemsAutoConfiguration {
@@ -99,6 +103,28 @@ public class SystemsAutoConfiguration {
                 liveTraffic.markReady();
             }
         };
+    }
+
+    /** Served beside the dashboard's other endpoints, which bring the resolver the callers' names come from. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnBean(ReverseDns.class)
+    static class Endpoint {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public SystemsService peekabootSystemsService(
+                SystemCatalogues systemCatalogues,
+                LiveTraffic liveTraffic,
+                ObjectProvider<TraceStore> traceStore,
+                ReverseDns reverseDns) {
+            return new SystemsService(systemCatalogues, liveTraffic, traceStore::getIfAvailable, reverseDns);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        public SystemsController peekabootSystemsController(SystemsService systemsService) {
+            return new SystemsController(systemsService);
+        }
     }
 
     @Bean

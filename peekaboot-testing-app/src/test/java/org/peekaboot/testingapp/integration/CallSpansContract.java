@@ -14,14 +14,8 @@ import org.peekaboot.backend.tracing.store.TraceStore;
 import org.peekaboot.testingapp.entity.Person;
 import org.peekaboot.testingapp.repository.PersonRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -84,7 +78,8 @@ import tools.jackson.databind.JsonNode;
  * messaging source            messaging.source.name (consumer)
  * </pre>
  */
-abstract class CallSpansContract extends TestingAppITBase implements MessagingSidecars, ProfileServiceSidecar {
+abstract class CallSpansContract extends TestingAppITBase
+        implements MessagingSidecars, ProfileServiceSidecar, CallTargetSidecars {
 
     static final String MESSAGING_ON = "app.messaging.enabled=true";
 
@@ -95,28 +90,6 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
     private static final String MYSQL_POOL = "inventory-db";
 
     private static final String H2_POOL = "orders-db";
-
-    // No @ServiceConnection: that would hand MySQL to the primary DataSource's connection details.
-    @Container
-    static final MySQLContainer MYSQL = new MySQLContainer(TestImages.MYSQL);
-
-    @Container
-    @ServiceConnection
-    static final GenericContainer<?> REDIS = new GenericContainer<>(TestImages.REDIS).withExposedPorts(6379);
-
-    @DynamicPropertySource
-    static void inventoryOnMySql(DynamicPropertyRegistry registry) {
-        registry.add("app.datasource.inventory.url", MYSQL::getJdbcUrl);
-        registry.add("app.datasource.inventory.username", MYSQL::getUsername);
-        registry.add("app.datasource.inventory.password", MYSQL::getPassword);
-    }
-
-    /** Beside the profile service's key, so an order's charge and the cart's shipping rate call real keyed services. */
-    @DynamicPropertySource
-    static void paymentAndShippingOnHttpbin(DynamicPropertyRegistry registry) {
-        registry.add("app.payment-service.url", () -> ProfileServiceSidecar.httpbinUrl() + "/delay/0.8");
-        registry.add("app.shipping-service.url", () -> ProfileServiceSidecar.httpbinUrl() + "/status/503");
-    }
 
     @Autowired
     private PersonRepository personRepository;
@@ -569,11 +542,7 @@ abstract class CallSpansContract extends TestingAppITBase implements MessagingSi
     }
 
     private Person savePerson(String email) {
-        Person person = new Person();
-        person.setFirstName("Grace");
-        person.setLastName("Hopper");
-        person.setEmail(email);
-        return personRepository.save(person);
+        return PersonFixtures.saveGrace(personRepository, email);
     }
 
     private List<SpanData> storedSpans(String traceId) {

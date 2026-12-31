@@ -18,6 +18,7 @@ import org.peekaboot.backend.systems.config.RedisSystems;
 import org.peekaboot.backend.systems.traffic.LiveTraffic;
 import org.peekaboot.backend.systems.traffic.TrafficKey;
 import org.peekaboot.backend.systems.traffic.TrafficWindow;
+import org.peekaboot.backend.systems.web.SystemsController;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -25,6 +26,7 @@ import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
 import org.springframework.boot.mongodb.autoconfigure.MongoConnectionDetails;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -226,5 +228,24 @@ class SystemsAutoConfigurationTest {
             assertThat(traffic.numbers(TrafficWindow.RUN))
                     .containsOnlyKeys(new TrafficKey.Outgoing(SystemKey.sqlProduct("sql")));
         });
+    }
+
+    @Test
+    void theSystemsAreServedBesideTheDashboardsOtherEndpoints() {
+        contextRunner
+                .withConfiguration(AutoConfigurations.of(
+                        PeekabootAutoConfiguration.class,
+                        DispatcherServletAutoConfiguration.class,
+                        PeekabootPathsAutoConfiguration.class))
+                .run(context -> assertThat(context)
+                        .hasSingleBean(SystemsController.class)
+                        .hasBean("peekabootSystemsController")
+                        .hasBean("peekabootSystemsService"));
+    }
+
+    /** The resolver the callers' names come from belongs to the dashboard, so without it nothing is served. */
+    @Test
+    void withoutTheDashboardTheSystemsAreNotServed() {
+        contextRunner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(SystemsController.class));
     }
 }
