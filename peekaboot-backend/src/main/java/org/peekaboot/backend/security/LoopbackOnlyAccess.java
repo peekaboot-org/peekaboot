@@ -1,6 +1,5 @@
 package org.peekaboot.backend.security;
 
-import jakarta.servlet.ServletRequestWrapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -10,6 +9,7 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import org.peekaboot.backend.config.ContainerRequests;
 import org.peekaboot.backend.problem.ApiProblem;
 import org.springframework.http.HttpStatus;
 
@@ -56,25 +56,11 @@ public final class LoopbackOnlyAccess implements DashboardAccess {
     }
 
     public boolean permits(HttpServletRequest request) {
-        HttpServletRequest received = asTheContainerReceivedIt(request);
+        HttpServletRequest received = ContainerRequests.received(request);
         return isLoopbackLiteral(received.getRemoteAddr())
                 && isRelayedForNoOtherMachine(received)
                 && namesThisMachine(requestedAuthority(received))
                 && comesFromNoOtherSite(received);
-    }
-
-    /**
-     * The request beneath every wrapper. A host that trusts forwarding headers wraps it in one that
-     * answers with the address and host those headers claim and hides the headers, as Spring's
-     * {@code ForwardedHeaderFilter} does.
-     */
-    private static HttpServletRequest asTheContainerReceivedIt(HttpServletRequest request) {
-        HttpServletRequest received = request;
-        while (received instanceof ServletRequestWrapper wrapper
-                && wrapper.getRequest() instanceof HttpServletRequest wrapped) {
-            received = wrapped;
-        }
-        return received;
     }
 
     private static boolean isRelayedForNoOtherMachine(HttpServletRequest request) {

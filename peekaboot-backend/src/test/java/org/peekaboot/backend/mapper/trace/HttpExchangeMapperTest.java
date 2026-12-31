@@ -43,6 +43,17 @@ class HttpExchangeMapperTest {
     }
 
     @Test
+    void mapCarriesTheRecordedCallerAddresses() {
+        HttpExchange exchange = mapper.map(RequestCompletedEvents.request("t1")
+                .peerAddress("10.0.0.2")
+                .forwardedFor("198.51.100.4", "10.0.0.2")
+                .build());
+
+        assertThat(exchange.request().peerAddress()).isEqualTo("10.0.0.2");
+        assertThat(exchange.request().forwardedFor()).containsExactly("198.51.100.4", "10.0.0.2");
+    }
+
+    @Test
     void mapMasksACredentialInThePath() {
         HttpExchange exchange = mapper.map(
                 RequestCompletedEvents.request("t1").path("/reset;token=abc123").build());

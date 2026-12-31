@@ -7,12 +7,14 @@ import ch.qos.logback.classic.Level;
 import io.micrometer.tracing.Span;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -25,8 +27,10 @@ import org.peekaboot.backend.systems.SystemCall.Direction;
 import org.peekaboot.backend.systems.SystemCall.Topic;
 import org.peekaboot.backend.systems.SystemDetails;
 import org.peekaboot.backend.systems.SystemKey;
+import org.peekaboot.backend.systems.callers.CallerAddress;
 import org.peekaboot.backend.testsupport.Latches;
 import org.peekaboot.backend.testsupport.MovableClock;
+import org.peekaboot.backend.testsupport.RequestCompletedEvents;
 import org.peekaboot.backend.testsupport.Spans;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.testsupport.LogCapture;
@@ -56,6 +60,10 @@ class LiveTrafficTest {
     }
 
     private static SpanData statement(String spanId) {
+        return ordersStatement(spanId).build();
+    }
+
+    private static Spans.SpanBuilder ordersStatement(String spanId) {
         return span(spanId)
                 .parent("root")
                 .named("query")
@@ -63,8 +71,7 @@ class LiveTrafficTest {
                 .at(0, 10)
                 .tag("db.system.name", "mysql")
                 .tag("db.query.text", "select 1")
-                .tag("jdbc.datasource.pool", "orders-db")
-                .build();
+                .tag("jdbc.datasource.pool", "orders-db");
     }
 
     private static Spans.SpanBuilder request(String status) {
@@ -112,6 +119,20 @@ class LiveTrafficTest {
         assertThat(traffic.numbers(TrafficWindow.RUN)).containsKey(new TrafficKey.Outgoing(ORDERS));
     }
 
+    /** The call is four minutes into its five-minute slot, which leaves the window with its first minute's edge. */
+    @Test
+    void aCallLeavesTheDayWindowWithItsFiveMinuteSlot() {
+        LiveTraffic traffic = ready();
+        clock.advance(Duration.ofMinutes(4));
+        traffic.spanFinished(statement("s1"));
+
+        clock.set(NOW.plus(Duration.ofHours(24)).minusMillis(1));
+        assertThat(traffic.numbers(TrafficWindow.LAST_24_HOURS)).containsKey(new TrafficKey.Outgoing(ORDERS));
+
+        clock.set(NOW.plus(Duration.ofHours(24)));
+        assertThat(traffic.numbers(TrafficWindow.LAST_24_HOURS)).isEmpty();
+    }
+
     @Test
     void anIncomingRequestCountsForTheApiAndItsRoute() {
         LiveTraffic traffic = ready();
@@ -122,7 +143,6 @@ class LiveTrafficTest {
                 .containsOnly(
                         Map.entry(new TrafficKey.HttpApi(), new TrafficNumbers(1, 0, 30L)),
                         Map.entry(new TrafficKey.Route("GET", "/persons/{id}"), new TrafficNumbers(1, 0, 30L)));
-        assertThat(traffic.routesIn(TrafficWindow.RUN)).containsExactly("/persons/{id}");
     }
 
     @Test
@@ -271,10 +291,24 @@ class LiveTrafficTest {
     /** The ready event must never fail the app's start over a span it held. */
     @Test
     void aHeldSpanThatCannotBeCountedIsReportedAndTheReadyEventGoesOn() {
-        LiveTraffic traffic = traffic(() -> {
-            throw new IllegalStateException("no beans");
-        });
-        traffic.spanFinished(statement("flyway"));
+        LiveTraffic traffic = traffic(List::of);
+        AtomicBoolean unreadable = new AtomicBoolean();
+        SpanData flyway = statement("flyway");
+        traffic.spanFinished(new SpanData(
+                flyway.traceId(),
+                flyway.spanId(),
+                flyway.parentId(),
+                flyway.remoteParent(),
+                flyway.name(),
+                flyway.kind(),
+                flyway.startTime(),
+                flyway.endTime(),
+                new TagsUnreadableOnceArmed(flyway.tags(), unreadable),
+                flyway.events(),
+                flyway.exception(),
+                flyway.creationOrder()));
+
+        unreadable.set(true);
 
         try (LogCapture capture = LogCapture.attach(LiveTraffic.class)) {
             traffic.markReady();
@@ -283,7 +317,7 @@ class LiveTrafficTest {
                 assertThat(event.getLevel()).isEqualTo(Level.WARN);
                 assertThat(event.getFormattedMessage())
                         .isEqualTo("Peekaboot systems: could not count 1 spans that finished before the app was"
-                                + " ready (java.lang.IllegalStateException: no beans)");
+                                + " ready (java.lang.IllegalStateException: no tags)");
             });
         }
     }
@@ -323,7 +357,7 @@ class LiveTrafficTest {
         CountDownLatch start = new CountDownLatch(1);
         List<Thread> senders = new ArrayList<>();
         for (int t = 0; t < threads; t++) {
-            senders.add(Thread.ofPlatform().start(() -> {
+            senders.add(Thread.ofPlatform().daemon().start(() -> {
                 Latches.awaitQuietly(start);
                 for (int i = 0; i < callsEach; i++) {
                     traffic.spanFinished(statement("s" + i));
@@ -333,7 +367,9 @@ class LiveTrafficTest {
 
         start.countDown();
         for (Thread sender : senders) {
-            sender.join();
+            assertThat(sender.join(Duration.ofSeconds(30)))
+                    .as("sender %s finished", sender)
+                    .isTrue();
         }
 
         assertThat(traffic.numbers(TrafficWindow.LAST_15_MINUTES).get(new TrafficKey.Outgoing(ORDERS)))
@@ -403,14 +439,299 @@ class LiveTrafficTest {
     }
 
     @Test
-    void routesInListsOnlyTheRoutesOfTheWindow() {
-        LiveTraffic traffic = ready();
-        traffic.spanFinished(request("200").tag("http.route", "/old").build());
+    void aCompletedRequestCountsForItsCaller() {
+        LiveTraffic traffic = traffic(List::of);
+
+        traffic.requestCompleted(RequestCompletedEvents.request("t1")
+                .peerAddress("10.0.0.2")
+                .forwardedFor("198.51.100.4")
+                .build());
+        traffic.requestCompleted(
+                RequestCompletedEvents.request("t2").peerAddress("10.0.0.2").build());
+        traffic.requestCompleted(
+                RequestCompletedEvents.request("t3").peerAddress("10.0.0.2").build());
+        traffic.requestCompleted(RequestCompletedEvents.request("t4").build());
         clock.advance(Duration.ofMinutes(20));
 
-        traffic.spanFinished(request("200").build());
+        assertThat(traffic.callers(TrafficWindow.LAST_15_MINUTES)).isEmpty();
+        assertThat(traffic.callers(TrafficWindow.RUN))
+                .containsOnly(
+                        Map.entry(new CallerAddress("198.51.100.4", "10.0.0.2"), 1L),
+                        Map.entry(new CallerAddress("10.0.0.2", null), 2L),
+                        Map.entry(CallerAddress.EXTERNAL, 1L));
+    }
 
-        assertThat(traffic.routesIn(TrafficWindow.LAST_15_MINUTES)).containsExactly("/persons/{id}");
-        assertThat(traffic.routesIn(TrafficWindow.RUN)).containsExactlyInAnyOrder("/persons/{id}", "/old");
+    /** A health probe's statements finish before its excluded request, whose discard then takes them back. */
+    @Test
+    void aDiscardedTraceTakesBackTheCallsErrorsAndDurationsItsSpansCounted() {
+        LiveTraffic traffic = ready();
+        traffic.spanFinished(ordersStatement("app").in("app").build());
+        traffic.spanFinished(ordersStatement("probe-1").in("probe").at(0, 900).build());
+        traffic.spanFinished(ordersStatement("probe-2")
+                .in("probe")
+                .exception("java.sql.SQLException", "down")
+                .build());
+
+        traffic.traceDiscarded("probe");
+
+        // the 10 ms call reads as its bucket's bound of 11 ms, since the longest call stays after a removal
+        for (TrafficWindow window : TrafficWindow.values()) {
+            assertThat(traffic.numbers(window))
+                    .as(window.wireName())
+                    .containsExactly(Map.entry(new TrafficKey.Outgoing(ORDERS), new TrafficNumbers(1, 0, 11L)));
+        }
+    }
+
+    @Test
+    void aDiscardedTraceThatCountedNothingTakesNothingBack() {
+        LiveTraffic traffic = ready();
+        traffic.spanFinished(ordersStatement("app").in("app").build());
+
+        traffic.traceDiscarded("probe");
+
+        assertThat(traffic.numbers(TrafficWindow.RUN))
+                .containsExactly(Map.entry(new TrafficKey.Outgoing(ORDERS), new TrafficNumbers(1, 0, 10L)));
+    }
+
+    /** Its root reached the counters, so the request was kept. Nothing of the trace is taken back after that. */
+    @Test
+    void aTraceWhoseRootWasKeptKeepsItsCalls() {
+        LiveTraffic traffic = ready();
+        traffic.spanFinished(ordersStatement("s1").in("kept").build());
+        traffic.spanFinished(request("200").in("kept").build());
+        traffic.spanFinished(ordersStatement("s2").in("continued").build());
+        traffic.spanFinished(
+                request("200").in("continued").remoteParent("caller").build());
+
+        traffic.traceDiscarded("kept");
+        traffic.traceDiscarded("continued");
+
+        assertThat(traffic.numbers(TrafficWindow.RUN)
+                        .get(new TrafficKey.Outgoing(ORDERS))
+                        .calls())
+                .isEqualTo(2);
+    }
+
+    /** The probe's 15-minute slot was reused by a later call, which the discard leaves alone. */
+    @Test
+    void aDiscardAfterItsSlotWasReusedLeavesTheNewerCall() {
+        LiveTraffic traffic = ready();
+        traffic.spanFinished(ordersStatement("probe").in("probe").build());
+        clock.advance(Duration.ofMinutes(15));
+        traffic.spanFinished(ordersStatement("app").in("app").build());
+
+        traffic.traceDiscarded("probe");
+
+        assertThat(traffic.numbers(TrafficWindow.LAST_15_MINUTES))
+                .containsExactly(Map.entry(new TrafficKey.Outgoing(ORDERS), new TrafficNumbers(1, 0, 10L)));
+        assertThat(traffic.numbers(TrafficWindow.RUN)
+                        .get(new TrafficKey.Outgoing(ORDERS))
+                        .calls())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void aSystemOnlyADiscardedTraceNamedIsNoLongerSeen() {
+        LiveTraffic traffic = ready();
+        traffic.spanFinished(ordersStatement("probe").in("probe").build());
+
+        traffic.traceDiscarded("probe");
+
+        assertThat(traffic.seen()).isEmpty();
+    }
+
+    @Test
+    void aSystemAKeptTraceNamedTooStaysSeen() {
+        LiveTraffic traffic = ready();
+        traffic.spanFinished(ordersStatement("probe").in("probe").build());
+        traffic.spanFinished(ordersStatement("app").in("app").build());
+
+        traffic.traceDiscarded("probe");
+
+        assertThat(traffic.seen()).containsOnlyKeys(ORDERS);
+    }
+
+    /** Two health checks overlap, as a compose healthcheck and a Kubernetes probe can, and both are discarded. */
+    @Test
+    void aSystemOnlyOverlappingDiscardedTracesNamedIsNoLongerSeen() {
+        LiveTraffic traffic = ready();
+        traffic.spanFinished(ordersStatement("probe-1").in("probe-1").build());
+        traffic.spanFinished(ordersStatement("probe-2").in("probe-2").build());
+
+        traffic.traceDiscarded("probe-1");
+        traffic.traceDiscarded("probe-2");
+
+        assertThat(traffic.seen()).isEmpty();
+    }
+
+    /** A startup probe runs before the app is ready, while its spans are still held. */
+    @Test
+    void aHeldSpanOfADiscardedTraceIsNeverCounted() {
+        LiveTraffic traffic = traffic(List::of);
+        traffic.spanFinished(ordersStatement("probe").in("probe").build());
+        traffic.spanFinished(ordersStatement("flyway").in("startup").build());
+
+        traffic.traceDiscarded("probe");
+        traffic.markReady();
+
+        assertThat(traffic.numbers(TrafficWindow.RUN)
+                        .get(new TrafficKey.Outgoing(ORDERS))
+                        .calls())
+                .isEqualTo(1);
+    }
+
+    /** Past the open-call bound the oldest trace's calls stay counted. A kept trace names the pool first. */
+    @Test
+    void pastTheUndoCapacityTheOldestTraceKeepsItsCalls() {
+        LiveTraffic traffic = ready();
+        traffic.spanFinished(ordersStatement("kept").in("kept").build());
+        traffic.spanFinished(request("200").in("kept").build());
+        traffic.spanFinished(ordersStatement("oldest").in("oldest").build());
+        for (int i = 0; i < LiveTraffic.UNDO_CAPACITY; i++) {
+            traffic.spanFinished(ordersStatement("s" + i).in("trace-" + i).build());
+        }
+
+        traffic.traceDiscarded("oldest");
+        traffic.traceDiscarded("trace-0");
+
+        assertThat(traffic.numbers(TrafficWindow.RUN)
+                        .get(new TrafficKey.Outgoing(ORDERS))
+                        .calls())
+                .isEqualTo(LiveTraffic.UNDO_CAPACITY + 1);
+    }
+
+    /** Traces that only name a system count toward the bound too, and the oldest one closing keeps the system. */
+    @Test
+    void pastTheUndoCapacityTheOldestTraceKeepsTheSystemItNamed() {
+        LiveTraffic traffic = ready();
+        for (int i = 0; i <= LiveTraffic.UNDO_CAPACITY; i++) {
+            traffic.spanFinished(Spans.jdbcConnection("connection-" + i)
+                    .in("trace-" + i)
+                    .parent("root")
+                    .tag("jdbc.datasource.pool", "orders-db")
+                    .build());
+        }
+
+        for (int i = 0; i <= LiveTraffic.UNDO_CAPACITY; i++) {
+            traffic.traceDiscarded("trace-" + i);
+        }
+
+        assertThat(traffic.seen()).containsOnlyKeys(ORDERS);
+    }
+
+    private static SpanData statementOn(String spanId, String pool) {
+        return span(spanId)
+                .parent("root")
+                .named("query")
+                .kind(Span.Kind.CLIENT)
+                .at(0, 10)
+                .tag("db.system.name", "mysql")
+                .tag("db.query.text", "select 1")
+                .tag("jdbc.datasource.pool", pool)
+                .build();
+    }
+
+    @Test
+    void systemsPastTheCapAreNeitherSeenNorCounted() {
+        LiveTraffic traffic = ready();
+        for (int i = 0; i < LiveTraffic.MAX_SYSTEMS; i++) {
+            traffic.spanFinished(statementOn("s" + i, "tenant-" + i));
+        }
+
+        try (LogCapture log = LogCapture.attach(LiveTraffic.class)) {
+            traffic.spanFinished(statementOn("over1", "one-too-many"));
+            traffic.spanFinished(statementOn("over2", "another"));
+            traffic.spanFinished(statementOn("again", "tenant-0"));
+
+            assertThat(traffic.seen()).hasSize(LiveTraffic.MAX_SYSTEMS).doesNotContainKey(SystemKey.sqlPool("another"));
+            assertThat(traffic.numbers(TrafficWindow.RUN))
+                    .hasSize(LiveTraffic.MAX_SYSTEMS)
+                    .doesNotContainKey(new TrafficKey.Outgoing(SystemKey.sqlPool("one-too-many")));
+            assertThat(traffic.numbers(TrafficWindow.RUN)
+                            .get(new TrafficKey.Outgoing(SystemKey.sqlPool("tenant-0")))
+                            .calls())
+                    .as("a system already kept still counts")
+                    .isEqualTo(2);
+            assertThat(log.events()).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                assertThat(event.getFormattedMessage())
+                        .isEqualTo("Peekaboot systems: this run named more than 256 systems; the rest are not kept");
+            });
+        }
+    }
+
+    @Test
+    void topicsPastTheCapAreNotKept() {
+        LiveTraffic traffic = ready();
+        for (int i = 0; i < LiveTraffic.MAX_TOPICS_PER_BROKER; i++) {
+            traffic.spanFinished(kafka(Span.Kind.PRODUCER)
+                    .tag("messaging.destination.name", "topic-" + i)
+                    .build());
+        }
+
+        try (LogCapture log = LogCapture.attach(LiveTraffic.class)) {
+            traffic.spanFinished(kafka(Span.Kind.PRODUCER)
+                    .tag("messaging.destination.name", "one-too-many")
+                    .build());
+            traffic.spanFinished(kafka(Span.Kind.PRODUCER)
+                    .tag("messaging.destination.name", "another")
+                    .build());
+            traffic.spanFinished(kafka(Span.Kind.PRODUCER)
+                    .tag("messaging.destination.name", "topic-0")
+                    .build());
+
+            assertThat(traffic.topics().get(CLUSTER))
+                    .hasSize(LiveTraffic.MAX_TOPICS_PER_BROKER)
+                    .doesNotContain(new Topic("one-too-many", Direction.SEND));
+            assertThat(traffic.numbers(TrafficWindow.RUN)
+                            .get(new TrafficKey.Outgoing(CLUSTER))
+                            .calls())
+                    .as("every send still counts")
+                    .isEqualTo(LiveTraffic.MAX_TOPICS_PER_BROKER + 3);
+            assertThat(log.events()).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                assertThat(event.getFormattedMessage())
+                        .isEqualTo("Peekaboot systems: this run named more than 100 topics per broker;"
+                                + " the rest are not kept");
+            });
+        }
+    }
+
+    @Test
+    void aReaderThatThrowsDoesNotStopTheCounting() {
+        DeclaredSystemsReader failing = () -> {
+            throw new IllegalStateException("no connection details");
+        };
+        LiveTraffic traffic = traffic(() -> List.of(failing));
+
+        try (LogCapture log = LogCapture.attach(DeclaredSystems.class)) {
+            traffic.markReady();
+            traffic.spanFinished(statement("s1"));
+            traffic.spanFinished(statement("s2"));
+
+            assertThat(traffic.numbers(TrafficWindow.RUN).get(new TrafficKey.Outgoing(ORDERS)))
+                    .isEqualTo(new TrafficNumbers(2, 0, 10L));
+            assertThat(log.events()).hasSize(1);
+        }
+    }
+
+    /** Tags that read as they were until armed, then fail as a span whose tags cannot be read does. */
+    private static final class TagsUnreadableOnceArmed extends AbstractMap<String, String> {
+
+        private final Map<String, String> tags;
+        private final AtomicBoolean armed;
+
+        private TagsUnreadableOnceArmed(Map<String, String> tags, AtomicBoolean armed) {
+            this.tags = tags;
+            this.armed = armed;
+        }
+
+        @Override
+        public Set<Entry<String, String>> entrySet() {
+            if (armed.get()) {
+                throw new IllegalStateException("no tags");
+            }
+            return tags.entrySet();
+        }
     }
 }

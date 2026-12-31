@@ -33,6 +33,15 @@ final class DurationHistogram {
         longest = Math.max(longest, durationMs);
     }
 
+    /** Takes back one {@link #record}; the longest call stays, so p95 keeps within its bucket's bound. */
+    void remove(long durationMs) {
+        int bucket = bucketOf(durationMs);
+        if (bucket < counts.length && counts[bucket] > 0) {
+            counts[bucket]--;
+            count--;
+        }
+    }
+
     void add(DurationHistogram other) {
         if (other.counts.length > counts.length) {
             counts = Arrays.copyOf(counts, other.counts.length);

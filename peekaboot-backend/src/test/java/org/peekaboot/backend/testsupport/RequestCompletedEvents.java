@@ -34,6 +34,8 @@ public final class RequestCompletedEvents {
         private Map<String, List<String>> formParams = Map.of();
         private int status = 200;
         private Map<String, String> responseHeaders = Map.of();
+        private String peerAddress;
+        private List<String> forwardedFor = List.of();
 
         private Builder(String traceId) {
             this.traceId = traceId;
@@ -85,6 +87,16 @@ public final class RequestCompletedEvents {
             return this;
         }
 
+        public Builder peerAddress(String peerAddress) {
+            this.peerAddress = peerAddress;
+            return this;
+        }
+
+        public Builder forwardedFor(String... forwardedFor) {
+            this.forwardedFor = List.of(forwardedFor);
+            return this;
+        }
+
         public RequestCompletedEvent build() {
             return new RequestCompletedEvent(
                     traceId,
@@ -97,7 +109,9 @@ public final class RequestCompletedEvents {
                     queryParams,
                     formParams,
                     status,
-                    responseHeaders);
+                    responseHeaders,
+                    peerAddress,
+                    forwardedFor);
         }
     }
 }

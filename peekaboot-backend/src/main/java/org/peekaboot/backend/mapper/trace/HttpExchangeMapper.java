@@ -28,7 +28,9 @@ public final class HttpExchangeMapper {
                 event.queryString(),
                 event.requestHeaders() != null ? event.requestHeaders() : Map.of(),
                 controller,
-                params);
+                params,
+                event.peerAddress(),
+                event.forwardedFor());
         HttpResponse response =
                 new HttpResponse(event.status(), event.responseHeaders() != null ? event.responseHeaders() : Map.of());
         return new HttpExchange(request, response);

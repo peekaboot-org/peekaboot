@@ -43,6 +43,28 @@ class DurationHistogramTest {
         assertThat(merged.p95Ms()).isEqualTo(5000);
     }
 
+    @Test
+    void aRemovedCallLeavesOneCallWithinItsBucket() {
+        DurationHistogram histogram = of(10, 5000);
+
+        histogram.remove(5000);
+        histogram.remove(70_000);
+
+        assertThat(histogram.count()).isEqualTo(1);
+        assertThat(histogram.p95Ms()).isBetween(10L, 12L);
+    }
+
+    @Test
+    void removingTheLastCallLeavesNoP95() {
+        DurationHistogram histogram = of(10);
+
+        histogram.remove(10);
+        histogram.remove(10);
+
+        assertThat(histogram.count()).isZero();
+        assertThat(histogram.p95Ms()).isNull();
+    }
+
     /** The bucket of 3000 ms reaches up to 3444 ms, which no call took. */
     @Test
     void p95NeverReadsAboveTheLongestCall() {

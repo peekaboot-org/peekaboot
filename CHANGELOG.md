@@ -46,6 +46,10 @@
   `TrafficFeed.NONE` where an application wants no traffic counted. An application that creates
   the listener itself must change its call and pass the starter's `LiveTraffic` bean, or the
   connected systems show no live numbers.
+- **`RequestCompletedEvent` and `HttpRequest` gain `peerAddress` and `forwardedFor`.** Both are the
+  last components, so an application that creates either itself must change its call. A client that
+  rejects unknown keys must accept both on `request` in `/peekaboot/api/traces/{id}`. A journal
+  written before they existed restores with `null` and an empty list.
 - **The machine's addresses carry every DNS name, and three public types take a `ReverseDns`.**
   Each entry of `runtime.machine.networkAddresses` in `/peekaboot/api/actuator/all/insights` has
   `names`, every name reverse DNS gives the address, and `shared`, `true` for an address with more
@@ -95,6 +99,13 @@
 
 ### New
 
+- **Callers can appear when `X-Forwarded-For` is unmasked.** A request records the address of its
+  connection only where that is loopback or private, and a public address is never recorded, so
+  behind a forward-headers strategy an end user's address stays out. The `X-Forwarded-For` chain is
+  recorded only while that header is off `peekaboot.masking.request-headers`, and an entry that is
+  no IP address is dropped. A trace's `request` carries them as `peerAddress` and `forwardedFor`.
+  A change to the masking list never reveals an address recorded under the old one. A caller whose
+  address is not recorded counts as an external client.
 - **A span names the system it called.** `target` on a span in `/peekaboot/api/traces/{id}` is the
   name the Systems tab gives the system, such as `orders-db`, `Redis` or `profile-service`, and
   never a path. A JDBC `connection` span names its data source. `target` is `null` on a span that

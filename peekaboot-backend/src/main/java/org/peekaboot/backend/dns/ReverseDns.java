@@ -4,6 +4,7 @@ import java.net.InetAddress;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
@@ -94,6 +95,17 @@ public final class ReverseDns {
         }
         executor.execute(() -> lookUp(key, address, 1));
         return AddressNames.PENDING;
+    }
+
+    /**
+     * The answer already in for {@code literal}, empty while it is pending, off, or never asked for. Unlike
+     * {@link #namesOf} it never starts a lookup.
+     *
+     * @throws IllegalArgumentException where {@code literal} is no IP address
+     */
+    public Optional<AddressNames> cachedNamesOf(String literal) {
+        return Optional.ofNullable(known.get(InetAddress.ofLiteral(literal).getHostAddress()))
+                .filter(names -> names.status() == AddressNames.Status.RESOLVED);
     }
 
     public void close() {

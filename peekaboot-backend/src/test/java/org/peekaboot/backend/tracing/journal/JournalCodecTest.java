@@ -51,7 +51,19 @@ class JournalCodecTest {
     @Test
     void writesEachLineInTheFormatOnDisk() {
         RequestCompletedEvent request = new RequestCompletedEvent(
-                "t1", "GET", "/persons", null, Map.of(), "PersonController", "list", Map.of(), Map.of(), 200, Map.of());
+                "t1",
+                "GET",
+                "/persons",
+                null,
+                Map.of(),
+                "PersonController",
+                "list",
+                Map.of(),
+                Map.of(),
+                200,
+                Map.of(),
+                "10.0.0.2",
+                List.of("198.51.100.4"));
 
         assertThat(JournalCodec.encode(new JournalLine.SnapshotHeader(1, "j1")))
                 .isEqualTo("{\"type\":\"snapshot\",\"version\":1,\"absorbedJournal\":\"j1\"}");
@@ -80,7 +92,8 @@ class JournalCodecTest {
                         "{\"type\":\"request\",\"request\":{\"traceId\":\"t1\",\"method\":\"GET\",\"path\":\"/persons\","
                                 + "\"queryString\":null,\"requestHeaders\":{},\"controllerClass\":\"PersonController\","
                                 + "\"controllerMethod\":\"list\",\"queryParams\":{},\"formParams\":{},\"status\":200,"
-                                + "\"responseHeaders\":{}}}");
+                                + "\"responseHeaders\":{},\"peerAddress\":\"10.0.0.2\","
+                                + "\"forwardedFor\":[\"198.51.100.4\"]}}");
         assertThat(JournalCodec.encode(new JournalLine.DiscardLine("t1")))
                 .isEqualTo("{\"type\":\"discard\",\"traceId\":\"t1\"}");
     }
@@ -106,7 +119,9 @@ class JournalCodecTest {
                     Map.of("a", List.of("1")),
                     Map.of(),
                     201,
-                    Map.of("location", "/orders/1"))),
+                    Map.of("location", "/orders/1"),
+                    "127.0.0.1",
+                    List.of("198.51.100.4", "10.0.0.2"))),
             new TraceInput.TraceDiscarded("t1"),
             new TraceInput.RunStarted(AT)
         };
@@ -121,6 +136,20 @@ class JournalCodecTest {
                 (JournalLine.LogLine) JournalCodec.decode(JournalCodec.encode(JournalCodec.lineOf(inputs[4])));
         assertThat(untracedLine.traceId()).isNull();
         assertThat(untracedLine.toEvent()).isEqualTo(((TraceInput.LogCaptured) inputs[4]).log());
+    }
+
+    @Test
+    void aRequestLineWrittenBeforeCallersRestores() {
+        String written =
+                "{\"type\":\"request\",\"request\":{\"traceId\":\"t1\",\"method\":\"GET\",\"path\":\"/persons\","
+                        + "\"queryString\":null,\"requestHeaders\":{},\"controllerClass\":\"PersonController\","
+                        + "\"controllerMethod\":\"list\",\"queryParams\":{},\"formParams\":{},\"status\":200,"
+                        + "\"responseHeaders\":{}}}";
+
+        RequestCompletedEvent request = ((JournalLine.RequestLine) JournalCodec.decode(written)).request();
+
+        assertThat(request.peerAddress()).isNull();
+        assertThat(request.forwardedFor()).isEmpty();
     }
 
     /** A fold's remnant and bucket lines, pinned like the input lines. */

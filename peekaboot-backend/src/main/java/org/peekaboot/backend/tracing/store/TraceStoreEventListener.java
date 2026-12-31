@@ -54,6 +54,7 @@ public class TraceStoreEventListener {
     public void onTraceDiscarded(TraceDiscardedEvent event) {
         if (holdsOnlyTheExcludedRequest(event)) {
             inputs.accept(new TraceInput.TraceDiscarded(event.traceId()));
+            traffic.traceDiscarded(event.traceId());
         }
     }
 

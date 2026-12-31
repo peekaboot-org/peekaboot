@@ -16,10 +16,18 @@ public interface TrafficFeed {
         public void requestCompleted(RequestCompletedEvent request) {
             // counts nothing
         }
+
+        @Override
+        public void traceDiscarded(String traceId) {
+            // counted nothing to take back
+        }
     };
 
     /** Called on the thread that exported the span, so it must not block. */
     void spanFinished(SpanData span);
 
     void requestCompleted(RequestCompletedEvent request);
+
+    /** The store discarded the trace, an excluded request's, so what its spans counted never happened. */
+    void traceDiscarded(String traceId);
 }

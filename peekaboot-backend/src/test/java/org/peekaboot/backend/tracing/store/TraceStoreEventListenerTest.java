@@ -192,6 +192,33 @@ class TraceStoreEventListenerTest {
         assertThat(store.getTrace("trace1")).isPresent();
     }
 
+    /** The probe's statement was counted before its excluded request ended; the discard takes it back. */
+    @Test
+    void aDiscardedTraceTakesBackTheCallsItCounted() {
+        LiveTraffic traffic = readyTraffic();
+        TraceStoreEventListener counting =
+                new TraceStoreEventListener(TraceInputs.into(store), store, ownContext, traffic);
+        counting.onSpanData(new SpanDataEvent(statement("trace1")));
+
+        counting.onTraceDiscarded(new TraceDiscardedEvent("trace1", null));
+
+        assertThat(callsCounted(traffic)).isZero();
+    }
+
+    /** The store keeps the trace, whose statement lies outside the excluded span, so its call stays counted. */
+    @Test
+    void aRequestThatCalledItsOwnExcludedPathKeepsItsCalls() {
+        LiveTraffic traffic = readyTraffic();
+        TraceStoreEventListener counting =
+                new TraceStoreEventListener(TraceInputs.into(store), store, ownContext, traffic);
+        counting.onSpanData(new SpanDataEvent(statement("trace1")));
+
+        counting.onTraceDiscarded(new TraceDiscardedEvent("trace1", "S"));
+
+        assertThat(store.getTrace("trace1")).isPresent();
+        assertThat(callsCounted(traffic)).isEqualTo(1);
+    }
+
     @Test
     void aCompletedRequestReachesTheFeedAndTheStore() {
         List<RequestCompletedEvent> fed = new ArrayList<>();
@@ -203,6 +230,9 @@ class TraceStoreEventListenerTest {
             public void requestCompleted(RequestCompletedEvent request) {
                 fed.add(request);
             }
+
+            @Override
+            public void traceDiscarded(String traceId) {}
         };
         TraceStoreEventListener feeding =
                 new TraceStoreEventListener(TraceInputs.into(store), store, ownContext, recording);

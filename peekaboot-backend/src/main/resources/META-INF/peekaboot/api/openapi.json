@@ -1263,14 +1263,23 @@
         "type": "object",
         "description": "The request as captured, masked.",
         "additionalProperties": false,
-        "required": ["method", "path", "query", "headers", "controller", "params"],
+        "required": ["method", "path", "query", "headers", "controller", "params", "peerAddress", "forwardedFor"],
         "properties": {
           "method": {"type": "string"},
           "path": {"type": "string", "description": "Masked by value shape."},
           "query": {"type": ["string", "null"]},
           "headers": {"type": "object", "additionalProperties": {"type": "string"}},
           "controller": {"$ref": "#/components/schemas/HttpRequest.Controller"},
-          "params": {"$ref": "#/components/schemas/HttpRequest.Params"}
+          "params": {"$ref": "#/components/schemas/HttpRequest.Params"},
+          "peerAddress": {
+            "type": ["string", "null"],
+            "description": "The address the connection came from, recorded only where it is loopback or private. Null for a public address, whatever the masking list says."
+          },
+          "forwardedFor": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The X-Forwarded-For chain, as IP addresses. Empty while that header is on peekaboot.masking.request-headers."
+          }
         }
       },
       "HttpRequest.Controller": {

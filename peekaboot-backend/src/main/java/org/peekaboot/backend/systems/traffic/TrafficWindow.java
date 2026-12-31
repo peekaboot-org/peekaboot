@@ -30,11 +30,11 @@ public enum TrafficWindow {
         return wireName;
     }
 
-    long slotMillis() {
+    public long slotMillis() {
         return slotMillis;
     }
 
-    int slots() {
+    public int slots() {
         return slots;
     }
 

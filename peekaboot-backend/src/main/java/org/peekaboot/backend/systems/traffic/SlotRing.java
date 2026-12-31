@@ -20,7 +20,7 @@ final class SlotRing {
 
     void add(long atMillis, boolean failed, long durationMs) {
         long index = Math.floorDiv(atMillis, slotMillis);
-        int position = (int) Math.floorMod(index, (long) slots.length);
+        int position = positionOf(index);
         Slot slot = slots[position];
         if (slot != null && slot.index > index) {
             return;
@@ -34,6 +34,20 @@ final class SlotRing {
             slot.errors++;
         }
         slot.durations.record(durationMs);
+    }
+
+    /** Takes back one {@link #add} with the same arguments, unless the ring has reused its slot since. */
+    void remove(long atMillis, boolean failed, long durationMs) {
+        long index = Math.floorDiv(atMillis, slotMillis);
+        Slot slot = slots[positionOf(index)];
+        if (slot == null || slot.index != index || slot.calls == 0) {
+            return;
+        }
+        slot.calls--;
+        if (failed) {
+            slot.errors--;
+        }
+        slot.durations.remove(durationMs);
     }
 
     /** The slots of the window that ends with the one holding {@code nowMillis}. */
@@ -50,6 +64,10 @@ final class SlotRing {
             }
         }
         return new TrafficNumbers(calls, errors, durations.p95Ms());
+    }
+
+    private int positionOf(long index) {
+        return (int) Math.floorMod(index, (long) slots.length);
     }
 
     private static final class Slot {

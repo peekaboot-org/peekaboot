@@ -72,6 +72,26 @@ class ReverseDnsTest {
     }
 
     @Test
+    void peekingAtAnAddressNeverAskedForStartsNoLookup() {
+        ReverseDns resolver = resolver();
+
+        assertThat(resolver.cachedNamesOf(ADDRESS)).isEmpty();
+        assertThat(scheduler.getTaskCount()).isZero();
+        assertThat(dns.asked()).isEmpty();
+        assertThat(resolver.namesOf(ADDRESS)).isEqualTo(AddressNames.PENDING);
+    }
+
+    @Test
+    void aPeekIsEmptyWhilePendingAndHasTheNamesOnceTheyAreIn() {
+        dns.answer(ADDRESS, "app.example.");
+        ReverseDns resolver = resolver();
+        resolver.namesOf(ADDRESS);
+        settled(resolver, ADDRESS);
+
+        assertThat(resolver.cachedNamesOf(ADDRESS)).contains(new AddressNames(Status.RESOLVED, List.of("app.example")));
+    }
+
+    @Test
     void allPtrNamesAreKeptWithoutTheTrailingDot() {
         dns.answer(ADDRESS, "a.example.", "b.example.");
         ReverseDns resolver = resolver();

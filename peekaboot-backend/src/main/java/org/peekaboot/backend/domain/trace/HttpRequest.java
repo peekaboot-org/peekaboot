@@ -3,9 +3,17 @@ package org.peekaboot.backend.domain.trace;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 public record HttpRequest(
-        String method, String path, String query, Map<String, String> headers, Controller controller, Params params) {
+        String method,
+        String path,
+        String query,
+        Map<String, String> headers,
+        Controller controller,
+        Params params,
+        @Nullable String peerAddress,
+        List<String> forwardedFor) {
 
     public record Controller(@JsonProperty("class") String className, String method) {}
 

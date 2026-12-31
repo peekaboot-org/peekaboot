@@ -2,6 +2,9 @@ package org.peekaboot.backend.tracing.capture;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -11,7 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import org.peekaboot.backend.config.ContainerRequests;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.masking.MaskingEngine.DecodedPair;
 import org.peekaboot.backend.text.CountFormat;
@@ -33,6 +38,8 @@ final class RequestDetails {
      * request thread, so this bounds what they see of a value.
      */
     static final int MAX_VALUE_LENGTH = 4_096;
+
+    private static final String FORWARDED_FOR = "X-Forwarded-For";
 
     private final MaskingEngine maskingEngine;
     private final Set<String> maskedRequestHeaders = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -73,7 +80,62 @@ final class RequestDetails {
                 parameters.query(),
                 parameters.form(),
                 status,
-                responseHeaders);
+                responseHeaders,
+                peerAddress(request),
+                forwardedFor(requestHeaders));
+    }
+
+    /**
+     * The address of the connection, kept only where it is loopback or private. A forward-headers strategy makes the
+     * request answer with the end user's address instead, which is recorded nowhere: the connection's own address
+     * is read beneath Spring's filter and Tomcat's RemoteIpValve.
+     */
+    private @Nullable String peerAddress(HttpServletRequest request) {
+        InetAddress peer = literal(ContainerRequests.peerAddress(request, maskedRequestHeaders::contains));
+        return peer != null && isLoopbackOrPrivate(peer) ? hostAddress(peer) : null;
+    }
+
+    /** Read from the captured headers, where a masked value is no address, so a masked header yields nothing. */
+    private static List<String> forwardedFor(Map<String, String> capturedHeaders) {
+        return capturedHeaders.entrySet().stream()
+                .filter(header -> FORWARDED_FOR.equalsIgnoreCase(header.getKey()))
+                .map(Map.Entry::getValue)
+                .flatMap(chain -> Stream.of(chain.split(",")))
+                .map(entry -> literal(entry.trim()))
+                .filter(address -> address != null)
+                .map(RequestDetails::hostAddress)
+                .toList();
+    }
+
+    /** The text of an address without the interface name a scoped IPv6 literal carries, which names this host. */
+    private static String hostAddress(InetAddress address) {
+        try {
+            return InetAddress.getByAddress(address.getAddress()).getHostAddress();
+        } catch (UnknownHostException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    /** A name is no address here, and is never resolved. */
+    private static @Nullable InetAddress literal(@Nullable String text) {
+        if (text == null) {
+            return null;
+        }
+        try {
+            return InetAddress.ofLiteral(text);
+        } catch (IllegalArgumentException notAnAddress) {
+            return null;
+        }
+    }
+
+    private static boolean isLoopbackOrPrivate(InetAddress address) {
+        if (address.isLoopbackAddress() || address.isLinkLocalAddress()) {
+            return true;
+        }
+        // IPv6 unique-local fc00::/7; isSiteLocalAddress means the deprecated fec0::/10 there
+        return address instanceof Inet4Address
+                ? address.isSiteLocalAddress()
+                : (address.getAddress()[0] & 0xFE) == 0xFC;
     }
 
     private Map<String, String> requestHeaders(HttpServletRequest request) {

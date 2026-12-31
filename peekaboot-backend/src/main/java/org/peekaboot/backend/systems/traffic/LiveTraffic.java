@@ -2,14 +2,12 @@ package org.peekaboot.backend.systems.traffic;
 
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.peekaboot.backend.analysis.CallTypes;
 import org.peekaboot.backend.domain.trace.CallType;
 import org.peekaboot.backend.systems.DeclaredSystems;
@@ -19,6 +17,8 @@ import org.peekaboot.backend.systems.SystemCall.Topic;
 import org.peekaboot.backend.systems.SystemConfiguration;
 import org.peekaboot.backend.systems.SystemDetails;
 import org.peekaboot.backend.systems.SystemKey;
+import org.peekaboot.backend.systems.callers.CallerAddress;
+import org.peekaboot.backend.systems.callers.CallerTraffic;
 import org.peekaboot.backend.tracing.event.RequestCompletedEvent;
 import org.peekaboot.backend.tracing.event.SpanData;
 import org.peekaboot.backend.tracing.store.TrafficFeed;
@@ -32,21 +32,38 @@ import org.slf4j.LoggerFactory;
  * <p>A span that finishes before {@link #markReady()} is held, since classifying it needs the configuration, which
  * is read from beans only once the app is ready. Held spans are counted in the slot they finished in. Beyond
  * {@link #STARTUP_CAPACITY} a span is dropped and counted, and the ready event says how many.
+ *
+ * <p>An excluded request, such as a health probe, is discarded by its root span, which finishes after the calls it
+ * made were counted. So what a trace counted stays open to {@link #traceDiscarded} until a local root of it arrives,
+ * which means the request was kept, or until {@link #UNDO_CAPACITY} calls and namings of younger traces push it
+ * out.
  */
 public final class LiveTraffic implements TrafficFeed {
 
     /** Startup work such as migrations finishes a few hundred spans; this keeps an app that never gets ready bounded. */
     static final int STARTUP_CAPACITY = 10_000;
 
+    /** Systems a run keeps; an app calling a host per tenant would otherwise grow without end. */
+    static final int MAX_SYSTEMS = 256;
+
+    static final int MAX_TOPICS_PER_BROKER = 100;
+
+    /** Calls and namings open to a discard; a trace whose local root never arrives would stay open forever. */
+    static final int UNDO_CAPACITY = 10_000;
+
     private static final Logger log = LoggerFactory.getLogger(LiveTraffic.class);
 
     private final Clock clock;
     private final SpanSystems spans;
     private final DeclaredSystems declared;
+    private final CallerTraffic callerTraffic;
 
-    private final Map<TrafficKey, Counter> counters = new ConcurrentHashMap<>();
+    private final TrafficCounters counters = new TrafficCounters(UNDO_CAPACITY);
     private final Map<SystemKey, SystemDetails> seen = new ConcurrentHashMap<>();
     private final Map<SystemKey, Set<Topic>> topics = new ConcurrentHashMap<>();
+
+    private final AtomicBoolean systemsCapWarned = new AtomicBoolean();
+    private final AtomicBoolean topicsCapWarned = new AtomicBoolean();
 
     private final Object startupLock = new Object();
     private List<FinishedSpan> held = new ArrayList<>();
@@ -57,6 +74,7 @@ public final class LiveTraffic implements TrafficFeed {
         this.clock = clock;
         this.spans = spans;
         this.declared = declared;
+        this.callerTraffic = new CallerTraffic(clock);
     }
 
     @Override
@@ -82,7 +100,16 @@ public final class LiveTraffic implements TrafficFeed {
 
     @Override
     public void requestCompleted(RequestCompletedEvent request) {
-        // the callers a request names are not counted yet
+        callerTraffic.record(CallerAddress.of(request));
+    }
+
+    /** Takes back what the trace counted, held spans included, and forgets a system that only it named. */
+    @Override
+    public void traceDiscarded(String traceId) {
+        synchronized (startupLock) {
+            held.removeIf(finished -> finished.span().traceId().equals(traceId));
+        }
+        counters.discard(traceId, seen::remove);
     }
 
     /**
@@ -135,26 +162,12 @@ public final class LiveTraffic implements TrafficFeed {
 
     /** Each kind of traffic with a call in {@code window}. */
     public Map<TrafficKey, TrafficNumbers> numbers(TrafficWindow window) {
-        long now = clock.millis();
-        Map<TrafficKey, TrafficNumbers> numbers = new LinkedHashMap<>();
-        counters.forEach((key, counter) -> {
-            TrafficNumbers read = counter.read(window, now);
-            if (read.calls() > 0) {
-                numbers.put(key, read);
-            }
-        });
-        return numbers;
+        return counters.numbers(window, clock.millis());
     }
 
-    /** The route patterns requests were answered on in {@code window}, whatever their method. */
-    public Set<String> routesIn(TrafficWindow window) {
-        Set<String> routes = new HashSet<>();
-        numbers(window).keySet().forEach(key -> {
-            if (key instanceof TrafficKey.Route route) {
-                routes.add(route.route());
-            }
-        });
-        return routes;
+    /** The calls of each caller in {@code window}; the callers' addresses are judged by {@code SharedAddresses}. */
+    public Map<CallerAddress, Long> callers(TrafficWindow window) {
+        return callerTraffic.calls(window);
     }
 
     /** Every system a span of this run named, a span that was no call included, with what the spans said of it. */
@@ -177,39 +190,49 @@ public final class LiveTraffic implements TrafficFeed {
         SystemConfiguration configuration = declared.current();
         CallType type = CallTypes.of(span, false);
         SystemCall call = spans.of(span, type, configuration);
-        if (call != null) {
-            seen.merge(call.key(), call.seen(), SystemDetails::orElse);
-            Topic topic = call.topic();
-            if (topic != null) {
-                topics.computeIfAbsent(call.key(), broker -> ConcurrentHashMap.newKeySet())
-                        .add(topic);
+        String traceId = span.traceId();
+        // one lock with the counters' own, so a discard never falls between naming a system and counting the call
+        synchronized (counters) {
+            if (call == null || keepSystem(traceId, call)) {
+                counters.count(traceId, TrafficEntries.of(span, type, call), finishedAt);
+            }
+            if (span.parentId() == null || span.remoteParent()) {
+                counters.close(traceId);
             }
         }
-        for (TrafficEntries.Classified entry : TrafficEntries.of(span, type, call)) {
-            counters.computeIfAbsent(entry.key(), key -> new Counter())
-                    .add(finishedAt, entry.failed(), entry.durationMs());
+    }
+
+    /** False past {@link #MAX_SYSTEMS}. */
+    private boolean keepSystem(String traceId, SystemCall call) {
+        SystemKey system = call.key();
+        boolean named = seen.containsKey(system);
+        if (!named && seen.size() >= MAX_SYSTEMS) {
+            warnOnce(systemsCapWarned, "systems", MAX_SYSTEMS);
+            return false;
+        }
+        seen.merge(system, call.seen(), SystemDetails::orElse);
+        counters.named(traceId, system, !named);
+        Topic topic = call.topic();
+        if (topic != null) {
+            keepTopic(system, topic);
+        }
+        return true;
+    }
+
+    private void keepTopic(SystemKey broker, Topic topic) {
+        Set<Topic> named = topics.computeIfAbsent(broker, key -> ConcurrentHashMap.newKeySet());
+        if (named.size() >= MAX_TOPICS_PER_BROKER && !named.contains(topic)) {
+            warnOnce(topicsCapWarned, "topics per broker", MAX_TOPICS_PER_BROKER);
+            return;
+        }
+        named.add(topic);
+    }
+
+    private static void warnOnce(AtomicBoolean warned, String what, int cap) {
+        if (warned.compareAndSet(false, true)) {
+            log.warn("Peekaboot systems: this run named more than {} {}; the rest are not kept", cap, what);
         }
     }
 
     private record FinishedSpan(SpanData span, long at) {}
-
-    /** One kind of traffic in every window, behind one lock. */
-    private static final class Counter {
-
-        private final Map<TrafficWindow, SlotRing> rings = new EnumMap<>(TrafficWindow.class);
-
-        private Counter() {
-            for (TrafficWindow window : TrafficWindow.values()) {
-                rings.put(window, SlotRing.of(window));
-            }
-        }
-
-        synchronized void add(long at, boolean failed, long durationMs) {
-            rings.values().forEach(ring -> ring.add(at, failed, durationMs));
-        }
-
-        synchronized TrafficNumbers read(TrafficWindow window, long now) {
-            return rings.get(window).read(now);
-        }
-    }
 }
