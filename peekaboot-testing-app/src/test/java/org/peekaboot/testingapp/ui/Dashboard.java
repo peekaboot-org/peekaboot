@@ -26,6 +26,7 @@ final class Dashboard {
             Map.entry("lifecycle", "#lifecycle-runs .pk-table--card tbody tr"),
             Map.entry("health", "#health-calls tbody, #no-health-calls:not([hidden])"),
             Map.entry("traces", TRACE_ITEM + ", #no-traces:not(.hidden)"),
+            Map.entry("systems", "#systems-outgoing .pk-table--card tbody tr, #systems-outgoing .pk-empty"),
             Map.entry("meters", "#meters-list .pk-group"),
             Map.entry("sql-studio", "#sql-studio-pool .pk-insight-tile"),
             Map.entry("environment", "#property-sources .pk-group__header"),
@@ -39,10 +40,13 @@ final class Dashboard {
      * JS predicate: the tab's panel has finished its fade-in. A tab renders the moment it is
      * shown and keeps what it rendered while hidden, so a ready selector can match mid-fade,
      * and axe blends that opacity into every contrast it measures. Only the panel's own
-     * animations count, since pulses inside it never finish.
+     * animations count, since pulses inside it never finish. Colour transitions anywhere on the
+     * page count too: a theme change fades the card backgrounds, and axe reads the colours
+     * mid-fade.
      */
-    private static final String PANEL_FADED_IN =
-            "id => document.getElementById(id + '-tab').getAnimations().every(a => a.playState === 'finished')";
+    private static final String PANEL_FADED_IN = """
+            id => document.getElementById(id + '-tab').getAnimations().every(a => a.playState === 'finished')
+                && document.getAnimations().every(a => !(a instanceof CSSTransition) || a.playState === 'finished')""";
 
     private final Page page;
 
@@ -59,6 +63,11 @@ final class Dashboard {
         String ready = tabReadySelector(tabId);
         page.click(tabButton(tabId));
         page.waitForSelector(ready);
+        awaitFadedIn(tabId);
+    }
+
+    /** Waits until the tab's panel has finished its fade-in; see {@link #PANEL_FADED_IN}. */
+    void awaitFadedIn(String tabId) {
         page.waitForFunction(PANEL_FADED_IN, tabId);
     }
 

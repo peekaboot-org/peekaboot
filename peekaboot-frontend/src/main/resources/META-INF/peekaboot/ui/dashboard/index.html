@@ -74,6 +74,7 @@
             <button type="button" class="pk-tab hidden" role="tab" id="lifecycle-tab-btn" data-tab="lifecycle" aria-controls="lifecycle-tab" aria-selected="false">Lifecycle</button>
             <button type="button" class="pk-tab hidden" role="tab" id="health-tab-btn" data-tab="health" aria-controls="health-tab" aria-selected="false">Health</button>
             <button type="button" class="pk-tab hidden" role="tab" id="traces-tab-btn" data-tab="traces" aria-controls="traces-tab" aria-selected="false">Traces</button>
+            <button type="button" class="pk-tab hidden" role="tab" id="systems-tab-btn" data-tab="systems" aria-controls="systems-tab" aria-selected="false">Systems</button>
             <button type="button" class="pk-tab hidden" role="tab" id="meters-tab-btn" data-tab="meters" aria-controls="meters-tab" aria-selected="false">Meters</button>
             <button type="button" class="pk-tab hidden" role="tab" id="sql-studio-tab-btn" data-tab="sql-studio" aria-controls="sql-studio-tab" aria-selected="false">SQL Studio</button>
             <button type="button" class="pk-tab" role="tab" id="environment-tab-btn" data-tab="environment" aria-controls="environment-tab" aria-selected="false">Environment</button>
@@ -229,6 +230,23 @@
                 <span id="health-shown" class="pk-note"></span>
                 <button type="button" id="health-load-more" class="pk-btn pk-btn--small">Load more</button>
             </div>
+        </section>
+
+        <!-- Systems Tab -->
+        <section class="pk-tab-panel" id="systems-tab" role="tabpanel" aria-labelledby="systems-tab-btn">
+            <div class="pk-filter-row">
+                <label for="systems-run" class="pk-label">Run</label>
+                <select class="pk-btn" id="systems-run"></select>
+                <label for="systems-window" class="pk-label">Window</label>
+                <select class="pk-btn" id="systems-window"></select>
+                <button type="button" class="pk-btn" id="systems-refresh">Refresh</button>
+            </div>
+            <p class="pk-note" id="systems-summary"></p>
+            <p class="pk-note hidden" id="systems-ended-note">The configuration is known only for the running app, so this run lists the systems its stored traces called, and its numbers come from those traces.</p>
+            <h2 class="pk-systems__heading">Incoming &rarr; this app</h2>
+            <div id="systems-incoming"></div>
+            <h2 class="pk-systems__heading">This app &rarr; outgoing</h2>
+            <div id="systems-outgoing"></div>
         </section>
 
         <!-- Traces Tab -->

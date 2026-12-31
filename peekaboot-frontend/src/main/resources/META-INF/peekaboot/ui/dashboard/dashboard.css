@@ -550,3 +550,14 @@
 
 /* Utility */
 .hidden { display: none !important; }
+
+/* Systems - two .pk-table--card tables (components.css); the kind chip borrows its call type's icon colour. */
+.pk-systems__heading { margin: var(--pk-space-lg) 0 var(--pk-space-sm); font-size: var(--pk-text-xs); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--pk-text-strong); }
+#systems-tab .pk-table th:nth-child(n+3) { text-align: right; }
+.pk-systems__kind { display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--pk-space-sm); border: 1px solid var(--pk-border); border-radius: var(--pk-radius); background: var(--pk-bg-alt); color: var(--pk-text); font-weight: 600; white-space: nowrap; }
+.pk-systems__name { color: var(--pk-text-strong); }
+.pk-systems__named-from, .pk-systems__label { color: var(--pk-text-muted); }
+.pk-systems__callers { font-family: var(--pk-font-mono); }
+.pk-systems__link { color: var(--pk-primary-text); text-decoration: underline; text-underline-offset: 2px; }
+.pk-systems__errors { color: var(--pk-danger); font-weight: 700; }
+.pk-systems__row--unused td { color: var(--pk-text-muted); }

@@ -15,11 +15,11 @@
   `health` and `sqlStudio` after `lifecycle`, `LogSearchParameters` gains `traced` after
   `traceId`, `SqlStatement` gains `incomplete` as its last component, `TraceTree` gains `truncated`
   after `interrupted`, `TraceListParameters` gains `callType` after `rootActionType`, then
-  `system`, `failedSystem` and `run`, and `HealthReport.Component` and
-  `HealthResponse.ComponentDescriptor` each gain `timedOut` after `durationMs`. An application
-  that creates any of these itself must change its call and pass the starter's beans. One that
-  declares its own `HealthReportService` must pass the context's `HealthCallHistory` bean, or the
-  history endpoints and the Health tab stay empty.
+  `system`, `failedSystem`, `consumedFrom`, `failedConsumedFrom` and `run`, and
+  `HealthReport.Component` and `HealthResponse.ComponentDescriptor` each gain `timedOut` after
+  `durationMs`. An application that creates any of these itself must change its call and pass the
+  starter's beans. One that declares its own `HealthReportService` must pass the context's
+  `HealthCallHistory` bean, or the history endpoints and the Health tab stay empty.
   For `sqlStudio`, pass `true` where the application serves SQL Studio.
 - **`DataSourceConnection` takes `poolName`, and `DataSourceConnections` a pool-name function.**
   `DataSourceConnection` gains `poolName` after `dataSource`, and `DataSourceConnections` takes the
@@ -47,9 +47,6 @@
   `TrafficFeed.NONE` where an application wants no traffic counted. An application that creates
   the listener itself must change its call and pass the starter's `LiveTraffic` bean, or the
   connected systems show no live numbers.
-- **`TraceStore` gains `currentRunStart()`.** It returns the start of the run in progress, as
-  `markRunStarted` gave it, or `null` before that. An application that implements `TraceStore`
-  itself must add it.
 - **`RequestCompletedEvent` and `HttpRequest` gain `peerAddress` and `forwardedFor`.** Both are the
   last components, so an application that creates either itself must change its call. A client that
   rejects unknown keys must accept both on `request` in `/peekaboot/api/traces/{id}`. A journal
@@ -110,27 +107,44 @@
   `/peekaboot/api/traces` query that lists them. `window` picks `15m`, `24h` or `run` for the
   running application. `run` picks an ended run, whose numbers come from its stored traces alone. A
   configured system the running application has not called is `idle`. A mail server never is, since
-  Spring Boot traces no mail it sends, and reads `callsTraced: false`.
+  Spring Boot traces no mail it sends, and reads `callsTraced: false`. A `TraceStore` of your own
+  needs no change, but one that does not implement `currentRunStart()` serves the view without run
+  links and without the running application in the run list.
+  An HTTP service read from a configuration key shows the key and the URL's scheme, host and port
+  as `baseUrl`, without the path, which can hold a token. A call still counts for the key whose
+  path its own URL starts with.
   Spans that finish before the application is ready are held and counted once it is. A
   `CommandLineRunner` or `ApplicationRunner` runs before that, so what it calls shows only after it
   returns, and a runner that finishes more than 10,000 spans loses the rest.
-  A health probe's own calls count too: the statement or command a health check runs against a
-  database or store is a call of the application, though the probe's trace is not stored. A row
-  can therefore show calls with no stored trace behind them, and a system such a call reaches does
-  not read idle.
+  A call made while answering a request Peekaboot never records, such as a health probe on
+  `/actuator/health`, is not counted.
+- **A Systems tab shows it.** The dashboard lists what the application talks to as two tables,
+  Incoming and Outgoing. Every number links to the Traces tab on the traces behind it. A run picker
+  and a window picker choose what is counted, and an ended run says its numbers come from stored
+  traces. A caller's names fill in as the lookups finish. The tab follows Traces, so tracing off
+  hides both.
 - **Callers can appear when `X-Forwarded-For` is unmasked.** A request records the address of its
-  connection only where that is loopback or private, and a public address is never recorded, so
-  behind a forward-headers strategy an end user's address stays out. The `X-Forwarded-For` chain is
-  recorded only while that header is off `peekaboot.masking.request-headers`, and an entry that is
-  no IP address is dropped. A trace's `request` carries them as `peerAddress` and `forwardedFor`.
+  connection only where that is loopback or private, and a public address is never recorded. Behind
+  a forward-headers strategy, Spring's filter or Tomcat's own handling, the end user's address stays
+  out, public or private, and the connection's own address is recorded. Jetty's native strategy
+  hides the connection's address, so a request that still carries a masked `X-Forwarded-For` or
+  `Forwarded` header records no address and its caller counts as an external client. The
+  `X-Forwarded-For` chain is recorded only while that header is off
+  `peekaboot.masking.request-headers`, and an entry that is no IP address is dropped. A trace's
+  `request` carries them as `peerAddress` and `forwardedFor`.
   A change to the masking list never reveals an address recorded under the old one. A caller whose
   address is not recorded counts as an external client.
 - **The trace list filters by system and run.** `GET /peekaboot/api/traces` takes `system`, the name
   of a system as the Systems tab gives it, and lists the traces holding a call to it, a sent or
-  received message included. `failedSystem` lists the traces holding a failed call to it. `run` lists
-  the traces of one run, as `TraceSummary.run` names it. The name is read in the catalogue of the
-  trace's own run, a name no run knows lists nothing, and each filter combines with every other by
-  AND. A malformed `run` is refused with a 400.
+  received message included. `failedSystem` lists the traces holding a failed call to it.
+  `consumedFrom` and `failedConsumedFrom` list the traces holding a consumer span, or a failed one,
+  of a broker, whatever the trace's root. `run` lists the traces of one run, as `TraceSummary.run`
+  names it. The name is read in the catalogue of the trace's own run, a name no run knows lists
+  nothing, and each filter combines with every other by AND. A malformed `run` is refused with a
+  400.
+- **A span has a `label`, and a trace summary a `rootLabel`.** The label is what the row reads, such
+  as `http GET /persons/{id}`, `get · Redis` or `connection`, where `name` stays the span's own
+  name. A hotspot carries the label too.
 - **A span names the system it called.** `target` on a span in `/peekaboot/api/traces/{id}` is the
   name the Systems tab gives the system, such as `orders-db`, `Redis` or `profile-service`, and
   never a path. A JDBC `connection` span names its data source. `target` is `null` on a span that
@@ -148,7 +162,8 @@
   The lookups run in the background, at most four at once, with three tries per address, 1 s and
   then 2 s apart. Until its names are in, an address shows alone. Where DNS knows no name, the one
   the hosts file gives still shows. An address with more than ten names is a shared cloud address
-  and shows without them. `peekaboot.reverse-dns.enabled=false` turns every lookup off.
+  and shows without them. The Systems tab names callers by the same lookups.
+  `peekaboot.reverse-dns.enabled=false` turns every lookup off.
 - **Every span in `/peekaboot/api/traces/{id}` says what it did and what it called.** `callType` is
   `INCOMING`, `OUTGOING`, `SQL`, `DATA_STORE`, `MESSAGING`, `BACKGROUND` or `APP_CODE`. Every JDBC
   span, such as a connection, its result set and its generated keys, is `SQL`, a command to any
@@ -201,9 +216,8 @@
   connection of a repository read until the request ends. With `false` it goes back after the read.
   The connection row shows a CONNECTION HELD badge, the issue in the span's details links to the
   calls in the stretch, and connection rows show their pool as their target, as in `connection`
-  beside `orders-db`. Of the
-  issues measured in ms, only SLOW, VERY_SLOW and SLOW_QUERY colour a span's duration now. Any other
-  type shows as a badge.
+  beside `orders-db`. Of the issues measured in ms, only SLOW, VERY_SLOW and SLOW_QUERY colour a
+  span's duration now. Any other type shows as a badge.
 - **JDBC statements show under their connection.** datasource-micrometer before 1.5.2 and 2.3.2
   records a statement, its result set and its generated keys beside the connection span they ran
   on. The span tree in `/peekaboot/api/traces/{id}` and the Spans tab now put them under that
@@ -266,10 +280,10 @@
   the API, `summary.counts.queries.count` is the SQL count and the new `commandCounts` beside it
   maps each other system's display name, such as `Redis`, to its commands, in order of first
   appearance in the trace; it is empty when there are none. A call's `system` value, on SQL and
-  data store calls, carries the same display name. The Queries tab still lists each of those commands, and no
-  longer marks one SLOW. A trace with no SQL queries shows no badge on its Queries tab. A store
-  command whose span records its text still raises `REPEATED_QUERY` when one span runs it again and
-  again, since that is an N+1 as much as a repeated query is.
+  data store calls, carries the same display name. The Queries tab still lists each of those
+  commands, and no longer marks one SLOW. A trace with no SQL queries shows no badge on its Queries
+  tab. A store command whose span records its text still raises `REPEATED_QUERY` when one span runs
+  it again and again, since that is an N+1 as much as a repeated query is.
 - **A parameter or header with a very long name is masked by its whole name.** When a name was
   longer than 4096 characters and its sensitive word, `password` for one, came after the point
   where Peekaboot cuts it, the captured query and form parameters, and the request and response

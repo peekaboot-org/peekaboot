@@ -30,6 +30,8 @@ import org.peekaboot.backend.insights.config.TileFormat;
 import org.peekaboot.backend.insights.config.Unit;
 import org.peekaboot.backend.sqlstudio.plan.FindingType;
 import org.peekaboot.backend.sqlstudio.plan.Severity;
+import org.peekaboot.backend.systems.SystemKind;
+import org.peekaboot.backend.systems.traffic.TrafficWindow;
 import org.peekaboot.backend.text.UptimeFormat;
 import org.peekaboot.backend.ui.InlinedStylesheets;
 import org.springframework.core.io.Resource;
@@ -192,6 +194,20 @@ class SharedModuleIT extends PlaywrightTestBase {
     @Test
     void changeSetExecTypesMirrorTheBackendEnum() {
         assertThat(evalModule("severity.js", "m.CHANGE_SET_EXEC_TYPES")).isEqualTo(names(ChangeSetExecType.values()));
+    }
+
+    @Test
+    void systemKindsMirrorTheBackendEnum() {
+        assertThat(importModule("dashboard/tabs/systems-model.js", "m.SYSTEM_KINDS.map(kind => kind.id)"))
+                .isEqualTo(names(SystemKind.values()));
+    }
+
+    @Test
+    void trafficWindowsMirrorTheBackendEnum() {
+        assertThat(importModule("dashboard/tabs/systems-model.js", "m.WINDOWS"))
+                .isEqualTo(Arrays.stream(TrafficWindow.values())
+                        .map(TrafficWindow::wireName)
+                        .toList());
     }
 
     /**
