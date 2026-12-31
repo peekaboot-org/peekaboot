@@ -21,6 +21,7 @@ import {copyableId, bindCopyables} from '../../shared/copyable.js';
 import {interruptedBadge, isSlowTrace, slowBadge, traceStatParts, truncatedBadge} from '../../shared/trace-stats.js';
 import {parseAppHash, buildAppHash} from '../../shared/url-state.js';
 import {urlState} from '../../shared/url-filter.js';
+import {LINKED_FILTER_KEYS, linkedFilterFromParams, linkedFilterText} from '../../shared/linked-filter.js';
 import {selfFetchingTab} from '../../shared/self-fetching-tab.js';
 
 export const id = 'traces';
@@ -57,6 +58,8 @@ export function create(container) {
     let selectedCallTypes = new Set();
     let maintenanceExcluded = true;
     let currentRootOperationFilter = null;
+    // Set only by a link from another tab (the Systems tab), never by a control here, and cleared as a whole.
+    let linkedFilter = {};
     let currentBucket = 'all';
     // The rows the listing asks for: one page, and one more with every "Load more" on this filter.
     let depth = PAGE_SIZE;
@@ -89,7 +92,7 @@ export function create(container) {
 
     /** Bucket, types, call types, root operation and the exclusion as URL state (see shared/url-filter.js). */
     const filterState = urlState({
-        keys: ['bucket', 'type', 'calls', 'op', 'excluded'],
+        keys: ['bucket', 'type', 'calls', 'op', 'excluded', ...LINKED_FILTER_KEYS],
         read: filterFromUrl,
         apply: applyFilter,
         params: filterParams
@@ -105,6 +108,7 @@ export function create(container) {
             return;
         }
         reconcileWithUrl(context);
+        showLinkedFilter(context);
         return tab.load(container, context);
     }
 
@@ -129,6 +133,7 @@ export function create(container) {
         if (filter.bucket === currentBucket && typesJoined === currentTypesJoined
             && formatTypes(filter.callTypes) === formatTypes(selectedCallTypes)
             && filter.rootOperation === currentRootOperationFilter
+            && JSON.stringify(filter.linked) === JSON.stringify(linkedFilter)
             && filter.maintenanceExcluded === maintenanceExcluded) {
             return;
         }
@@ -137,6 +142,7 @@ export function create(container) {
         selectedRootActionTypes = new Set(filter.types);
         selectedCallTypes = new Set(filter.callTypes);
         currentRootOperationFilter = filter.rootOperation;
+        linkedFilter = filter.linked;
         maintenanceExcluded = filter.maintenanceExcluded;
         depth = PAGE_SIZE;
 
@@ -158,7 +164,8 @@ export function create(container) {
     }
 
     function isUserFiltered() {
-        return selectedRootActionTypes.size > 0 || selectedCallTypes.size > 0 || currentRootOperationFilter !== null || !maintenanceExcluded;
+        return selectedRootActionTypes.size > 0 || selectedCallTypes.size > 0 || currentRootOperationFilter !== null || !maintenanceExcluded
+            || Object.keys(linkedFilter).length > 0;
     }
 
     /**
@@ -172,7 +179,7 @@ export function create(container) {
         if (selectedCallTypes.size > 0) params.calls = formatTypes(selectedCallTypes);
         if (currentRootOperationFilter) params.op = currentRootOperationFilter;
         if (!maintenanceExcluded) params.excluded = EXCLUSION_LIFTED;
-        return params;
+        return {...params, ...linkedFilter};
     }
 
     /** The listing request's query, from the same state the URL params are written from. */
@@ -183,7 +190,7 @@ export function create(container) {
         if (rootActionType) params.rootActionType = rootActionType;
         if (selectedCallTypes.size > 0) params.callType = formatTypes(selectedCallTypes);
         if (currentRootOperationFilter) params.rootOperation = currentRootOperationFilter;
-        return params;
+        return {...params, ...linkedFilter};
     }
 
     /** Null asks for the backend's default view, '*' for every type. */
@@ -219,6 +226,7 @@ export function create(container) {
 
         const clearBtn = container.querySelector('#traces-filter-clear');
         if (clearBtn) clearBtn.addEventListener('click', resetFilter);
+        container.querySelector('#traces-linked-filter-clear').addEventListener('click', clearLinkedFilter);
 
         container.querySelector('#traces-load-more').addEventListener('click', () => {
             // capped here as well as by hiding the button, which a second click can beat
@@ -283,8 +291,24 @@ export function create(container) {
         selectedCallTypes.clear();
         currentRootOperationFilter = null;
         maintenanceExcluded = true;
+        clearLinkedFilter();
+    }
+
+    function clearLinkedFilter() {
+        linkedFilter = {};
         syncFilterCheckboxes();
+        showLinkedFilter(tab.context());
         listChangedFilter();
+    }
+
+    /** The chip beside the call types, or nothing when no link set a filter. */
+    function showLinkedFilter(context) {
+        const chip = container.querySelector('#traces-linked-filter');
+        const hasLinkedFilter = Object.keys(linkedFilter).length > 0;
+        chip.classList.toggle('hidden', !hasLinkedFilter);
+        chip.querySelector('.pk-linked-filter__text').textContent = hasLinkedFilter
+            ? linkedFilterText(linkedFilter, {locale: context.locale, timeZone: context.timeZone})
+            : '';
     }
 
     /**
@@ -366,22 +390,24 @@ export function create(container) {
         const filterText = filterBanner?.querySelector('.pk-filter-banner__text');
         if (!filterBanner || !filterText) return;
 
-        if (isUserFiltered()) {
-            const filterParts = [];
-            if (selectedRootActionTypes.size > 0) {
-                const activeFilters = Array.from(selectedRootActionTypes).map(type => rootActionLabel(type)).join(', ');
-                filterParts.push(`Type: ${activeFilters}`);
-            }
-            if (selectedCallTypes.size > 0) {
-                const heldTypes = CALL_TYPES.filter(type => selectedCallTypes.has(type.id)).map(type => type.label).join(', ');
-                filterParts.push(`Calls: ${heldTypes}`);
-            }
-            if (currentRootOperationFilter !== null) {
-                filterParts.push(`Target: ${shortTarget(currentRootOperationFilter)}`);
-            }
-            if (!maintenanceExcluded) {
-                filterParts.push(`${rootActionLabel(EXCLUDABLE_TYPE)} included`);
-            }
+        const filterParts = [];
+        if (selectedRootActionTypes.size > 0) {
+            const activeFilters = Array.from(selectedRootActionTypes).map(type => rootActionLabel(type)).join(', ');
+            filterParts.push(`Type: ${activeFilters}`);
+        }
+        if (selectedCallTypes.size > 0) {
+            const heldTypes = CALL_TYPES.filter(type => selectedCallTypes.has(type.id)).map(type => type.label).join(', ');
+            filterParts.push(`Calls: ${heldTypes}`);
+        }
+        if (currentRootOperationFilter !== null) {
+            filterParts.push(`Target: ${shortTarget(currentRootOperationFilter)}`);
+        }
+        if (!maintenanceExcluded) {
+            filterParts.push(`${rootActionLabel(EXCLUDABLE_TYPE)} included`);
+        }
+
+        // the linked filter has its own chip, so it alone leaves the banner away
+        if (filterParts.length > 0) {
             filterText.textContent = `Filtering: ${filterParts.join(' | ')}`;
             filterBanner.classList.remove('hidden');
         } else {
@@ -413,7 +439,8 @@ function filterFromUrl(urlParams) {
             .filter(type => SELECTABLE_TYPES.includes(type)),
         callTypes: parseTypes((urlParams.calls || '').toUpperCase(), ALL_CALL_TYPE_IDS),
         rootOperation: urlParams.op || null,
-        maintenanceExcluded: urlParams.excluded !== EXCLUSION_LIFTED
+        maintenanceExcluded: urlParams.excluded !== EXCLUSION_LIFTED,
+        linked: linkedFilterFromParams(urlParams)
     };
 }
 

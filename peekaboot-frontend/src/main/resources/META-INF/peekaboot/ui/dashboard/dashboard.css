@@ -317,6 +317,8 @@
 /* a label and the controls it names wrap as one unit, set apart from the controls before it */
 .pk-filter-row__group { display: inline-flex; align-items: center; gap: var(--pk-space-sm); margin-left: var(--pk-space-md); }
 .pk-filter-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--pk-space-sm); padding: var(--pk-space-sm) var(--pk-space-md); background: var(--pk-bg-alt); border: 1px solid var(--pk-border); border-radius: var(--pk-radius); margin-bottom: var(--pk-space-md); font-size: var(--pk-text-sm); color: var(--pk-text-muted); }
+/* the filter another tab linked in: one read-only chip with its close button */
+.pk-linked-filter { display: inline-flex; align-items: center; gap: var(--pk-space-sm); padding: 0 0 0 var(--pk-space-md); background: var(--pk-bg-alt); border: 1px solid var(--pk-border); border-radius: var(--pk-radius); font-size: var(--pk-text-sm); }
 
 /* Trace list item */
 .pk-trace-item {

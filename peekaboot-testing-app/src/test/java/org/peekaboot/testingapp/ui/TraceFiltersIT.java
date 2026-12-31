@@ -14,6 +14,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.peekaboot.testingapp.entity.CartLine;
+import org.peekaboot.testingapp.entity.CustomerOrder;
+import org.peekaboot.testingapp.integration.OrderFixtures;
+import org.peekaboot.testingapp.inventory.InventoryRepository;
+import org.peekaboot.testingapp.repository.CartLineRepository;
+import org.peekaboot.testingapp.repository.OrderLineRepository;
+import org.peekaboot.testingapp.repository.OrderRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 
 class TraceFiltersIT extends PlaywrightTestBase {
@@ -21,6 +29,18 @@ class TraceFiltersIT extends PlaywrightTestBase {
     /** The observed datasource - a connection acquired on it outside any traced work starts a pool trace. */
     @Autowired
     private DataSource dataSource;
+
+    @Autowired
+    private CartLineRepository cartLines;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderLineRepository orderLineRepository;
+
+    @Autowired
+    private InventoryRepository inventoryRepository;
 
     private static final Pattern ROOT_ACTION_TYPE_PARAM = Pattern.compile("[?&]rootActionType=([^&]*)");
 
@@ -210,6 +230,60 @@ class TraceFiltersIT extends PlaywrightTestBase {
         page.waitForFunction("() => !document.getElementById('traces-active-filter').classList.contains('hidden')");
         assertThat(page.isChecked(MAINTENANCE_EXCLUSION)).isFalse();
         assertThat(page.url()).endsWith("#traces?excluded=none");
+    }
+
+    /**
+     * The link the Systems tab makes: "#traces?system=...&run=..." lists only the traces that called
+     * that system, shows the filter as one chip and drops the keys with the chip's close button.
+     * The person page never touches the inventory database, the checkout does.
+     */
+    @Test
+    @ResourceLock(OrderFixtures.CART)
+    void aLinkedSystemFilterDeepLinkListsOnlyThatSystemsTraces() {
+        String personsTraceId = seedAnHttpTrace();
+        List<CartLine> cart = OrderFixtures.fillCart(cartLines);
+        try {
+            page.navigate(baseUrl + contextPath() + "/checkout");
+            page.click("#pay-form button[type=submit]");
+            page.waitForURL(baseUrl + contextPath() + "/checkout/*?via=*");
+            String reference = page.url().replaceAll(".*/checkout/([^?]*)\\?.*", "$1");
+            try {
+                String checkoutTraceId = assertViaNamesThePostTo("/checkout");
+                String run = awaitTrace(checkoutTraceId, ROOT_SPAN_EXPORTED)
+                        .path("summary")
+                        .path("run")
+                        .asString();
+
+                openDashboard("#traces?system=inventory-db&run=" + run, Dashboard.traceItem(checkoutTraceId));
+
+                assertThat(page.locator(Dashboard.traceItem(personsTraceId)).count())
+                        .as("a trace that never called the system")
+                        .isZero();
+                assertThat(page.textContent("#traces-linked-filter")).contains("System inventory-db");
+                assertThat(page.url()).contains("#traces?system=inventory-db&run=");
+                assertThat(page.getAttribute("#traces-linked-filter-clear", "aria-label"))
+                        .as("a name of its own, beside the button that clears every filter")
+                        .isEqualTo("Clear linked filter");
+
+                page.click("#traces-linked-filter-clear");
+
+                dashboard.awaitListedTrace(personsTraceId);
+                assertThat(page.isHidden("#traces-linked-filter")).isTrue();
+                assertThat(page.url()).endsWith("#traces");
+            } finally {
+                removeOrder(reference);
+            }
+        } finally {
+            cartLines.deleteAll(cart);
+        }
+    }
+
+    private void removeOrder(String reference) {
+        CustomerOrder order = orderRepository.findByReference(reference).orElseThrow();
+        orderLineRepository
+                .findByOrderId(order.getId())
+                .forEach(line -> inventoryRepository.addStock(line.getSku(), line.getQuantity()));
+        OrderFixtures.deleteOrder(orderRepository, orderLineRepository, order);
     }
 
     /** Each chip shows its type's icon, kept out of the accessible name its label already gives. */
