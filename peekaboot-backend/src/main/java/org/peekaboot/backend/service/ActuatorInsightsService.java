@@ -7,6 +7,7 @@ import org.peekaboot.backend.actuator.parsed.ActuatorParsedData;
 import org.peekaboot.backend.actuator.parsed.ActuatorResponseParser;
 import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.datasource.DataSourceMetadataList;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.domain.actuator.ActuatorInsightsResponse;
 import org.peekaboot.backend.lifecycle.ApplicationGitProperties;
 import org.peekaboot.backend.mapper.actuator.ActuatorInsightsMapper;
@@ -25,11 +26,12 @@ public final class ActuatorInsightsService {
 
     /**
      * The mapper is built here rather than injected: it is stateless and needs only the
-     * engine and the host-details switch, so the service is the one place the masking policy
-     * enters the pipeline.
+     * engine, the host-details switch and the resolver, so the service is the one place the
+     * masking policy enters the pipeline.
      *
      * @param applicationGitProperties null where the host turns Boot's git info contributor off, which keeps git off the Overview
      * @param hostDetailsShown {@code peekaboot.insights.host-details.enabled}
+     * @param reverseDns names the machine's addresses
      */
     public ActuatorInsightsService(
             ActuatorReadings actuatorReadings,
@@ -38,10 +40,11 @@ public final class ActuatorInsightsService {
             ObjectProvider<DataSourceMetadataList> dataSourceMetadataListProvider,
             @Nullable ApplicationGitProperties applicationGitProperties,
             PeekabootProperties properties,
-            boolean hostDetailsShown) {
+            boolean hostDetailsShown,
+            ReverseDns reverseDns) {
         this.actuatorReadings = actuatorReadings;
         this.responseParser = responseParser;
-        this.insightsMapper = new ActuatorInsightsMapper(maskingEngine, hostDetailsShown);
+        this.insightsMapper = new ActuatorInsightsMapper(maskingEngine, hostDetailsShown, reverseDns);
         this.dataSourceMetadataList = dataSourceMetadataListProvider.getIfAvailable(() -> DataSourceMetadataList.EMPTY);
         this.applicationGitProperties = applicationGitProperties;
         this.properties = properties;

@@ -1,20 +1,41 @@
 package org.peekaboot.backend.mapper.actuator;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.peekaboot.backend.actuator.parsed.HealthResponse;
 import org.peekaboot.backend.actuator.parsed.InfoResponse;
+import org.peekaboot.backend.dns.ReverseDns;
+import org.peekaboot.backend.dns.ScriptedPtrLookup;
 import org.peekaboot.backend.domain.runtime.MachineInfo;
+import org.peekaboot.backend.domain.runtime.NetworkAddress;
 import org.peekaboot.backend.domain.runtime.OsInfo;
 import org.peekaboot.backend.domain.runtime.ProcessInfo;
 import org.peekaboot.backend.domain.runtime.RuntimeInfo;
 
 class RuntimeMapperTest {
 
-    private final RuntimeMapper mapper = new RuntimeMapper(true);
+    private final ReverseDns noLookups = ReverseDns.start(false);
+    private final RuntimeMapper mapper = new RuntimeMapper(true, noLookups);
+    private final List<ReverseDns> resolvers = new ArrayList<>(List.of(noLookups));
+
+    @AfterEach
+    void closeResolvers() {
+        resolvers.forEach(ReverseDns::close);
+    }
+
+    private ReverseDns resolverOver(ScriptedPtrLookup dns) {
+        ReverseDns resolver = dns.resolver();
+        resolvers.add(resolver);
+        return resolver;
+    }
 
     @Test
     void mapExtractsOsInfo() {
@@ -50,7 +71,37 @@ class RuntimeMapperTest {
         assertThat(result.memory()).isNull();
         assertThat(result.storage()).isEmpty();
         assertThat(result.process()).isSameAs(ProcessInfo.current());
-        assertThat(result.machine()).isSameAs(MachineInfo.current());
+        assertThat(result.machine()).isEqualTo(MachineInfo.current());
+    }
+
+    @Test
+    void shownHostDetailsNameTheMachinesAddressesThroughTheResolver() {
+        List<String> addresses = MachineInfo.current().networkAddresses().stream()
+                .map(NetworkAddress::address)
+                .toList();
+        assumeTrue(!addresses.isEmpty(), "needs a machine with at least one non-local address");
+        ScriptedPtrLookup dns = new ScriptedPtrLookup().answerEveryOtherAddress("own.example.");
+        RuntimeMapper named = new RuntimeMapper(true, resolverOver(dns));
+        named.map(null, null);
+
+        await().untilAsserted(() -> assertThat(named.map(null, null).machine().networkAddresses())
+                .allSatisfy(address -> assertThat(address.names()).containsExactly("own.example")));
+        assertThat(dns.asked()).containsExactlyInAnyOrderElementsOf(addresses);
+    }
+
+    /** What is hidden is never looked up either: a PTR query would tell the DNS server which addresses the app has. */
+    @Test
+    void hiddenHostDetailsAskNoNames() {
+        assumeTrue(
+                !MachineInfo.current().networkAddresses().isEmpty(),
+                "needs a machine with at least one non-local address");
+        ScheduledThreadPoolExecutor pool = new ScheduledThreadPoolExecutor(1);
+        ReverseDns resolver = new ScriptedPtrLookup().resolver(pool);
+        resolvers.add(resolver);
+
+        new RuntimeMapper(false, resolver).map(null, null);
+
+        assertThat(pool.getTaskCount()).isZero();
     }
 
     /** Only facts that name no host survive: the OS name, the memory readings and the machine's size. */
@@ -71,7 +122,7 @@ class RuntimeMapperTest {
                         new HealthResponse.ComponentDescriptor(
                                 "UP", null, false, Map.of("total", 1000L, "free", 500L, "path", "/srv/app"), null)));
 
-        RuntimeInfo result = new RuntimeMapper(false).map(info, health);
+        RuntimeInfo result = new RuntimeMapper(false, noLookups).map(info, health);
 
         assertThat(result.os()).isEqualTo(new OsInfo("Linux", null, null));
         assertThat(result.storage()).isEmpty();
@@ -96,7 +147,8 @@ class RuntimeMapperTest {
     /** The dashboard says why the card is short even where the actuator gave nothing to hide. */
     @Test
     void hiddenWithNoInputsStillSaysSo() {
-        assertThat(new RuntimeMapper(false).map(null, null).hostDetailsHidden()).isTrue();
+        assertThat(new RuntimeMapper(false, noLookups).map(null, null).hostDetailsHidden())
+                .isTrue();
     }
 
     @Test

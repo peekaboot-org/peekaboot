@@ -35,6 +35,8 @@ public class PeekabootProperties {
 
     private SqlStudio sqlStudio = new SqlStudio();
 
+    private ReverseDns reverseDns = new ReverseDns();
+
     public boolean isEnabled() {
         return Boolean.TRUE.equals(enabled);
     }
@@ -121,6 +123,14 @@ public class PeekabootProperties {
 
     public void setSqlStudio(SqlStudio sqlStudio) {
         this.sqlStudio = sqlStudio;
+    }
+
+    public ReverseDns getReverseDns() {
+        return reverseDns;
+    }
+
+    public void setReverseDns(ReverseDns reverseDns) {
+        this.reverseDns = reverseDns;
     }
 
     public static class DevToolbar {
@@ -549,6 +559,24 @@ public class PeekabootProperties {
                         "peekaboot.sql-studio.timeout must be positive (" + timeout + " configured)");
             }
             this.timeout = timeout;
+        }
+    }
+
+    /** The names the dashboard shows beside an address: the machine's own on the Overview tab and the callers' on the Systems tab. */
+    public static class ReverseDns {
+
+        /**
+         * Looks up the names of the addresses the dashboard shows, in the background. Off: every
+         * address is shown without names, and Peekaboot asks DNS nothing.
+         */
+        private boolean enabled = true;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
         }
     }
 }

@@ -3,8 +3,13 @@ package org.peekaboot.testingapp.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.domain.runtime.MachineInfo;
+import org.peekaboot.backend.domain.runtime.NetworkAddress;
+import org.peekaboot.testingapp.OwnAddresses;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -14,6 +19,9 @@ import tools.jackson.databind.JsonNode;
  * {@code OverviewMachineIT}'s question.
  */
 class MachineInsightsIT extends TestingAppITBase {
+
+    @Autowired
+    private ReverseDns reverseDns;
 
     @Test
     void insightsApiCarriesTheCpuTopology() {
@@ -35,6 +43,29 @@ class MachineInsightsIT extends TestingAppITBase {
         assertThat(machine.path("networkAddresses").isArray()).isTrue();
         assertThat(machine.path("networkAddresses").size())
                 .isEqualTo(MachineInfo.current().networkAddresses().size());
+    }
+
+    /** The served names are the ones the app's own resolver found, every one of them, the first as hostname. */
+    @Test
+    void insightsApiCarriesTheNamesOfEachAddress() {
+        List<NetworkAddress> named = OwnAddresses.named(reverseDns);
+
+        JsonNode served = machineFacts().path("networkAddresses");
+
+        assertThat(served.size()).isEqualTo(named.size());
+        for (int i = 0; i < named.size(); i++) {
+            NetworkAddress address = named.get(i);
+            JsonNode entry = served.get(i);
+            assertThat(entry.path("address").asString()).isEqualTo(address.address());
+            assertThat(entry.path("names").valueStream().map(JsonNode::asString).toList())
+                    .isEqualTo(address.names());
+            assertThat(
+                            entry.path("hostname").isNull()
+                                    ? null
+                                    : entry.path("hostname").asString())
+                    .isEqualTo(address.hostname());
+            assertThat(entry.path("shared").asBoolean()).isEqualTo(address.shared());
+        }
     }
 
     private JsonNode machineFacts() {

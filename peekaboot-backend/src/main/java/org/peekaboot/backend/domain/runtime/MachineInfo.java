@@ -4,6 +4,7 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.OperatingSystemMXBean;
 import java.nio.file.Path;
 import java.util.List;
+import org.peekaboot.backend.dns.ReverseDns;
 
 /**
  * The machine (or container) the JVM runs on: logical processor count, CPU model and
@@ -16,7 +17,7 @@ import java.util.List;
  * Linux ({@code /proc/cpuinfo}, no forking) and stay {@code null} elsewhere; {@code
  * totalMemory} is {@code null} on a JVM whose platform MXBean is not
  * {@code com.sun.management}'s. {@link #withoutHostDetails()} is what is served where
- * {@code peekaboot.insights.host-details.enabled} is false.
+ * {@code peekaboot.insights.host-details.enabled} is false, {@link #withNames} where it is true.
  */
 public record MachineInfo(
         int cpuCount,
@@ -61,6 +62,19 @@ public record MachineInfo(
     /** What names no host: the processor count, the total memory and the container kind. */
     public MachineInfo withoutHostDetails() {
         return new MachineInfo(cpuCount, null, null, totalMemory, container, List.of());
+    }
+
+    /** The addresses with the names the resolver has for them so far; the first call starts their lookups. */
+    public MachineInfo withNames(ReverseDns reverseDns) {
+        return new MachineInfo(
+                cpuCount,
+                cpuModel,
+                cpuTopology,
+                totalMemory,
+                container,
+                networkAddresses.stream()
+                        .map(address -> address.named(reverseDns.namesOf(address.address())))
+                        .toList());
     }
 
     static MachineInfo read(Signals signals) {

@@ -227,4 +227,15 @@ class PeekabootPropertiesTest {
                 .hasMessage("peekaboot.sql-studio.timeout must be positive (" + DurationStyle.detectAndParse(timeout)
                         + " configured)");
     }
+
+    @Test
+    void looksUpTheNamesOfAddressesByDefault() {
+        assertThat(new PeekabootProperties().getReverseDns().isEnabled()).isTrue();
+    }
+
+    @Test
+    void bindsTheReverseDnsSwitch() {
+        assertThat(bind("reverse-dns.enabled", "false").getReverseDns().isEnabled())
+                .isFalse();
+    }
 }

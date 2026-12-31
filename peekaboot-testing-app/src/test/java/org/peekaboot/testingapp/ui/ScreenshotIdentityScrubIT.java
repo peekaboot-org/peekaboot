@@ -6,9 +6,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.domain.runtime.MachineInfo;
 import org.peekaboot.backend.domain.runtime.NetworkAddress;
 import org.peekaboot.backend.domain.runtime.ProcessInfo;
+import org.peekaboot.testingapp.OwnAddresses;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * The guard behind {@link ScreenshotIdentityScrub}: it runs against the real Overview DOM,
@@ -16,6 +19,9 @@ import org.peekaboot.backend.domain.runtime.ProcessInfo;
  * the capture machine's identity in the next screenshot.
  */
 class ScreenshotIdentityScrubIT extends PlaywrightTestBase {
+
+    @Autowired
+    private ReverseDns reverseDns;
 
     @Test
     void userAndPidStopNamingTheCaptureMachine() {
@@ -48,7 +54,7 @@ class ScreenshotIdentityScrubIT extends PlaywrightTestBase {
 
     @Test
     void everyNetworkAddressBecomesADocumentationAddress() {
-        List<NetworkAddress> addresses = MachineInfo.current().networkAddresses();
+        List<NetworkAddress> addresses = OwnAddresses.named(reverseDns);
         assumeTrue(!addresses.isEmpty(), "needs a machine with at least one non-local address");
         openDashboard();
         page.waitForSelector("#machine-info .pk-kv");
@@ -58,8 +64,8 @@ class ScreenshotIdentityScrubIT extends PlaywrightTestBase {
         String text = page.textContent("#machine-info");
         for (NetworkAddress address : addresses) {
             assertThat(text).doesNotContain(address.address());
-            if (address.hostname() != null) {
-                assertThat(text).doesNotContain(address.hostname());
+            for (String name : address.names()) {
+                assertThat(text).doesNotContain(name);
             }
         }
         assertThat(page.locator("#machine-info .pk-machine-net__addr").count()).isEqualTo(addresses.size());
@@ -87,15 +93,15 @@ class ScreenshotIdentityScrubIT extends PlaywrightTestBase {
     }
 
     @Test
-    void anAddressKeepsWhetherItHadAHostnameToShow() {
-        List<NetworkAddress> addresses = MachineInfo.current().networkAddresses();
+    void anAddressKeepsWhetherItHadANameToShow() {
+        List<NetworkAddress> addresses = OwnAddresses.named(reverseDns);
         assumeTrue(
-                addresses.stream().anyMatch(address -> address.hostname() != null),
+                addresses.stream().anyMatch(address -> !address.names().isEmpty()),
                 "needs a machine with at least one reverse-resolving address");
         openDashboard();
         page.waitForSelector("#machine-info .pk-kv");
         long named =
-                addresses.stream().filter(address -> address.hostname() != null).count();
+                addresses.stream().filter(address -> !address.names().isEmpty()).count();
 
         ScreenshotIdentityScrub.applyTo(page);
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Properties;
 import net.osslabz.jdbc.DatabaseProduct;
 import org.h2.jdbcx.JdbcDataSource;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
@@ -22,6 +24,8 @@ import org.peekaboot.backend.actuator.parsed.ActuatorResponseParser;
 import org.peekaboot.backend.config.PeekabootProperties;
 import org.peekaboot.backend.datasource.DataSourceMetadata;
 import org.peekaboot.backend.datasource.DataSourceMetadataList;
+import org.peekaboot.backend.dns.ReverseDns;
+import org.peekaboot.backend.dns.ScriptedPtrLookup;
 import org.peekaboot.backend.domain.actuator.ActuatorInsightsResponse;
 import org.peekaboot.backend.domain.application.GitInfo;
 import org.peekaboot.backend.domain.datasource.DataSourceInfo;
@@ -29,6 +33,7 @@ import org.peekaboot.backend.domain.health.HealthStatus;
 import org.peekaboot.backend.domain.liquibase.ChangeSetExecType;
 import org.peekaboot.backend.domain.liquibase.ChangeSetInfo;
 import org.peekaboot.backend.domain.loggers.LoggerGroup;
+import org.peekaboot.backend.domain.runtime.MachineInfo;
 import org.peekaboot.backend.lifecycle.ApplicationGitProperties;
 import org.peekaboot.backend.masking.MaskingEngine;
 import org.peekaboot.backend.problem.ApiProblemException;
@@ -38,6 +43,8 @@ import org.springframework.boot.info.GitProperties;
 import org.springframework.context.support.StaticApplicationContext;
 
 class ActuatorInsightsServiceTest {
+
+    private static final ReverseDns NO_LOOKUPS = ReverseDns.start(false);
 
     private static final Map<String, Object> PASSWORD_IN_THE_ENVIRONMENT = Map.of(
             "env",
@@ -55,6 +62,11 @@ class ActuatorInsightsServiceTest {
                     "cron",
                     List.of(Map.of(
                             "expression", "0 0 * * * *", "runnable", Map.of("target", "com.example.Task.run")))));
+
+    @AfterAll
+    static void closeResolver() {
+        NO_LOOKUPS.close();
+    }
 
     @Test
     void getInsightsMapsAllSections() {
@@ -326,6 +338,32 @@ class ActuatorInsightsServiceTest {
         return properties;
     }
 
+    @Test
+    void theMachinesAddressesAreNamedByTheGivenResolver() {
+        assumeTrue(
+                !MachineInfo.current().networkAddresses().isEmpty(),
+                "needs a machine with at least one non-local address");
+        ReverseDns resolver =
+                new ScriptedPtrLookup().answerEveryOtherAddress("own.example.").resolver();
+        try {
+            ActuatorInsightsService service = service(
+                    Map.of(),
+                    new StaticListableBeanFactory(),
+                    notStartedYet(),
+                    new PeekabootProperties(),
+                    true,
+                    resolver);
+
+            await().untilAsserted(() -> assertThat(service.getInsights(Locale.ENGLISH, false)
+                            .runtime()
+                            .machine()
+                            .networkAddresses())
+                    .allSatisfy(address -> assertThat(address.names()).containsExactly("own.example")));
+        } finally {
+            resolver.close();
+        }
+    }
+
     /** The real actuator service over inline sources, one per section the test supplies, and no DataSource bean. */
     private static ActuatorInsightsService service(Map<String, Object> sections) {
         return service(sections, new StaticListableBeanFactory());
@@ -368,6 +406,16 @@ class ActuatorInsightsServiceTest {
             ApplicationGitProperties applicationGitProperties,
             PeekabootProperties properties,
             boolean hostDetailsShown) {
+        return service(sections, beanFactory, applicationGitProperties, properties, hostDetailsShown, NO_LOOKUPS);
+    }
+
+    private static ActuatorInsightsService service(
+            Map<String, Object> sections,
+            StaticListableBeanFactory beanFactory,
+            ApplicationGitProperties applicationGitProperties,
+            PeekabootProperties properties,
+            boolean hostDetailsShown,
+            ReverseDns reverseDns) {
         List<InsightsSource> sources = sections.entrySet().stream()
                 .map(section -> new InsightsSource(section.getKey(), section::getValue))
                 .toList();
@@ -378,7 +426,8 @@ class ActuatorInsightsServiceTest {
                 beanFactory.getBeanProvider(DataSourceMetadataList.class),
                 applicationGitProperties,
                 properties,
-                hostDetailsShown);
+                hostDetailsShown,
+                reverseDns);
     }
 
     /** An application that has not started yet, so it shows no git facts. */

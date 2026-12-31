@@ -5,17 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.InetAddress;
 import java.net.SocketException;
 import java.net.UnknownHostException;
-import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
+import org.peekaboot.backend.dns.AddressNames;
+import org.peekaboot.backend.dns.AddressNames.Status;
 import org.peekaboot.backend.domain.runtime.NetworkAddress.Nic;
 import org.peekaboot.backend.domain.runtime.NetworkAddress.Signals;
 
 class NetworkAddressTest {
-
-    private static final Duration TEST_BUDGET = Duration.ofSeconds(2);
 
     private static InetAddress ip(String literal) {
         try {
@@ -26,17 +24,11 @@ class NetworkAddressTest {
     }
 
     private static Signals signals(List<Nic> nics) {
-        return new Signals(() -> nics, address -> "host-for-" + address.getHostAddress(), TEST_BUDGET);
+        return new Signals(() -> nics);
     }
 
-    /** A lookup that never answers: only the interrupt of the discovery's {@code shutdownNow} ends it. */
-    private static String stalled() {
-        try {
-            new CountDownLatch(1).await();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        return "too-late";
+    private static NetworkAddress unnamed(String address) {
+        return new NetworkAddress(address, null, List.of(), false);
     }
 
     @Test
@@ -46,11 +38,9 @@ class NetworkAddressTest {
 
         assertThat(NetworkAddress.discover(signals(nics)))
                 .containsExactly(
-                        new NetworkAddress("10.1.2.3", "host-for-10.1.2.3"),
-                        new NetworkAddress("192.168.0.7", "host-for-192.168.0.7"),
-                        new NetworkAddress(
-                                ip("2001:db8::7").getHostAddress(),
-                                "host-for-" + ip("2001:db8::7").getHostAddress()));
+                        unnamed("10.1.2.3"),
+                        unnamed("192.168.0.7"),
+                        unnamed(ip("2001:db8::7").getHostAddress()));
     }
 
     @Test
@@ -58,47 +48,60 @@ class NetworkAddressTest {
         List<Nic> nics = List.of(
                 new Nic(true, List.of(ip("127.0.0.1"), ip("::1"), ip("169.254.10.10"), ip("fe80::1"), ip("10.0.0.5"))));
 
-        assertThat(NetworkAddress.discover(signals(nics)))
-                .containsExactly(new NetworkAddress("10.0.0.5", "host-for-10.0.0.5"));
+        assertThat(NetworkAddress.discover(signals(nics))).containsExactly(unnamed("10.0.0.5"));
     }
 
     @Test
     void skipsInterfacesThatAreDown() {
         List<Nic> nics = List.of(new Nic(false, List.of(ip("10.1.2.3"))), new Nic(true, List.of(ip("192.168.0.7"))));
 
-        assertThat(NetworkAddress.discover(signals(nics)))
-                .containsExactly(new NetworkAddress("192.168.0.7", "host-for-192.168.0.7"));
+        assertThat(NetworkAddress.discover(signals(nics))).containsExactly(unnamed("192.168.0.7"));
     }
 
     @Test
-    void aLookupReturningTheLiteralAddressCountsAsNoHostname() {
-        Signals signals = new Signals(
-                () -> List.of(new Nic(true, List.of(ip("10.1.2.3")))), InetAddress::getHostAddress, TEST_BUDGET);
-
-        assertThat(NetworkAddress.discover(signals)).containsExactly(new NetworkAddress("10.1.2.3", null));
-    }
-
-    @Test
-    // a discovery that waited for the stalled lookup would never return
-    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-    void aLookupMissingTheBudgetRendersWithoutAHostname() {
-        Signals signals = new Signals(
-                () -> List.of(new Nic(true, List.of(ip("10.1.2.3"), ip("192.168.0.7")))),
-                address -> "10.1.2.3".equals(address.getHostAddress()) ? "fast-host" : stalled(),
-                Duration.ofMillis(200));
+    void discoveryNoLongerResolves() {
+        Signals signals = new Signals(() -> List.of(new Nic(true, List.of(ip("10.1.2.3")))));
 
         assertThat(NetworkAddress.discover(signals))
-                .containsExactly(new NetworkAddress("10.1.2.3", "fast-host"), new NetworkAddress("192.168.0.7", null));
+                .containsExactly(new NetworkAddress("10.1.2.3", null, List.of(), false));
+    }
+
+    @Test
+    void anAddressCarriesEveryNameAndTheFirstAsItsHostname() {
+        AddressNames found = new AddressNames(Status.RESOLVED, List.of("app.example", "app.internal"));
+
+        assertThat(unnamed("10.1.2.3").named(found))
+                .isEqualTo(
+                        new NetworkAddress("10.1.2.3", "app.example", List.of("app.example", "app.internal"), false));
+    }
+
+    /** Shared-address rule 1, the only one the app's own addresses get: past ten names, the address is shown raw. */
+    @Test
+    void anAddressWithMoreThanTenNamesIsShownRawAndShared() {
+        List<String> eleven = IntStream.rangeClosed(1, 11)
+                .mapToObj(i -> "tenant-" + i + ".cloud.example")
+                .toList();
+
+        assertThat(unnamed("10.1.2.3").named(new AddressNames(Status.RESOLVED, eleven)))
+                .isEqualTo(new NetworkAddress("10.1.2.3", null, List.of(), true));
+        assertThat(unnamed("10.1.2.3").named(new AddressNames(Status.RESOLVED, eleven.subList(0, 10))))
+                .isEqualTo(new NetworkAddress("10.1.2.3", "tenant-1.cloud.example", eleven.subList(0, 10), false));
+    }
+
+    @Test
+    void anAddressWithoutAnswerYetIsShownRaw() {
+        for (AddressNames unanswered : List.of(AddressNames.PENDING, AddressNames.OFF, AddressNames.OVERFLOW)) {
+            assertThat(unnamed("10.1.2.3").named(unanswered)).isEqualTo(unnamed("10.1.2.3"));
+        }
+        assertThat(unnamed("10.1.2.3").named(new AddressNames(Status.RESOLVED, List.of())))
+                .isEqualTo(unnamed("10.1.2.3"));
     }
 
     @Test
     void aFailingInterfaceEnumerationYieldsAnEmptyList() {
-        Signals signals = new Signals(
-                () -> {
-                    throw new SocketException("no interfaces for you");
-                },
-                InetAddress::getCanonicalHostName,
-                TEST_BUDGET);
+        Signals signals = new Signals(() -> {
+            throw new SocketException("no interfaces for you");
+        });
 
         assertThat(NetworkAddress.discover(signals)).isEmpty();
     }

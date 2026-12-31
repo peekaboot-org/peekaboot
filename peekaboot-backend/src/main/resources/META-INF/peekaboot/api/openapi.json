@@ -1810,10 +1810,15 @@
       "ContainerRuntime": {"type": "string", "enum": ["docker", "podman", "kubernetes", "container", "none"]},
       "NetworkAddress": {
         "type": "object",
-        "description": "An address of the machine.",
+        "description": "An address of the machine and the names reverse DNS gives it. names is empty while the lookup runs, where peekaboot.reverse-dns.enabled is false, where DNS knows none and where the address is shared. hostname is the first name.",
         "additionalProperties": false,
-        "required": ["address", "hostname"],
-        "properties": {"address": {"type": "string"}, "hostname": {"type": ["string", "null"]}}
+        "required": ["address", "hostname", "names", "shared"],
+        "properties": {
+          "address": {"type": "string"},
+          "hostname": {"type": ["string", "null"]},
+          "names": {"type": "array", "items": {"type": "string"}},
+          "shared": {"type": "boolean", "description": "More than ten names: a shared cloud address, shown without them."}
+        }
       },
       "DataSourceInfo": {
         "type": "object",

@@ -19,6 +19,7 @@ import org.peekaboot.backend.controller.TraceController;
 import org.peekaboot.backend.datasource.DataSourceMatcher;
 import org.peekaboot.backend.datasource.DataSourceMetadataList;
 import org.peekaboot.backend.datasource.HikariPoolInfo;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.domain.api.ApiDocument;
 import org.peekaboot.backend.domain.features.Features;
 import org.peekaboot.backend.health.HealthConnectionSource;
@@ -103,6 +104,12 @@ public class PeekabootAutoConfiguration {
         return new ActuatorReadings(sources.orderedStream().toList());
     }
 
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean
+    public ReverseDns peekabootReverseDns(PeekabootProperties properties) {
+        return ReverseDns.start(properties.getReverseDns().isEnabled());
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public ActuatorInsightsService peekabootActuatorInsightsService(
@@ -113,7 +120,8 @@ public class PeekabootAutoConfiguration {
             ApplicationGitProperties applicationGitProperties,
             ObjectProvider<OverviewGitConfiguration> infoGitContributorOn,
             PeekabootProperties properties,
-            InsightsProperties insightsProperties) {
+            InsightsProperties insightsProperties,
+            ReverseDns reverseDns) {
         return new ActuatorInsightsService(
                 actuatorReadings,
                 actuatorResponseParser,
@@ -121,7 +129,8 @@ public class PeekabootAutoConfiguration {
                 dataSourceMetadataList,
                 infoGitContributorOn.getIfAvailable() != null ? applicationGitProperties : null,
                 properties,
-                insightsProperties.getHostDetails().isEnabled());
+                insightsProperties.getHostDetails().isEnabled(),
+                reverseDns);
     }
 
     /** Present exactly where Boot's git info contributor is on, since a host that turns it off keeps git off the Overview too. */

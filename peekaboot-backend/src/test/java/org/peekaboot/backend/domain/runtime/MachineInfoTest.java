@@ -1,6 +1,7 @@
 package org.peekaboot.backend.domain.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -8,17 +9,17 @@ import java.lang.management.OperatingSystemMXBean;
 import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.peekaboot.backend.dns.ReverseDns;
+import org.peekaboot.backend.dns.ScriptedPtrLookup;
 import org.peekaboot.backend.domain.runtime.MachineInfo.Signals;
 
 class MachineInfoTest {
 
     private static final long SIXTEEN_GIB = 16L * 1024 * 1024 * 1024;
-    private static final NetworkAddress.Signals NO_NETWORK =
-            new NetworkAddress.Signals(List::of, InetAddress::getHostAddress, Duration.ofSeconds(1));
+    private static final NetworkAddress.Signals NO_NETWORK = new NetworkAddress.Signals(List::of);
 
     /** A HotSpot-style platform bean reporting {@code totalMemory}; the JDK interface is the only seam it offers. */
     private static OperatingSystemMXBean hotspotBean(long totalMemory) {
@@ -96,14 +97,46 @@ class MachineInfoTest {
     void theProcessorCountContainerAndAddressesAreCarriedThrough(@TempDir Path dir) throws Exception {
         List<NetworkAddress.Nic> nics =
                 List.of(new NetworkAddress.Nic(true, List.of(InetAddress.getByName("10.1.2.3"))));
-        NetworkAddress.Signals oneNic =
-                new NetworkAddress.Signals(() -> nics, address -> "db-host", Duration.ofSeconds(1));
+        NetworkAddress.Signals oneNic = new NetworkAddress.Signals(() -> nics);
         Signals signals = new Signals(cpuinfo(dir), 8, hotspotBean(SIXTEEN_GIB), ContainerRuntime.PODMAN, oneNic);
 
         MachineInfo info = MachineInfo.read(signals);
 
         assertThat(info.cpuCount()).isEqualTo(8);
         assertThat(info.container()).isEqualTo(ContainerRuntime.PODMAN);
-        assertThat(info.networkAddresses()).containsExactly(new NetworkAddress("10.1.2.3", "db-host"));
+        assertThat(info.networkAddresses()).containsExactly(new NetworkAddress("10.1.2.3", null, List.of(), false));
+    }
+
+    @Test
+    void ownAddressesTakeTheirNamesFromTheResolver(@TempDir Path dir) throws Exception {
+        List<NetworkAddress.Nic> nics = List.of(new NetworkAddress.Nic(
+                true, List.of(InetAddress.getByName("10.1.2.3"), InetAddress.getByName("10.1.2.4"))));
+        MachineInfo machine = MachineInfo.read(new Signals(
+                cpuinfo(dir),
+                8,
+                hotspotBean(SIXTEEN_GIB),
+                ContainerRuntime.PODMAN,
+                new NetworkAddress.Signals(() -> nics)));
+        ScriptedPtrLookup dns = new ScriptedPtrLookup().answer("10.1.2.3", "app.example.", "app.internal.");
+        ReverseDns resolver = dns.resolver();
+        try {
+            assertThat(machine.withNames(resolver).networkAddresses())
+                    .extracting(NetworkAddress::names)
+                    .containsExactly(List.of(), List.of());
+
+            await().untilAsserted(() -> assertThat(machine.withNames(resolver))
+                    .isEqualTo(new MachineInfo(
+                            machine.cpuCount(),
+                            machine.cpuModel(),
+                            machine.cpuTopology(),
+                            machine.totalMemory(),
+                            machine.container(),
+                            List.of(
+                                    new NetworkAddress(
+                                            "10.1.2.3", "app.example", List.of("app.example", "app.internal"), false),
+                                    new NetworkAddress("10.1.2.4", null, List.of(), false)))));
+        } finally {
+            resolver.close();
+        }
     }
 }

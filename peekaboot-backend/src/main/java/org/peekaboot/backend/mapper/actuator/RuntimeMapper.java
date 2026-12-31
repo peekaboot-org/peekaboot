@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import org.peekaboot.backend.actuator.parsed.HealthResponse;
 import org.peekaboot.backend.actuator.parsed.InfoResponse;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.domain.runtime.MachineInfo;
 import org.peekaboot.backend.domain.runtime.MemoryInfo;
 import org.peekaboot.backend.domain.runtime.OsInfo;
@@ -16,9 +17,12 @@ import org.peekaboot.backend.masking.HostIdentity;
 public class RuntimeMapper {
 
     private final boolean hostDetailsShown;
+    private final ReverseDns reverseDns;
 
-    public RuntimeMapper(boolean hostDetailsShown) {
+    /** The machine's addresses are looked up through {@code reverseDns} only while host details are shown. */
+    public RuntimeMapper(boolean hostDetailsShown, ReverseDns reverseDns) {
         this.hostDetailsShown = hostDetailsShown;
+        this.reverseDns = reverseDns;
     }
 
     public RuntimeInfo map(InfoResponse info, HealthResponse health) {
@@ -34,7 +38,12 @@ public class RuntimeMapper {
                     true);
         }
         return new RuntimeInfo(
-                osInfo, memoryInfo, extractStorageInfo(health), ProcessInfo.current(), MachineInfo.current(), false);
+                osInfo,
+                memoryInfo,
+                extractStorageInfo(health),
+                ProcessInfo.current(),
+                MachineInfo.current().withNames(reverseDns),
+                false);
     }
 
     private static OsInfo osNameOnly(OsInfo osInfo) {

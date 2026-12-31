@@ -3,52 +3,49 @@ package org.peekaboot.backend.domain.runtime;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.Nullable;
+import org.peekaboot.backend.dns.AddressNames;
 
 /**
- * One non-local IP address of the machine and, best-effort, the hostname it reverse-resolves
- * to ({@code null} when the lookup fails, misses the resolution budget, or only echoes the
- * literal address back). Discovery walks the up network interfaces and skips loopback and
- * link-local addresses; a machine that lets a JVM see none of that simply has no addresses.
+ * One non-local IP address of the machine and every name DNS gives it. {@code hostname} is the
+ * first of {@code names}, kept for API clients that read one name. Both are empty while the
+ * lookup runs, where reverse DNS is off, where it found none, and where the address is
+ * {@code shared}: one with more than ten names, a shared cloud address shown raw. Discovery
+ * walks the up network interfaces and skips loopback and link-local addresses; a machine that
+ * lets a JVM see none of that simply has no addresses.
  */
-public record NetworkAddress(String address, String hostname) {
+public record NetworkAddress(String address, @Nullable String hostname, List<String> names, boolean shared) {
+
+    public NetworkAddress {
+        names = List.copyOf(names);
+    }
 
     @FunctionalInterface
     interface NicSource {
         List<Nic> nics() throws SocketException;
     }
 
-    @FunctionalInterface
-    interface HostnameResolver {
-        String resolve(InetAddress address);
-    }
-
     /** One network interface, reduced to the two facts discovery filters on. */
     record Nic(boolean up, List<InetAddress> addresses) {}
 
     /**
-     * The discovery inputs, read from the host once ({@code MachineInfo.current()} caches
-     * the result: they are static for the process's lifetime). A record so tests can state
-     * an interface layout and resolver behaviour outright instead of faking a network.
+     * The discovery input, read from the host once ({@code MachineInfo.current()} caches the
+     * result: it is static for the process's lifetime). A record so tests can state an
+     * interface layout outright instead of faking a network.
      */
-    record Signals(NicSource nics, HostnameResolver resolver, Duration budget) {
+    record Signals(NicSource nics) {
 
         static Signals fromRuntime() {
-            return new Signals(NetworkAddress::readNics, InetAddress::getCanonicalHostName, Duration.ofSeconds(1));
+            return new Signals(NetworkAddress::readNics);
         }
     }
 
+    /** The addresses without names: they come from the resolver each time the machine is shown. */
     static List<NetworkAddress> discover(Signals signals) {
-        List<InetAddress> candidates = new ArrayList<>();
+        List<NetworkAddress> addresses = new ArrayList<>();
         try {
             for (Nic nic : signals.nics().nics()) {
                 if (!nic.up()) {
@@ -56,7 +53,7 @@ public record NetworkAddress(String address, String hostname) {
                 }
                 for (InetAddress address : nic.addresses()) {
                     if (!address.isLoopbackAddress() && !address.isLinkLocalAddress()) {
-                        candidates.add(address);
+                        addresses.add(new NetworkAddress(address.getHostAddress(), null, List.of(), false));
                     }
                 }
             }
@@ -64,49 +61,16 @@ public record NetworkAddress(String address, String hostname) {
             // the machine hides its interfaces from us - there is simply nothing to show
             return List.of();
         }
-        return candidates.isEmpty() ? List.of() : withHostnames(candidates, signals.resolver(), signals.budget());
+        return List.copyOf(addresses);
     }
 
-    /**
-     * Reverse lookups have no JDK timeout and can block for seconds on broken DNS, so they
-     * run in parallel on virtual threads against one shared deadline; an address whose
-     * lookup misses it keeps a {@code null} hostname and the straggler thread is left
-     * behind (which is also why the executor is shut down rather than close()d - close()
-     * would await exactly the stall the budget exists to avoid).
-     */
-    // CloseResource: shutdownNow instead of close, see above
-    @SuppressWarnings("PMD.CloseResource")
-    private static List<NetworkAddress> withHostnames(
-            List<InetAddress> addresses, HostnameResolver resolver, Duration budget) {
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-        try {
-            List<Future<String>> lookups = new ArrayList<>();
-            for (InetAddress address : addresses) {
-                lookups.add(executor.submit(() -> resolver.resolve(address)));
-            }
-            long deadline = System.nanoTime() + budget.toNanos();
-            List<NetworkAddress> result = new ArrayList<>(addresses.size());
-            for (int i = 0; i < addresses.size(); i++) {
-                InetAddress address = addresses.get(i);
-                result.add(new NetworkAddress(
-                        address.getHostAddress(), hostnameOrNull(lookups.get(i), address, deadline)));
-            }
-            return List.copyOf(result);
-        } finally {
-            executor.shutdownNow();
+    /** This address with what the resolver knows of it. Only shared-address rule 1 applies to the app's own addresses. */
+    NetworkAddress named(AddressNames found) {
+        if (found.shared()) {
+            return new NetworkAddress(address, null, List.of(), true);
         }
-    }
-
-    private static String hostnameOrNull(Future<String> lookup, InetAddress address, long deadline) {
-        try {
-            String hostname = lookup.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
-            return hostname == null || hostname.equals(address.getHostAddress()) ? null : hostname;
-        } catch (ExecutionException | TimeoutException e) {
-            return null;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return null;
-        }
+        List<String> known = found.names();
+        return new NetworkAddress(address, known.isEmpty() ? null : known.getFirst(), known, false);
     }
 
     private static List<Nic> readNics() throws SocketException {

@@ -5,6 +5,7 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.peekaboot.backend.actuator.parsed.ActuatorParsedData;
 import org.peekaboot.backend.datasource.DataSourceMetadata;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.domain.actuator.ActuatorInsightsResponse;
 import org.peekaboot.backend.domain.server.ServerInfo;
 import org.peekaboot.backend.masking.MaskingEngine;
@@ -24,9 +25,9 @@ public final class ActuatorInsightsMapper {
     private final ConfigMapper configMapper;
     private final ScheduledTasksMapper scheduledTasksMapper;
 
-    public ActuatorInsightsMapper(MaskingEngine maskingEngine, boolean hostDetailsShown) {
+    public ActuatorInsightsMapper(MaskingEngine maskingEngine, boolean hostDetailsShown, ReverseDns reverseDns) {
         this.healthMapper = new HealthMapper(maskingEngine, hostDetailsShown);
-        this.runtimeMapper = new RuntimeMapper(hostDetailsShown);
+        this.runtimeMapper = new RuntimeMapper(hostDetailsShown, reverseDns);
         this.dataSourceMapper = new DataSourceMapper(maskingEngine);
         this.applicationMapper = new ApplicationMapper(maskingEngine);
         this.environmentMapper = new EnvironmentMapper(maskingEngine, hostDetailsShown);

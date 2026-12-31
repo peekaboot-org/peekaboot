@@ -2669,9 +2669,14 @@ the working directory's included, reliably shares the credentials the process ru
 
 Every fact is best-effort: whatever the host doesn't let the JVM read stays `null`/empty and the
 dashboard renders no row for it. The JDK's processor count and total memory are container-aware,
-reporting a limited container's share rather than the host's. The machine's reverse hostname
-lookups run in parallel on virtual threads against a shared ~1s budget; one that misses the
-budget, or only echoes the literal address, leaves the hostname `null`.
+reporting a limited container's share rather than the host's. The cached machine holds its
+addresses without names. `RuntimeMapper` names them on each request through
+`MachineInfo.withNames(ReverseDns)`, so an answer carries the names that are in and never waits
+on DNS. `ReverseDns` is the one resolver for every address the dashboard shows: JNDI PTR lookups
+on four daemon threads, three tries 1 s and then 2 s apart, a final answer at once on NXDOMAIN or
+on a runtime without `jdk.naming.dns`, then the JDK's `getCanonicalHostName` once where DNS knows
+no name, which keeps hosts-file names. It keeps at most 1024 addresses for the run. Of the
+shared-address rules, only the first (more than ten names) applies to the machine's own addresses.
 `ContainerRuntime.current()` is the one container detection in the codebase, and
 `LocalDevDetector` consumes the same cached result.
 

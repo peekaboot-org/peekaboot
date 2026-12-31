@@ -221,10 +221,11 @@ function ipFamily(address) {
 /**
  * The machine's non-local IP addresses, split into an IPv4/IPv6 tab strip. The tab
  * labels carry the context a key column would, so the rows are bare full-width
- * address (+ hostname) text. A family with no addresses hides its tab, the same way
- * the main strip hides tabs for absent features; with no addresses at all nothing
- * renders. Which family is open is transient per-browser UI - carried across a
- * rebuild of the card via previousFamily, never into the URL.
+ * address (+ DNS names) text; an address whose names are still pending reads raw.
+ * A family with no addresses hides its tab, the same way the main strip hides tabs
+ * for absent features; with no addresses at all nothing renders. Which family is
+ * open is transient per-browser UI - carried across a rebuild of the card via
+ * previousFamily, never into the URL.
  */
 function renderNetworkAddresses(body, addresses, previousFamily) {
     if (addresses.length === 0) return;
@@ -244,8 +245,8 @@ function renderNetworkAddresses(body, addresses, previousFamily) {
         }));
 
         const panel = el('div', {attrs: {id: `machine-net-${id}`, role: 'tabpanel', 'aria-labelledby': buttonId}},
-            ...familyAddresses.map(({address, hostname}) =>
-                el('div', {className: 'pk-machine-net__addr', text: hostname ? `${address} (${hostname})` : address})));
+            ...familyAddresses.map(({address, names}) =>
+                el('div', {className: 'pk-machine-net__addr', text: names.length > 0 ? `${address} (${names.join(', ')})` : address})));
         body.appendChild(panel);
         if (familyAddresses.length > 0) panels.set(id, panel);
     });

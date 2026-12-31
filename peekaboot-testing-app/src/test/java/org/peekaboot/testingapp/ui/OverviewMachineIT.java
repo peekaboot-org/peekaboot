@@ -10,13 +10,19 @@ import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.domain.runtime.ContainerRuntime;
 import org.peekaboot.backend.domain.runtime.CpuTopology;
 import org.peekaboot.backend.domain.runtime.MachineInfo;
 import org.peekaboot.backend.domain.runtime.NetworkAddress;
+import org.peekaboot.testingapp.OwnAddresses;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.node.ObjectNode;
 
 class OverviewMachineIT extends PlaywrightTestBase {
+
+    @Autowired
+    private ReverseDns reverseDns;
 
     private static final String DATASOURCE_TOGGLE = ".pk-card[data-datasource] .pk-datasources__toggle button";
     private static final String DATASOURCE_PARAMS = ".pk-card[data-datasource] .pk-datasources__params";
@@ -98,17 +104,18 @@ class OverviewMachineIT extends PlaywrightTestBase {
     }
 
     @Test
-    void machineCardRendersEachDiscoveredIpWithItsHostname() {
+    void machineCardRendersEachDiscoveredIpWithItsNames() {
+        List<NetworkAddress> addresses = OwnAddresses.named(reverseDns);
         openDashboard();
         page.waitForSelector("#machine-info .pk-kv");
 
-        List<NetworkAddress> addresses = MachineInfo.current().networkAddresses();
         String text = page.textContent("#machine-info");
         for (NetworkAddress address : addresses) {
-            assertThat(text).contains(address.address());
-            if (address.hostname() != null) {
-                assertThat(text).contains(address.hostname());
-            }
+            assertThat(text)
+                    .contains(
+                            address.names().isEmpty()
+                                    ? address.address()
+                                    : address.address() + " (" + String.join(", ", address.names()) + ")");
         }
         // the IPv4/IPv6 tab labels carry the context - the rows themselves are bare
         assertThat(text).doesNotContain("IP Address");

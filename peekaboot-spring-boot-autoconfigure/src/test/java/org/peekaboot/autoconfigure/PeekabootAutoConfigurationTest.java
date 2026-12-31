@@ -24,6 +24,8 @@ import org.peekaboot.backend.controller.ErrorDigestController;
 import org.peekaboot.backend.controller.LogController;
 import org.peekaboot.backend.controller.PeekabootController;
 import org.peekaboot.backend.controller.TraceController;
+import org.peekaboot.backend.dns.AddressNames;
+import org.peekaboot.backend.dns.ReverseDns;
 import org.peekaboot.backend.domain.application.GitInfo;
 import org.peekaboot.backend.domain.features.Features;
 import org.peekaboot.backend.domain.trace.IssueType;
@@ -100,6 +102,15 @@ class PeekabootAutoConfigurationTest {
                                 .getLifecycle()
                                 .isEnabled())
                         .isFalse());
+    }
+
+    /** One resolver serves every address, so its switch keeps the machine's own addresses away from DNS too. */
+    @Test
+    void reverseDnsAsksNothingWhereItsSwitchIsOff() {
+        contextRunner
+                .withPropertyValues("peekaboot.enabled=true", "peekaboot.reverse-dns.enabled=false")
+                .run(context -> assertThat(context.getBean(ReverseDns.class).namesOf("192.0.2.5"))
+                        .isEqualTo(AddressNames.OFF));
     }
 
     /** Like lifecycle's, the switch that turned a feature off stays on the Config tab, which lists the bound beans. */

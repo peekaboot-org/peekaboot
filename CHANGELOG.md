@@ -46,6 +46,16 @@
   `TrafficFeed.NONE` where an application wants no traffic counted. An application that creates
   the listener itself must change its call and pass the starter's `LiveTraffic` bean, or the
   connected systems show no live numbers.
+- **The machine's addresses carry every DNS name, and three public types take a `ReverseDns`.**
+  Each entry of `runtime.machine.networkAddresses` in `/peekaboot/api/actuator/all/insights` has
+  `names`, every name reverse DNS gives the address, and `shared`, `true` for an address with more
+  than ten names, which is served without them. `hostname` is the first name. The names arrive in
+  the background, so an answer before they are in carries none, where 1.7.0 waited up to a second.
+  `NetworkAddress` gains `names` and `shared` as its last components. `RuntimeMapper`,
+  `ActuatorInsightsMapper` and `ActuatorInsightsService` take a `ReverseDns` as their last
+  constructor argument. An application that creates any of these itself must change its call and
+  pass the starter's `ReverseDns` bean, or `ReverseDns.start(false)` where it wants no lookups. A
+  client that rejects unknown keys must accept `names` and `shared`.
 - **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
   component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
   `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
@@ -97,6 +107,12 @@
 - **HTTP methods read in upper case in span rows, hotspots and the Traces list, and a data store
   command names its store.** A served request reads `http GET /persons/{id}`, a call it made
   `http POST`, and a Redis command `get · Redis`.
+- **The Overview tab lists every DNS name of the machine's addresses and never waits for them.** An
+  address with several PTR records shows them all, as in `10.0.0.5 (app.example, app.internal)`.
+  The lookups run in the background, at most four at once, with three tries per address, 1 s and
+  then 2 s apart. Until its names are in, an address shows alone. Where DNS knows no name, the one
+  the hosts file gives still shows. An address with more than ten names is a shared cloud address
+  and shows without them. `peekaboot.reverse-dns.enabled=false` turns every lookup off.
 - **Every span in `/peekaboot/api/traces/{id}` says what it did and what it called.** `callType` is
   `INCOMING`, `OUTGOING`, `SQL`, `DATA_STORE`, `MESSAGING`, `BACKGROUND` or `APP_CODE`. Every JDBC
   span, such as a connection, its result set and its generated keys, is `SQL`, a command to any
