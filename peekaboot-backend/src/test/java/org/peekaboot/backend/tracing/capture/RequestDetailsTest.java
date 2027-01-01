@@ -60,7 +60,7 @@ class RequestDetailsTest {
 
     private static HttpServletRequest seenByTheAppAfterSpringsFilter(MockHttpServletRequest relayed) throws Exception {
         AtomicReference<HttpServletRequest> seenByTheApp = new AtomicReference<>();
-        new ForwardedHeaderFilter()
+        new ForwardedHeaderFilter(false)
                 .doFilter(
                         relayed,
                         new MockHttpServletResponse(),
