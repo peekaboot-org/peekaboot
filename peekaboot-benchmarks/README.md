@@ -355,6 +355,10 @@ git diff --stat e4fba98d HEAD -- \
     peekaboot-backend/src/main/java/org/peekaboot/backend/config/PeekabootHandlers.java \
     peekaboot-backend/src/main/java/org/peekaboot/backend/analysis/ConnectionHeld.java \
     peekaboot-backend/src/main/java/org/peekaboot/backend/analysis/DbSpans.java \
+    peekaboot-backend/src/main/java/org/peekaboot/backend/analysis/CallTypes.java \
+    peekaboot-backend/src/main/java/org/peekaboot/backend/analysis/SystemNames.java \
+    peekaboot-backend/src/main/java/org/peekaboot/backend/config/ContainerRequests.java \
+    peekaboot-backend/src/main/java/org/peekaboot/backend/systems \
     peekaboot-spring-boot-autoconfigure/src/main/java/org/peekaboot/autoconfigure/DashboardAccessConfiguration.java \
     peekaboot-spring-boot-autoconfigure/src/main/resources/peekaboot-defaults.yml
 ```
@@ -369,6 +373,8 @@ The paths cover:
   `DashboardAccess`, `PeekabootHandlers` and `DashboardAccessConfiguration`);
 - the CONNECTION_HELD detection and the pool lookup it shares with the JDBC spans
   (`ConnectionHeld`, `DbSpans`);
+- the connected systems' live counting (`systems`, and `CallTypes` and `SystemNames`, which name a
+  span's system) and the caller's address the capture filter reads (`ContainerRequests`);
 - the defaults file (`peekaboot-defaults.yml`), which sets what Peekaboot does out of the box.
 
 With no output, the published figures hold for the release, and the site may name it. Any output
