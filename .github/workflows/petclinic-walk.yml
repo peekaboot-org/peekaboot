@@ -1,0 +1,61 @@
+name: petclinic-walk
+
+# Walks PetClinic in Playwright's three engines against dev's published snapshot. petclinic.yml
+# calls it nightly and release.yml before a release; each makes sure first that the commit's
+# build is green, because that build published the snapshot.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  # petclinic.yml's gate finds these jobs by name in the Actions API.
+  walk:
+    name: walk-${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: setup-jdk
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 25
+          distribution: 'temurin'
+          cache: maven
+
+      - name: resolve-dev-snapshot
+        id: version
+        run: echo "dev-snapshot=$(./mvnw --batch-mode --quiet -N help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
+
+      # WebKit needs about 60 system libraries, which hosted runners have the sudo for.
+      - name: install-browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: >
+          ./mvnw --batch-mode -f peekaboot-petclinic/pom.xml exec:java
+          -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test
+          -Dexec.args="install --with-deps $BROWSER"
+
+      - name: walk
+        env:
+          BROWSER: ${{ matrix.browser }}
+          DEV_SNAPSHOT: ${{ steps.version.outputs.dev-snapshot }}
+        run: >
+          ./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify -Pwalk
+          -Dpeekaboot.version="$DEV_SNAPSHOT" -Dpeekaboot.it.browser="$BROWSER"
+          -Dit.test=PetClinicWalkIT -Dtest=NoSuchTest
+          -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false

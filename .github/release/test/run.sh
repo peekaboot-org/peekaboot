@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Checks publish-refs.sh against fixture repositories, and require-green-build.sh against a gh
-# that answers from a file, so the order in which a release
+# Checks preflight.sh and publish-refs.sh against fixture repositories, and
+# require-green-build.sh against a gh that answers from a file, so the order in which a release
 # becomes public is pinned before a release depends on it. Every case starts from a fresh
 # origin, a runner clone that holds a prepared release, and a contributor clone on the base.
 #
@@ -281,6 +281,62 @@ echo "checking an unknown mode or a missing version prints the usage"
 expect_usage
 expect_usage tag
 expect_usage publish "$VERSION"
+
+# A dispatched run's checkout: dev holds a finished 1.2.0 and one commit to release.
+releasable_fixture() {
+    "$HERE/fixture.sh" "$FIXTURE" > /dev/null
+    clone "$CONTRIBUTOR"
+    prepare_release "$CONTRIBUTOR" 1.2.0
+    git -C "$CONTRIBUTOR" push -q origin dev refs/tags/1.2.0
+}
+
+preflight() {
+    (cd "$RUNNER" && "$HERE/../preflight.sh")
+}
+
+expect_preflight_refused() {
+    local message="$1"
+    if preflight > "$WORK/out" 2> "$WORK/err"; then
+        echo "preflight.sh passed where it has to refuse" >&2
+        exit 1
+    fi
+    diff -u <(echo "$message") "$WORK/err"
+}
+
+echo "checking a dev with a commit to release passes the preflight"
+releasable_fixture
+push_contribution
+clone "$RUNNER"
+preflight > "$WORK/out"
+diff -u <(echo "dev can be released from $CONTRIBUTION") "$WORK/out"
+
+echo "checking a dev that moved since the dispatch fails the preflight"
+push_contribution
+expect_preflight_refused "::error::dev moved since this run was dispatched; dispatch again"
+
+echo "checking a release tag that is not on dev fails the preflight"
+releasable_fixture
+push_contribution
+clone "$RUNNER"
+prepare_release "$RUNNER" "$VERSION"
+git -C "$RUNNER" reset -q --hard origin/dev
+expect_preflight_refused \
+    "::error::tag $VERSION is not on dev: a release did not finish. See BUILD.md, Recovering a release"
+
+echo "checking a dev with nothing new fails the preflight"
+releasable_fixture
+clone "$RUNNER"
+expect_preflight_refused \
+    "::error::nothing to release: no commit since 1.2.0 but the next development version"
+
+echo "checking a main that is not behind dev fails the preflight"
+releasable_fixture
+push_contribution
+git -C "$CONTRIBUTOR" commit -q --allow-empty -m "fix: land on main alone"
+git -C "$CONTRIBUTOR" push -q origin HEAD:refs/heads/main
+clone "$RUNNER"
+expect_preflight_refused \
+    "::error::main is not an ancestor of dev, so it cannot fast-forward to the release"
 
 # gh itself is out of reach of a test, so a stand-in prints what the file RUNS holds, and the
 # query is checked once against the real gh by hand. Once `run watch` has been called, a list

@@ -93,7 +93,7 @@ change() {
 serve_run() {
     local id="$1" sha="$2" walk_conclusion="$3" cross_browser_conclusion="${4:-$3}"
     jq -n --arg id "$id" --arg sha "$sha" '{id: ($id | tonumber), head_sha: $sha}' >> "$FAKE_GH/runs.ndjson"
-    jq -n --arg w "$walk_conclusion" --arg c "$cross_browser_conclusion" '{jobs: [{name: "changes", conclusion: "success"}, {name: "nightly-changes", conclusion: "success"}, {name: "walk-chromium", conclusion: $w}, {name: "chromium", conclusion: $c}]}' > "$FAKE_GH/jobs-$id.json"
+    jq -n --arg w "$walk_conclusion" --arg c "$cross_browser_conclusion" '{jobs: [{name: "changes", conclusion: "success"}, {name: "nightly-changes", conclusion: "success"}, {name: "nightly / walk-chromium", conclusion: $w}, {name: "chromium", conclusion: $c}]}' > "$FAKE_GH/jobs-$id.json"
 }
 
 publish_runs() {

@@ -67,7 +67,7 @@ The starter version is the `peekaboot.version` property, `1.7.0` by default. To 
 
 It needs Docker and a Playwright browser. Add `-Dpeekaboot.it.browser=firefox` or `webkit` for another engine (`chromium` by default).
 
-In CI the `validate` job walks it in Chromium against the snapshot it validates, and on a pull request a second time against dev's snapshot. The nightly in `petclinic.yml` walks it in Chromium, Firefox and WebKit when PetClinic's paths changed since the last nightly that ran its tests.
+In CI the `validate` job walks it in Chromium against the snapshot it validates, and on a pull request a second time against dev's snapshot. Every release walks it in Chromium, Firefox and WebKit, and the nightly in `petclinic.yml` does when PetClinic's paths changed since the last nightly that ran its tests.
 
 ## Keeping up with upstream
 

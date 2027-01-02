@@ -4,13 +4,16 @@ name: cross-browser
 # the engine Safari is built on, at a different version and feature set. It is not Safari,
 # and a green leg says nothing about Safari itself.
 on:
+  # release.yml runs the engines before it releases.
+  workflow_call:
   workflow_dispatch:
   schedule:
     # 03:17 UTC. Off the hour on purpose: hosted runners queue behind everyone's midnight cron.
     - cron: '17 3 * * *'
 
+# github.workflow is the caller's name in a called run, so a nightly cannot cancel a release's engines.
 concurrency:
-  group: cross-browser-${{ github.ref }}
+  group: cross-browser-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

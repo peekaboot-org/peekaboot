@@ -286,7 +286,8 @@ CI (`.github/workflows/build-on-push.yml`) caches `~/.cache/ms-playwright` keyed
 engines it installs, so the download only happens when Playwright or the runner image's
 Ubuntu release changes. The release is in the key because Playwright ships a separate WebKit
 build per Ubuntu release under the same directory name.
-`.github/workflows/cross-browser.yml` runs the suite nightly on all three engines and does
+`.github/workflows/cross-browser.yml` runs the suite on all three engines, nightly and before
+every release, and does
 install with `--with-deps`: GitHub-hosted Ubuntu runners have passwordless `sudo`, and
 WebKit does not start without those libraries.
 The nightly skips a night when nothing outside `peekaboot-petclinic/`, the `spring-petclinic`

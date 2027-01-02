@@ -184,11 +184,12 @@ jobs:
           persist-credentials: false
 
       # The gate test reads the paths from the run line below: keep the call on one line, paths unquoted.
+      # A called workflow's job is listed as "nightly / walk-<engine>"; nights before that have the bare name.
       - name: gate
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/nightly/run-if-changed.sh petclinic.yml '^walk-' peekaboot-petclinic spring-petclinic peekaboot-backend peekaboot-frontend peekaboot-spring-boot-autoconfigure peekaboot-spring-boot-starter pom.xml .github/workflows/petclinic.yml .github/nightly .github/release/require-green-build.sh .mvn mvnw mvnw.cmd
+        run: .github/nightly/run-if-changed.sh petclinic.yml '(^| / )walk-' peekaboot-petclinic spring-petclinic peekaboot-backend peekaboot-frontend peekaboot-spring-boot-autoconfigure peekaboot-spring-boot-starter pom.xml .github/workflows/petclinic.yml .github/workflows/petclinic-walk.yml .github/nightly .github/release/require-green-build.sh .mvn mvnw mvnw.cmd
 
       # The snapshot walked comes from dev's build, so a head commit whose build is missing or red
       # fails here instead of walking an older snapshot. A running build is waited for: the cron
@@ -201,55 +202,9 @@ jobs:
           WAIT_FOR_RUNNING_BUILD: "true"
         run: .github/release/require-green-build.sh "$SHA" "wait for the build to finish or dispatch build-on-push on dev, then run the nightly again"
 
-  # Named walk-<engine>, which is what the gate's job regex looks for in the Actions API.
   nightly:
-    name: walk-${{ matrix.browser }}
     needs: nightly-changes
     if: needs.nightly-changes.outputs.run == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
     permissions:
       contents: read
-
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, firefox, webkit]
-
-    steps:
-      - name: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
-          persist-credentials: false
-
-      - name: setup-jdk
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          java-version: 25
-          distribution: 'temurin'
-          cache: maven
-
-      - name: resolve-dev-snapshot
-        id: version
-        run: echo "dev-snapshot=$(./mvnw --batch-mode --quiet -N help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
-
-      # WebKit needs about 60 system libraries, which hosted runners have the sudo for.
-      - name: install-browser
-        env:
-          BROWSER: ${{ matrix.browser }}
-        run: >
-          ./mvnw --batch-mode -f peekaboot-petclinic/pom.xml exec:java
-          -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test
-          -Dexec.args="install --with-deps $BROWSER"
-
-      - name: walk
-        env:
-          BROWSER: ${{ matrix.browser }}
-          DEV_SNAPSHOT: ${{ steps.version.outputs.dev-snapshot }}
-        run: >
-          ./mvnw --batch-mode -U -f peekaboot-petclinic/pom.xml verify -Pwalk
-          -Dpeekaboot.version="$DEV_SNAPSHOT" -Dpeekaboot.it.browser="$BROWSER"
-          -Dit.test=PetClinicWalkIT -Dtest=NoSuchTest
-          -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false
+    uses: ./.github/workflows/petclinic-walk.yml

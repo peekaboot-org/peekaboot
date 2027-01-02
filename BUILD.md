@@ -640,7 +640,8 @@ and pushes made with that token trigger no workflows.
 
 ### `cross-browser.yml`
 
-Nightly at 03:17 UTC, and on demand through `workflow_dispatch`: `peekaboot-testing-app`'s
+Nightly at 03:17 UTC, before every [release](#releasing), and on demand through
+`workflow_dispatch`: `peekaboot-testing-app`'s
 `clean verify` once per Playwright engine, one `ubuntu-latest` job each, `fail-fast: false` so
 a red engine does not cancel the other two. `-Dpeekaboot.it.browser=<engine>` selects it and
 `prepare-build` installs that one engine with `--with-deps`, which WebKit on Linux needs for
@@ -649,7 +650,7 @@ its ~60 system libraries. Firefox and WebKit hold back the `chromium-only` tests
 The `changes` job gates the run with `.github/nightly/run-if-changed.sh`: the engines run only
 when something outside `peekaboot-petclinic/`, the `spring-petclinic` pin, `docs/` and top-level
 `*.md` changed since the last scheduled run that ran them. A skipped run ends green, and a
-`workflow_dispatch` always runs. The gate finds the engines' jobs by name, so the engine jobs
+`workflow_dispatch` or a release always runs. The gate finds the engines' jobs by name, so the engine jobs
 keep the names `chromium`, `firefox` and `webkit`. Unlike the PetClinic nightly, it needs no
 require-green-build check: it builds the testing app from its own checkout, not from a published
 snapshot.
@@ -677,7 +678,7 @@ is bumped by hand after each release.
 ### `petclinic.yml`
 
 Checks and ships the PetClinic demo in `peekaboot-petclinic/`. It builds standalone, outside the
-reactor, and no release gate depends on it.
+reactor. A [release](#releasing) depends on its walk alone.
 
 `validate` runs `./mvnw -U -f peekaboot-petclinic/pom.xml verify` with the wrapper's guard and
 its ITs. It runs after a green `build-on-push` on `dev`, against the snapshot that run
@@ -695,8 +696,9 @@ When the version is a snapshot, `validate` also walks PetClinic in Chromium (`-P
 a second step, `walk-on-dev-snapshot`, walks it against dev's snapshot, so an upstream bump is
 walked before it merges.
 
-The `nightly` jobs (`walk-chromium`, `walk-firefox`, `walk-webkit`) walk PetClinic in three
-engines at 03:47 UTC, against dev's snapshot. `nightly-changes` gates them: `run-if-changed.sh`
+The `nightly` job calls `petclinic-walk.yml`, whose jobs (`walk-chromium`, `walk-firefox`,
+`walk-webkit`) walk PetClinic in three engines at 03:47 UTC, against dev's snapshot. The release
+calls the same file. `nightly-changes` gates them: `run-if-changed.sh`
 runs them when a path PetClinic builds from changed since the last nightly that ran its tests,
 and skips them otherwise. Before walking, `nightly-changes` requires a green `build-on-push` for
 the head commit it gates on (`require-green-build.sh`), because the snapshot comes from that
@@ -832,12 +834,17 @@ measured commit, as [peekaboot-benchmarks](peekaboot-benchmarks/README.md#before
 Then write the release's notes into `CHANGELOG.md` and push them to `dev` (see
 [Release notes](#release-notes)). Then run the `release` workflow
 from the Actions tab with `dev` selected. It fails immediately if dispatched from anything
-else. Leave `releaseVersion` empty unless git-cliff reads the bump wrong. The run does:
+else. Leave `releaseVersion` empty unless git-cliff reads the bump wrong. Push nothing to `dev`
+until the run is done. The run does:
 
-1. A preflight that fails the run before anything is built when `dev` moved since the
-   dispatch, when a release tag is not on `dev`, when no commit but the next development
-   version follows the last tag, or when `main` is not an ancestor of `dev` and so could not
-   fast-forward.
+1. A preflight (`.github/release/preflight.sh`) that fails the run before anything is built
+   when `dev` moved since the dispatch, when a release tag is not on `dev`, when no commit but
+   the next development version follows the last tag, or when `main` is not an ancestor of
+   `dev` and so could not fast-forward. The commit's `build-on-push` must be green too. Then
+   the browser runs that otherwise go nightly, whatever changed:
+   [`cross-browser`](#cross-browseryml) and the [PetClinic walk](#petclinicyml), each in three
+   engines. When one is red, nothing is public yet: re-run the failed jobs, or fix `dev` and
+   dispatch again. The preflight runs a second time after them.
 2. The release version resolved with `git-cliff --bumped-version`. The run stops when
    `CHANGELOG.md` has no notes under that version's heading. Otherwise the date is stamped
    into the heading and staged, and `README.md`'s dependency snippet rewritten and staged.
