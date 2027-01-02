@@ -172,11 +172,12 @@ class SystemsTabIT extends SeededPersonTestBase
                 () -> page.selectOption("#systems-window", "24h"));
 
         assertThat(page.url()).endsWith("#systems?window=24h");
-        assertThat(page.textContent("#systems-summary")).contains("last 24 hours");
+        // the summary follows the rendered response, which lands after the response itself
+        page.waitForSelector("#systems-summary:has-text('last 24 hours')");
 
         openSystemsTab("#systems?window=run");
 
-        assertThat(page.inputValue("#systems-window")).isEqualTo("run");
+        page.waitForFunction("() => document.querySelector('#systems-window').value === 'run'");
     }
 
     /** A broker's row says where its brokers are and which cluster they form. */
