@@ -33,7 +33,7 @@ jobs:
       # A new branch is checked from where it left origin/dev, which the full-history checkout
       # fetches. A forced push and a dispatched run have no meaningful range and pass.
       - name: check-commit-subjects
-        uses: osslabz/github-actions/commit-subject-check@e48011543099f67a7643cdd70dd80ecc3fe858f2 # v1.8.0
+        uses: osslabz/github-actions/commit-subject-check@d5fa2f4194cbcd86a75d1fab391099bf3c78af97 # v1.9.0
         with:
           default-branch: dev
 
