@@ -2,8 +2,10 @@ package org.peekaboot.testingapp.ui;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -69,6 +71,16 @@ final class Dashboard {
     /** Waits until the tab's panel has finished its fade-in; see {@link #PANEL_FADED_IN}. */
     void awaitFadedIn(String tabId) {
         page.waitForFunction(PANEL_FADED_IN, tabId);
+    }
+
+    /**
+     * Waits until the dashboard wears {@code scheme} and has finished fading into it. An open dashboard applies a
+     * changed OS preference only when the browser's event arrives; before that no fade runs, so
+     * {@link #awaitFadedIn} alone returns too early.
+     */
+    void awaitColorScheme(ColorScheme scheme, String tabId) {
+        page.waitForSelector("html[data-theme='" + scheme.name().toLowerCase(Locale.ROOT) + "']");
+        awaitFadedIn(tabId);
     }
 
     /** What the tab renders once its own data has arrived, for a test that lands on it some other way. */

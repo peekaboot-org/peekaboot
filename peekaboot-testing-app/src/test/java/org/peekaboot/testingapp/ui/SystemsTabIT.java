@@ -13,7 +13,6 @@ import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.RequestOptions;
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -248,12 +247,17 @@ class SystemsTabIT extends SeededPersonTestBase
         // a fade this long is caught mid-way by any check that does not wait for the theme change to settle
         page.addInitScript("document.addEventListener('DOMContentLoaded', "
                 + "() => document.documentElement.style.setProperty('--pk-transition', '1.5s ease'))");
+        // a loaded machine delivers the scheme change late, after a check that only looks for running fades
+        page.addInitScript("""
+                const listen = MediaQueryList.prototype.addEventListener;
+                MediaQueryList.prototype.addEventListener = function (type, listener) {
+                    return listen.call(this, type, event => setTimeout(() => listener(event), 300));
+                };""");
         for (ColorScheme scheme : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
             emulateOsColorScheme(scheme);
             openSystemsTab("#systems");
+            dashboard.awaitColorScheme(scheme, "systems");
 
-            assertThat(page.getAttribute("html", "data-theme"))
-                    .isEqualTo(scheme.name().toLowerCase(Locale.ROOT));
             assertThat(page.isVisible("#systems-incoming table")).isTrue();
             assertThat(page.isVisible("#systems-outgoing table")).isTrue();
             assertThat(new AxeBuilder(page)
