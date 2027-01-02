@@ -2,323 +2,210 @@
 
 ### Upgrading from 1.7.0
 
-- **A trace's query count counts SQL only, and `QueryCounts` takes `commandCounts`.**
-  `summary.counts.queries.count` no longer counts the commands to Redis or any other store that is
-  not SQL. Those are in the new `commandCounts` beside it, which a client that rejects unknown keys
-  must accept. `TraceSummary.QueryCounts` gains `commandCounts` after `count`, so an application
-  that creates one itself must change its call. `DbSpans.isQuery` is gone. In its place
-  `isDatabaseCall` covers every call to a database, `isSqlQuery` the SQL ones and `isStoreCommand`
-  the others.
-- **Ten public types take another argument.** `HealthReportService` takes a `HealthCallHistory`
-  as its last constructor argument, `HealthController` takes a `HealthHistoryService` as its
-  second, and `ToolbarDataProvider` takes `boolean sqlStudio` as its last. `Features` gains
-  `health` and `sqlStudio` after `lifecycle`, `LogSearchParameters` gains `traced` after
-  `traceId`, `SqlStatement` gains `incomplete` as its last component, `TraceTree` gains `truncated`
-  after `interrupted`, `TraceListParameters` gains `callType` after `rootActionType`, then
-  `system`, `failedSystem`, `consumedFrom`, `failedConsumedFrom` and `run`, and
-  `HealthReport.Component` and `HealthResponse.ComponentDescriptor` each gain `timedOut` after
-  `durationMs`. An application that creates any of these itself must change its call and pass the
-  starter's beans. One that declares its own `HealthReportService` must pass the context's
-  `HealthCallHistory` bean, or the history endpoints and the Health tab stay empty.
-  For `sqlStudio`, pass `true` where the application serves SQL Studio.
-- **`DataSourceConnection` takes `poolName`, and `DataSourceConnections` a pool-name function.**
-  `DataSourceConnection` gains `poolName` after `dataSource`, and `DataSourceConnections` takes the
-  function that names a DataSource's pool as its third argument. An application that creates either
-  itself must change its call. A client that rejects unknown keys must accept `poolName`.
-- **Every span in the trace API has a `callType` and a `call`, and two public types take a
-  `CallTargets`.** `SpanNode` gains `callType` and `call` as its last components.
-  `TraceResources` and `TraceInsightsService` take a `CallTargets` as their last constructor
-  argument, `CallTargets.NONE` where an application has no configuration to offer. An application
-  that creates either itself must change its call, and one that wants a database's host in the
-  trace passes the starter's `CallTargets` bean. `TraceData` gains `runEnded` after `run`, so an
-  application that creates one itself must change its call too. A client that rejects unknown keys
-  must accept both.
-- **Spans, hotspots and trace summaries carry a `label`.** `SpanNode` gains `label` after `call`,
-  `TraceSummary` gains `rootLabel` after `rootOperation`, and `TraceSummary.Hotspot` gains `label`
-  after `name`. An application that creates any of these itself must change its call. A client that
-  rejects unknown keys must accept them. `name` and `rootOperation` are unchanged.
-- **Spans and hotspots carry a `target`.** `SpanNode` gains `target` after `label`, and
-  `TraceSummary.Hotspot` gains `target` after `label`. `TraceResources` and `TraceInsightsService`
-  take a `SystemCatalogues` as their last constructor argument, `SystemCatalogues.NONE` where an
-  application has no systems to name. An application that creates any of these itself must change
-  its call and pass the starter's `SystemCatalogues` bean. A client that rejects unknown keys must
-  accept `target`.
-- **`TraceStoreEventListener` takes a `TrafficFeed`.** It is the last constructor argument,
-  `TrafficFeed.NONE` where an application wants no traffic counted. An application that creates
-  the listener itself must change its call and pass the starter's `LiveTraffic` bean, or the
-  connected systems show no live numbers.
-- **`RequestCompletedEvent` and `HttpRequest` gain `peerAddress` and `forwardedFor`.** Both are the
-  last components, so an application that creates either itself must change its call. A client that
-  rejects unknown keys must accept both on `request` in `/peekaboot/api/traces/{id}`. A journal
-  written before they existed restores with `null` and an empty list.
-- **The machine's addresses carry every DNS name, and three public types take a `ReverseDns`.**
-  Each entry of `runtime.machine.networkAddresses` in `/peekaboot/api/actuator/all/insights` has
-  `names`, every name reverse DNS gives the address, and `shared`, `true` for an address with more
-  than ten names, which is served without them. `hostname` is the first name. The names arrive in
-  the background, so an answer before they are in carries none, where 1.7.0 waited up to a second.
-  `NetworkAddress` gains `names` and `shared` as its last components. `RuntimeMapper`,
-  `ActuatorInsightsMapper` and `ActuatorInsightsService` take a `ReverseDns` as their last
-  constructor argument. An application that creates any of these itself must change its call and
-  pass the starter's `ReverseDns` bean, or `ReverseDns.start(false)` where it wants no lookups. A
-  client that rejects unknown keys must accept `names` and `shared`.
-- **Every health component carries `timedOut`, and `/api/features` carries `health`.** Each
-  component in `/peekaboot/api/health` has a `timedOut` key, `true` for a check still running at
-  `peekaboot.health.timeout`, which has always read `DOWN` with `Timed out after <timeout>`. A
-  composite is `true` where any child is, and the key is `false` where Peekaboot did not time the
-  checks. `/api/features` has a new `health` key, `true` where the health endpoints exist. A
-  client that rejects unknown keys must accept both.
-- **Every recorded SQL statement carries `incomplete`, and `/api/features` carries `sqlStudio`.**
-  `incomplete` is `true` where a part of the statement's `text` is missing, because its literals
-  could not be told apart or because it is longer than 16,000 characters. `sqlStudio` is `true` where
-  the dashboard has its SQL Studio tab. A client that rejects unknown keys must accept both.
-- **The Spans tab no longer colours spans by their kind.** Colour, icon and legend follow the call
-  type now, so spans that shared a colour as `client` spans differ by type. The details still name
-  the kind, under "Recorded on the span".
-- **Traces can carry a new issue type, `CONNECTION_HELD`.** It appears in a span's `issues` and as a
-  key of `issueCounts` in `/peekaboot/api/routes`. Its entry has the extra fields `dataSource`,
-  `heldMs`, `unusedMs` and `callSpanIds`. Every span in the trace API has a new `dataSource` key, the
-  pool's name on a JDBC connection span and `null` on any other. A client that rejects unknown issue
-  types or keys must accept all of them. In Java, `TraceIssue` is sealed and has a new permitted
-  record, `ConnectionHeldIssue`, so an exhaustive `switch` over `TraceIssue` no longer compiles
-  until it handles the new case.
+- **A local run has a SQL Studio tab that can change data.** On a local run of a servlet application
+  with a `DataSource`, the dashboard can now run any SQL statement on the application's own
+  connection pool. Results are not masked. The dashboard asks for no password on a local run by
+  default, so every program and every user on the machine can read and change the data. Set
+  `peekaboot.sql-studio.enabled=false` to turn it off. It is off on a test and on a deployment
+  unless that property is `true`.
+- **Query counts and `SLOW_QUERY` cover SQL alone.** Both included every call to Redis, MongoDB or
+  any other store that is not SQL, so a request that read the cache reported queries it never ran.
+  `summary.counts.queries.count` is now the SQL count, and the new `commandCounts` beside it maps
+  each other store's name, such as `Redis`, to its commands. The toolbar and the Traces list show
+  them apart, as in `12 queries 31ms` and `4 Redis commands`. A slow store command no longer raises
+  `SLOW_QUERY`, while one that a span repeats still raises `REPEATED_QUERY`. A client or an alert
+  that relied on the old count must add the two.
+- **JDBC statements are served under their connection.** datasource-micrometer records a statement,
+  its result set and its generated keys beside the connection span they ran on. The span tree in
+  `/peekaboot/api/traces/{id}` and the Spans tab now put them under that connection. A span that
+  fits no connection, or more than one, stays where it was recorded. Self times and query counts are
+  unchanged. A client that looks for statements beside the connection must look among its
+  `children`.
+- **Spans, hotspots and trace summaries have new keys.** A span in `/peekaboot/api/traces/{id}`
+  carries `callType`, `call`, `label`, `target` and `dataSource`, and its `statement` carries
+  `incomplete`, `true` where part of the statement's text is missing. A trace summary carries
+  `rootLabel`, and a hotspot `label` and `target`. `name` and `rootOperation` are unchanged. A
+  client that rejects unknown keys must accept them.
+- **Traces can carry a new issue type, `CONNECTION_HELD`.** It marks a connection the application
+  held for at least `100ms` without using it, so an unchanged application can show new warnings. It
+  appears in a span's `issues`, with `dataSource`, `heldMs`, `unusedMs` and `callSpanIds`, and as a
+  key of `issueCounts` in `/peekaboot/api/routes`. A client that rejects unknown issue types must
+  accept it. `TraceIssue` is sealed and permits the new `ConnectionHeldIssue`, so an exhaustive
+  `switch` over it must handle the new case. Raise `peekaboot.tracing.held-connection-threshold` to
+  see fewer.
+- **A trace records the address of a caller on a private network.** The `request` in
+  `/peekaboot/api/traces/{id}` has a `peerAddress`, the address of the connection where that is
+  loopback or private, and `null` otherwise. Its `forwardedFor` holds the addresses of the
+  `X-Forwarded-For` chain, public ones included, and stays empty while that header is on
+  `peekaboot.masking.request-headers`. Peekaboot looks up the callers' names in DNS for the new
+  Systems tab. Set `peekaboot.reverse-dns.enabled=false` to turn every lookup off. A client that
+  rejects unknown keys must accept both.
+- **The machine's addresses carry every DNS name and no longer wait for them.** Each entry of
+  `runtime.machine.networkAddresses` in `/peekaboot/api/actuator/all/insights` has `names`, every
+  name DNS gives the address, and `shared`, `true` for an address with more than ten names, which is
+  served without them. `hostname` is the first name. The names arrive in the background, so an early
+  answer has none, where 1.7.0 waited up to a second. A client that needs them must ask again, and
+  one that rejects unknown keys must accept both.
+- **Health answers and `/api/features` have new keys.** Each component in `/peekaboot/api/health`
+  has `timedOut`, `true` for a check still running at `peekaboot.health.timeout` and for a composite
+  with such a child. Each data source's `connection` has a `poolName`, `null` where the name is
+  unknown or HikariCP generated it. `/peekaboot/api/features` has `health` and `sqlStudio`, `true`
+  where the dashboard has the tab. A client that rejects unknown keys must accept them.
 - **A bind value without a literal form says so.** The trace view and `parameters` show an array, a
-  LOB, a stream or a driver's own object as its class's text in quotes. That text now ends with
-  `/* not a literal */`. A client that compares such values must expect the comment.
+  LOB, a stream or a driver's own object as its class's text in quotes. That text now ends with `/*
+  not a literal */`. A client that compares such values must expect the comment.
 - **The dashboard's access check covers the application's own handler mappings.** An application
-  that declares a `RequestMappingHandlerMapping` of its own serves Peekaboot's API through it too,
-  for example under a path prefix. Those answers came without the guard's sign-in on a deployment,
-  and to other machines on a local run. They now need the sign-in, or get a `403` on a local run. The
-  same goes for an application's own controller that extends one of Peekaboot's. A client that read
-  the API there must sign in. The bean `peekabootDashboardAccessConfigurer` is now
-  `peekabootDashboardAccessInterceptor`, a `MappedInterceptor`, so an application that overrides it
-  must use the new name and type.
-- **JDBC objects get a plain JDK proxy.** While Peekaboot is on in a servlet application, it sets
-  `jdbc.datasource-proxy.type` to `PROXY`, so Spring AOP can no longer unwrap the DataSource. An
-  application that needs this, such as Spring Cloud's refresh of a Hikari DataSource
+  that declares a `RequestMappingHandlerMapping` of its own, or a controller that extends one of
+  Peekaboot's, serves Peekaboot's API through it too, for example under a path prefix. Those answers
+  came without the guard's sign-in on a deployment, and to other machines on a local run. They now
+  need the sign-in, or get a `403` on a local run, so a client that read the API there must sign in.
+  The bean `peekabootDashboardAccessConfigurer` is now `peekabootDashboardAccessInterceptor`, a
+  `MappedInterceptor`. An application that overrides it must use the new name and type.
+- **JDBC objects get a plain JDK proxy, which costs less per query.** While Peekaboot is on in a
+  servlet application, it sets `jdbc.datasource-proxy.type` to `PROXY`, where datasource-micrometer
+  built a Spring AOP proxy for every JDBC object. Spring AOP can then no longer unwrap the
+  DataSource. An application that needs this, such as Spring Cloud's refresh of a Hikari DataSource
   ([datasource-micrometer#99](https://github.com/jdbc-observations/datasource-micrometer/issues/99)),
   sets `jdbc.datasource-proxy.type=SPRING_PROXY`. A non-servlet application keeps `SPRING_PROXY`.
+- **Trace records take more arguments.** `SpanNode` gains `callType`, `call`, `label` and `target`
+  after `asyncEntry`, `TraceSummary` gains `rootLabel` after `rootOperation`, and
+  `TraceSummary.Hotspot` gains `label` and `target` after `name`. `TraceSummary.QueryCounts` gains
+  `commandCounts` after `count`, `SqlStatement` gains `incomplete` as its last component,
+  `TraceTree` gains `truncated` after `interrupted`, and `TraceData` gains `runEnded` after `run`.
+  `RequestCompletedEvent` and `HttpRequest` gain `peerAddress` and `forwardedFor` at the end. An
+  application that creates any of these itself must change its call. `DbSpans.isQuery` is gone,
+  replaced by `isDatabaseCall` for every call to a database, `isSqlQuery` for SQL and
+  `isStoreCommand` for the rest.
+- **Trace services take more arguments.** `TraceResources` and `TraceInsightsService` take a
+  `CallTargets` and then a `SystemCatalogues` at the end, and `TraceStoreEventListener` a
+  `TrafficFeed`. An application that creates any of these itself must pass the starter's
+  `CallTargets`, `SystemCatalogues` and `LiveTraffic` beans. `CallTargets.NONE`,
+  `SystemCatalogues.NONE` and `TrafficFeed.NONE` stand for none, and the Systems tab then has no
+  live numbers. `TraceListParameters` gains `callType` after `rootActionType`, then `system`,
+  `failedSystem`, `consumedFrom`, `failedConsumedFrom` and `run`. `LogSearchParameters` gains
+  `traced` after `traceId`.
+- **Health and runtime types take more arguments.** `HealthReportService` takes a
+  `HealthCallHistory` last, `HealthController` a `HealthHistoryService` second, and
+  `HealthReport.Component` and `HealthResponse.ComponentDescriptor` gain `timedOut` after
+  `durationMs`. `DataSourceConnection` gains `poolName` after `dataSource`, and
+  `DataSourceConnections` takes the function that names a pool third. `Features` gains `health` and
+  `sqlStudio` after `lifecycle`, and `ToolbarDataProvider` takes `boolean sqlStudio` last.
+  `NetworkAddress` gains `names` and `shared` at the end, and `RuntimeMapper`,
+  `ActuatorInsightsMapper` and `ActuatorInsightsService` take a `ReverseDns` last. An application
+  that creates any of these itself must change its call and pass the starter's beans. Without the
+  context's `HealthCallHistory` bean the Health tab stays empty.
 
 ### New
 
-- **`GET /peekaboot/api/systems` lists what the application talks to in one run.** It shows the
-  requests the application answered, with its five busiest routes and its callers, the brokers it
-  consumed from, its scheduled tasks, and every system it is configured for or called. Each row has
-  its calls, errors and p95, the stored traces that hold such a call, and the
-  `/peekaboot/api/traces` query that lists them. `window` picks `15m`, `24h` or `run` for the
-  running application. `run` picks an ended run, whose numbers come from its stored traces alone. A
-  configured system the running application has not called is `idle`. A mail server never is, since
-  Spring Boot traces no mail it sends, and reads `callsTraced: false`. A `TraceStore` of your own
-  needs no change, but one that does not implement `currentRunStart()` serves the view without run
-  links and without the running application in the run list.
-  An HTTP service read from a configuration key shows the key and the URL's scheme, host and port
-  as `baseUrl`, without the path, which can hold a token. A call still counts for the key whose
-  path its own URL starts with.
-  Spans that finish before the application is ready are held and counted once it is. A
-  `CommandLineRunner` or `ApplicationRunner` runs before that, so what it calls shows only after it
-  returns, and a runner that finishes more than 10,000 spans loses the rest.
-  A call made while answering a request Peekaboot never records, such as a health probe on
-  `/actuator/health`, is not counted.
-- **A Systems tab shows it.** The dashboard lists what the application talks to as two tables,
-  Incoming and Outgoing. Every number links to the Traces tab on the traces behind it. A run picker
-  and a window picker choose what is counted, and an ended run says its numbers come from stored
-  traces. A caller's names fill in as the lookups finish. The tab follows Traces, so tracing off
-  hides both.
-- **Callers can appear when `X-Forwarded-For` is unmasked.** A request records the address of its
-  connection only where that is loopback or private, and a public address is never recorded. Behind
-  a forward-headers strategy, Spring's filter or Tomcat's own handling, the end user's address stays
-  out, public or private, and the connection's own address is recorded. Jetty's native strategy
-  hides the connection's address, so a request that still carries a masked `X-Forwarded-For` or
-  `Forwarded` header records no address and its caller counts as an external client. The
-  `X-Forwarded-For` chain is recorded only while that header is off
-  `peekaboot.masking.request-headers`, and an entry that is no IP address is dropped. A trace's
-  `request` carries them as `peerAddress` and `forwardedFor`.
-  A change to the masking list never reveals an address recorded under the old one. A caller whose
-  address is not recorded counts as an external client.
-- **The trace list filters by system and run.** `GET /peekaboot/api/traces` takes `system`, the name
-  of a system as the Systems tab gives it, and lists the traces holding a call to it, a sent or
-  received message included. `failedSystem` lists the traces holding a failed call to it.
-  `consumedFrom` and `failedConsumedFrom` list the traces holding a consumer span, or a failed one,
-  of a broker, whatever the trace's root. `run` lists the traces of one run, as `TraceSummary.run`
-  names it. The name is read in the catalogue of the trace's own run, a name no run knows lists
-  nothing, and each filter combines with every other by AND. A malformed `run` is refused with a
-  400.
-- **A span has a `label`, and a trace summary a `rootLabel`.** The label is what the row reads, such
-  as `http GET /persons/{id}`, `get · Redis` or `connection`, where `name` stays the span's own
-  name. A hotspot carries the label too.
-- **A span names the system it called.** `target` on a span in `/peekaboot/api/traces/{id}` is the
-  name the Systems tab gives the system, such as `orders-db`, `Redis` or `profile-service`, and
-  never a path. A JDBC `connection` span names its data source. `target` is `null` on a span that
-  called no system, and in a trace summary, whose hotspots carry it only where the trace is listed
-  with `view=full`.
-- **A span row shows its target, whole or not at all.** The target reads muted beside the row's
-  label. A row too narrow for it drops the target and keeps the label, never a clipped half. A
-  connection row's pool moved into its target, so it reads `connection` beside `orders-db`, not
-  `connection · orders-db`.
-- **HTTP methods read in upper case in span rows, hotspots and the Traces list, and a data store
-  command names its store.** A served request reads `http GET /persons/{id}`, a call it made
-  `http POST`, and a Redis command `get · Redis`.
-- **The Overview tab lists every DNS name of the machine's addresses and never waits for them.** An
-  address with several PTR records shows them all, as in `10.0.0.5 (app.example, app.internal)`.
-  The lookups run in the background, at most four at once, with three tries per address, 1 s and
-  then 2 s apart. Until its names are in, an address shows alone. Where DNS knows no name, the one
-  the hosts file gives still shows. An address with more than ten names is a shared cloud address
-  and shows without them. The Systems tab names callers by the same lookups.
-  `peekaboot.reverse-dns.enabled=false` turns every lookup off.
-- **Every span in `/peekaboot/api/traces/{id}` says what it did and what it called.** `callType` is
-  `INCOMING`, `OUTGOING`, `SQL`, `DATA_STORE`, `MESSAGING`, `BACKGROUND` or `APP_CODE`. Every JDBC
-  span, such as a connection, its result set and its generated keys, is `SQL`, a command to any
-  other store (Redis, MongoDB and so on) is `DATA_STORE`, and a Kafka listener's span is
-  `MESSAGING`. `call` is the target, or `null`. An outgoing HTTP call has `method`, `baseUrl`,
-  `path` and `query`, with a secret value masked and a user and password never shown. An SQL span
-  has `system`, `hosts`, `database` and `dataSource`, a data store span has `system`, `hosts` and
-  `database` (the Redis index, `null` for any other store), and a messaging span has `destination`
-  and `direction` (`SEND` or `RECEIVE`). Each value is `{"value": ..., "origin": "SPAN" |
-  "CONFIGURATION"}`. `CONFIGURATION` marks a value taken from the application's configuration where
-  the span has none: the host and database of a connection span, the product where the span has no
-  `peekaboot.db.product`, `db.system.name` or `db.system`, the name of the data source's bean, and
-  the Redis index. Where the configuration is ambiguous, the value is `null`. With several Redis
-  connection factories, the index is the one of the factory configured with the host and port the
-  span records, when only one is. Factories that share one host and port, such as two database
-  indexes on one server, leave it `null`, and a Sentinel or cluster factory never matches. Host
-  names are compared as written, so `localhost` does not match `127.0.0.1`. A trace an earlier run
-  recorded, as one restored from storage, shows only what its spans recorded and no `CONFIGURATION`
-  value, because the configuration may have changed after it ran.
-- **The Spans tab colours and marks each span by its call type.** A span is an incoming request, an
-  outgoing call, an SQL call, a data store call, a message, background work or app code, each with
-  its own colour and icon, and the legend above the tree names the types the trace has. Hovering
-  the icon names the type and the system, as in `SQL · PostgreSQL`. A background span's bar is
-  striped in app code's grey, so the two differ by pattern as well as by icon. Pressing a
-  type in the legend shows only its spans, with the spans leading to them shown with a faded bar
-  and a dimmed name. The choice is the `type` parameter of the link, so a link keeps it.
-- **`GET /peekaboot/api/traces` takes `callType`.** It lists the traces with a span of one of the
-  given call types, separated by commas as `rootActionType`'s are: `callType=SQL,DATA_STORE`. A
-  task's own row matches on the spans of the task. An unknown type is refused, naming the accepted
-  ones.
-- **The Traces tab filters by call type.** It shows the Spans legend's chips under the type
-  filter. Press one or more to list the traces with a span of any of them. The choice is the
-  `calls` parameter of the link, and Clear filter lifts it.
-- **A span's details show what Peekaboot derived apart from what the span recorded.** "Peekaboot's
-  reading" holds the call type, the call target (the URL, path and query of an outgoing call, the
-  system, host, database and data source of an SQL call, the system, host and Redis index of a
-  data store call, a message's
-  destination and direction) and the issues. "Recorded on the span" holds the span's kind, id,
-  exception and tags. A value that comes from the application's configuration instead of the span
-  says "from configuration", with its explanation on hover and focus.
-- **Each DataSource in `/peekaboot/api/health` names its pool.** Its `connection` has a `poolName`,
-  `null` where the name is unknown or HikariCP generated it (`HikariPool-1`).
-- **A connection held while nothing uses it is flagged as `CONNECTION_HELD`.** The warning sits on a
-  JDBC connection span that sat unused for at least `peekaboot.tracing.held-connection-threshold` at
-  a stretch while the application held it. The default is `100ms`, a bare number is milliseconds,
-  and the value must be at least `1ms`. Only the longest single stretch counts, so many short gaps
-  raise nothing. A truncated trace raises nothing, and the first request after a start can raise it
-  once without a call. Typical causes are a call to another service inside `@Transactional`, slow
-  work in a transaction, and `spring.jpa.open-in-view=true`, Boot's default, which keeps the
-  connection of a repository read until the request ends. With `false` it goes back after the read.
-  The connection row shows a CONNECTION HELD badge, the issue in the span's details links to the
-  calls in the stretch, and connection rows show their pool as their target, as in `connection`
-  beside `orders-db`. Of the issues measured in ms, only SLOW, VERY_SLOW and SLOW_QUERY colour a
-  span's duration now. Any other type shows as a badge.
-- **JDBC statements show under their connection.** datasource-micrometer before 1.5.2 and 2.3.2
-  records a statement, its result set and its generated keys beside the connection span they ran
-  on. The span tree in `/peekaboot/api/traces/{id}` and the Spans tab now put them under that
-  connection. It is the connection beside them that was open when they started, on their pool. A
-  span that fits no connection, or more than one, stays where it was recorded. Self times and query
-  counts stay as they were. A REPEATED_QUERY lists its queries in the order they started. While a
-  request still runs, a connection heading its trace now raises the REPEATED_QUERY of its
-  statements.
-- **The SQL Studio tab runs SQL on the application's data sources.** It is there on a local run of a
-  servlet application with a `DataSource`, and off on a test or a deployment unless
-  `peekaboot.sql-studio.enabled` is `true`. It runs one statement at a time per data source on the
-  application's own connection pool and shows up to 1,000 rows. Each statement gets a transaction of
-  its own, whatever the pool's auto-commit setting, and is rolled back unless "Commit changes" is
-  ticked. A change to a table without transactions, such as a MyISAM table, stays, and the tab says
-  so. `peekaboot.sql-studio.timeout`, `30s` by default, cancels a statement that takes longer, and a
-  shutdown cancels one that still runs. Each run closes the HikariCP connection it used, and the pool
-  opens a new one. Results are not masked, so whoever may open the dashboard can read and change the
-  data. On a local run, where the dashboard asks for no password by default, that is every program and
-  every user on the machine. Set `peekaboot.sql-studio.enabled=false` to turn SQL Studio off, on a
-  shared machine for example.
-- **SQL Studio explains a statement.** "Explain" shows the plan of a statement on PostgreSQL and MySQL
-  as a tree with findings, such as a scan that discards most rows, and on H2 and MariaDB as the
-  database's own text. "Explain with real timings" runs a query on PostgreSQL, or on MySQL from 8.3,
-  and adds the measured rows and times.
-- **A captured query opens in SQL Studio.** The Queries tab of a trace and the query panel of a span
-  have a link "Open in SQL Studio", which puts the statement and its bind values into the editor and
-  runs nothing. It asks before it replaces another statement you entered. A value that is masked,
-  cut or not certain stays a `?`, such as a time on MySQL where the JDBC URL or the pool's data
-  source properties name a time zone other than the JVM's, or where the pool is not HikariCP. The
-  values need `peekaboot.tracing.bind-parameters.enabled`, the default on a local run. It selects
-  the data source the query ran on. For a trace from before a restart it selects the data source
-  of the running application that the recorded pool name fits, and its note says so. A time on
-  MySQL or MariaDB then stays a `?`.
-- **The Health tab charts the calls to `/peekaboot/api/health`.** It plots every call of the last 24
-  hours by its duration and lists them newest first with the time, duration, status, HTTP code and the
-  checks that ran slow. "Slow from" sets the slow threshold to 500 ms, 1 s or 5 s, and "Show" keeps all
-  calls, the problems or the slow calls. Opening a row loads the call with every component and its
-  details. The tab appears where `/api/features` reports `health` as `true`.
-- **`GET /peekaboot/api/health/history` lists the calls to `/peekaboot/api/health`.** It answers the
-  calls of the last 24 hours, at most 10000, newest first, each with its `id`, `start`, `durationMs`,
-  `status`, `httpStatus`, `timedOut` and every leaf check's timing without its details. It takes
-  `since`, `until`, `limit` (default `100`) and `cursor`, and answers `400` for a value it refuses.
-  Every call is listed, including one the client gave up on and one that failed with a `500`. The
-  history is kept in memory and starts empty after a restart.
-- **`GET /peekaboot/api/health/history/{id}` returns one call with every component.** The components
-  and their masked details are as `/peekaboot/api/health` served them. It answers `404` for an id that
-  is unknown, older than 24 hours, beyond the 10000 kept, or from before a restart.
+- **A Systems tab shows what the application talks to.** One table lists what comes in: the HTTP
+  requests with their busiest routes and callers, the brokers it consumes from and its scheduled
+  tasks. The other lists every system it is configured for or called, such as databases, Redis,
+  Kafka and HTTP services. Each row has its calls, errors and p95, and every number links to the
+  traces behind it. A configured system without a call reads `idle`, and a mail server reads `no
+  traced calls`, since Spring Boot traces no mail. A run picker shows an earlier run, whose numbers
+  come from its stored traces alone.
+- **`GET /peekaboot/api/systems` serves the same view.** `window` picks `15m`, the default, `24h` or
+  `run`, the whole time since the application started. `run` takes the start of an earlier run
+  instead, as `TraceSummary.run` names it. Each row carries the `/peekaboot/api/traces` query that
+  lists its traces. An HTTP service read from a configuration key shows the key and the URL's
+  scheme, host and port, without the path, which can hold a token. Calls made while answering a
+  request Peekaboot never records, such as a health probe on `/actuator/health`, are not counted.
+- **The Systems tab names the callers.** A caller is the first address of the `X-Forwarded-For`
+  chain where that header is unmasked, and the address of the connection where that is loopback or
+  private. Every other caller counts as an external client. Behind a forward-headers strategy, the
+  end user's address is not recorded in place of the connection's. The names come from DNS in the
+  background and fill in as they arrive.
+- **The trace list filters by system, run and call type.** `GET /peekaboot/api/traces` takes
+  `system` for the traces that hold a call to it, `failedSystem` for a failed one, `consumedFrom`
+  and `failedConsumedFrom` for messages received from a broker, and `run` for one run.
+  `callType=SQL,DATA_STORE` lists the traces with a span of either type. The filters combine by AND.
+  A malformed `run` and an unknown call type are refused with a `400`. The Traces tab has a chip for
+  each call type, and its link keeps the choice.
+- **The Spans tab says what each span did and which system it called.** Each span is an incoming
+  request, an outgoing call, SQL, a data store call, a message, background work or app code, with a
+  colour and an icon of its own in place of the colour by span kind. A row names the system beside
+  its label, as in `SELECT customer_order` beside `orders-db` or `http GET` beside
+  `profile-service`, and drops the name where it does not fit. Pressing a type in the legend shows
+  only its spans and the ones leading to them. The link keeps that choice.
+- **A span's details name its call target.** "Peekaboot's reading" shows the URL, path and query of
+  an outgoing call, the host, database and data source of a query, or the destination of a message.
+  Secret values in a URL are masked. A value that comes from the application's configuration instead
+  of the span says so. What the span itself recorded is listed apart from it. In the API this is
+  `call`, where each value has an `origin` of `SPAN` or `CONFIGURATION`.
+- **A connection held while nothing uses it is flagged as `CONNECTION_HELD`.** The warning sits on
+  the connection's span when it was unused for `peekaboot.tracing.held-connection-threshold` at a
+  stretch, `100ms` by default. Only the longest stretch counts, so many short gaps raise nothing.
+  Typical causes are a call to another service inside `@Transactional`, slow work in a transaction,
+  and `spring.jpa.open-in-view=true`, Boot's default, which keeps the connection until the request
+  ends. The issue links to the calls made in that stretch.
+- **SQL Studio runs SQL on the application's data sources.** It runs one statement at a time per
+  data source and shows up to 1,000 rows. Each statement runs in a transaction of its own and is
+  rolled back unless "Commit changes" is ticked. A change to a table without transactions, such as a
+  MyISAM table, stays, and the tab says so. `peekaboot.sql-studio.timeout`, `30s` by default,
+  cancels a statement that takes longer.
+- **SQL Studio explains a statement.** "Explain" shows the plan on PostgreSQL and on MySQL from 8.3
+  as a tree with findings, such as a scan that discards most rows. Older MySQL versions, MariaDB and
+  H2 show the database's own text. "Explain with real timings" runs a query on PostgreSQL or MySQL
+  from 8.3 and adds the measured rows and times. MySQL explains no statement that changes rows.
+- **A captured query opens in SQL Studio.** "Open in SQL Studio" on a trace's query puts the
+  statement and its bind values into the editor, selects the data source it ran on and runs nothing.
+  A value that is masked, cut or not certain stays a `?`. The values need
+  `peekaboot.tracing.bind-parameters.enabled`, the default on a local run.
+- **A Health tab charts the calls to `/peekaboot/api/health`.** It plots every call of the last 24
+  hours by its duration and lists them with their status, HTTP code and the checks that ran slow.
+  "Slow from" sets the threshold to 500 ms, 1 s or 5 s, and "Show" keeps all calls, the problems or
+  the slow ones. Opening a row shows every component with its details. The history is kept in memory
+  and starts empty after a restart.
+- **`GET /peekaboot/api/health/history` lists those calls.** It answers the calls of the last 24
+  hours, at most 10,000, newest first, and takes `since`, `until`, `limit` (default `100`) and
+  `cursor`. `/peekaboot/api/health/history/{id}` returns one call with every component and its
+  masked details. It answers `404` for a call that is no longer kept.
+- **The Overview tab lists every DNS name of the machine's addresses.** An address with several
+  names shows them all, as in `10.0.0.5 (app.example, app.internal)`. Where DNS knows no name, the
+  one the hosts file gives shows.
 - **The log search can keep or leave out the lines inside a trace.** `GET /peekaboot/api/logs` takes
-  `traced`, in any case: `true` lists only lines inside a trace and `false` only the lines outside
-  any. Without it both are listed, as before. Sent together with `traceId` it answers `400`.
+  `traced`: `true` lists only lines inside a trace and `false` only those outside any. Together with
+  `traceId` it answers `400`.
 
 ### Fixed
 
-- **A trace counts its SQL queries and each other data store's commands apart.** The query count,
-  which the toolbar, the Traces list and the Queries tab's badge show, and the `SLOW_QUERY` issue
-  included every call to Redis, MongoDB or any other store that is not SQL, so a request that read
-  the cache reported queries it never ran. They now count SQL alone, and the toolbar and the Traces
-  list show each store's commands beside it, as in `12 queries 31ms`, `4 Redis commands` and
-  `2 MongoDB commands`. A call is SQL when it is JDBC, names a relational system, or names none. In
-  the API, `summary.counts.queries.count` is the SQL count and the new `commandCounts` beside it
-  maps each other system's display name, such as `Redis`, to its commands, in order of first
-  appearance in the trace; it is empty when there are none. A call's `system` value, on SQL and
-  data store calls, carries the same display name. The Queries tab still lists each of those
-  commands, and no longer marks one SLOW. A trace with no SQL queries shows no badge on its Queries
-  tab. A store command whose span records its text still raises `REPEATED_QUERY` when one span runs
-  it again and again, since that is an N+1 as much as a repeated query is.
-- **A parameter or header with a very long name is masked by its whole name.** When a name was
-  longer than 4096 characters and its sensitive word, `password` for one, came after the point
-  where Peekaboot cuts it, the captured query and form parameters, and the request and response
-  headers, could show its value unmasked under the shortened name. The value is now masked as
-  the captured query string already did.
+- **Masking covers a very long name.** When a parameter or header name was longer than 4096
+  characters and its sensitive word, `password` for one, came after the point where Peekaboot cuts
+  it, the value could show unmasked under the shortened name. This affected query and form
+  parameters and the request and response headers. The value is now masked by the whole name.
 - **A date or time bound with a `Calendar` shows in the `Calendar`'s time zone.** A query's bind
   parameters showed it in the JVM's. Where the two offsets differ, the value names its own, as in
   `'2026-09-29T09:00' /* UTC+00:00 */`. Hibernate binds this way when `hibernate.jdbc.time_zone` is
   set. A `java.sql.Time` now also shows its milliseconds.
-- **The Queries tab names a Redis command.** A trace listed each Redis call as "Unknown query". It
-  now shows the command, such as `GET` or `SET`, read from the span's `db.operation.name` or
-  `db.operation` tag, for any call that records a command and no statement. A Redis statement, which
-  Lettuce records with its command arguments on, no longer offers the SQL controls such as "Copy SQL".
-- **A tab of the trace view opens at its top.** Opening another tab kept the scroll position of the
-  one before, so Queries could open in the middle of its list. A tab now starts at its top and comes
-  back where you left it, with the details you opened. The Logs tab, when left with a filter on, and
-  the Spans tab, when it shows only one background task, come back unfiltered at the top.
-- **The dashboard's tab bar scrolls to the open tab.** In a window too narrow for all tabs, a link to
-  one further right, or moving there with the keyboard, could leave its name outside the bar or cut
-  off.
 - **A search with LIKE shows its whole statement.** Spring Data ends each LIKE of a derived query
   such as `findByNameContaining` with `escape '\'`. In plain JDBC mode, and where the OpenTelemetry
-  instrumentation could not parse the statement, everything from the first such backslash on showed as
-  one `?`. The statement now shows to its end, with the backslash as written and every other literal as
-  `?`, and it counts toward a REPEATED_QUERY issue.
-- **Async work keeps the trace's time scale unless it runs past it.** The Spans tab drew every
+  instrumentation could not parse the statement, everything from the first such backslash on showed
+  as one `?`. The statement now shows to its end, and it counts toward a `REPEATED_QUERY` issue.
+- **The Queries tab names a Redis command.** A Redis call without a recorded statement was listed as
+  "Unknown query". It now shows the command, such as `GET` or `SET`. A Redis statement no longer
+  offers the SQL controls such as "Copy SQL".
+- **Async work keeps the trace's time scale unless it runs outside it.** The Spans tab drew every
   background task's rows on the task's own scale, so a 5ms query under a 5ms task read 100%. Rows
-  now use the trace's scale and percentages. Only a task that ends after the trace's chart does is
-  drawn on its own window, and each of its rows then says `scaled to async work`.
+  now use the trace's scale and percentages. A task that runs past the trace's chart is still drawn
+  on its own window, and its rows say `scaled to async work`.
+- **The Insights rate and average of a meter stay in step.** Each was read at its own instant, so a
+  call that landed between the two reached the average one sample before the rate. The next sample
+  then showed a rate without an average. Both now come from one reading.
+- **A tab of the trace view opens at its top.** Opening another tab kept the scroll position of the
+  one before, so Queries could open in the middle of its list. A tab now starts at its top and comes
+  back where you left it.
+- **The dashboard's tab bar scrolls to the open tab.** In a window too narrow for all tabs, a link
+  to one further right, or moving there with the keyboard, could leave its name outside the bar or
+  cut off.
 
 ### Performance
 
 - **A configured dashboard password no longer slows startup.** Peekaboot hashed
-  `peekaboot.security.password` while the application started, which took 0.15 to 0.7 seconds
-  depending on the machine. It now hashes it on the first sign-in, which takes that much longer.
+  `peekaboot.security.password` while the application started. It now does so on the first sign-in,
+  which takes that much longer.
+- **Masking and stack traces take less work.** Peekaboot masks each query parameter once per request
+  where it did so repeatedly, and checks names and values against its rules in fewer passes. The
+  Traces list folds each stack trace once per row.
 
 ## 1.7.0 - 2026-12-19
 
