@@ -33,7 +33,7 @@
   accept it. `TraceIssue` is sealed and permits the new `ConnectionHeldIssue`, so an exhaustive
   `switch` over it must handle the new case. Raise `peekaboot.tracing.held-connection-threshold` to
   see fewer.
-- **A trace records the address of a caller on a private network.** The `request` in
+- **A trace records the address of a caller on a private network.** `data.httpExchange.request` in
   `/peekaboot/api/traces/{id}` has a `peerAddress`, the address of the connection where that is
   loopback or private, and `null` otherwise. Its `forwardedFor` holds the addresses of the
   `X-Forwarded-For` chain, public ones included, and stays empty while that header is on
