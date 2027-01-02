@@ -64,8 +64,10 @@ class ScenarioHubIT extends PlaywrightTestBase {
         Response answer = page.waitForResponse(
                 response -> response.url().endsWith("/orders/stats"), () -> ScenarioHub.run(page, "order-stats"));
         String traceId = traceIdOf(answer);
-        JsonNode trace =
-                awaitTrace(traceId, "trace => trace.summary.issues.some(issue => issue.type === 'SLOW_QUERY')");
+        // before the trace is complete, the query can show as its inner duplicate, which has another span id
+        JsonNode trace = awaitTrace(
+                traceId,
+                "trace => trace.summary.complete && trace.summary.issues.some(issue => issue.type === 'SLOW_QUERY')");
         String slowQuerySpan = ScenarioHub.firstIssueSpan(trace, "SLOW_QUERY");
         ScenarioHub.awaitLink(page, "order-stats");
 
